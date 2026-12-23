@@ -426,6 +426,14 @@ impl KnotWindow {
         }
     }
 
+    /// Whether the tool window `stable_id` is shown.
+    pub(crate) fn shows_tool(&self, stable_id: &str, cx: &App) -> bool {
+        let workbench = self.workbench.read(cx);
+        workbench
+            .tool_by_stable_id(stable_id)
+            .is_some_and(|tool| workbench.tool_visible(tool))
+    }
+
     /// The stable IDs of the tool windows shown.
     pub(crate) fn shown_tools(&self, cx: &App) -> std::collections::BTreeSet<String> {
         self.workbench

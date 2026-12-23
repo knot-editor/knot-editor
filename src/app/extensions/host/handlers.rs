@@ -3556,6 +3556,52 @@ pub(crate) async fn acknowledge_tree_selection(
     })
 }
 
+/// Start notifications for a tool window being shown and hidden, beginning
+/// with one for the windows that show it now.
+#[host_operation("watchViewShown")]
+pub(crate) async fn watch_view_shown(
+    context: HostContext,
+    arguments: TreeRegistrationArguments,
+) -> Result<(), SemanticError> {
+    let request = context.request;
+    context.foreground(|host, _| {
+        if host
+            .semantics
+            .watch_view_shown(&request, arguments.registration)?
+        {
+            let owner = ExtensionKey::new(request.extension, request.lifecycle);
+            host.notify_view_shown(owner, arguments.registration);
+        }
+        Ok(())
+    })?
+}
+
+/// Whether each open window shows a tool window.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct AcknowledgedViewShown(pub Vec<crate::app::extensions::semantics::ViewShown>);
+impl HostSuccess for AcknowledgedViewShown {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
+
+/// A shown notification's listener turn began: takes the state of every
+/// window.
+#[host_operation("acknowledgeViewShown")]
+pub(crate) async fn acknowledge_view_shown(
+    context: HostContext,
+    arguments: TreeRegistrationArguments,
+) -> Result<AcknowledgedViewShown, AccessError> {
+    let request = context.request;
+    context.foreground(|host, cx| {
+        AcknowledgedViewShown(host.semantics.acknowledge_view_shown(
+            &request,
+            arguments.registration,
+            cx,
+        ))
+    })
+}
+
 #[host_operation("setViewActions")]
 pub(crate) async fn set_view_actions(
     context: HostContext,

@@ -124,6 +124,10 @@ type FakeView = {
   /** The ID paths passed to `reveal`, oldest first. */
   reveals: (readonly string[])[];
   selectionListeners: Set<(selection: Knot.TreeSelection) => void | Promise<void>>;
+  /** The `onDidChangeShown` listeners, each with the windows it was last told show the view. */
+  shownListeners: Map<(change: Knot.ViewShown) => void | Promise<void>, Set<Knot.WindowTarget>>;
+  /** The windows that differ from `visible`, by `showViewIn`. */
+  shownIn: Map<Knot.WindowTarget, boolean>;
   /** The layout members `focus` asked for, `null` for the view itself. */
   focuses: (string | null)[];
   /** What a layout view shows, from its `update`s without a window: the layout
@@ -1941,6 +1945,39 @@ export async function selectTreeItem(viewId: string, window: Knot.WindowTarget, 
   setSelectedTreeItem(id);
   const selection = { window, instance: `${viewId}@window` as Knot.ViewId, id };
   for (const listener of [...view(viewId).selectionListeners]) await listener(selection);
+}
+
+const shownIn = (view: FakeView, window: Knot.WindowTarget) => view.shownIn.get(window) ?? view.visible;
+
+/** Shows or hides the view in one window or in all, and tells its `onDidChangeShown` listeners. */
+async function showView(view: FakeView, shown: boolean, window?: Knot.WindowTarget) {
+  if (window === undefined) {
+    view.visible = shown;
+    view.shownIn.clear();
+  } else {
+    view.shownIn.set(window, shown);
+    if (state.windows.every(({ target }) => shownIn(view, target) === shown)) view.visible = shown;
+  }
+  await reportShown(view);
+}
+
+/** Tells each listener of the windows that differ from what it was last told. */
+async function reportShown(view: FakeView) {
+  for (const [listener, known] of [...view.shownListeners]) {
+    for (const { target } of [...state.windows]) {
+      const shown = shownIn(view, target);
+      if (shown === known.has(target)) continue;
+      if (shown) known.add(target);
+      else known.delete(target);
+      await listener({ window: target, shown });
+    }
+  }
+}
+
+/** Shows or hides the tool window `viewId` in `window`, as the user would, and
+ * runs its `onDidChangeShown` listeners. */
+export async function setViewShown(viewId: string, window: Knot.WindowTarget, shown: boolean) {
+  await showView(view(viewId), shown, window);
 }
 
 export function view(id: string): FakeView {
@@ -4029,6 +4066,8 @@ export const api: KnotApi = {
         invalidated: [],
         reveals: [],
         selectionListeners: new Set(),
+        shownListeners: new Map(),
+        shownIn: new Map(),
         focuses: [],
         layout: null,
         toolbar: [],
@@ -4037,19 +4076,13 @@ export const api: KnotApi = {
       state.views.set(contribution.id, registered);
       return {
         id: contribution.id,
-        show: async () => {
-          registered.visible = true;
-        },
-        hide: async () => {
-          registered.visible = false;
-        },
-        focus: async (_window, options) => {
-          registered.visible = true;
+        show: (window) => showView(registered, true, window),
+        hide: (window) => showView(registered, false, window),
+        focus: async (window, options) => {
           registered.focuses.push(options?.member ?? null);
+          await showView(registered, true, window);
         },
-        toggle: async () => {
-          registered.visible = !registered.visible;
-        },
+        toggle: (window) => showView(registered, !(window === undefined ? registered.visible : shownIn(registered, window)), window),
         setBadge: async (badge) => {
           registered.badge = badge;
         },
@@ -4068,6 +4101,17 @@ export const api: KnotApi = {
           registered.selectionListeners.add(listener);
           return disposers(async () => {
             registered.selectionListeners.delete(listener);
+          });
+        },
+        onDidChangeShown: async (given) => {
+          if (contribution.embedded === true || contribution.placement?.location === "emptyCenter") {
+            throw hostError("ContentKindMismatch");
+          }
+          const listener = (change: Knot.ViewShown) => given(change);
+          registered.shownListeners.set(listener, new Set());
+          await reportShown(registered);
+          return disposers(async () => {
+            registered.shownListeners.delete(listener);
           });
         },
         editLabel: (id, options) => editTree("editLabel", id, options),
@@ -4091,6 +4135,7 @@ export const api: KnotApi = {
         ...disposers(async () => {
           state.views.delete(contribution.id);
           registered.selectionListeners.clear();
+          registered.shownListeners.clear();
         }),
       };
     },

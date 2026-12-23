@@ -109,6 +109,44 @@ struct TreeRegistration {
     layout: RetainedLayout,
     /// Present once the owner listens to a tree's selection.
     selection: Option<SelectionWatch>,
+    /// Present once the owner listens to where a tool window is shown.
+    shown: Option<ShownWatch>,
+}
+
+/// What the owner of a tool window knows of the windows showing it.
+#[derive(Default)]
+struct ShownWatch {
+    /// The windows showing it when a notification last took them.
+    seen: HashSet<String>,
+    /// A notification is queued, which will take the windows then.
+    pending: bool,
+}
+
+/// Whether a window shows a tool window.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct ViewShown {
+    pub(crate) window: String,
+    pub(crate) shown: bool,
+}
+
+/// Whether each open window shows the tool window `kind`.
+fn shown_windows(kind: &str, cx: &App) -> Vec<ViewShown> {
+    crate::app::product::windows(cx)
+        .into_iter()
+        .map(|window| ViewShown {
+            window: crate::app::product::window_id(window.entity_id()),
+            shown: window.read(cx).shows_tool(kind, cx),
+        })
+        .collect()
+}
+
+/// The windows among `windows` that show the tool window.
+fn showing(windows: &[ViewShown]) -> HashSet<String> {
+    windows
+        .iter()
+        .filter(|window| window.shown)
+        .map(|window| window.window.clone())
+        .collect()
 }
 
 /// The selection changes of a tree's instances that its owner has yet to see.
@@ -351,6 +389,7 @@ impl ExtensionSemanticBridge {
                 resource_menu,
                 layout: RetainedLayout::default(),
                 selection: None,
+                shown: None,
             },
         );
         Ok(registration)
@@ -499,6 +538,69 @@ impl ExtensionSemanticBridge {
         };
         watch.pending = false;
         std::mem::take(&mut watch.changes)
+    }
+
+    /// Start following the windows that show a tool window, for a listener to
+    /// be told of those that show it now; whether to notify it.
+    pub(crate) fn watch_view_shown(
+        &mut self,
+        request: &RequestContext,
+        registration: TreeProviderRegistrationId,
+    ) -> Result<bool, SemanticError> {
+        self.validate(request)?;
+        self.owned_tree_kind(registration, request)?;
+        let entry = self
+            .tree_registrations
+            .get_mut(&registration)
+            .expect("owned registration exists");
+        if entry.definition.embedded || entry.definition.empty_center {
+            return Err(SemanticError::ContentKindMismatch);
+        }
+        let watch = entry.shown.get_or_insert_default();
+        Ok(!std::mem::replace(&mut watch.pending, true))
+    }
+
+    /// The tool windows whose owners listen and that were shown or hidden in
+    /// a window since the owner last looked, each to be notified.
+    pub(crate) fn views_shown_changed(
+        &mut self,
+        cx: &App,
+    ) -> Vec<(ExtensionKey, TreeProviderRegistrationId)> {
+        let mut changed = Vec::new();
+        for (registration, entry) in &mut self.tree_registrations {
+            let Some(watch) = entry.shown.as_mut().filter(|watch| !watch.pending) else {
+                continue;
+            };
+            if showing(&shown_windows(&entry.definition.id, cx)) != watch.seen {
+                watch.pending = true;
+                changed.push((entry.definition.owner, *registration));
+            }
+        }
+        changed
+    }
+
+    /// A notification's listener turn has started: whether each window shows
+    /// the tool window now, and later changes queue the next notification.
+    pub(crate) fn acknowledge_view_shown(
+        &mut self,
+        request: &RequestContext,
+        registration: TreeProviderRegistrationId,
+        cx: &App,
+    ) -> Vec<ViewShown> {
+        let Ok(kind) = self.owned_kind(registration, request) else {
+            return Vec::new();
+        };
+        let Some(watch) = self
+            .tree_registrations
+            .get_mut(&registration)
+            .and_then(|entry| entry.shown.as_mut())
+        else {
+            return Vec::new();
+        };
+        let windows = shown_windows(&kind, cx);
+        watch.pending = false;
+        watch.seen = showing(&windows);
+        windows
     }
 
     /// Replace a tree view's toolbar actions in its definition, so windows

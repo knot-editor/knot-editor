@@ -484,6 +484,11 @@ the latest change of each instance until the listener's turn takes them, so a
 slow listener skips the selections in between. The tree keeps the ID of a
 selected row that a refresh left out, but reports none until the row is back.
 
+`onDidChangeShown` reports the windows that show a tool window. Each
+[application observation](extension-host.md) pass compares the windows showing
+it with those its owner last took, so every way of showing or hiding one counts,
+and a listener's turn takes the state as it is then.
+
 Typing on a focused tree opens speed search: a query field drawn by the tree
 that matches the loaded rows ignoring case, highlights the matched text, and
 jumps to the best match without filtering rows out. Up and Down move between

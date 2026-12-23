@@ -198,3 +198,24 @@ test("selectTreeItem runs a tree's selection listeners until they are disposed",
   assert.deepEqual(seen, ["a", null]);
   await assert.rejects(() => tool.onDidChangeSelection(() => {}), { code: "ContentKindMismatch" });
 });
+
+test("setViewShown runs a tool window's onDidChangeShown listeners, which first hear of the windows showing it", async () => {
+  const content = { kind: "layout" } as const;
+  const tool = await workbench.registerView({ id: "example.tool", title: "Tool", content, placement: { visible: false } });
+  const [first, second] = [host.openWindow(), host.openWindow()];
+  await tool.show(first);
+  const seen: unknown[] = [];
+  const listening = await tool.onDidChangeShown(({ window, shown }) => {
+    seen.push([window === first ? "first" : "second", shown]);
+  });
+  await host.setViewShown("example.tool", second, true);
+  await tool.hide();
+  await tool.hide(first);
+  await listening[Symbol.asyncDispose]();
+  await tool.show();
+  assert.deepEqual(seen, [["first", true], ["second", true], ["first", false], ["second", false]]);
+
+  const provider = { getChildren: () => [] };
+  const embedded = await workbench.registerView({ id: "example.tree", title: "Tree", content: { kind: "tree", provider }, embedded: true });
+  await assert.rejects(() => embedded.onDidChangeShown(() => {}), { code: "ContentKindMismatch" });
+});

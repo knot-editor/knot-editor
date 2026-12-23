@@ -70,6 +70,7 @@ mod tree_context_menu;
 mod tree_drag;
 mod tree_running;
 mod tree_selection;
+mod view_shown;
 mod view_state;
 mod web_view;
 mod window_restore;

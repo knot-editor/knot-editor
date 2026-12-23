@@ -3330,6 +3330,11 @@ declare module "knot" {
     /** The ID of the selected row, or null when none is. */
     readonly id: string | null;
   }
+  /** Whether a window shows a tool window. */
+  export interface ViewShown {
+    readonly window: WindowTarget;
+    readonly shown: boolean;
+  }
   /** Tree callbacks have no implicit window, active buffer or public signal. */
   export interface TreeDataProvider {
     /**
@@ -3526,6 +3531,18 @@ declare module "knot" {
      * teardown.
      */
     onDidChangeSelection(listener: (selection: TreeSelection) => void | Promise<void>): Promise<Disposable>;
+    /**
+     * Call `listener` for each window that shows this tool window, then
+     * whenever a window shows or hides it, however that came about. A window
+     * it was not called for does not show it, and one that closes is not
+     * reported. Calls are serial: a window that changes twice while the
+     * listener's promise is pending is reported as it is after that, and not
+     * at all if it is back to what the listener knows.
+     * @throws HostError with OwnershipDisposed after disposal starts,
+     * ContentKindMismatch for a view that is not a tool window (`embedded` or
+     * placed in the `emptyCenter`), or Cancelled on teardown.
+     */
+    onDidChangeShown(listener: (change: ViewShown) => void | Promise<void>): Promise<Disposable>;
     /**
      * Replace what a layout tool window, or the `emptyCenter` view, shows
      * (both "the tool window" below): its `layout`, a row or column

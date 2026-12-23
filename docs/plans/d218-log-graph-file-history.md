@@ -66,7 +66,8 @@ filtered by text or author, or show one file's history across renames.
   fires on every index write.
 - **A hidden log runs no Git**: no `refs` or `log` call before the log is first
   shown or while it is hidden, and one refresh, if a change was reported
-  meanwhile, when it is shown again.
+  meanwhile, when it is shown again. `ViewRegistration.onDidChangeShown` tells
+  it, reporting only to the tool window's owner.
 
 ## Exclusions
 
@@ -153,8 +154,7 @@ Deliverables:
 - A branch dropdown ("All branches" first), and a repository dropdown when the
   window has several.
 - Refresh when refs change; Copy Commit Hash in the row menu.
-- No Git calls while the log is hidden. If a package cannot tell whether its
-  tool window is visible, agree on the API with the user first.
+- No Git calls while the log is hidden, through `onDidChangeShown`.
 
 Validation:
 - Unit tests of the lane layout: linear, branch and merge, octopus, several

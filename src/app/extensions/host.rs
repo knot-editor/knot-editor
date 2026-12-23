@@ -4477,6 +4477,22 @@ impl ProductExtensionHost {
                     .dispatch_application_change(key, subscription, event.clone());
             }
         }
+        for (owner, registration) in self.semantics.views_shown_changed(cx) {
+            self.notify_view_shown(owner, registration);
+        }
+    }
+
+    /// Tell the owner of a tool window that a window shows or hides it.
+    fn notify_view_shown(
+        &self,
+        owner: ExtensionKey,
+        registration: knot_protocol::TreeProviderRegistrationId,
+    ) {
+        let _ = self.pool.dispatch_editor_event(
+            owner,
+            registration.value(),
+            knot_protocol::EditorEvent::ViewShownChanged,
+        );
     }
 
     fn publish_application_change(

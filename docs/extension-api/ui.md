@@ -45,6 +45,18 @@ changes the fresh-window default. Pass a live `WindowTarget` from
 `context.target.viewTarget` is the tab the command was captured on, or null
 when no tab was focused.
 
+A tool window with costly content can load it only where it is shown:
+
+```js
+await view.onDidChangeShown(async ({ window, shown }) => {
+  if (shown) await load(window);
+});
+```
+
+The listener is first called for each window that shows the view, so a window it
+was never called for does not. A view that is not a tool window, `embedded` or
+in the `emptyCenter`, rejects `ContentKindMismatch`.
+
 ### Groups, status, and actions
 
 An item is `item` by default. A `group` is a non-activatable header that

@@ -1496,6 +1496,9 @@ pub enum EditorEvent {
     /// The selection changed in instances of a tree since the last
     /// acknowledged notification; the handle is the view registration's.
     TreeSelectionChanged,
+    /// A tool window was shown or hidden in a window since the last
+    /// acknowledged notification; the handle is the view registration's.
+    ViewShownChanged,
 }
 impl EditorEvent {
     pub fn name(self) -> &'static str {
@@ -1509,6 +1512,7 @@ impl EditorEvent {
             Self::ViewportChanged => "viewport",
             Self::ModalClosed => "modal",
             Self::TreeSelectionChanged => "treeSelection",
+            Self::ViewShownChanged => "viewShown",
         }
     }
 }

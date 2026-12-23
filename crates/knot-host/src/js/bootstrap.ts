@@ -734,6 +734,10 @@ const treeProviders = new Map<number, { provider: { getChildren: Fn }; columns: 
 type TreeSelectionEntry = { listeners: Set<Fn>; watching: Promise<unknown> | null; turn?: Promise<unknown> };
 /** The selection listeners of each view, by registration. */
 const treeSelections = new Map<number, TreeSelectionEntry>();
+type ViewShownEntry = { listeners: Map<Fn, Set<unknown>>; turn?: Promise<unknown> };
+/** The `onDidChangeShown` listeners of each view, by registration, each with
+ * the windows it was last told show the view. */
+const viewsShown = new Map<number, ViewShownEntry>();
 /** The views of `registerView` with `embedded`, by registration object. */
 const embeddedViews = new WeakMap<object, { id: string; content: string; owned: { assertActive(): void } }>();
 const providerImplementations = new Map<number, Record<string, unknown>>();
@@ -1451,6 +1455,7 @@ export async function openEditor(target: unknown) {
 globalThis.__knotDispatchEditorEvent = async (authority, kind) => {
   if (kind === "modal") return dispatchModal(authority);
   if (kind === "treeSelection") return dispatchTreeSelection(authority);
+  if (kind === "viewShown") return dispatchViewShown(authority);
   const entry = editorHandles.get(authority);
   if (!entry) return;
   if (kind === "selection") {
@@ -2558,10 +2563,14 @@ export async function registerView(contribution: unknown) {
   ));
   const selection: TreeSelectionEntry = { listeners: new Set(), watching: null };
   treeSelections.set(registration, selection);
+  const shown: ViewShownEntry = { listeners: new Map() };
+  viewsShown.set(registration, shown);
   const owned = ownership(() => {
     treeProviders.delete(registration);
     treeSelections.delete(registration);
     selection.listeners.clear();
+    viewsShown.delete(registration);
+    shown.listeners.clear();
   }, () => request("unregisterView", registration));
   const view = Object.freeze({
     id,
@@ -2621,6 +2630,17 @@ export async function registerView(contribution: unknown) {
         owned.assertActive();
       }));
       return disposableHandle({ dispose: async () => { selection.listeners.delete(listener); } });
+    },
+    async onDidChangeShown(given: unknown) {
+      expectFunction(given, "onDidChangeShown requires a listener");
+      owned.assertActive();
+      // Its own function, so that a listener given twice has two states.
+      const listener = (event: unknown) => given(event);
+      // Before the request, whose notification reports the first windows.
+      shown.listeners.set(listener, new Set());
+      try { await owned.track(request("watchViewShown", registration)); }
+      catch (error) { shown.listeners.delete(listener); throw error; }
+      return disposableHandle({ dispose: async () => { shown.listeners.delete(listener); } });
     },
     async editLabel(id: unknown, options?: Opts) {
       owned.assertActive();
@@ -2684,6 +2704,30 @@ async function dispatchTreeSelection(registration: number) {
     for (const { window, instance, id } of changes as Native[]) {
       const event = Object.freeze({ window: windowTarget({ window }), instance, id });
       for (const listener of [...entry.listeners]) calls.push(Promise.resolve().then(() => listener(event)));
+    }
+    const results = await Promise.allSettled(calls);
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
+  });
+}
+
+async function dispatchViewShown(registration: number) {
+  const entry = viewsShown.get(registration);
+  if (!entry) return;
+  return inTurn(entry, "turn", async () => {
+    // Acknowledge first, so changes during the listeners queue one more turn.
+    const windows = await request("acknowledgeViewShown", registration) as { window: string; shown: boolean }[];
+    const calls: Promise<unknown>[] = [];
+    for (const [listener, known] of [...entry.listeners]) {
+      const run = async () => {
+        for (const { window, shown } of windows) {
+          if (shown === known.has(window) || !entry.listeners.has(listener)) continue;
+          if (shown) known.add(window);
+          else known.delete(window);
+          await listener(Object.freeze({ window: windowTarget({ window }), shown }));
+        }
+      };
+      calls.push(run());
     }
     const results = await Promise.allSettled(calls);
     const failure = results.find((result) => result.status === "rejected");
