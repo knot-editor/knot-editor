@@ -1080,7 +1080,7 @@ fn command_session(
 }
 
 #[gpui::test]
-fn a_command_session_runs_in_the_given_environment_and_cannot_restart(cx: &mut TestAppContext) {
+fn a_command_session_runs_in_the_given_environment(cx: &mut TestAppContext) {
     let environment = vec![
         ("PATH".to_owned(), "/bin:/usr/bin".to_owned()),
         ("GREETING".to_owned(), "hello".to_owned()),
@@ -1095,17 +1095,55 @@ fn a_command_session_runs_in_the_given_environment_and_cannot_restart(cx: &mut T
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Exited(_))
     });
-    session.update(cx, |session, cx| {
+    session.read_with(cx, |session, _| {
         // The program is found on the given `PATH`, and the editor's own
         // environment does not leak in.
         assert!(output(session).contains("hello-nohome"));
         assert!(output(session).contains("exited with code 3"));
         assert!(session.runs_command());
-        let generation = session.generation();
-        session.restart(cx);
-        assert_eq!(session.generation(), generation);
-        assert!(matches!(session.status(), TerminalStatus::Exited(_)));
     });
+}
+
+#[gpui::test]
+fn restarting_a_command_runs_it_again_as_opened(cx: &mut TestAppContext) {
+    for append in [false, true] {
+        let temp = tempfile::tempdir().unwrap();
+        let directory = temp.path().canonicalize().unwrap();
+        let spec = CommandSpec {
+            program: "/bin/sh".to_owned(),
+            // The directory change must not carry into the next run.
+            args: [
+                "-c",
+                "echo x >> runs; echo $GREETING-$(wc -l < runs); cd /; exit 3",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+            environment: vec![
+                ("PATH".to_owned(), "/bin:/usr/bin".to_owned()),
+                ("GREETING".to_owned(), "hello".to_owned()),
+            ],
+            name: Some("job".to_owned()),
+            key: None,
+            append,
+        };
+        let session = cx.new(|cx| TerminalSession::new_command(Some(directory.clone()), spec, cx));
+        let ended =
+            |session: &TerminalSession| matches!(session.status(), TerminalStatus::Exited(_));
+        wait_for(cx, &session, ended);
+        session.update(cx, |session, cx| {
+            session.restart(cx);
+            assert_eq!(session.status(), TerminalStatus::Running);
+            assert_eq!(session.succeeded(), None);
+        });
+        wait_for(cx, &session, ended);
+        session.read_with(cx, |session, _| {
+            let text = output(session).replace(' ', "");
+            assert!(text.contains("hello-2"), "{text:?}");
+            assert_eq!(text.contains("hello-1"), append, "{text:?}");
+            assert_eq!(session.working_directory(), Some(directory.as_path()));
+            assert_eq!(session.succeeded(), Some(false));
+        });
+    }
 }
 
 #[gpui::test]

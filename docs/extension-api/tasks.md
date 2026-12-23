@@ -9,7 +9,8 @@ Run Task lists the defined tasks and the recent command lines of the
 workspace root; typing a line that matches no row runs it at the root
 (Cmd+Enter runs it exactly as typed). Rerun Last Task runs the last one again.
 A task runs in a terminal tab in the center area, and running it again
-restarts that terminal while it is open.
+restarts that terminal while it is open. The Rerun button of an ended task
+repeats the same command, without evaluating the task's functions again.
 
 ```js
 import { tasks } from "@knot/tasks";

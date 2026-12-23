@@ -161,9 +161,10 @@ Titles are not persisted, since a restored session starts a new shell.
 A terminal that runs a command takes `command` and `args` rather than a shell
 line, because a line needs a shell and its quoting rules, which `{ command:
 "/bin/sh", args: ["-c", line] }` gives to whoever wants them. It requires the
-`process` entitlement, since it has the power of `processes.spawn`. It has no
-Restart, because a reuse key is how a command runs again, and the opener's
-`name` wins over the title like Rename Session. Its end shows as a status line
+`process` entitlement, since it has the power of `processes.spawn`. Its
+Restart, shown as Rerun, repeats the command exactly as opened, so it needs
+nothing from the opener; a reuse key is how an opener runs a newly resolved
+command in the same terminal. The opener's `name` wins over the title like Rename Session. Its end shows as a status line
 and a tab icon rather than a centered overlay, so the output stays readable and
 a background tab still reports the result. Exit events and auto-close wait for
 shell integration (D039).

@@ -285,10 +285,14 @@ fn restart_chip_names_a_failed_start() {
     use super::TerminalStatus;
     use super::restart_chip_label;
     assert_eq!(
-        restart_chip_label(&TerminalStatus::Closed),
+        restart_chip_label(&TerminalStatus::Closed, false),
         "↻ Restart".to_owned()
     );
-    assert!(restart_chip_label(&TerminalStatus::Failed("boom".into())).contains("boom"));
+    assert!(restart_chip_label(&TerminalStatus::Failed("boom".into()), false).contains("boom"));
+    assert_eq!(
+        restart_chip_label(&TerminalStatus::Failed("boom".into()), true),
+        "↻ Rerun".to_owned()
+    );
 }
 
 #[cfg(unix)]
@@ -328,7 +332,7 @@ fn an_ended_plain_shell_shows_the_restart_chip(cx: &mut TestAppContext) {
 
 #[cfg(unix)]
 #[gpui::test]
-fn an_ended_command_terminal_has_no_restart_chip(cx: &mut TestAppContext) {
+fn an_ended_command_terminal_shows_the_restart_chip(cx: &mut TestAppContext) {
     use crate::app::terminal::session::{CommandSpec, TerminalSession};
     let session = cx.new(|cx| {
         TerminalSession::new_command(
@@ -344,7 +348,7 @@ fn an_ended_command_terminal_has_no_restart_chip(cx: &mut TestAppContext) {
             cx,
         )
     });
-    assert!(!restart_chip_shown(cx, session));
+    assert!(restart_chip_shown(cx, session));
 }
 
 #[cfg(unix)]

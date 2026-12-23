@@ -245,7 +245,7 @@ impl TerminalView {
     }
 
     pub(crate) fn restart(&mut self, cx: &mut Context<Self>) {
-        if self.attachment.is_none() || self.session.read(cx).runs_command() {
+        if self.attachment.is_none() {
             return;
         }
         self.cancel_pointer(cx);
@@ -993,36 +993,35 @@ impl Render for TerminalView {
                     ))
                     .child(TerminalElement { entity }),
             )
-            .when(
-                !runs_command && !matches!(status, TerminalStatus::Running),
-                |this| {
-                    let chip = div()
-                        .id("restart-terminal")
-                        .debug_selector(|| "restart-chip".to_owned())
-                        .absolute()
-                        .top_2()
-                        .right_2()
-                        .px_2()
-                        .py_1()
-                        .rounded_md()
-                        .border_1()
-                        .border_color(theme(cx).paint_color(color::BORDER))
-                        .bg(theme(cx).paint_color(color::TAB_BAR_BACKGROUND))
-                        .text_xs()
-                        .text_color(theme(cx).paint_color(color::TEXT_ACCENT))
-                        .cursor_pointer()
-                        .child(restart_chip_label(&status))
-                        .on_click(cx.listener(|this, _, _, cx| this.restart(cx)));
-                    this.child(chip)
-                },
-            )
+            .when(!matches!(status, TerminalStatus::Running), |this| {
+                let chip = div()
+                    .id("restart-terminal")
+                    .debug_selector(|| "restart-chip".to_owned())
+                    .absolute()
+                    .top_2()
+                    .right_2()
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(theme(cx).paint_color(color::BORDER))
+                    .bg(theme(cx).paint_color(color::TAB_BAR_BACKGROUND))
+                    .text_xs()
+                    .text_color(theme(cx).paint_color(color::TEXT_ACCENT))
+                    .cursor_pointer()
+                    .child(restart_chip_label(&status, runs_command))
+                    .on_click(cx.listener(|this, _, _, cx| this.restart(cx)));
+                this.child(chip)
+            })
     }
 }
 
-/// The caption of the restart chip on an ended plain shell. A shell that
-/// never started has no output to carry its error, so the chip says it.
-fn restart_chip_label(status: &TerminalStatus) -> String {
+/// The caption of the restart chip on an ended terminal. A shell that never
+/// started has no output to carry its error, so the chip says it; a command's
+/// error is in its output.
+fn restart_chip_label(status: &TerminalStatus, runs_command: bool) -> String {
     match status {
+        _ if runs_command => "↻ Rerun".to_owned(),
         TerminalStatus::Failed(error) => format!("failed: {error} · ↻ Restart"),
         _ => "↻ Restart".to_owned(),
     }
@@ -1566,9 +1565,6 @@ fn claim_terminal(command: &Command, target: &ProductCommandTarget, cx: &App) ->
     };
     let view = view.read(cx);
     if view.attachment.is_none() {
-        return false;
-    }
-    if command.name.as_ref() == RESTART_TERMINAL_COMMAND && view.session.read(cx).runs_command() {
         return false;
     }
     if command.arguments != CommandArgumentValue::Null {

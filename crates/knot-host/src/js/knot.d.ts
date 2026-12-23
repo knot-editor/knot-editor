@@ -351,8 +351,8 @@ declare module "knot" {
     readonly location?: "editor" | (string & {});
     /** A program to run in the terminal instead of the login shell. It is
      * looked up on the `PATH` of the login-shell environment that `processes`
-     * uses, and needs the `process` entitlement. A terminal that runs a
-     * command has no Restart, and a layout does not keep it. There is no
+     * uses, and needs the `process` entitlement. Restarting the
+     * terminal runs the same command again, and a layout does not keep it. There is no
      * shell-line form: run a line with
      * `{ command: "/bin/sh", args: ["-c", line] }`; `$SHELL` is in that
      * environment. */

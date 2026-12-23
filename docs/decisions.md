@@ -269,7 +269,7 @@ touches.
 - [Terminal](decisions/workbench-and-lifecycle.md#terminal): libghostty-vt from
   prebuilt static archives; sessions outlive their single attachment; an explicit name beats a program's
   title; command terminals take a program and arguments, gated by `process`, with
-  a reuse key instead of Restart; file locations are detected natively and resolved only while the link
+  a reuse key, and Rerun repeats them as opened; file locations are detected natively and resolved only while the link
   modifier is held; user
   preferences as new-session defaults, scrollback deferred for engine support.
 - [Composite views and the diff package](decisions/workbench-and-lifecycle.md#composite-views-and-the-diff-package):

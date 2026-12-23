@@ -102,6 +102,8 @@ pub(crate) struct TerminalSession {
     key: Option<String>,
     /// Whether the last run ended with exit code 0, once it has ended.
     succeeded: Option<bool>,
+    /// Whether running the command again keeps the old output above a divider.
+    append: bool,
 }
 
 /// A program a terminal runs instead of the login shell.
@@ -215,7 +217,7 @@ impl TerminalSession {
         Self::new_with_options(options, cx)
     }
 
-    /// A session that runs `command`, which has no Restart.
+    /// A session that runs `command`.
     pub(crate) fn new_command(
         working_directory: Option<PathBuf>,
         command: CommandSpec,
@@ -224,6 +226,7 @@ impl TerminalSession {
         let (options, name) = command_options(working_directory, &command);
         let mut this = Self::create(options, true, cx);
         this.key = command.key;
+        this.append = command.append;
         this.name_command(name, command.name);
         this
     }
@@ -256,16 +259,10 @@ impl TerminalSession {
             ("TERM".to_owned(), "xterm-256color".to_owned()),
             ("COLORTERM".to_owned(), "truecolor".to_owned()),
         ]);
-        let carried = if command.append {
-            self.with_terminal(|terminal| terminal.text())
-                .filter(|text| !text.is_empty())
-        } else {
-            None
-        };
         self.options = options;
+        self.append = command.append;
         self.name_command(name, command.name);
-        self.close(cx);
-        self.start(carried, cx);
+        self.restart(cx);
     }
 
     /// How the last run ended: `Some(true)` after exit code 0, `Some(false)`
@@ -274,7 +271,7 @@ impl TerminalSession {
         self.succeeded
     }
 
-    /// Whether the session runs a command, which cannot restart.
+    /// Whether the session runs a command instead of the login shell.
     pub(crate) fn runs_command(&self) -> bool {
         self.runs_command
     }
@@ -309,6 +306,7 @@ impl TerminalSession {
             runs_command,
             key: None,
             succeeded: None,
+            append: false,
         };
         this.start(None, cx);
         this
@@ -648,13 +646,18 @@ impl TerminalSession {
         .or_else(|| self.options.working_directory.clone())
     }
 
-    /// Start a new process in the current directory, below the old output.
+    /// Starts a new process. A shell starts in the current directory, below
+    /// the old output. A command runs again exactly as it was opened, on
+    /// cleared output unless it appends.
     pub(crate) fn restart(&mut self, cx: &mut Context<Self>) {
-        if self.runs_command {
-            return;
+        if !self.runs_command {
+            self.options.working_directory = self.current_directory();
         }
-        self.options.working_directory = self.current_directory();
-        let carried = self.with_terminal(|terminal| terminal.text());
+        let carried = if self.runs_command && !self.append {
+            None
+        } else {
+            self.with_terminal(|terminal| terminal.text())
+        };
         self.close(cx);
         self.start(carried, cx);
     }
