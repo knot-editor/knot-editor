@@ -3516,6 +3516,46 @@ pub(crate) async fn set_view_badge(
     context.foreground(|host, cx| host.set_view_badge(&request, arguments, cx))?
 }
 
+/// Start notifications for changes of a tree's selection.
+#[host_operation("watchTreeSelection")]
+pub(crate) async fn watch_tree_selection(
+    context: HostContext,
+    arguments: TreeRegistrationArguments,
+) -> Result<(), SemanticError> {
+    let request = context.request;
+    context.foreground(|host, _| {
+        host.semantics
+            .watch_tree_selection(&request, arguments.registration)
+    })?
+}
+
+/// The selection changes a notification carries.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct AcknowledgedTreeSelection(
+    pub Vec<crate::app::extensions::semantics::TreeSelection>,
+);
+impl HostSuccess for AcknowledgedTreeSelection {
+    fn encode(self) -> Result<EncodedValue, DecodeError> {
+        encode_json(self)
+    }
+}
+
+/// A selection notification's listener turn began: takes the latest change of
+/// each instance.
+#[host_operation("acknowledgeTreeSelection")]
+pub(crate) async fn acknowledge_tree_selection(
+    context: HostContext,
+    arguments: TreeRegistrationArguments,
+) -> Result<AcknowledgedTreeSelection, AccessError> {
+    let request = context.request;
+    context.foreground(|host, _| {
+        AcknowledgedTreeSelection(
+            host.semantics
+                .acknowledge_tree_selection(&request, arguments.registration),
+        )
+    })
+}
+
 #[host_operation("setViewActions")]
 pub(crate) async fn set_view_actions(
     context: HostContext,

@@ -731,6 +731,9 @@ const bufferHandles = new WeakMap<object, Native>();
 const commandHandlers = new Map<number, Fn>();
 const bufferChangeListeners = new Map<number, { handle: Native; listener: Fn; turn?: Promise<unknown> }>();
 const treeProviders = new Map<number, { provider: { getChildren: Fn }; columns: number }>();
+type TreeSelectionEntry = { listeners: Set<Fn>; watching: Promise<unknown> | null; turn?: Promise<unknown> };
+/** The selection listeners of each view, by registration. */
+const treeSelections = new Map<number, TreeSelectionEntry>();
 /** The views of `registerView` with `embedded`, by registration object. */
 const embeddedViews = new WeakMap<object, { id: string; content: string; owned: { assertActive(): void } }>();
 const providerImplementations = new Map<number, Record<string, unknown>>();
@@ -1447,6 +1450,7 @@ export async function openEditor(target: unknown) {
 
 globalThis.__knotDispatchEditorEvent = async (authority, kind) => {
   if (kind === "modal") return dispatchModal(authority);
+  if (kind === "treeSelection") return dispatchTreeSelection(authority);
   const entry = editorHandles.get(authority);
   if (!entry) return;
   if (kind === "selection") {
@@ -2552,8 +2556,13 @@ export async function registerView(contribution: unknown) {
     resourceMenu ? 1 : 0,
     columns,
   ));
-  const owned = ownership(() => treeProviders.delete(registration),
-    () => request("unregisterView", registration));
+  const selection: TreeSelectionEntry = { listeners: new Set(), watching: null };
+  treeSelections.set(registration, selection);
+  const owned = ownership(() => {
+    treeProviders.delete(registration);
+    treeSelections.delete(registration);
+    selection.listeners.clear();
+  }, () => request("unregisterView", registration));
   const view = Object.freeze({
     id,
     async show(window: unknown) {
@@ -2602,6 +2611,16 @@ export async function registerView(contribution: unknown) {
       owned.assertActive();
       const path = arrayItems(idPath, (id: unknown) => string(id, "reveal IDs must be text"));
       await owned.track(request("revealViewItem", registration, path, optionalWindowAuthority(window)));
+    },
+    async onDidChangeSelection(listener: unknown) {
+      expectFunction(listener, "onDidChangeSelection requires a listener");
+      owned.assertActive();
+      await owned.track(registerCallable(() => selection.listeners.add(listener), async () => {
+        selection.watching ??= request("watchTreeSelection", registration);
+        try { await selection.watching; } catch (error) { selection.watching = null; throw error; }
+        owned.assertActive();
+      }));
+      return disposableHandle({ dispose: async () => { selection.listeners.delete(listener); } });
     },
     async editLabel(id: unknown, options?: Opts) {
       owned.assertActive();
@@ -2652,6 +2671,24 @@ async function editTree(registration: number, newRow: unknown, id: unknown, opti
     return { message: message == null ? null : string(message, "edit validate must return text or nothing") };
   }, edit);
   return Object.freeze(result);
+}
+
+async function dispatchTreeSelection(registration: number) {
+  const entry = treeSelections.get(registration);
+  if (!entry) return;
+  return inTurn(entry, "turn", async () => {
+    await whenRegistered(() => entry.listeners.size > 0);
+    // Acknowledge first, so changes during the listeners queue one more turn.
+    const changes = await request("acknowledgeTreeSelection", registration);
+    const calls: Promise<unknown>[] = [];
+    for (const { window, instance, id } of changes as Native[]) {
+      const event = Object.freeze({ window: windowTarget({ window }), instance, id });
+      for (const listener of [...entry.listeners]) calls.push(Promise.resolve().then(() => listener(event)));
+    }
+    const results = await Promise.allSettled(calls);
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
+  });
 }
 
 /** A provider's answer as a page: a plain iterable is all the children. */

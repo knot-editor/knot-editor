@@ -81,7 +81,7 @@ at least `context.count` rows; see
 `treePage` asks for one page. The [`tree` bench](../reports/benchmarks.md#extension-trees-tree)
 draws 50,000 loaded rows.
 
-### 3. Tree selection event
+### 3. 🚧 Tree selection event
 
 Deliverables:
 - `ViewRegistration.onDidChangeSelection`, for tool-window and embedded trees.

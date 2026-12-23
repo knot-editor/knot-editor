@@ -107,6 +107,31 @@ struct TreeRegistration {
     /// What the last update to every window set on a layout, which windows
     /// created later start with.
     layout: RetainedLayout,
+    /// Present once the owner listens to a tree's selection.
+    selection: Option<SelectionWatch>,
+}
+
+/// The selection changes of a tree's instances that its owner has yet to see.
+#[derive(Default)]
+struct SelectionWatch {
+    /// The latest change of each instance, oldest instance first.
+    changes: Vec<TreeSelection>,
+    /// A notification is queued, which will take the changes.
+    pending: bool,
+}
+
+/// The selected row of one instance of a tree.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub(crate) struct TreeSelection {
+    pub(crate) window: String,
+    #[serde(serialize_with = "serialize_view")]
+    pub(crate) instance: ViewId,
+    pub(crate) id: Option<String>,
+}
+
+/// View IDs reach packages as opaque text.
+fn serialize_view<S: serde::Serializer>(view: &ViewId, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_str(&view.value())
 }
 
 /// The layout and toolbar of a layout view that windows created later show.
@@ -211,6 +236,11 @@ impl ExtensionSemanticBridge {
                     .upgrade()
                     .is_some_and(|entity| entity.read(cx).instance_id() != view)
             });
+        }
+        for entry in self.tree_registrations.values_mut() {
+            if let Some(watch) = &mut entry.selection {
+                watch.changes.retain(|change| change.instance != view);
+            }
         }
     }
 
@@ -320,6 +350,7 @@ impl ExtensionSemanticBridge {
                 columns,
                 resource_menu,
                 layout: RetainedLayout::default(),
+                selection: None,
             },
         );
         Ok(registration)
@@ -402,6 +433,72 @@ impl ExtensionSemanticBridge {
             .definition
             .badge = badge;
         Ok(id)
+    }
+
+    /// Start collecting the selection changes of a tree's instances.
+    /// Idempotent.
+    pub(crate) fn watch_tree_selection(
+        &mut self,
+        request: &RequestContext,
+        registration: TreeProviderRegistrationId,
+    ) -> Result<(), SemanticError> {
+        self.validate(request)?;
+        self.owned_tree_kind(registration, request)?;
+        let entry = self
+            .tree_registrations
+            .get_mut(&registration)
+            .expect("owned registration exists");
+        if entry.definition.content != ViewContentKind::Tree {
+            return Err(SemanticError::ContentKindMismatch);
+        }
+        entry.selection.get_or_insert_default();
+        Ok(())
+    }
+
+    /// Record an instance's selection for the owner, if it listens; whether
+    /// to notify it.
+    pub(crate) fn tree_selection_changed(
+        &mut self,
+        registration: TreeProviderRegistrationId,
+        change: TreeSelection,
+    ) -> bool {
+        let Some(watch) = self
+            .tree_registrations
+            .get_mut(&registration)
+            .and_then(|entry| entry.selection.as_mut())
+        else {
+            return false;
+        };
+        match watch
+            .changes
+            .iter_mut()
+            .find(|known| known.instance == change.instance)
+        {
+            Some(known) => *known = change,
+            None => watch.changes.push(change),
+        }
+        !std::mem::replace(&mut watch.pending, true)
+    }
+
+    /// A notification's listener turn has started: takes the changes since
+    /// the last one, and later changes queue the next notification.
+    pub(crate) fn acknowledge_tree_selection(
+        &mut self,
+        request: &RequestContext,
+        registration: TreeProviderRegistrationId,
+    ) -> Vec<TreeSelection> {
+        if self.owned_kind(registration, request).is_err() {
+            return Vec::new();
+        }
+        let Some(watch) = self
+            .tree_registrations
+            .get_mut(&registration)
+            .and_then(|entry| entry.selection.as_mut())
+        else {
+            return Vec::new();
+        };
+        watch.pending = false;
+        std::mem::take(&mut watch.changes)
     }
 
     /// Replace a tree view's toolbar actions in its definition, so windows

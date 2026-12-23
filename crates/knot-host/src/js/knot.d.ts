@@ -3325,6 +3325,11 @@ declare module "knot" {
      */
     readonly more: boolean;
   }
+  /** The selected row of one instance of a tree. */
+  export interface TreeSelection extends ViewContext {
+    /** The ID of the selected row, or null when none is. */
+    readonly id: string | null;
+  }
   /** Tree callbacks have no implicit window, active buffer or public signal. */
   export interface TreeDataProvider {
     /**
@@ -3509,6 +3514,18 @@ declare module "knot" {
      * Cancelled on teardown.
      */
     reveal(idPath: readonly string[], window?: WindowTarget): Promise<void>;
+    /**
+     * Call `listener` when another row of a tree is selected in a window, by
+     * the user or by `reveal`, or none is: also when a refresh leaves out the
+     * selected row, which is selected again if it comes back. The selection at
+     * the time of the call is not reported. Calls are serial: while the
+     * listener's promise is pending, only the latest selection of each
+     * instance is kept for the next call.
+     * @throws HostError with OwnershipDisposed after disposal starts,
+     * ContentKindMismatch for a view that isn't a tree, or Cancelled on
+     * teardown.
+     */
+    onDidChangeSelection(listener: (selection: TreeSelection) => void | Promise<void>): Promise<Disposable>;
     /**
      * Replace what a layout tool window, or the `emptyCenter` view, shows
      * (both "the tool window" below): its `layout`, a row or column

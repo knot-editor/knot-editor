@@ -179,3 +179,22 @@ test("a layout view keeps what updates without a window set and rejects bad layo
   await assert.rejects(() => tool.update({ layout: { type: "row", children: [controls] } }), TypeError);
   await assert.rejects(() => plain.update({ layout }), { code: "ContentKindMismatch" });
 });
+
+test("selectTreeItem runs a tree's selection listeners until they are disposed", async () => {
+  const content = { kind: "tree", provider: { getChildren: () => [] } } as const;
+  const tree = await workbench.registerView({ id: "example.tree", title: "Tree", content });
+  const tool = await workbench.registerView({ id: "example.tool", title: "Tool", content: { kind: "layout" } });
+  const window = host.openWindow();
+  const seen: (string | null)[] = [];
+  const listening = await tree.onDidChangeSelection((selection) => {
+    assert.equal(selection.window, window);
+    seen.push(selection.id);
+  });
+  await host.selectTreeItem("example.tree", window, "a");
+  assert.equal(await workbench.selectedTreeItem(), "a");
+  await host.selectTreeItem("example.tree", window, null);
+  await listening[Symbol.asyncDispose]();
+  await host.selectTreeItem("example.tree", window, "b");
+  assert.deepEqual(seen, ["a", null]);
+  await assert.rejects(() => tool.onDidChangeSelection(() => {}), { code: "ContentKindMismatch" });
+});

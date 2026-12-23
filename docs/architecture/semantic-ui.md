@@ -479,6 +479,10 @@ scope asks `workbench.selectedTreeItem()` for the selected row. A row's
 while it is selected. The extension
 selects rows through `ViewRegistration.reveal`, which expands each ancestor in
 turn, waiting for its children, then selects and scrolls to the last ID.
+`onDidChangeSelection` reports what an instance has selected. The bridge keeps
+the latest change of each instance until the listener's turn takes them, so a
+slow listener skips the selections in between. The tree keeps the ID of a
+selected row that a refresh left out, but reports none until the row is back.
 
 Typing on a focused tree opens speed search: a query field drawn by the tree
 that matches the loaded rows ignoring case, highlights the matched text, and

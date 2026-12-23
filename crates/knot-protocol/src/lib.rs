@@ -1469,7 +1469,8 @@ impl SymbolsSubscriptionId {
     }
 }
 
-/// A payload-free notification about a long-lived editor handle.
+/// A payload-free notification about a long-lived handle, of an editor
+/// unless said otherwise.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EditorEvent {
     /// The handle's tab presentation is gone.
@@ -1492,6 +1493,9 @@ pub enum EditorEvent {
     ViewportChanged,
     /// Knot closed a modal of the owner; the handle is the modal's.
     ModalClosed,
+    /// The selection changed in instances of a tree since the last
+    /// acknowledged notification; the handle is the view registration's.
+    TreeSelectionChanged,
 }
 impl EditorEvent {
     pub fn name(self) -> &'static str {
@@ -1504,6 +1508,7 @@ impl EditorEvent {
             Self::FoldsChanged => "folds",
             Self::ViewportChanged => "viewport",
             Self::ModalClosed => "modal",
+            Self::TreeSelectionChanged => "treeSelection",
         }
     }
 }

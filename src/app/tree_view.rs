@@ -269,6 +269,15 @@ pub(crate) enum TreeViewEvent {
         /// Told the command's completion once it started.
         started: Option<crate::app::running::Started>,
     },
+    /// Another row is selected, or none, by the user or by `reveal`.
+    SelectionChanged {
+        provider: TreeProviderIdentity,
+        /// The window showing the tree.
+        window: String,
+        view: ViewId,
+        /// The ID of the selected row.
+        selected: Option<String>,
+    },
     /// The row context menu opened and took focus.
     ContextMenuOpened,
     /// The row context menu closed.
@@ -343,7 +352,11 @@ pub(crate) struct TreeView {
     frame_actions: Vec<TreeAction>,
     children: HashMap<Option<String>, ChildrenState>,
     expanded: HashSet<String>,
+    /// The selected row, kept while a refresh leaves it out so that it is
+    /// selected again when it comes back; written by `select`.
     selected: Option<String>,
+    /// The selection last emitted: none while its row is missing.
+    emitted_selection: Option<String>,
     /// The ID path of a reveal waiting for rows to load.
     pending_reveal: Option<Vec<String>>,
     search: Option<SpeedSearch>,
@@ -396,6 +409,7 @@ impl TreeView {
             children: HashMap::new(),
             expanded: HashSet::new(),
             selected: None,
+            emitted_selection: None,
             pending_reveal: None,
             search: None,
             edit: None,
@@ -481,9 +495,54 @@ impl TreeView {
         {
             return false;
         }
-        self.selected = Some(id.to_owned());
+        self.select(Some(id.to_owned()), cx);
         cx.notify();
         true
+    }
+
+    /// Select row `id`, which is loaded, or none.
+    fn select(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        self.selected = id;
+        self.emit_selection(self.selected.clone(), cx);
+    }
+
+    /// Tell the provider that `selected` is the selected row, unless it was
+    /// told already.
+    fn emit_selection(&mut self, selected: Option<String>, cx: &mut Context<Self>) {
+        if self.emitted_selection == selected {
+            return;
+        }
+        self.emitted_selection = selected.clone();
+        if let Some(provider) = self.provider {
+            cx.emit(TreeViewEvent::SelectionChanged {
+                provider,
+                window: self.window.clone(),
+                view: self.instance_id,
+                selected,
+            });
+        }
+    }
+
+    /// Whether row `id` is loaded and so are all its ancestors, expanded or
+    /// not.
+    fn is_loaded(&self, id: &str) -> bool {
+        let mut parents = vec![None];
+        while let Some(parent) = parents.pop() {
+            let Some(state) = self.children.get(&parent) else {
+                continue;
+            };
+            for item in &state.items {
+                if item.id == id {
+                    return true;
+                }
+                if item.kind == TreeItemKind::Group
+                    || item.collapsible_state != TreeCollapsibleState::None
+                {
+                    parents.push(Some(item.id.clone()));
+                }
+            }
+        }
+        false
     }
 
     pub(crate) fn handle_command(
@@ -758,6 +817,7 @@ impl TreeView {
         self.children.clear();
         self.expanded.clear();
         self.selected = None;
+        self.emitted_selection = None;
         self.pending_reveal = None;
         self.search = None;
         self.edit = None;
@@ -817,7 +877,7 @@ impl TreeView {
     }
 
     /// Select the current search match and scroll it into view.
-    fn select_search_match(&mut self) {
+    fn select_search_match(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self
             .search
             .as_ref()
@@ -826,7 +886,7 @@ impl TreeView {
             return;
         };
         let position = self.visible_rows().position(&id);
-        self.selected = Some(id);
+        self.select(Some(id), cx);
         if let Some(flat) = position {
             self.scroll_to_row(flat);
         }
@@ -848,7 +908,7 @@ impl TreeView {
                         self.search = None;
                     } else {
                         self.refresh_search(false);
-                        self.select_search_match();
+                        self.select_search_match(cx);
                     }
                 }
                 "up" | "down" => {
@@ -860,7 +920,7 @@ impl TreeView {
                         } else {
                             (search.current + count - 1) % count
                         };
-                        self.select_search_match();
+                        self.select_search_match(cx);
                     }
                 }
                 // Enter and the other navigation keys act on the selected row
@@ -879,7 +939,7 @@ impl TreeView {
                         .query
                         .push(character);
                     self.refresh_search(false);
-                    self.select_search_match();
+                    self.select_search_match(cx);
                 }
             }
             cx.notify();
@@ -894,7 +954,7 @@ impl TreeView {
                     current: 0,
                 });
                 self.refresh_search(false);
-                self.select_search_match();
+                self.select_search_match(cx);
                 cx.notify();
                 true
             }
@@ -942,7 +1002,7 @@ impl TreeView {
             }
             if index + 1 == path.len() {
                 self.pending_reveal = None;
-                self.selected = Some(id.clone());
+                self.select(Some(id.clone()), cx);
                 self.action_focus = None;
                 // The revealed row may be new, so the list scrolls once it
                 // knows the rows.
@@ -1038,6 +1098,8 @@ impl TreeView {
             let _ = self.invalidate(provider.registration, Some(id), cx);
         }
         self.advance_reveal(cx);
+        let present = self.selected.clone().filter(|id| self.is_loaded(id));
+        self.emit_selection(present, cx);
         self.refresh_search(true);
         self.drop_orphaned_edit(cx);
         cx.notify();
@@ -1069,7 +1131,7 @@ impl TreeView {
             return;
         };
         if item.selectable {
-            self.selected = Some(id.to_owned());
+            self.select(Some(id.to_owned()), cx);
         }
         // A group header organizes rows and exposes actions; it only
         // toggles when it is collapsible.
@@ -1445,7 +1507,7 @@ impl TreeView {
             return false;
         }
         let running = self.running.get(id).cloned();
-        self.selected = Some(id.to_owned());
+        self.select(Some(id.to_owned()), cx);
         self.action_focus = None;
         let mut groups = Self::action_menu(
             cx.entity().downgrade(),
@@ -1684,7 +1746,8 @@ impl TreeView {
                 } else if let Some(parent) = parent.as_deref()
                     && self.item(parent).is_some_and(|item| item.selectable)
                 {
-                    self.selected = Some(parent.to_owned());
+                    let parent = parent.to_owned();
+                    self.select(Some(parent), cx);
                 }
                 return true;
             }
@@ -1708,7 +1771,8 @@ impl TreeView {
             }
             _ => return false,
         };
-        self.selected = Some(row(flat).0.id.clone());
+        let id = row(flat).0.id.clone();
+        self.select(Some(id), cx);
         self.action_focus = None;
         self.scroll_to_row(flat);
         cx.notify();
@@ -1768,7 +1832,7 @@ impl TreeView {
         }) else {
             return false;
         };
-        self.selected = rows.item(flat).map(|item| item.id.clone());
+        self.select(rows.item(flat).map(|item| item.id.clone()), cx);
         self.action_focus = None;
         self.search = None;
         self.scroll_to_row(flat);
@@ -1778,7 +1842,7 @@ impl TreeView {
 
     /// Select no row, as when arrows leave the tree for a neighbor.
     pub(crate) fn clear_selection(&mut self, cx: &mut Context<Self>) {
-        self.selected = None;
+        self.select(None, cx);
         self.action_focus = None;
         self.search = None;
         cx.notify();

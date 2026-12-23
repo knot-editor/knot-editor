@@ -123,6 +123,7 @@ type FakeView = {
   invalidated: { parent: string | null; window: Knot.WindowTarget | undefined }[];
   /** The ID paths passed to `reveal`, oldest first. */
   reveals: (readonly string[])[];
+  selectionListeners: Set<(selection: Knot.TreeSelection) => void | Promise<void>>;
   /** The layout members `focus` asked for, `null` for the view itself. */
   focuses: (string | null)[];
   /** What a layout view shows, from its `update`s without a window: the layout
@@ -1924,6 +1925,14 @@ export function setHomeUri(uri: string | null) {
 export function setSelectedTreeItem(id: string | null, resource: Knot.CommandResource | null = null) {
   state.selectedTreeItem = id;
   state.selectedTreeResource = resource;
+}
+
+/** Selects row `id` of the tree view `viewId` in `window`, or no row, as the
+ * user would, and runs the selection listeners. */
+export async function selectTreeItem(viewId: string, window: Knot.WindowTarget, id: string | null) {
+  setSelectedTreeItem(id);
+  const selection = { window, instance: `${viewId}@window` as Knot.ViewId, id };
+  for (const listener of [...view(viewId).selectionListeners]) await listener(selection);
 }
 
 export function view(id: string): FakeView {
@@ -4011,6 +4020,7 @@ export const api: KnotApi = {
         invalidations: 0,
         invalidated: [],
         reveals: [],
+        selectionListeners: new Set(),
         focuses: [],
         layout: null,
         toolbar: [],
@@ -4045,6 +4055,13 @@ export const api: KnotApi = {
         reveal: async (idPath) => {
           registered.reveals.push([...idPath]);
         },
+        onDidChangeSelection: async (listener) => {
+          if (contribution.content?.kind !== "tree") throw hostError("ContentKindMismatch");
+          registered.selectionListeners.add(listener);
+          return disposers(async () => {
+            registered.selectionListeners.delete(listener);
+          });
+        },
         editLabel: (id, options) => editTree("editLabel", id, options),
         editNewItem: (parentId, options) => editTree("editNewItem", parentId, options),
         update: async (changes, options) => {
@@ -4065,6 +4082,7 @@ export const api: KnotApi = {
         },
         ...disposers(async () => {
           state.views.delete(contribution.id);
+          registered.selectionListeners.clear();
         }),
       };
     },

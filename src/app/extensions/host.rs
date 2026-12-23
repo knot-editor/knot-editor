@@ -3952,6 +3952,28 @@ impl ProductExtensionHost {
                     started(execution.completion, cx);
                 }
             }
+            TreeViewEvent::SelectionChanged {
+                provider,
+                window,
+                view,
+                selected,
+            } => {
+                let change = crate::app::extensions::semantics::TreeSelection {
+                    window: window.clone(),
+                    instance: *view,
+                    id: selected.clone(),
+                };
+                if self
+                    .semantics
+                    .tree_selection_changed(provider.registration, change)
+                {
+                    let _ = self.pool.dispatch_editor_event(
+                        ExtensionKey::new(provider.extension, provider.lifecycle),
+                        provider.registration.value(),
+                        knot_protocol::EditorEvent::TreeSelectionChanged,
+                    );
+                }
+            }
             // The window owning the tree handles its menu's focus.
             TreeViewEvent::ContextMenuOpened | TreeViewEvent::ContextMenuClosed => {}
         }

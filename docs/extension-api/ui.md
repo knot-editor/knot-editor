@@ -156,8 +156,21 @@ A row's `command` receives `arguments` (the row's `arguments`) and a `gesture`:
 rows toggle on click and Enter instead. A command bound to a key with
 `keymaps.bind(key, command, { view })` learns the selected row from
 `workbench.selectedTreeItem()`. `ViewRegistration.reveal(idPath)` expands each
-ancestor, waiting for its children, then selects and scrolls to the last ID. A
-row's `label` may be pieces, `[{ text: "fix " }, { text: "bug", fontWeight: 700,
+ancestor, waiting for its children, then selects and scrolls to the last ID.
+
+To follow the selection, as a details pane does, listen on the registration:
+
+```js
+await view.onDidChangeSelection(async ({ window, id }) => {
+  await showDetails(window, id); // id is null when no row is selected
+});
+```
+
+Each window's tree reports its own selection. A selected row that a refresh
+leaves out reports null, and its ID again if it comes back. While the listener
+runs, only the latest selection is kept for its next call.
+
+A row's `label` may be pieces, `[{ text: "fix " }, { text: "bug", fontWeight: 700,
 color: "text.accent" }]`, each with an optional `color`, `fontWeight`,
 `fontStyle`, `underline`, and `strikethrough`; a selected row drops their
 color. A
