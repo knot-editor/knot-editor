@@ -55,6 +55,8 @@ const backend = {
     { label: "Stage Hunk", icon: "test.vcs.stageHunk", command: "test.vcs.stageHunk", on: ["unstaged"] },
     { label: "Unstage Hunk", icon: "test.vcs.unstageHunk", command: "test.vcs.unstageHunk", on: ["staged"] },
   ],
+  refs: () => ({ head: null, refs: [] }),
+  log: () => ({ commits: [], cursor: null }),
 };
 await icons.define("test.vcs.stageHunk", { lucide: "plus" });
 await icons.define("test.vcs.unstageHunk", { lucide: "minus" });

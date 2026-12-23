@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parseLog, parseRefs, pending } from "../src/log.js";
+
+const commit = (id: string, ...parents: string[]) => ({ id, parents, author: "", email: "", date: 0, summary: "" });
+
+test("refs are named by kind, and tags name the commit they lead to", () => {
+  const output = [
+    " \0refs/heads/fix/a\0\0commit\0c1\0\0",
+    "*\0refs/heads/main\0\0commit\0c2\0\0",
+    " \0refs/remotes/origin/HEAD\0refs/remotes/origin/main\0commit\0c2\0\0",
+    " \0refs/remotes/origin/main\0\0commit\0c2\0\0",
+    " \0refs/tags/light\0\0commit\0c1\0\0",
+    " \0refs/tags/v1\0\0tag\0t1\0commit\0c1",
+    " \0refs/tags/blob\0\0blob\0b1\0\0",
+    "",
+  ].join("\n");
+  const { current, refs } = parseRefs(output);
+  assert.equal(current?.id, "refs/heads/main");
+  assert.deepEqual(
+    refs.map(({ name, kind, commit }) => [name, kind, commit]),
+    [
+      ["fix/a", "branch", "c1"],
+      ["main", "branch", "c2"],
+      ["origin/main", "remote", "c2"],
+      ["light", "tag", "c1"],
+      ["v1", "tag", "c1"],
+    ],
+  );
+});
+
+test("commits are read with all their parents, and empty fields are kept", () => {
+  assert.deepEqual(parseLog(""), []);
+  assert.deepEqual(parseLog(["c3", "c1 c2", "Ann", "ann@example.com", "100", "Merge", "c1", "", "Bob", "", "50", "", ""].join("\0")), [
+    { id: "c3", parents: ["c1", "c2"], author: "Ann", email: "ann@example.com", date: 100000, summary: "Merge" },
+    { id: "c1", parents: [], author: "Bob", email: "", date: 50000, summary: "" },
+  ]);
+});
+
+test("a page leaves the tips and parents it did not list", () => {
+  assert.deepEqual(pending(["d", "x"], [commit("d", "b", "c"), commit("c", "a")]), ["x", "b", "a"]);
+  assert.deepEqual(pending(["b"], [commit("b", "a"), commit("a")]), []);
+});

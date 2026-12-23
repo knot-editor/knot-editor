@@ -6,6 +6,7 @@ import { blame } from "./blame.js";
 import { baseline } from "./baseline.js";
 import { commit, commitMessage, commitOptions } from "./commit.js";
 import { isMissingProgram } from "./git.js";
+import { log, refs } from "./log.js";
 import { registerMenu } from "./menu.js";
 import { hunkActions, registerStaging, stageFile } from "./staging.js";
 import { status } from "./status.js";
@@ -60,5 +61,7 @@ if (await available()) {
     commitMessage: ({ repository, options }) => commitMessage(repository, options),
     commit: ({ repository, message, options }, { window }: ContractCallContext) => commit(repository, message, options, window),
     hunkActions: () => hunkActions,
+    refs,
+    log,
   });
 }

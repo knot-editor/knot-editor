@@ -18,6 +18,8 @@ export async function register(id: string, methods: Partial<Omit<Backend, "id">>
     commitMessage: () => null,
     commit: () => null,
     hunkActions: () => [],
+    refs: () => ({ head: null, refs: [] }),
+    log: () => ({ commits: [], cursor: null }),
     ...methods,
   });
 }

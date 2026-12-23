@@ -54,7 +54,8 @@ filtered by text or author, or show one file's history across renames.
   much as the first, and commits made while paging never shift later pages.
   When a parent came before its child, a later page can repeat commits, which
   `@knot/vcs` drops. A filtered log gives no usable parents, so its cursor is
-  the pinned tips and a count to skip.
+  the pinned tips and a count to skip. A file's log is read from its start for
+  each page, since `--skip` misses the renames `--follow` needs.
 - **No graph in filtered lists.** Text, author, and file filters leave gaps
   between commits, and `git log --follow` gives no usable parents. A branch
   filter keeps the graph.
@@ -128,7 +129,7 @@ open when their backend stops. New backend methods also go in the defaults of
 `extensions/@knot/vcs/test/backend.ts`, in `fake.js`, and in `contracts.rs`;
 `probe::ask` in `crates/knot-ext-vcs/tests/vcs` asks the Git backend one.
 
-### 8. Backend: refs and log
+### 8. 🚧 Backend: refs and log
 
 Deliverables:
 - `refs` and `log` among the backend's methods, served by `@knot/git`, including
@@ -143,6 +144,16 @@ Validation:
 Review gate: `just check`, and the time and peak memory of the first page and
 of a deep page on a large repository such as Linux. If they are slow, revisit commit order
 before continuing.
+
+Measured on full clones, 200 commits a page, all refs (no full Linux clone was
+at hand):
+
+- Go (62,000 commits, 472 tips): 20 ms and 28 MB for page 1 and for page 100.
+  Page 100 with `--skip` took 159 ms, and page 1 with `--topo-order` 482 ms and
+  132 MB.
+- V8 (92,000 commits, 30,902 tips): about 250 ms and 107 MB for page 1, and
+  192 ms for page 100, plus 458 ms to list the refs. Its HEAD alone takes 16 ms
+  and 18 MB a page.
 
 **Implementation context:**
 - `extensions/@knot/vcs/src/contract.ts`, and its restatement in

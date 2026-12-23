@@ -80,6 +80,15 @@ the file's newest and oldest commit, so a young and an old file both use the
 whole range; uncommitted runs take `vcs.blame.uncommitted`. The keys are
 translucent shades of one accent that `@knot/vcs` defines per theme kind.
 
+## Log and refs
+
+A backend's `refs(repository)` answers the branches, remote branches, and tags
+with the commit each names, and HEAD. `log(query)` answers a page of commits
+with their parents, newest first, from one ref or all, optionally limited to a
+file across its renames or by message or author, and an opaque cursor for the
+next page. The [contract](../../extensions/@knot/vcs/src/contract.ts) describes
+both.
+
 ## Hunk popup
 
 `vcs.showHunk` (Show Hunk) opens an [editor zone](editor-and-languages.md#editor-zones)
@@ -448,6 +457,13 @@ not register.
   the change shows.
 - **Blame** is `git blame --porcelain HEAD -- <file>`, with the messages read
   from one `git log`; a staged rename is blamed under its old path.
+- **Log** is `git log` in its default order, which walks only the commits it
+  lists, where a topological order would walk the whole history. The cursor
+  holds the commits left to walk from, so a deep page costs as much as the
+  first and later commits never shift it. A filtered log hides the commits in
+  between, so its cursor is the starting commits and a count to skip. A file's
+  log is read from its start for each page, since `--skip` misses the renames
+  that `--follow` needs.
 - **Status** is `git status --porcelain=v2` against HEAD: a staged file edited
   again is `modified`, and a staged rename is `renamed` at the new path. Git's
   two columns collapse into one HEAD-relative status, so a file added to the

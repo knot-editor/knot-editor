@@ -69,6 +69,35 @@ declare module "@knot/vcs" {
       string,
       readonly { label: string; icon: string; command: string; on: readonly ("staged" | "unstaged")[] }[]
     >;
+    refs: Callback<
+      string,
+      {
+        head: { commit: string; ref: string | null } | null;
+        refs: readonly { id: string; name: string; kind: "branch" | "remote" | "tag"; commit: string }[];
+      }
+    >;
+    log: Callback<
+      {
+        repository: string;
+        ref?: string;
+        file?: string;
+        message?: string;
+        author?: string;
+        cursor?: string;
+        count: number;
+      },
+      {
+        commits: readonly {
+          id: string;
+          parents: readonly string[];
+          author: string;
+          email: string;
+          date: number;
+          summary: string;
+        }[];
+        cursor: string | null;
+      }
+    >;
   };
 
   export const vcs: Contract<{

@@ -140,6 +140,62 @@ const backend = s.object({
   ),
   /** The actions the hunk popup offers for a repository's hunks. */
   hunkActions: s.callback(s.string(), s.array(hunkAction)),
+  /**
+   * The repository's branches, remote branches, and tags, each with the commit
+   * it names; `id` is unique among them and `name` is what to show. `head` is
+   * the commit checked out, with the `id` of its branch or null when it is on
+   * none, and is null before the first commit.
+   */
+  refs: s.callback(
+    s.string(),
+    s.object({
+      head: s.nullable(s.object({ commit: s.string(), ref: s.nullable(s.string()) })),
+      refs: s.array(
+        s.object({
+          id: s.string(),
+          name: s.string(),
+          kind: s.enum(["branch", "remote", "tag"]),
+          commit: s.string(),
+        }),
+      ),
+    }),
+  ),
+  /**
+   * Up to `count` commits, newest first, reachable from `ref` (the `id` of a
+   * ref, or of a commit) or, without one, from HEAD and every ref. They can be
+   * limited to those that changed `file`, a file URI, followed across renames,
+   * and to those whose message or author contains a text in any case. `date` is
+   * in milliseconds since the epoch.
+   *
+   * `cursor` is null at the end; else passing it with the same query gives the
+   * next page, whatever was committed meanwhile. Wrong or equal commit dates
+   * can list a parent before its child, and then a later page can repeat
+   * commits of an earlier one. A failure rejects.
+   */
+  log: s.callback(
+    s.object({
+      repository: s.string(),
+      ref: s.optional(s.string()),
+      file: s.optional(s.string()),
+      message: s.optional(s.string()),
+      author: s.optional(s.string()),
+      cursor: s.optional(s.string()),
+      count: s.number(),
+    }),
+    s.object({
+      commits: s.array(
+        s.object({
+          id: s.string(),
+          parents: s.array(s.string()),
+          author: s.string(),
+          email: s.string(),
+          date: s.number(),
+          summary: s.string(),
+        }),
+      ),
+      cursor: s.nullable(s.string()),
+    }),
+  ),
 });
 
 export type Backend = Infer<typeof backend>;

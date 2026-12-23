@@ -12,6 +12,7 @@ mod diffhunks;
 mod fake;
 mod git;
 mod gutter;
+mod log;
 mod panel;
 mod popup;
 mod probe;
