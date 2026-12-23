@@ -34,6 +34,7 @@ mod jumps;
 mod key_hold;
 mod keybindings;
 mod languages;
+mod layout_controls;
 mod layout_resize;
 mod layout_scroll;
 mod layout_tool;

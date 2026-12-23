@@ -3627,6 +3627,7 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
       throw new TypeError("composite controls align must be start or center");
     }
     if (given.align !== undefined) wire.align = given.align;
+    if (given.wrap !== undefined) wire.wrap = flag(given.wrap, "composite controls wrap must be a boolean");
   } else if (type === "spacer") {
     // Nothing more: a spacer has only a size.
   } else if (type === "editor" && given.document !== undefined) {

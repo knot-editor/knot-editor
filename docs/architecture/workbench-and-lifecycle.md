@@ -516,8 +516,8 @@ page the keyboard, focus leaving it gives the keyboard back, and a click in the
 page focuses the leaf; [keymaps](commands.md#keymaps) covers its keys. Without
 a native window, as in tests, the view paints a placeholder.
 
-A controls member, a wrapping row of labels, icons, checkboxes, buttons, and
-dropdowns, is not a view either: it holds no state beyond focus and a
+A controls member, a row of labels, icons, checkboxes, buttons, and dropdowns,
+which wraps unless it sets `wrap: false`, is not a view either: it holds no state beyond focus and a
 selectable label's selection, so a package changes it by sending the layout
 again, and its height is its content's. A press on a selectable label focuses
 the row on that label, and Copy with text selected there copies it; the

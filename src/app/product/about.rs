@@ -30,6 +30,7 @@ fn row(item: ControlItem) -> MemberSpec {
         content: ContentSpec::Controls {
             items: vec![item],
             align: RowAlign::Center,
+            wrap: true,
         },
     }
 }

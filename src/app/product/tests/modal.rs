@@ -136,6 +136,7 @@ fn form(buffer: &Entity<Buffer>, dismissable: bool) -> ModalSpec {
                             focused: false,
                         }],
                         align: Default::default(),
+                        wrap: true,
                     },
                 ),
             ],
@@ -178,6 +179,7 @@ fn open_dialog(window: &Entity<KnotWindow>, cx: &mut TestAppContext) {
             ContentSpec::Controls {
                 items,
                 align: Default::default(),
+                wrap: true,
             },
         )
     };
@@ -518,6 +520,7 @@ fn a_dropdown_in_the_modal_opens_in_its_dialog(cx: &mut TestAppContext) {
                 ContentSpec::Controls {
                     items: vec![dropdown],
                     align: Default::default(),
+                    wrap: true,
                 },
             )],
         },

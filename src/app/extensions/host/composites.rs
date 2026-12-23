@@ -152,11 +152,14 @@ enum ContentWire {
     },
     /// A strip that joins lines of two editors of the layout.
     Connector(ConnectorSpec),
-    /// A wrapping row of checkboxes and buttons.
+    /// A row of labels, checkboxes, and buttons.
     Controls {
         items: Vec<ControlItem>,
         #[serde(default)]
         align: RowAlign,
+        /// Whether an item that does not fit moves to a new line.
+        #[serde(default = "wraps")]
+        wrap: bool,
     },
     /// Space along the group's axis that draws nothing.
     Spacer,
@@ -184,6 +187,10 @@ impl Default for SizeWire {
     fn default() -> Self {
         Self::Weight(1.)
     }
+}
+
+fn wraps() -> bool {
+    true
 }
 
 impl LayoutWire {
@@ -539,9 +546,10 @@ impl ProductExtensionHost {
                 .map(ContentSpec::Web)
                 .ok_or(OpenError::WebViewClosed),
             ContentWire::Connector(connector) => Ok(ContentSpec::Connector(connector.clone())),
-            ContentWire::Controls { items, align } => Ok(ContentSpec::Controls {
+            ContentWire::Controls { items, align, wrap } => Ok(ContentSpec::Controls {
                 items: items.clone(),
                 align: *align,
+                wrap: *wrap,
             }),
             ContentWire::Spacer => Ok(ContentSpec::Spacer),
             ContentWire::Row { .. } | ContentWire::Column { .. } | ContentWire::Tabs { .. } => {

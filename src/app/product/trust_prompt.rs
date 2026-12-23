@@ -242,6 +242,7 @@ fn layout(ask: &TrustAsk) -> GroupSpec {
         content: ContentSpec::Controls {
             items,
             align: RowAlign::Start,
+            wrap: true,
         },
     };
     let mut members = vec![

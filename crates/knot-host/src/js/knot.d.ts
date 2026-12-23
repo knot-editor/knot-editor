@@ -4581,7 +4581,7 @@ declare module "knot" {
     readonly focused?: boolean;
   }
   /**
-   * A wrapping row of labels, icons, checkboxes, buttons, and dropdowns, as tall as its content. It
+   * A row of labels, icons, checkboxes, buttons, and dropdowns, as tall as its content. It
    * has no key, size, or `focused` of its own, and is not a member of `tabs`
    * or in a popover. A click runs the item's command with the tab or tool
    * window as the target, and the view focused there as its focus, without
@@ -4596,6 +4596,11 @@ declare module "knot" {
     /** `"start"`, the default, puts the items at the start of the row and
      * its buttons at its end; `"center"` gathers them all at its center. */
     readonly align?: "start" | "center";
+    /** `false` keeps the items on one line, at the top of the row: labels
+     * share the width the others leave and wrap their text in it. The row
+     * then never draws as a compact header. Defaults to true, which moves an
+     * item that does not fit to a new line. */
+    readonly wrap?: boolean;
     readonly items: readonly (CompositeControlLabel | CompositeControlIcon | CompositeCheckbox | CompositeControlButton | CompositeDropdown)[];
   }
   /** Space along its group's axis that draws nothing, such as a margin above

@@ -44,6 +44,7 @@ fn label(text: String, size: Option<f32>, color: &str) -> MemberSpec {
                 selectable: true,
             }],
             align: RowAlign::Start,
+            wrap: true,
         },
     )
 }
@@ -104,6 +105,7 @@ fn layout(diagnostic: &ConfigDiagnostic, buffer: Entity<Buffer>) -> GroupSpec {
                         button("Quit", crate::app::commands::dispatch::QUIT_COMMAND, true),
                     ],
                     align: RowAlign::Start,
+                    wrap: true,
                 },
             ),
         ],

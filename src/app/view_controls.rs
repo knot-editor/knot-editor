@@ -398,6 +398,9 @@ impl ControlItem {
 pub(crate) struct ControlsView {
     items: Vec<ControlItem>,
     align: RowAlign,
+    /// Whether an item that does not fit moves to a new line; otherwise the
+    /// labels share the width the other items leave.
+    wrap: bool,
     run: RunCommand,
     /// The item whose command is running; the other controls wait for it.
     running: Option<usize>,
@@ -543,12 +546,14 @@ impl ControlsView {
     pub(crate) fn new(
         items: Vec<ControlItem>,
         align: RowAlign,
+        wrap: bool,
         run: RunCommand,
         cx: &mut Context<Self>,
     ) -> Self {
         let mut view = Self {
             items: Vec::new(),
             align,
+            wrap,
             run,
             running: None,
             focus: cx.focus_handle(),
@@ -558,7 +563,7 @@ impl ControlsView {
             dragging: None,
             texts: Rc::default(),
         };
-        view.set_items(items, align, cx);
+        view.set_items(items, align, wrap, cx);
         view
     }
 
@@ -569,9 +574,11 @@ impl ControlsView {
         &mut self,
         items: Vec<ControlItem>,
         align: RowAlign,
+        wrap: bool,
         cx: &mut Context<Self>,
     ) {
         self.align = align;
+        self.wrap = wrap;
         // A selection outlives the update while its label keeps its text.
         let text = |items: &[ControlItem], item: usize| match items.get(item) {
             Some(ControlItem::Label {
@@ -1042,6 +1049,7 @@ impl Render for ControlsView {
         // the row is centered; icon buttons side by side are spaced as in a
         // toolbar.
         let center = self.align == RowAlign::Center;
+        let wrap = self.wrap;
         let mut children: Vec<AnyElement> = Vec::new();
         let mut icons: Option<Div> = None;
         let mut buttons_started = false;
@@ -1053,6 +1061,7 @@ impl Render for ControlsView {
                     div()
                         .flex()
                         .items_center()
+                        .flex_none()
                         .gap(zoom::rems(design_system::toolbar::GAP))
                         .when(first_button, |cluster| cluster.ml_auto())
                 });
@@ -1060,12 +1069,17 @@ impl Render for ControlsView {
                 continue;
             }
             children.extend(icons.take().map(IntoElement::into_any_element));
+            let slot = match item {
+                ControlItem::Label { .. } if !wrap => slot.flex_1().min_w_0(),
+                _ if !wrap => slot.flex_none(),
+                _ => slot,
+            };
             let slot = if first_button { slot.ml_auto() } else { slot };
             children.push(slot.into_any_element());
         }
         let ends_with_icons = icons.is_some();
         children.extend(icons.map(IntoElement::into_any_element));
-        let header = is_header(&self.items);
+        let header = wrap && is_header(&self.items);
         div()
             .debug_selector(|| "controls".to_owned())
             .track_focus(&self.focus)
@@ -1104,8 +1118,13 @@ impl Render for ControlsView {
             })
             .flex()
             .flex_row()
-            .flex_wrap()
-            .items_center()
+            .map(|row| {
+                if wrap {
+                    row.flex_wrap().items_center()
+                } else {
+                    row.items_start()
+                }
+            })
             .when(center, |row| row.justify_center())
             .gap(zoom::rems(design_system::controls::GAP))
             .when(!header, |row| {

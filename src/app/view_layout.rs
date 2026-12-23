@@ -348,6 +348,8 @@ pub(crate) enum ContentSpec {
     Controls {
         items: Vec<ControlItem>,
         align: RowAlign,
+        /// Whether an item that does not fit moves to a new line.
+        wrap: bool,
     },
     /// Space along the group's axis that draws nothing.
     Spacer,
@@ -924,15 +926,17 @@ impl Group {
                     (ContentSpec::Connector(spec), None) => {
                         Content::Connector(cx.new(|_| ConnectorView::new(spec, run.clone())))
                     }
-                    (ContentSpec::Controls { items, align }, _) => {
+                    (ContentSpec::Controls { items, align, wrap }, _) => {
                         match kept.controls.pop_front() {
                             Some(view) => {
-                                view.update(cx, |view, cx| view.set_items(items, align, cx));
+                                view.update(cx, |view, cx| view.set_items(items, align, wrap, cx));
                                 Content::Controls(view)
                             }
-                            None => Content::Controls(
-                                cx.new(|cx| ControlsView::new(items, align, run.clone(), cx)),
-                            ),
+                            None => {
+                                Content::Controls(cx.new(|cx| {
+                                    ControlsView::new(items, align, wrap, run.clone(), cx)
+                                }))
+                            }
                         }
                     }
                     (ContentSpec::Spacer, _) => Content::Spacer,
