@@ -156,28 +156,14 @@ backend's commits, and `asked` lists the `refs` and `log` calls it received.
 The palette matches a query against one keyword at a time, so a phrase to find
 a command by, such as "git log", is a keyword of its own.
 
-### 10. 🚧 Commit details
+### 10. ✅ Commit details
 
-Deliverables:
-- `commitDetails` in the backend's methods and in `@knot/git`.
-- A resizable pane beside the log with the changed files over the hash,
-  author, date, and full message in a read-only editor. It follows the
-  selection after a short rest, and a late answer never replaces a newer one.
-
-Validation:
-- Git tests: a merge, a root commit, a rename, a deletion.
-- Product tests: following the selection, a stale answer dropped, and the pane
-  emptied with no selection.
-
-Review gate: `just check`, then hold Down through the log.
-
-**Implementation context:**
-- `log.ts` from checkpoint 9, with a second embedded tree and an extension
-  buffer; `childrenOf` in `rows.ts` for file rows; `output.ts` for the
-  settings of a read-only editor in a tool window.
-- Uses checkpoints 3 and 4.
-
-**Model:** Sonnet.
+The Git backend answers `commitDetails`, and a pane beside the log follows the
+selected commit; see [log and refs](../architecture/version-control.md#log-and-refs)
+and [Git](../architecture/version-control.md#git). It needs Git 2.31 for
+`--diff-merges=first-parent`. In the product tests, `history` gives each fake
+commit a `message` and `files`, and the pane follows only after `advance` by
+`REST`.
 
 ### 11. Polished commit details
 
