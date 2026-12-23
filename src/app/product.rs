@@ -1052,6 +1052,14 @@ pub(crate) struct PickerScope {
     pub(crate) restore_query: bool,
 }
 
+/// What the icon slot of a terminal's tab shows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum TerminalTabIcon {
+    Spinner,
+    /// A Lucide glyph and the color key that tints it.
+    Glyph(&'static str, Option<&'static str>),
+}
+
 impl KnotWindow {
     /// Open a window showing `workbench`, without a native window.
     fn new(workbench: Entity<Workbench>, cx: &mut Context<Self>) -> Self {
@@ -1514,22 +1522,50 @@ impl KnotWindow {
             .map(|session| session.read(cx).label().to_owned())
     }
 
-    /// The tab icon and its color key for a command terminal: running,
-    /// succeeded or failed. Plain shells have none.
-    fn terminal_run_icon(
-        id: TerminalSessionId,
-        cx: &App,
-    ) -> Option<(&'static str, Option<&'static str>)> {
+    /// The icon of a terminal's tab, and the percentage beside it: how the
+    /// last run of a command terminal ended, else what the program reports,
+    /// else that a command runs.
+    fn terminal_tab_icon(id: TerminalSessionId, cx: &App) -> Option<(TerminalTabIcon, Option<u8>)> {
+        use crate::app::theme::color;
+        use knot_model::program_status::State;
+
+        const SUCCEEDED: TerminalTabIcon = TerminalTabIcon::Glyph("check", Some(color::SUCCESS));
+        const FAILED: TerminalTabIcon = TerminalTabIcon::Glyph("circle-x", Some(color::ERROR));
+
         let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
         let session = sessions.sessions.get(&id)?.read(cx);
-        if !session.runs_command() {
-            return None;
+        if session.runs_command()
+            && let Some(succeeded) = session.succeeded()
+        {
+            return Some((if succeeded { SUCCEEDED } else { FAILED }, None));
         }
-        Some(match session.succeeded() {
-            None => ("play", None),
-            Some(true) => ("check", Some(crate::app::theme::color::SUCCESS)),
-            Some(false) => ("circle-x", Some(crate::app::theme::color::ERROR)),
+        let Some(record) = session.program_status().summary() else {
+            return session
+                .runs_command()
+                .then_some((TerminalTabIcon::Glyph("play", None), None));
+        };
+        Some(match record.state {
+            State::Idle => return None,
+            State::Working => (TerminalTabIcon::Spinner, record.percent),
+            State::Paused => (TerminalTabIcon::Glyph("pause", None), record.percent),
+            State::Blocked => (
+                TerminalTabIcon::Glyph("circle-alert", Some(color::NOTIFICATION_WARNING)),
+                None,
+            ),
+            State::Done => (SUCCEEDED, None),
+            State::Error => (FAILED, None),
         })
+    }
+
+    /// The tooltip of a terminal's tab: its whole label, then what its
+    /// program reports, a line per record.
+    fn terminal_tab_tooltip(id: TerminalSessionId, cx: &App) -> Option<String> {
+        let sessions = cx.global::<ApplicationTerminalSessions>().0.borrow();
+        let session = sessions.sessions.get(&id)?.read(cx);
+        let lines = std::iter::once(session.label().to_owned())
+            .chain(session.program_status().descriptions())
+            .collect::<Vec<_>>();
+        Some(lines.join("\n"))
     }
 
     /// Name a terminal session's tab, winning over its program's title.

@@ -1,6 +1,7 @@
 //! Terminal tabs, sessions, closure, and cross-window transfer.
 use super::*;
 use crate::app::documents::DocumentDirty;
+use crate::app::product::TerminalTabIcon;
 use crate::app::product::relocate::TabRelocationSource;
 use crate::test_support::{settle, wait_until, wait_until_eq};
 
@@ -2418,10 +2419,15 @@ fn a_command_terminal_tab_icon_follows_the_run(cx: &mut TestAppContext) {
         panic!("a terminal")
     };
     let _ = target;
-    let icon = |cx: &TestAppContext| cx.read(|cx| KnotWindow::terminal_run_icon(id, cx));
+    let icon = |cx: &TestAppContext| {
+        cx.read(|cx| match KnotWindow::terminal_tab_icon(id, cx) {
+            Some((TerminalTabIcon::Glyph(name, tint), None)) => Some((name, tint)),
+            _ => None,
+        })
+    };
     assert_eq!(icon(cx), Some(("play", None)));
     let shown = |cx: &mut TestAppContext| {
-        let selector = format!("run-icon-{}", tab.0.value());
+        let selector = format!("terminal-icon-{}", tab.0.value());
         let selector: &'static str = Box::leak(selector.into_boxed_str());
         VisualTestContext::from_window(native_window, cx)
             .debug_bounds(selector)
@@ -2446,4 +2452,113 @@ fn a_command_terminal_tab_icon_follows_the_run(cx: &mut TestAppContext) {
     assert_eq!(icon(cx), Some(("play", None)));
     settle(cx);
     assert!(shown(cx));
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn a_terminal_tab_shows_what_its_program_reports(cx: &mut TestAppContext) {
+    use crate::app::terminal::session::CommandSpec;
+    use crate::app::theme::color;
+    let documents = install_globals(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    let spec = CommandSpec {
+        program: "/bin/sh".into(),
+        args: vec!["-c".into(), "read -r line; exit 3".into()],
+        environment: Vec::new(),
+        name: Some("build".into()),
+        key: None,
+        append: false,
+    };
+    window.update(cx, |window, cx| {
+        window
+            .new_terminal_running_in_pane(
+                None,
+                &crate::app::product::operations::TerminalLocation::Center,
+                None,
+                Some(spec),
+                cx,
+            )
+            .unwrap();
+    });
+    let (tab, id) = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let tab = workbench.focused_pane().unwrap().active_tab();
+        let TabSurfaceId::Terminal(id) = tab.surface_id() else {
+            panic!("a terminal")
+        };
+        (tab.id(), id)
+    });
+    let session = cx.read(|cx| {
+        cx.global::<ApplicationTerminalSessions>()
+            .0
+            .borrow()
+            .sessions[&id]
+            .clone()
+    });
+    let painted = |part: &str, cx: &mut TestAppContext| {
+        let selector = format!("terminal-{part}-{}", tab.value());
+        let selector: &'static str = Box::leak(selector.into_boxed_str());
+        VisualTestContext::from_window(native_window, cx)
+            .debug_bounds(selector)
+            .is_some()
+    };
+    let icon = |cx: &TestAppContext| cx.read(|cx| KnotWindow::terminal_tab_icon(id, cx));
+    let tooltip = |cx: &TestAppContext| cx.read(|cx| KnotWindow::terminal_tab_tooltip(id, cx));
+    let play = (TerminalTabIcon::Glyph("play", None), None);
+    assert_eq!(icon(cx), Some(play));
+    assert_eq!(tooltip(cx).as_deref(), Some("build"));
+
+    let glyph = |name, tint| (TerminalTabIcon::Glyph(name, tint), None);
+    for (report, expected, percent) in [
+        ("9;4;1;42", Some((TerminalTabIcon::Spinner, Some(42))), true),
+        (
+            "9;4;4;42",
+            Some((TerminalTabIcon::Glyph("pause", None), Some(42))),
+            true,
+        ),
+        (
+            "7501;state=blocked:progress=42:title=RGVwbG95:msg=QXBwbHk/",
+            Some(glyph("circle-alert", Some(color::NOTIFICATION_WARNING))),
+            false,
+        ),
+        (
+            "7501;state=done",
+            Some(glyph("check", Some(color::SUCCESS))),
+            false,
+        ),
+        (
+            "7501;state=error",
+            Some(glyph("circle-x", Some(color::ERROR))),
+            false,
+        ),
+        ("7501;state=idle", Some(play), false),
+        (
+            "7501;state=working",
+            Some((TerminalTabIcon::Spinner, None)),
+            false,
+        ),
+    ] {
+        session.read_with(cx, |session, _| {
+            session.with_terminal(|terminal| {
+                terminal.write(format!("\x1b]{report}\x07").as_bytes());
+            });
+        });
+        wait_until_eq(cx, |cx| icon(cx), expected);
+        settle(cx);
+        assert!(painted("icon", cx), "{report}");
+        assert_eq!(painted("percent", cx), percent, "{report}");
+        if report.contains("title=") {
+            assert_eq!(tooltip(cx).as_deref(), Some("build\nDeploy: Apply?"));
+        }
+    }
+
+    // The result of the run replaces what the program last reported.
+    session.update(cx, |session, _| session.send(b"\r".to_vec()));
+    wait_until_eq(
+        cx,
+        |cx| icon(cx),
+        Some(glyph("circle-x", Some(color::ERROR))),
+    );
 }

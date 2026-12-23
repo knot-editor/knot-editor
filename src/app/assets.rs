@@ -84,6 +84,7 @@ glyphs!(
     "package",
     "palette",
     "panel-top-close",
+    "pause",
     "pencil",
     "pin",
     "play",

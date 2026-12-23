@@ -481,10 +481,14 @@ impl KnotWindow {
                     tab.surface_id(),
                     TabSurfaceId::Terminal(session) if workbench.bell_marked(session)
                 );
-                let run_icon = match tab.surface_id() {
-                    TabSurfaceId::Terminal(session) => Self::terminal_run_icon(session, cx),
-                    _ => None,
+                let (terminal_icon, terminal_tooltip) = match tab.surface_id() {
+                    TabSurfaceId::Terminal(session) => (
+                        Self::terminal_tab_icon(session, cx),
+                        Self::terminal_tab_tooltip(session, cx),
+                    ),
+                    _ => (None, None),
                 };
+                let (terminal_icon, percent) = terminal_icon.unzip();
                 let capture = workbench.capture_tab_move(pane_id, tab_id).unwrap();
                 let source = self.capture_tab_relocation(pane_id, tab_id, cx).unwrap();
                 let icon = match tab.surface_id() {
@@ -556,15 +560,23 @@ impl KnotWindow {
                             .debug_selector(move || format!("tab-icon-{}", tab_id.value()))
                             .child(crate::app::icons::AppIcon::new(icon))
                     }))
-                    .children(run_icon.map(|(name, tint)| {
+                    .children(terminal_icon.map(|icon| {
                         div()
-                            .debug_selector(move || format!("run-icon-{}", tab_id.value()))
-                            .child(
-                                crate::app::icons::AppIcon::new(
-                                    knot_model::icons::IconDefinition::lucide(name),
-                                )
-                                .tinted(tint.map(str::to_owned)),
-                            )
+                            .debug_selector(move || format!("terminal-icon-{}", tab_id.value()))
+                            .map(|slot| match icon {
+                                TerminalTabIcon::Spinner => slot.child(crate::app::icons::Spinner),
+                                TerminalTabIcon::Glyph(name, tint) => slot.child(
+                                    crate::app::icons::AppIcon::new(
+                                        knot_model::icons::IconDefinition::lucide(name),
+                                    )
+                                    .tinted(tint.map(str::to_owned)),
+                                ),
+                            })
+                    }))
+                    .children(percent.flatten().map(|percent| {
+                        div()
+                            .debug_selector(move || format!("terminal-percent-{}", tab_id.value()))
+                            .child(format!("{percent}%"))
                     }))
                     .when(bell_marked, |element| {
                         element.child(
@@ -588,6 +600,7 @@ impl KnotWindow {
                                 workbench
                                     .composite_view(tab)
                                     .and_then(|view| view.read(cx).tab().tooltip.clone())
+                                    .or(terminal_tooltip)
                                     .unwrap_or_else(|| title.clone()),
                             );
                             element

@@ -89,7 +89,7 @@ carries program status, progress, and prompt start, which the session ignores
 for now. The records and their summary are in
 [program_status.rs](../../crates/knot-model/src/program_status.rs).
 
-### 2. Status on the tab
+### 2. Status on the tab 🚧
 
 - The session keeps a `ProgramStatus`, updates it from events, and clears stale
   states.
@@ -108,7 +108,10 @@ a shell; `product/tests/terminal.rs` for the slot, next to
 `a_command_terminal_tab_icon_follows_the_run`.
 
 **Review gate:** run Claude Code in a terminal: working, a permission prompt,
-then `kill -9` it. Run `printf '\e]9;4;1;42\a'; sleep 5` for the percentage.
+then `kill -9` it. Run `sh -c "printf '\033]9;4;1;42\a'; sleep 5"` for the
+percentage. `sh -c` keeps both in one process group: when the interactive shell
+itself reports and then runs a program, the group changes and the quiet check
+clears the progress.
 
 **Model:** Opus: stale clearing depends on process and event ordering.
 

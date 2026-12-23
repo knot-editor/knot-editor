@@ -150,6 +150,18 @@ impl ProgramStatus {
         self.records.values().map(|entry| &entry.record)
     }
 
+    /// A line of text per record that has any: its title, its message, or
+    /// both.
+    pub fn descriptions(&self) -> impl Iterator<Item = String> {
+        self.records().filter_map(
+            |record| match (record.title.as_str(), record.message.as_str()) {
+                ("", "") => None,
+                (text, "") | ("", text) => Some(text.to_owned()),
+                (title, message) => Some(format!("{title}: {message}")),
+            },
+        )
+    }
+
     /// The most urgent record among those that `counts` accepts, the first by
     /// ID among equals. Progress stands in when none is accepted.
     fn most_urgent(&self, counts: impl Fn(&Entry) -> bool) -> Option<&Record> {
@@ -369,6 +381,30 @@ mod tests {
         status.report("a".into(), record(State::Blocked));
         status.mark_seen();
         assert_eq!(shown(&status), Some(State::Blocked));
+    }
+
+    #[test]
+    fn records_with_text_are_described() {
+        let mut status = ProgramStatus::default();
+        for (id, title, message) in [
+            ("d", "", "Compiling"),
+            ("c", "Tests", ""),
+            ("b", "", ""),
+            ("a", "Build", "Linking"),
+        ] {
+            status.report(
+                id.into(),
+                Record {
+                    title: title.into(),
+                    message: message.into(),
+                    ..record(State::Working)
+                },
+            );
+        }
+        assert_eq!(
+            status.descriptions().collect::<Vec<_>>(),
+            ["Build: Linking", "Tests", "Compiling"]
+        );
     }
 
     #[test]

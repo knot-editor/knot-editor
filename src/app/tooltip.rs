@@ -1,4 +1,4 @@
-//! The hover tooltip: a small popup with one line of text, shown through
+//! The hover tooltip: a small popup with a line or more of text, shown through
 //! gpui's element `.tooltip()` hook.
 
 use crate::app::prepaint::PrepaintExt as _;

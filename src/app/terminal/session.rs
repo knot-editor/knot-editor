@@ -7,8 +7,10 @@ use std::{
 };
 
 use gpui::{Context, EventEmitter, Task};
+use knot_model::program_status::{ProgramStatus, Record, State};
 use knot_terminal::{
-    Mode, Pty, PtyEvent, PtyOptions, Shell, Terminal, TerminalEvent, TerminalSize,
+    Mode, ProgramReport, ProgramState, ProgressReport, ProgressState, Pty, PtyEvent, PtyOptions,
+    Shell, Terminal, TerminalEvent, TerminalSize,
 };
 
 use super::colors::TerminalPalette;
@@ -18,8 +20,9 @@ use crate::app::theme::theme;
 /// Rows of history the primary screen keeps.
 const SCROLLBACK_LINES: usize = 10_000;
 /// How long output stays quiet before the session looks for a new current
-/// directory: a shell redraws its prompt after every command.
-const DIRECTORY_CHECK_DELAY: std::time::Duration = std::time::Duration::from_millis(500);
+/// directory and for a program that ended without withdrawing its status: a
+/// shell redraws its prompt after every command.
+const QUIET_DELAY: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// The grid before a view first lays the terminal out.
 fn initial_size() -> TerminalSize {
@@ -81,10 +84,16 @@ pub(crate) struct TerminalSession {
     reported_directory: Option<PathBuf>,
     /// The current directory as of the last check.
     directory: Option<PathBuf>,
-    /// When output last arrived, while a directory check is pending.
+    /// What the program reports it is doing.
+    program_status: ProgramStatus,
+    /// The process group that led the foreground when the program last
+    /// reported its status or progress.
+    reporter: Option<u32>,
+    /// When output last arrived, while a quiet check is pending.
     last_output: Option<std::time::Instant>,
-    /// Waits for output to go quiet, then checks the directory.
-    _directory_check: Option<Task<()>>,
+    /// Waits for output to go quiet, then checks the directory and the
+    /// program's status.
+    _quiet_check: Option<Task<()>>,
     _wakeup_task: Option<Task<()>>,
     attachment: Arc<AtomicU64>,
     next_attachment: u64,
@@ -159,6 +168,32 @@ fn status_line(text: &str, success: bool) -> String {
     let color = if success { 32 } else { 31 };
     let text = text.replace('\n', "\r\n");
     format!("\r\n\x1b[1;{color}m{text}\x1b[0m\r\n")
+}
+
+/// The record a program's status report describes.
+fn record(report: ProgramReport) -> Record {
+    Record {
+        state: match report.state {
+            ProgramState::Idle => State::Idle,
+            ProgramState::Working => State::Working,
+            ProgramState::Blocked => State::Blocked,
+            ProgramState::Done => State::Done,
+            ProgramState::Error => State::Error,
+        },
+        percent: report.percent,
+        title: report.title,
+        message: report.message,
+    }
+}
+
+/// The state and percentage of a progress report.
+fn progress(report: ProgressReport) -> (State, Option<u8>) {
+    let state = match report.state {
+        ProgressState::Working => State::Working,
+        ProgressState::Paused => State::Paused,
+        ProgressState::Error => State::Error,
+    };
+    (state, report.percent)
 }
 
 /// The options that run `command`, and the program's file name.
@@ -293,8 +328,10 @@ impl TerminalSession {
             generation: 0,
             reported_directory: None,
             directory: None,
+            program_status: ProgramStatus::default(),
+            reporter: None,
             last_output: None,
-            _directory_check: None,
+            _quiet_check: None,
             _wakeup_task: None,
             attachment: Arc::new(AtomicU64::new(0)),
             next_attachment: 0,
@@ -319,6 +356,8 @@ impl TerminalSession {
         self.reported_directory = None;
         self.title = None;
         self.succeeded = None;
+        self.program_status = ProgramStatus::default();
+        self.reporter = None;
         let generation = self.generation;
         let mut terminal = Terminal::new(self.size, SCROLLBACK_LINES);
         terminal.set_default_cursor_style(terminal_cursor_style(cx));
@@ -374,7 +413,7 @@ impl TerminalSession {
                 if this
                     .update(cx, |session, cx| {
                         session.apply_events(generation, pending, cx);
-                        session.schedule_directory_check(cx);
+                        session.schedule_quiet_check(cx);
                         cx.notify();
                     })
                     .is_err()
@@ -387,9 +426,10 @@ impl TerminalSession {
         cx.notify();
     }
 
-    /// Check the current directory once output has been quiet for a while.
-    /// Output during the wait only moves its end: one task serves it.
-    fn schedule_directory_check(&mut self, cx: &mut Context<Self>) {
+    /// Check the current directory and the program's status once output has
+    /// been quiet for a while. Output during the wait only moves its end: one
+    /// task serves it.
+    fn schedule_quiet_check(&mut self, cx: &mut Context<Self>) {
         let pending = self
             .last_output
             .replace(cx.background_executor().now())
@@ -397,18 +437,22 @@ impl TerminalSession {
         if pending {
             return;
         }
-        self._directory_check = Some(cx.spawn(async move |this, cx| {
-            let mut wait = DIRECTORY_CHECK_DELAY;
+        self._quiet_check = Some(cx.spawn(async move |this, cx| {
+            let mut wait = QUIET_DELAY;
             loop {
                 cx.background_executor().timer(wait).await;
                 let Ok(Some(remaining)) = this.update(cx, |session, cx| {
                     let quiet = session
                         .last_output
                         .map(|last| cx.background_executor().now().duration_since(last))?;
-                    if quiet < DIRECTORY_CHECK_DELAY {
-                        return Some(DIRECTORY_CHECK_DELAY - quiet);
+                    if quiet < QUIET_DELAY {
+                        return Some(QUIET_DELAY - quiet);
                     }
                     session.last_output = None;
+                    if session.reporter.is_some() && session.foreground() != session.reporter {
+                        session.clear_stale_status();
+                        cx.notify();
+                    }
                     let directory = session.current_directory();
                     if directory != session.directory {
                         session.directory = directory;
@@ -451,11 +495,41 @@ impl TerminalSession {
                 PtyEvent::Terminal(TerminalEvent::Notification { title, body }) => {
                     cx.emit(TerminalSessionEvent::Notification { title, body });
                 }
-                // The engine answers queries itself, and program status and
-                // progress have no presentation.
+                PtyEvent::Terminal(TerminalEvent::ProgramStatus { id, report }) => {
+                    self.program_status.report(id, record(report));
+                    self.reporter = self.foreground();
+                }
+                PtyEvent::Terminal(TerminalEvent::ProgramStatusCleared(id)) => {
+                    self.program_status.clear(&id);
+                }
+                PtyEvent::Terminal(TerminalEvent::Progress(report)) => {
+                    self.program_status.set_progress(report.map(progress));
+                    self.reporter = self.foreground();
+                }
+                PtyEvent::Terminal(TerminalEvent::PromptStart) => self.clear_stale_status(),
+                // The engine answers queries itself.
                 PtyEvent::Terminal(_) | PtyEvent::Output => {}
             }
         }
+    }
+
+    /// The process group leading the running terminal's foreground.
+    fn foreground(&self) -> Option<u32> {
+        match &self.state {
+            TerminalState::Running(pty) => pty.foreground_pid(),
+            _ => None,
+        }
+    }
+
+    /// Drop what a program that no longer runs was doing, keeping its results.
+    fn clear_stale_status(&mut self) {
+        self.program_status.clear_stale();
+        self.reporter = None;
+    }
+
+    /// What the program reports it is doing.
+    pub(crate) fn program_status(&self) -> &ProgramStatus {
+        &self.program_status
     }
 
     /// The name the session carries without a title: its default shell label
@@ -548,6 +622,7 @@ impl TerminalSession {
                 terminal: pty.terminal().clone(),
                 status: TerminalStatus::Exited(status),
             };
+            self.clear_stale_status();
         }
     }
 
@@ -617,7 +692,7 @@ impl TerminalSession {
     pub(crate) fn close(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
         self._wakeup_task = None;
-        self._directory_check = None;
+        self._quiet_check = None;
         self.last_output = None;
         self.state = TerminalState::Closed;
         cx.notify();
@@ -637,14 +712,10 @@ impl TerminalSession {
         if let Some(reported) = &self.reported_directory {
             return Some(reported.clone());
         }
-        match &self.state {
-            TerminalState::Running(pty) => pty
-                .foreground_pid()
-                .and_then(super::process::working_directory),
-            _ => None,
-        }
-        .or_else(|| self.directory.clone())
-        .or_else(|| self.options.working_directory.clone())
+        self.foreground()
+            .and_then(super::process::working_directory)
+            .or_else(|| self.directory.clone())
+            .or_else(|| self.options.working_directory.clone())
     }
 
     /// Starts a new process. A shell starts in the current directory, below

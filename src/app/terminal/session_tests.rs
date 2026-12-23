@@ -11,6 +11,7 @@ use std::{
 };
 
 use gpui::{AppContext, Entity, TestAppContext};
+use knot_model::program_status::State;
 use knot_terminal::{Point, PtyOptions, Scroll, Shell, TerminalSize};
 
 use crate::app::{
@@ -1183,4 +1184,92 @@ fn a_command_session_is_labelled_by_its_program_or_explicit_name(cx: &mut TestAp
     for session in [plain, named] {
         session.update(cx, |session, cx| session.close(cx));
     }
+}
+
+/// The state the session's program shows, with its percentage.
+fn reported(session: &TerminalSession) -> Option<(State, Option<u8>)> {
+    session
+        .program_status()
+        .summary()
+        .map(|record| (record.state, record.percent))
+}
+
+/// Output goes quiet for long enough that the session checks its program.
+fn fall_quiet(cx: &mut TestAppContext) {
+    settle(cx);
+    cx.executor().advance_clock(Duration::from_secs(1));
+    settle(cx);
+}
+
+#[gpui::test]
+fn a_prompt_or_the_end_of_the_process_leaves_only_results(cx: &mut TestAppContext) {
+    let script = r"
+        printf '\033]7501;id=a:state=done\007\033]7501;id=b:state=working:progress=42\007'
+        IFS= read -r line
+        printf '\033]133;A\007'
+        IFS= read -r line
+        printf '\033]7501;id=b:state=blocked\007'
+        IFS= read -r line";
+    let session = cx.new(|cx| TerminalSession::new_with_options(shell(script), cx));
+    let next = |cx: &mut TestAppContext| {
+        session.update(cx, |session, _| session.send(b"\r".to_vec()));
+    };
+    let working = Some((State::Working, Some(42)));
+    wait_for(cx, &session, |session| reported(session) == working);
+    next(cx);
+    wait_for(cx, &session, |session| {
+        reported(session) == Some((State::Done, None))
+    });
+    next(cx);
+    wait_for(cx, &session, |session| {
+        reported(session) == Some((State::Blocked, None))
+    });
+    next(cx);
+    wait_for(cx, &session, |session| {
+        reported(session) == Some((State::Done, None))
+    });
+
+    // A restart forgets results too.
+    session.update(cx, |session, cx| {
+        session.restart(cx);
+        assert_eq!(reported(session), None);
+        session.close(cx);
+    });
+}
+
+#[gpui::test]
+fn progress_shows_until_the_program_removes_it(cx: &mut TestAppContext) {
+    let script = r"
+        printf '\033]9;4;4;30\007'
+        IFS= read -r line
+        printf '\033]9;4;0\007'
+        IFS= read -r line";
+    let session = cx.new(|cx| TerminalSession::new_with_options(shell(script), cx));
+    wait_for(cx, &session, |session| {
+        reported(session) == Some((State::Paused, Some(30)))
+    });
+    session.update(cx, |session, _| session.send(b"\r".to_vec()));
+    wait_for(cx, &session, |session| reported(session).is_none());
+    session.update(cx, |session, cx| session.close(cx));
+}
+
+#[gpui::test]
+fn a_killed_program_stops_working_once_its_shell_is_quiet(cx: &mut TestAppContext) {
+    let program = r"printf '\''\033]7501;state=working\007'\''; read -r line; kill -9 $$";
+    let program = program.replace(r"'\''", "\"");
+    // Job control runs the program as the foreground group.
+    let script = format!("set -m; /bin/sh -c '{program}'; echo back; read -r line");
+    let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+    let working = Some((State::Working, None));
+    wait_for(cx, &session, |session| reported(session) == working);
+    fall_quiet(cx);
+    session.read_with(cx, |session, _| {
+        assert_eq!(reported(session), working, "a quiet program still works");
+    });
+
+    session.update(cx, |session, _| session.send(b"\r".to_vec()));
+    wait_for(cx, &session, |session| output(session).contains("back"));
+    fall_quiet(cx);
+    session.read_with(cx, |session, _| assert_eq!(reported(session), None));
+    session.update(cx, |session, cx| session.close(cx));
 }
