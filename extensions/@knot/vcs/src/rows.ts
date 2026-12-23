@@ -1,10 +1,11 @@
-// The Changes view's rows: identities, ordering, and the tree items of a
-// repository, a group, and a folder, in the tree and list layouts.
+// The rows of the Changes view and of a commit's files: identities, ordering,
+// and the tree items of a repository, a group, and a folder, in the tree and
+// list layouts.
 import type { JsonValue, TreeAction, TreeItem } from "knot";
 import { followChain, type ChainEntry } from "../../../lib/tree/src/compact.js";
 import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
 import { contains, type Repository } from "./repositories.js";
-import type { Group, GroupAction } from "./status.js";
+import { colorOf, LABELS, type Group, type GroupAction } from "./status.js";
 
 /** The Changes tool window, which holds the tree and the commit panel. */
 export const VIEW_ID = "vcs.changes";
@@ -21,6 +22,16 @@ export const LOADING = "vcs.changes.loading";
 export { nameOf };
 
 export type Layout = "tree" | "list";
+
+/** What a commit did to a file; `oldFile` is the path it was renamed from. */
+export type CommitFile = { readonly file: string; readonly status: "added" | "modified" | "deleted" | "renamed"; readonly oldFile?: string };
+
+/**
+ * The files a view lists together. Those of a commit have `changes`, by file:
+ * their rows show what the commit did, and stand for no resource, which would
+ * show the status of the working tree.
+ */
+export type FileGroup = Group & { readonly changes?: ReadonlyMap<string, CommitFile> };
 
 /** What a row stands for; the row's ID is its JSON. */
 export type RowId =
@@ -151,17 +162,28 @@ export const noChangesItem = (): TreeItem => ({
 });
 
 /** A file's row: its folder beside the name in the list layout, and a deleted file's name muted and struck through. */
-function fileItem(repository: Repository, group: Group, uri: string, folder: string | null, deleted: boolean): TreeItem {
+function fileItem(repository: Repository, group: FileGroup, uri: string, folder: string | null, deleted: boolean): TreeItem {
   const name = nameOf(uri);
-  const id = idOf(["file", repository.backend, repository.root, group.id, uri]);
-  return {
-    id,
+  const row: TreeItem = {
+    id: idOf(["file", repository.backend, repository.root, group.id, uri]),
     label: deleted ? [{ text: name, color: "text.muted", strikethrough: true }] : name,
     icon: { file: name },
     collapsibleState: "none",
+    ...(folder === null || folder === "" ? {} : { description: folder }),
+  };
+  const change = group.changes?.get(uri);
+  if (change !== undefined) {
+    const { badge, tooltip } = LABELS[change.status];
+    return {
+      ...row,
+      pills: [{ text: badge, color: colorOf(change.status) }],
+      tooltip: change.oldFile === undefined ? tooltip : `${tooltip} from ${relative(repository.root, change.oldFile)}`,
+    };
+  }
+  return {
+    ...row,
     resource: { uri, kind: "file" },
     decorationColor: "badge",
-    ...(folder === null || folder === "" ? {} : { description: folder }),
     command: SHOW_FILE_CHANGES,
     arguments: changesArguments(repository, group.id, uri),
     actions: [
@@ -174,14 +196,14 @@ function fileItem(repository: Repository, group: Group, uri: string, folder: str
 }
 
 /** A folder row for a chain of folders; `leaf` marks a deepest folder the backend lists as one entry, which has no children. */
-function folderItem(repository: Repository, group: Group, folders: readonly ChainEntry[], label: string, leaf: boolean): TreeItem {
+function folderItem(repository: Repository, group: FileGroup, folders: readonly ChainEntry[], label: string, leaf: boolean): TreeItem {
   const folder = folders[folders.length - 1]!.uri;
   return {
     id: idOf(["folder", repository.backend, repository.root, group.id, folder]),
     label,
     icon: { folder: folders[0]!.name },
     collapsibleState: leaf ? "none" : "expanded",
-    resource: { uri: folder, kind: "folder" },
+    ...(group.changes === undefined ? { resource: { uri: folder, kind: "folder" as const } } : {}),
     actions: backendActions(group.actions, "folder", repository, group, folder),
   };
 }
@@ -209,7 +231,7 @@ function entriesBelow(group: Group, base: string) {
 /** The rows of `group` that are directly below the folder `base`: folders first, then files. With `compact`, a folder whose only entry is a folder joins it into one row. */
 export async function folderChildren(
   repository: Repository,
-  group: Group,
+  group: FileGroup,
   base: string,
   compact: boolean,
   deleted: ReadonlySet<string> = new Set(),
@@ -235,7 +257,7 @@ export async function folderChildren(
 }
 
 /** Every file of `group` as a flat list ordered by path, each with its directory as description. */
-export function listChildren(repository: Repository, group: Group, deleted: ReadonlySet<string> = new Set()): TreeItem[] {
+export function listChildren(repository: Repository, group: FileGroup, deleted: ReadonlySet<string> = new Set()): TreeItem[] {
   return [...group.files]
     .sort((left, right) => compare(relative(repository.root, left), relative(repository.root, right)))
     .map((uri) => {
@@ -248,7 +270,7 @@ export function listChildren(repository: Repository, group: Group, deleted: Read
 /** The rows below `id` for a layout, or null for an ID that names no parent; `deleted` holds the files whose status is deleted. */
 export async function childrenOf(
   id: RowId,
-  group: Group | undefined,
+  group: FileGroup | undefined,
   layout: Layout,
   compact: boolean,
   deleted: ReadonlySet<string>,

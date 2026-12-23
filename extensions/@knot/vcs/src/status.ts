@@ -51,7 +51,7 @@ export type Snapshot = {
 /** Most important first: the status a folder takes when its changes differ. */
 const PRIORITY: readonly Status[] = ["conflicted", "deleted", "modified", "renamed", "added", "untracked"];
 
-const LABELS: Record<Status, { badge: string; tooltip: string }> = {
+export const LABELS: Record<Status, { badge: string; tooltip: string }> = {
   added: { badge: "A", tooltip: "Added" },
   modified: { badge: "M", tooltip: "Modified" },
   deleted: { badge: "D", tooltip: "Deleted" },
@@ -60,7 +60,7 @@ const LABELS: Record<Status, { badge: string; tooltip: string }> = {
   conflicted: { badge: "C", tooltip: "Conflicted" },
 };
 
-const colorOf = (status: Status) => `vcs.${status}`;
+export const colorOf = (status: Status) => `vcs.${status}`;
 
 /** Defines the color keys; those without a counterpart in the diff colors pick their own. */
 export async function defineColors() {

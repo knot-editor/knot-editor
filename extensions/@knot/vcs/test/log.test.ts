@@ -1,34 +1,37 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { diffs } from "@knot/diff";
-import type { Disposable, WindowTarget } from "knot";
+import { settings, type Disposable, type WindowTarget } from "knot";
 import * as host from "knot/testing";
 import { type Backend, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
-import { PAGE } from "../src/log.js";
+import { PAGE, REST } from "../src/log.js";
 import { register } from "./backend.js";
 
 const ROOT = "file:///work";
 const OTHER = "file:///other";
 
 type Query = Parameters<Backend["log"]>[0];
+type Details = Awaited<ReturnType<Backend["commitDetails"]>>;
 type Refs = Awaited<ReturnType<Backend["refs"]>>;
 
 /** A repository whose commits `c<n>` to `c1` are a line, with the branches given by name. */
-type Fake = { count: number; branches: Record<string, string>; head: string; calls: string[]; queries: Query[] };
+type Fake = { count: number; branches: Record<string, string>; head: string; calls: string[]; queries: Query[]; details: (commit: string) => Details | Promise<Details> };
 
 let started: Promise<unknown> | null = null;
 const settle = async () => {
   for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
+afterEach(() => mock.timers.reset());
 beforeEach(async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
   host.reset();
   started = null;
   await diffs.serve({ open: () => "diff", setActions: () => {}, setText: () => {}, keep: () => {}, activate: () => {}, close: () => {} });
 });
 
-const fake = (count = 3): Fake => ({ count, branches: { main: `c${count}`, topic: "c2" }, head: "main", calls: [], queries: [] });
+const fake = (count = 3): Fake => ({ count, branches: { main: `c${count}`, topic: "c2" }, head: "main", calls: [], queries: [], details: (commit) => ({ message: `Message of ${commit}`, parent: null, files: [] }) });
 
 async function backend(states: Record<string, Fake>): Promise<Disposable> {
   await (started ??= start());
@@ -53,6 +56,7 @@ async function backend(states: Record<string, Fake>): Promise<Disposable> {
       }
       return { commits, cursor: to === 0 ? null : String(to) };
     },
+    commitDetails: ({ repository, commit }) => states[repository]!.details(commit),
   });
   await settle();
   return registered;
@@ -67,7 +71,7 @@ const changed = async (repository = ROOT) => {
   await settle();
 };
 const layout = () => host.view("vcs.log").updates.at(-1)!.layout as unknown as { children: any[] };
-const controls = () => layout().children[0].items as any[];
+const controls = () => layout().children[0].children[0].items as any[];
 const shownText = () => controls()[0].text.map((piece: { text: string }) => piece.text).join("");
 const dropdown = (label: string) => controls().find((item) => item.label === label);
 const choose = async (label: string, option: string) => {
@@ -254,4 +258,119 @@ test("Show Log shows and focuses the tool window", async () => {
   assert.equal(await host.run("vcs.showLog"), "completed");
   assert.equal(host.view("vcs.log").visible, true);
   assert.equal(host.view("vcs.log").focuses.length, 1);
+});
+
+const select = async (window: WindowTarget, commit: string | null, rest = REST) => {
+  await host.selectTreeItem("vcs.log.tree", window, commit === null ? null : JSON.stringify(["commit", "one", ROOT, commit]));
+  mock.timers.tick(rest);
+  await settle();
+};
+const messageMember = () => layout().children[1].children[1];
+const message = async (): Promise<string> => (await messageMember().buffer.snapshot()).text;
+const files = (window: WindowTarget, parent: string | null = null) => host.treeItems("vcs.log.files", window, parent);
+
+/** A shown log of three commits, whose details `details` answers. */
+async function follow(details?: Fake["details"]) {
+  const window = host.openWindow({ roots: [ROOT] });
+  const state = fake();
+  if (details !== undefined) state.details = details;
+  await backend({ [ROOT]: state });
+  await show(window);
+  await page(window);
+  return { window, state };
+}
+
+test("the pane shows the message and the files of the selected commit with what it did to them", async () => {
+  const { window } = await follow(() => ({
+    message: "Commit 2\n\nWhy.",
+    parent: "c1",
+    files: [
+      { file: `${ROOT}/src/a.rs`, status: "modified" },
+      { file: `${ROOT}/src/new.rs`, status: "renamed", oldFile: `${ROOT}/lib/old.rs` },
+      { file: `${ROOT}/z.txt`, status: "deleted" },
+    ],
+  }));
+  assert.equal(await message(), "");
+  assert.deepEqual(await files(window), []);
+  await select(window, "c2");
+  assert.match(await message(), /^c2\nAda <ada@example.com>\n.+\n\nCommit 2\n\nWhy\.$/);
+  const rows = await files(window);
+  assert.deepEqual(rows.map((row) => row.pills), [
+    [{ text: "M", color: "vcs.modified" }],
+    [{ text: "R", color: "vcs.renamed" }],
+    [{ text: "D", color: "vcs.deleted" }],
+  ]);
+  assert.deepEqual(rows.map((row) => [row.description, row.tooltip]), [["src", "Modified"], ["src", "Renamed from lib/old.rs"], [undefined, "Deleted"]]);
+  // The working tree's status would show on a row with a resource.
+  assert.deepEqual(rows.map((row) => row.resource), [undefined, undefined, undefined]);
+
+  await settings.set("vcs.changes.layout", "tree");
+  const [folder] = await files(window);
+  assert.deepEqual([folder!.label, folder!.resource], ["src", undefined]);
+  assert.deepEqual(labels(await files(window, folder!.id)), ["a.rs", "new.rs"]);
+  const before = host.view("vcs.log.files").invalidations;
+  await settings.set("vcs.changes.layout", "list");
+  await settle();
+  assert.equal(host.view("vcs.log.files").invalidations, before + 2);
+
+  await select(window, null);
+  assert.equal(await message(), "");
+  assert.deepEqual(await files(window), []);
+  assert.deepEqual(await files(window, folder!.id), []);
+});
+
+test("only a commit the selection rests on is asked for, and a row a refresh brings back is not asked for again", async () => {
+  const asked: string[] = [];
+  const { window } = await follow((commit) => {
+    asked.push(commit);
+    return { message: commit, parent: null, files: [] };
+  });
+  await select(window, "c3", REST - 1);
+  await select(window, "c2", REST - 1);
+  assert.deepEqual(asked, []);
+  await select(window, "c1");
+  assert.deepEqual(asked, ["c1"]);
+  assert.deepEqual(labels(await files(window)), ["No changed files"]);
+  await select(window, null, 0);
+  await select(window, "c1");
+  assert.deepEqual(asked, ["c1"]);
+});
+
+test("a late answer does not replace the details of a newer selection", async () => {
+  const answers = new Map<string, (details: Details) => void>();
+  const { window } = await follow((commit) => new Promise((resolve) => answers.set(commit, resolve)));
+  const answer = async (commit: string) => {
+    answers.get(commit)!({ message: `Message of ${commit}`, parent: null, files: [{ file: `${ROOT}/${commit}`, status: "added" }] });
+    await settle();
+  };
+  await select(window, "c3");
+  await select(window, "c2");
+  await answer("c2");
+  await answer("c3");
+  assert.match(await message(), /Message of c2$/);
+  assert.deepEqual(labels(await files(window)), ["c2"]);
+
+  await select(window, "c1");
+  await select(window, null);
+  await answer("c1");
+  assert.equal(await message(), "");
+  assert.deepEqual(await files(window), []);
+});
+
+test("each commit's message has an editor of its own, and a failure shows and can be tried again", async () => {
+  let fail = true;
+  const { window } = await follow((commit) => {
+    if (fail) throw new Error("No such commit");
+    return { message: commit, parent: null, files: [] };
+  });
+  const empty = messageMember().key;
+  await select(window, "c3");
+  assert.match(await message(), /^Could not load the commit: .*No such commit/);
+  assert.deepEqual(await files(window), []);
+  fail = false;
+  await select(window, "c3");
+  assert.match(await message(), /\nc3$/);
+  const third = messageMember().key;
+  await select(window, "c2");
+  assert.equal(new Set([empty, third, messageMember().key]).size, 3);
 });

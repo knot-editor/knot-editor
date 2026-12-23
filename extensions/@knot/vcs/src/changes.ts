@@ -23,7 +23,7 @@ import type { Group, Snapshot } from "./status.js";
 
 declare module "knot" {
   interface Settings {
-    /** How the Changes view lists files: `tree` of folders or flat `list`. */
+    /** How the Changes view and the log list files: `tree` of folders or flat `list`. */
     "vcs.changes.layout": string;
     /** Show a chain of folders that each hold only one changed folder as one row. */
     "vcs.changes.compactFolders": boolean;
@@ -33,6 +33,10 @@ declare module "knot" {
 export const LAYOUT = "vcs.changes.layout";
 export const COMPACT_FOLDERS = "vcs.changes.compactFolders";
 export const TOGGLE_LAYOUT = "vcs.changes.toggleLayout";
+
+export const layout = async (): Promise<Layout> => ((await settings.get(LAYOUT)) === "tree" ? "tree" : "list");
+
+export const compact = async (): Promise<boolean> => (await settings.get(COMPACT_FOLDERS)) ?? true;
 
 export type ChangesDeps = {
   /** The repositories covering the roots of a window. */
@@ -98,10 +102,6 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
   const labelsShown = new Map<string, { repository: Repository; label: string | null }>();
 
   const labelOf = (repository: Repository): Promise<string | null> => deps.refLabel(repository).catch(() => null);
-
-  const layout = async (): Promise<Layout> => ((await settings.get(LAYOUT)) === "tree" ? "tree" : "list");
-
-  const compact = async (): Promise<boolean> => (await settings.get(COMPACT_FOLDERS)) ?? true;
 
   const find = (id: { backend: string; root: string; group: string }): Group | undefined =>
     deps.snapshot({ backend: id.backend, root: id.root })?.groups.find((group) => group.id === id.group);
@@ -193,13 +193,13 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     key: LAYOUT,
     type: "string",
     default: "list",
-    description: "How the Changes view lists files: `list` for a flat list, `tree` for folders.",
+    description: "How the Changes view and the log list files: `list` for a flat list, `tree` for folders.",
   });
   await settings.define({
     key: COMPACT_FOLDERS,
     type: "boolean",
     default: true,
-    description: "In the tree layout, show a chain of folders that each hold only one changed folder as one row, such as src/main/java.",
+    description: "In the tree layout of the Changes view and the log, show a chain of folders that each hold only one changed folder as one row, such as src/main/java.",
   });
   view = await workbench.registerView({
     id: TREE_ID,

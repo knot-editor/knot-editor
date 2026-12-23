@@ -3,10 +3,13 @@ use gpui::TestAppContext;
 use serde_json::{Value, json};
 
 use super::fake::{Repository, uri, workbench_package};
-use knot::test_support::{CommandOutcome, TestTree, settle, wait_until, wait_until_eq};
+use knot::test_support::{CommandOutcome, TestTree, advance, settle, wait_until, wait_until_eq};
 
 const TOOL: &str = "vcs.log";
 const TREE: &str = "vcs.log.tree";
+const FILES: &str = "vcs.log.files";
+/// The details follow a selection that rests this long.
+const REST: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// `refs` and `commits` for `test.vcs.set`: a line of `count` commits with
 /// `main` on the last, and `topic` on the second.
@@ -21,6 +24,8 @@ fn history(count: usize) -> Value {
                 "email": "ada@example.com",
                 "date": 1_900_000_000_000_u64,
                 "summary": format!("Commit {number}"),
+                "message": format!("Commit {number}\n\nWhy {number}."),
+                "files": [{ "file": format!("file:///r/src/{number}.txt"), "status": "modified" }],
             })
         })
         .collect();
@@ -165,4 +170,33 @@ fn the_palette_finds_the_log_as_git_log(cx: &mut TestAppContext) {
         window.press("escape", cx);
         wait_until(cx, |cx| window.picker_labels(cx).is_empty());
     }
+}
+
+#[gpui::test]
+fn the_pane_follows_the_selected_commit(cx: &mut TestAppContext) {
+    let (repository, tree) = show(3, cx);
+    let window = &repository.window;
+    let files = window.tree(FILES, cx);
+    assert_eq!(files.labels(cx), Vec::<String>::new());
+    assert_eq!(window.tool_text(TOOL, cx).as_deref(), Some(""));
+
+    tree.focus(cx);
+    for (key, number) in [("end", 1), ("up", 2)] {
+        window.press(key, cx);
+        settle(cx);
+        advance(cx, REST);
+        wait_until_eq(cx, |cx| files.labels(cx), [format!("{number}.txt")]);
+        let text = window.tool_text(TOOL, cx).unwrap();
+        assert!(text.starts_with(&format!("c{number}\nAda <ada@example.com>\n")));
+        assert!(text.ends_with(&format!("\n\nCommit {number}\n\nWhy {number}.")));
+        assert!(tree.is_focused(cx));
+    }
+
+    // The selected commit is not in the new history.
+    repository.set(history(1), cx);
+    wait_until(cx, |cx| tree.labels(cx) == ["Commit 1"]);
+    settle(cx);
+    advance(cx, REST);
+    wait_until(cx, |cx| files.labels(cx).is_empty());
+    assert_eq!(window.tool_text(TOOL, cx).as_deref(), Some(""));
 }

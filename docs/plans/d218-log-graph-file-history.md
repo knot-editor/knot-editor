@@ -156,7 +156,7 @@ backend's commits, and `asked` lists the `refs` and `log` calls it received.
 The palette matches a query against one keyword at a time, so a phrase to find
 a command by, such as "git log", is a keyword of its own.
 
-### 10. Commit details
+### 10. 🚧 Commit details
 
 Deliverables:
 - `commitDetails` in the backend's methods and in `@knot/git`.

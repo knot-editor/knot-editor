@@ -87,8 +87,9 @@ A backend's `refs(repository)` answers the branches, remote branches, and tags
 with the commit each names, and HEAD. `log(query)` answers a page of commits
 with their parents, newest first, from one ref or all, optionally limited to a
 file across its renames or by message or author, and an opaque cursor for the
-next page. The [contract](../../extensions/@knot/vcs/src/contract.ts) describes
-both.
+next page. `commitDetails` answers a commit's full message and the files that
+differ from its first parent. The
+[contract](../../extensions/@knot/vcs/src/contract.ts) describes all three.
 
 The `vcs.log` layout tool window, titled Log, sits at `bottomLeft`, hidden at
 first; `vcs.showLog` shows it. Each window's log lists one repository, the first
@@ -106,6 +107,14 @@ A backend's `changed` also fires on every index write, so the log asks for the
 refs again and loads its commits again only when they differ, as many as were
 loaded. A window that hides the log makes neither call: it notes that a change
 was reported, and refreshes once when the log is shown again.
+
+A resizable pane at the right shows the selected commit: its files in the
+embedded `vcs.log.files` tree, over its hash, author, date, and message in a
+read-only editor. It asks for the details once the selection has rested for
+150 ms and drops an answer that a newer selection overtook. The files use the
+rows and the layout settings of the [Changes view](#changes-view), but show what
+the commit did to them as a pill and carry no `resource`, whose decoration would
+be the working tree's status.
 
 ## Hunk popup
 
@@ -490,7 +499,9 @@ not register.
   first and later commits never shift it. A filtered log hides the commits in
   between, so its cursor is the starting commits and a count to skip. A file's
   log is read from its start for each page, since `--skip` misses the renames
-  that `--follow` needs.
+  that `--follow` needs. A commit's details are one `git log -1` that compares
+  with the first parent, or with nothing for a root commit, whatever the
+  repository's settings for merges and roots.
 - **Status** is `git status --porcelain=v2` against HEAD: a staged file edited
   again is `modified`, and a staged rename is `renamed` at the new path. Git's
   two columns collapse into one HEAD-relative status, so a file added to the

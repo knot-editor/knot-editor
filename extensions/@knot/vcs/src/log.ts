@@ -2,13 +2,16 @@
 // first, with the graph of their parents and the refs naming them. A page of
 // commits loads at a time. The list is read again only when the backend's
 // refs answer something new, and a window that hides the log asks the
-// backend nothing until it shows it again.
-import { commands, icons, windows, workbench } from "knot";
+// backend nothing until it shows it again. A pane beside the list shows the
+// files and the message of the selected commit.
+import { buffers, commands, icons, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeDropdownOption,
   CompositeGroup,
+  CompositeLayout,
   Disposable,
+  ExtensionBuffer,
   PickerBadge,
   TreeChildrenContext,
   TreeGraph,
@@ -18,14 +21,17 @@ import type {
   WindowTarget,
 } from "knot";
 import { relativeDate } from "./blame.js";
+import { compact, COMPACT_FOLDERS, layout, LAYOUT } from "./changes.js";
 import type { Backend } from "./contract.js";
 import { layOut, NO_LANES, type Lanes } from "./lanes.js";
 import { repositoryName } from "./ref.js";
 import { isGone, type Repository } from "./repositories.js";
+import { childrenOf, parseId, type FileGroup } from "./rows.js";
 import { keyOf } from "./status.js";
 
 export const LOG_VIEW = "vcs.log";
 export const LOG_TREE = "vcs.log.tree";
+export const LOG_FILES = "vcs.log.files";
 export const SHOW_LOG = "vcs.showLog";
 export const CHOOSE_BRANCH = "vcs.log.chooseBranch";
 export const CHOOSE_LOG_REPOSITORY = "vcs.log.chooseRepository";
@@ -33,6 +39,8 @@ export const COPY_HASH = "vcs.log.copyHash";
 
 /** How many commits load at a time. */
 export const PAGE = 200;
+/** Milliseconds the selection rests on a commit before its details load. */
+export const REST = 150;
 /** The most refs a row shows; the tooltip has them all. */
 const PILLS = 3;
 /** The branch dropdown's choice for every ref. */
@@ -58,6 +66,16 @@ type List = {
   loading: Promise<void> | null;
 };
 
+/** The commit the details pane shows. */
+type Details = {
+  /** The ID of its row in the list. */
+  readonly row: string;
+  readonly repository: Repository;
+  readonly group: FileGroup;
+  /** The folder rows whose children were requested, which a change of layout asks again. */
+  readonly folders: Set<string>;
+};
+
 /** What one window's log shows. */
 type WindowLog = {
   shown: boolean;
@@ -69,11 +87,19 @@ type WindowLog = {
   /** The ID of the branch listed, null for all. */
   ref: string | null;
   refs: Refs;
-  /** The controls and the rows last sent, to send only what changed. */
-  controls: string | null;
+  /** The controls over the list, or null without a repository. */
+  controls: CompositeLayout | null;
+  /** The layout and the rows last sent, to send only what changed. */
+  layout: string | null;
   signature: string | null;
   list: List | null;
   syncing: boolean;
+  /** The row whose details are shown or loading, null for none, undefined after a failure. */
+  followed: string | null | undefined;
+  rest: ReturnType<typeof setTimeout> | undefined;
+  details: Details | null;
+  /** The text of the details pane. */
+  readonly message: Promise<ExtensionBuffer>;
 };
 
 export type LogDeps = {
@@ -102,6 +128,8 @@ function commitOfRow(id: string): string | null {
   const parsed: unknown = JSON.parse(id);
   return Array.isArray(parsed) && parsed[0] === "commit" ? parsed[3] : null;
 }
+
+const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const note = (id: string, label: string): TreeItem => ({ id, label, collapsibleState: "none", muted: true, selectable: false });
 
@@ -153,9 +181,14 @@ export async function createLog(deps: LogDeps): Promise<Log> {
         ref: null,
         refs: NO_REFS,
         controls: null,
+        layout: null,
         signature: null,
         list: null,
         syncing: false,
+        followed: null,
+        rest: undefined,
+        details: null,
+        message: buffers.create({ readOnly: true }),
       };
       logs.set(window, log);
     }
@@ -280,6 +313,114 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     } as const;
   }
 
+  /** Lays the window's log out when its controls or the commit of its details changed. */
+  async function render(window: WindowTarget, log: WindowLog) {
+    const { controls, details } = log;
+    const message = await log.message;
+    if (controls !== log.controls || details !== log.details) return render(window, log);
+    const sent = JSON.stringify([controls, details?.row]);
+    if (sent === log.layout) return;
+    const tree = { type: "tree", key: "commits", view: commitTree } as const;
+    const pane: CompositeGroup = {
+      type: "column",
+      size: { pixels: 360 },
+      resize: "vcs.log.details",
+      children: [
+        { type: "tree", key: "files", view: fileTree },
+        {
+          type: "editor",
+          // An editor of its own for each commit starts at the top of the text.
+          key: `message:${details?.row ?? ""}`,
+          buffer: message,
+          placeholder: "Select a commit",
+          size: { pixels: 160 },
+          resize: "vcs.log.message",
+        },
+      ],
+    };
+    log.layout = sent;
+    try {
+      await view.update(
+        { layout: controls === null ? { type: "column", children: [tree] } : { type: "row", children: [{ type: "column", children: [controls, tree] }, pane] } },
+        { window },
+      );
+    } catch (error) {
+      log.layout = null;
+      throw error;
+    }
+  }
+
+  /** Shows the commit of the row `id`, or nothing. An answer that comes after another row was followed is dropped. */
+  async function showDetails(window: WindowTarget, log: WindowLog, id: string | null) {
+    log.followed = id;
+    const commitId = id === null ? null : commitOfRow(id);
+    const { list } = log;
+    const position = commitId === null ? undefined : list?.positions.get(commitId);
+    let details: Details | null = null;
+    let text = "";
+    if (id !== null && list !== null && position !== undefined) {
+      const { repository } = list;
+      const { commit } = list.rows[position]!;
+      try {
+        const { message, files } = await deps.backend(repository.backend).commitDetails({ repository: repository.root, commit: commit.id });
+        details = {
+          row: id,
+          repository,
+          group: {
+            id: commit.id,
+            label: "",
+            files: files.map(({ file }) => file),
+            actions: [],
+            changes: new Map(files.map((file) => [file.file, file])),
+          },
+          folders: new Set(),
+        };
+        text = [commit.id, `${commit.author} <${commit.email}>`, new Date(commit.date).toLocaleString(), "", message].join("\n");
+      } catch (error) {
+        text = `Could not load the commit: ${reasonOf(error)}`;
+      }
+      if (log.followed !== id || logs.get(window) !== log) return;
+      if (details === null) log.followed = undefined;
+    }
+    log.details = details;
+    await (await log.message).setText(text);
+    await render(window, log);
+    await fileTree.invalidate(null, window);
+  }
+
+  /** Follows the selected row of a window's list once it rests. */
+  function follow(window: WindowTarget, id: string | null) {
+    const log = logs.get(window);
+    if (log === undefined) return;
+    clearTimeout(log.rest);
+    if (id === log.followed) return;
+    // It fails only when the window is gone, or shows no details for want of a repository.
+    log.rest = setTimeout(() => void showDetails(window, log, id).catch(() => {}), REST);
+  }
+
+  async function files(parent: string | null, { window }: TreeChildrenContext): Promise<TreeItem[]> {
+    const details = logs.get(window)?.details;
+    if (details == null) return [];
+    const { repository, group, folders } = details;
+    const id = parent === null ? (["group", repository.backend, repository.root, group.id] as const) : parseId(parent);
+    // A row of the commit shown before.
+    if (id === null || id[3] !== group.id) return [];
+    if (parent === null && group.files.length === 0) return [note("vcs.log.unchanged", "No changed files")];
+    if (parent !== null) folders.add(parent);
+    const deleted = new Set([...group.changes!.values()].filter(({ status }) => status === "deleted").map(({ file }) => file));
+    return (await childrenOf(id, group, await layout(), await compact(), deleted)) ?? [];
+  }
+
+  /** Lists the files of every window again, after a change of their layout. */
+  async function relist() {
+    for (const [window, { details }] of logs) {
+      if (details === null) continue;
+      for (const id of [null, ...details.folders]) {
+        await fileTree.invalidate(id, window).catch(() => id !== null && details.folders.delete(id));
+      }
+    }
+  }
+
   /** Brings the log of a window that shows it up to date with its repositories and their refs. */
   async function syncNow(window: WindowTarget, log: WindowLog) {
     const info = await windows.get(window);
@@ -301,18 +442,10 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     log.repository = repository;
     log.refs = refs;
     const signature = JSON.stringify([repository === null ? null : keyOfList(repository, log.ref), refs]);
-    const tree = { type: "tree", key: "commits", view: commitTree } as const;
-    const layout: CompositeGroup = {
-      type: "column",
-      children: repository === null ? [tree] : [controlsOf(log, repository, repositories), tree],
-    };
-    const controls = JSON.stringify(layout.children.slice(0, -1));
+    log.controls = repository === null ? null : controlsOf(log, repository, repositories);
     // The tree asks for its rows by itself once it is laid out.
-    const attached = log.controls !== null;
-    if (controls !== log.controls) {
-      await view.update({ layout }, { window });
-      log.controls = controls;
-    }
+    const attached = log.layout !== null;
+    await render(window, log);
     if (signature !== log.signature) {
       log.signature = signature;
       if (attached) await commitTree.invalidate(null, window);
@@ -369,15 +502,32 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     embedded: true,
     content: { kind: "tree", provider: { getChildren: children }, columns: [{ width: 140 }, { width: 110 }] },
   });
+  const fileTree: ViewRegistration = await workbench.registerView({
+    id: LOG_FILES,
+    title: "Commit Files",
+    embedded: true,
+    content: { kind: "tree", provider: { getChildren: files } },
+  });
   const view: ViewRegistration = await workbench.registerView({
     id: LOG_VIEW,
     title: "Log",
     content: { kind: "layout" },
     placement: { location: "bottomLeft", order: 1, visible: false },
   });
+  await settings.set("editor.gutter", false, { view: LOG_VIEW });
+  await settings.set("editor.renderWhitespace", "none", { view: LOG_VIEW });
+  await settings.set("editor.softWrap", true, { view: LOG_VIEW });
+  const discard = (log: WindowLog) => {
+    clearTimeout(log.rest);
+    void log.message.then((buffer) => buffer[Symbol.asyncDispose]()).catch(() => {});
+  };
   const registrations: Disposable[] = [
     commitTree,
+    fileTree,
     view,
+    await commitTree.onDidChangeSelection(({ window, id }) => follow(window, id)),
+    await settings.observe(LAYOUT, relist),
+    await settings.observe(COMPACT_FOLDERS, relist),
     await view.onDidChangeShown(({ window, shown }) => {
       const log = logOf(window);
       log.shown = shown;
@@ -411,10 +561,13 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       for (const window of logs.keys()) sync(window);
     },
     closed(window) {
+      const log = logs.get(window);
       logs.delete(window);
+      if (log !== undefined) discard(log);
     },
     async [Symbol.asyncDispose]() {
       for (const registration of registrations.reverse()) await registration[Symbol.asyncDispose]().catch(() => {});
+      for (const log of logs.values()) discard(log);
     },
   };
 }
