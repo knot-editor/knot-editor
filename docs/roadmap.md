@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D306**, and for bugs **B006**; take it for a new item and bump this line.
+The next unused ID is **D310**, and for bugs **B006**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,6 +28,8 @@ point.
 
 ## Next up
 
+- D306 — Program status and progress on terminal tabs.
+- D307 — System notifications.
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
 - D218 — Log, graph, and file history.
@@ -557,6 +559,49 @@ Kakoune mode could use them too. The
     select supported shells and integration setup, and give the semantic
     prompts (OSC 133) that libghostty already parses a product contract.
 
+- **D306 — Program status and progress on terminal tabs**
+  - Depends on: none
+  - Description: A terminal tab does not show whether its program is working,
+    finished, or waiting for the user, which matters most with several coding
+    agents open. libghostty already parses program status reports (OSC 7501,
+    which Claude Code sends to a terminal that answers its support query) and
+    progress reports (OSC 9;4), and Knot ignores both. Show working, done,
+    blocked, and error on the tab, with the percentage when there is one, and
+    decide which changes raise a notice. Share the look of progress with D200.
+
+- **D307 — System notifications**
+  - Depends on: none
+  - Description: A notice, including one a terminal program asks for, shows
+    only inside Knot, so it is missed while another app is active. Send it to
+    the system's notification center when Knot is not the active app, with a
+    click that brings up its window and runs its main action, such as showing
+    the terminal. Decide which notices qualify, and let extensions ask for it.
+
+- **D196 — Images in terminals**
+  - Depends on: none
+  - Description: Knot draws no inline images, because its libghostty-vt
+    archives are built without the Kitty graphics protocol. Rebuild them from
+    1.1.0 or later with every feature on, keep images off at runtime until
+    they paint, then decode PNGs, paint the placements the render state lists
+    below and above the text, and play animations. Decide how Knot identifies
+    itself, since Claude Code shows image thumbnails only in terminals it
+    recognizes, and which sources to accept besides inline data: reading any
+    file path would let program output make Knot open local files.
+
+- **D308 — Find in terminal**
+  - Depends on: none
+  - Description: A terminal's output cannot be searched. libghostty finds
+    matches over the screen and scrollback, and keeps them valid as output
+    arrives: put a find bar over it, with match highlights and next and
+    previous match.
+
+- **D309 — Clipboard writes from terminal programs**
+  - Depends on: none
+  - Description: Knot ignores OSC 52, so copying in a program on a remote
+    machine, such as Vim over SSH, does not reach the local clipboard. Accept
+    writes through libghostty's clipboard callback, and keep ignoring reads,
+    which would let any program see what the user last copied.
+
 ### Platforms, accessibility, and website
 
 - **D035 — macOS distribution**
@@ -785,14 +830,6 @@ and may move into a section above when daily use asks for them.
     becomes a product priority, or a user needs a screen reader: give each
     native surface its roles and the editor its text and caret, starting from
     the semantic tree state.
-
-- **D196 — Kitty graphics and OSC 52 clipboard in terminals**
-  - Depends on: none
-  - Description: libghostty parses Kitty graphics, and OSC 52 clipboard access
-    has no callback, so Knot draws no inline images and programs cannot write
-    the clipboard. Do it when a TUI workflow needs inline images or clipboard
-    writes from a remote program: paint the images, and decide when a program
-    may read or write the clipboard.
 
 - **D032 — Extension source maps**
   - Depends on: none

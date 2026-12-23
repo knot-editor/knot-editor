@@ -5,8 +5,8 @@
 //! [`Terminal::write`](crate::Terminal::write) runs. The callbacks registered
 //! here turn them into [`TerminalEvent`]s, in stream order, for the handler
 //! set with [`Terminal::set_event_handler`](crate::Terminal::set_event_handler).
-//! OSC 52 clipboard requests have no callback, so the terminal ignores both
-//! reads and writes.
+//! No clipboard callback is registered, so the terminal ignores OSC 52 reads
+//! and writes.
 
 use std::{ffi::c_void, slice};
 
