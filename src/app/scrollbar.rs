@@ -20,6 +20,9 @@ use super::{
 /// The thumb's width and its gap to the right edge, at 100% zoom.
 const THUMB_WIDTH: f32 = 8.;
 const THUMB_GAP: f32 = 2.;
+/// The extra right padding, at 100% zoom, that keeps a list's inset rows
+/// clear of its scrollbar.
+pub(crate) const LIST_PADDING: f32 = THUMB_WIDTH;
 /// How strong a track is next to its thumb, and under the pointer.
 const TRACK_OPACITY: f32 = 0.4;
 const ACTIVE_TRACK_OPACITY: f32 = 0.8;

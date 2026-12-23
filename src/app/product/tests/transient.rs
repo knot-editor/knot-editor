@@ -2578,7 +2578,14 @@ fn long_picker_lists_have_a_scrollbar_the_pointer_drags(cx: &mut TestAppContext)
         .unwrap();
     let picker = transient_picker(&window, cx);
     let handle = |cx: &TestAppContext| cx.read(|cx| picker.read(cx).scroll_handle());
+    let assert_row_clears_the_bar = |cx: &mut TestAppContext| {
+        let row = gpui::VisualTestContext::from_window(native_window, cx)
+            .debug_bounds("picker-row-0")
+            .unwrap();
+        assert!(row.right() < handle(cx).bounds().right() - px(10.));
+    };
     crate::app::scrollbar::assert_drags(native_window, &handle(cx), cx);
+    assert_row_clears_the_bar(cx);
 
     // A sectioned picker scrolls a plain column.
     picker.update(cx, |picker, cx| {
@@ -2591,6 +2598,7 @@ fn long_picker_lists_have_a_scrollbar_the_pointer_drags(cx: &mut TestAppContext)
         )
     });
     crate::app::scrollbar::assert_drags(native_window, &handle(cx), cx);
+    assert_row_clears_the_bar(cx);
     // Dragging chose no row.
     cx.read(|cx| assert!(window.read(cx).transient.is_some()));
 }

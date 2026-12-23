@@ -1753,7 +1753,15 @@ impl Render for Picker {
         let row_height = row_height(has_detail, zoom);
         let rows = self.matches.len();
         let badge_slot = self.entries.iter().any(|entry| entry.badge.is_some());
-        let list_height = (self.lines.len() as f32 * row_height).min(PANEL_MAX_HEIGHT * zoom);
+        let content_height = self.lines.len() as f32 * row_height;
+        let max_height = PANEL_MAX_HEIGHT * zoom;
+        let list_height = content_height.min(max_height);
+        // Section headers are about as tall as rows.
+        let scrollbar_padding = zoom::rems(if content_height > max_height {
+            scrollbar::LIST_PADDING
+        } else {
+            0.
+        });
         let nested = !self.under.is_empty() || !self.levels.is_empty() || self.in_actions.is_some();
         let trail = self
             .trail()
@@ -1770,13 +1778,15 @@ impl Render for Picker {
             })
             .track_scroll(&self.scroll)
             .h(px(list_height))
+            .pr(scrollbar_padding)
             .into_any_element()
         } else {
             // Headers differ in height from rows, so a sectioned picker lays
             // its lines out in a plain column; it holds few rows.
             div()
                 .id("picker-rows")
-                .max_h(px(PANEL_MAX_HEIGHT * zoom))
+                .max_h(px(max_height))
+                .pr(scrollbar_padding)
                 .overflow_y_scroll()
                 .track_scroll(&self.section_scroll)
                 .children(
