@@ -1555,6 +1555,14 @@ mod tests {
         assert!(!workbench.tool_visible(tool) && !workbench.tool_visible(terminal));
         assert!(workbench.tool_is_empty(terminal));
         assert_eq!(workbench.tool_tab(tool).unwrap().0, right);
+
+        // A container recorded as shown stays hidden when none of its tabs
+        // were restored, as command terminals are not.
+        workbench.arrange(Arrangement {
+            center: None,
+            tools: vec![arranged(terminal, Slot::BottomLeft, true, 150., None)],
+        });
+        assert!(!workbench.tool_visible(terminal));
     }
 
     #[test]

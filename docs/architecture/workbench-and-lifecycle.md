@@ -571,7 +571,7 @@ tabs resolve to the window's entry with the same document identity, else the
 same normalized URI. Unmatched documents, containers not registered, tabs whose kind the area
 does not allow, and repeated documents within a pane are dropped, then empty
 panes and one-child splits collapse; an out-of-range selection or focus falls
-back to the first tab or the center.
+back to the first tab or the center. A container left without tabs is hidden.
 Each surviving tab is then recreated by its kind's step (a fresh editor view of
 the shared model, the registered tool frame, a new terminal session in its
 recorded directory, or the window's default when that no longer exists), so a

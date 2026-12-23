@@ -138,11 +138,11 @@ impl Workbench {
     }
 
     /// Replace every tab with a restored arrangement. Tool windows hide
-    /// first, so those the arrangement does not name stay hidden, and fixed
-    /// ones keep their own tab. Each arranged tab carries a value the caller
-    /// gets back with the tab's presentation, in plan order. The focused pane
-    /// is the marked one, else the center's first, else the first shown tool
-    /// window's.
+    /// first, so those the arrangement does not name, and containers left
+    /// without tabs, stay hidden, and fixed ones keep their own tab. Each
+    /// arranged tab carries a value the caller gets back with the tab's
+    /// presentation, in plan order. The focused pane is the marked one, else
+    /// the center's first, else the first shown tool window's.
     pub fn arrange<T>(
         &mut self,
         arrangement: Arrangement<(TabSurfaceId, T)>,
@@ -184,7 +184,7 @@ impl Workbench {
                     .map(|root| self.install(root, area, &mut focused, &mut installed));
                 self.tool_mut(arranged.tool).tree.layout = layout;
             }
-            if arranged.shown {
+            if arranged.shown && !self.tool_is_empty(arranged.tool) {
                 self.reveal_tool(arranged.tool);
             }
         }
