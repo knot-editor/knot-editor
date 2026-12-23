@@ -75,19 +75,24 @@ function object(value: JsonValue | undefined): Record<string, JsonValue> | null 
 }
 
 /**
- * What `vcs.showFileChanges` was asked for, or null for a row gesture that
- * does not open it. A click asks for a preview diff, the other requests for a
- * regular one.
+ * The arguments of a command that opens a file's diff, from a row or not, or
+ * null for a row gesture that does not open it. A click asks for a preview
+ * diff, the other requests for a regular one.
  */
+export function openingOf(args: JsonValue): { readonly given: Record<string, JsonValue>; readonly preview: boolean } | null {
+  const given = object(args) ?? {};
+  if (!("gesture" in given)) return { given, preview: false };
+  const { gesture } = given;
+  if (gesture !== "click" && gesture !== "doubleClick" && gesture !== "enter") return null;
+  return { given: object(given.arguments) ?? {}, preview: gesture === "click" };
+}
+
+/** What `vcs.showFileChanges` was asked for, or null for a row gesture that does not open it. */
 function requestOf(args: JsonValue): (Request & { readonly preview: boolean }) | null {
-  let given = object(args);
-  let preview = false;
-  if (given !== null && "gesture" in given) {
-    if (given.gesture !== "click" && given.gesture !== "doubleClick" && given.gesture !== "enter") return null;
-    preview = given.gesture === "click";
-    given = object(given.arguments);
-  }
-  const { backend, repository, file, base } = given ?? {};
+  const opening = openingOf(args);
+  if (opening === null) return null;
+  const { given, preview } = opening;
+  const { backend, repository, file, base } = given;
   if (typeof backend !== "string" || typeof repository !== "string" || typeof file !== "string") {
     commands.unavailable();
   }

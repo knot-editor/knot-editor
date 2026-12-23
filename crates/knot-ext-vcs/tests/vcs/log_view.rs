@@ -3,6 +3,7 @@ use gpui::TestAppContext;
 use serde_json::{Value, json};
 
 use super::fake::{Repository, uri, workbench_package};
+use super::texts;
 use knot::test_support::{CommandOutcome, TestTree, advance, settle, wait_until, wait_until_eq};
 
 const TOOL: &str = "vcs.log";
@@ -248,4 +249,108 @@ fn a_commits_rows_look_like_those_of_the_changes_view(cx: &mut TestAppContext) {
     window.run_command("vcs.showChanges", cx);
     let changes = window.tree("vcs.changes.tree", cx);
     wait_until(cx, |cx| shown(&changes, cx) == deleted);
+}
+
+/// Two commits that changed files in every way, with the log shown: `c2` over
+/// `c1`, each file's text naming the commit.
+fn show_changes(cx: &mut TestAppContext) -> (Repository, TestTree, TestTree) {
+    let repository = Repository::launch(&[], true, &[], cx);
+    let file = |name: &str| repository.file(name);
+    let mut state = history(2);
+    state["commits"][0]["files"] = json!([
+        { "file": file("added.txt"), "status": "added" },
+        { "file": file("binary.txt"), "status": "modified" },
+        { "file": file("gone.txt"), "status": "deleted" },
+        { "file": file("modified.txt"), "status": "modified" },
+        { "file": file("new.txt"), "status": "renamed", "oldFile": file("old.txt") },
+    ]);
+    state["commits"][0]["texts"] = json!({
+        file("added.txt"): "added 2\n",
+        file("modified.txt"): "modified 2\n",
+        file("new.txt"): "new 2\n",
+    });
+    state["commits"][1]["files"] = json!([{ "file": file("modified.txt"), "status": "added" }]);
+    state["commits"][1]["texts"] = json!({
+        file("binary.txt"): "text 1\n",
+        file("gone.txt"): "gone 1\n",
+        file("modified.txt"): "modified 1\n",
+        file("old.txt"): "old 1\n",
+    });
+    repository.set(state, cx);
+    repository.window.run_command("vcs.showLog", cx);
+    let tree = repository.window.tree(TREE, cx);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["Commit 2", "Commit 1"]);
+    let files = repository.window.tree(FILES, cx);
+    select(&repository, &tree, "home", cx);
+    wait_until(cx, |cx| files.labels(cx).len() == 5);
+    (repository, tree, files)
+}
+
+/// Selects a commit with `key` and lets the selection rest.
+fn select(repository: &Repository, tree: &TestTree, key: &str, cx: &mut TestAppContext) {
+    tree.focus(cx);
+    repository.window.press(key, cx);
+    settle(cx);
+    advance(cx, REST);
+}
+
+fn pair(original: &str, modified: &str) -> Vec<(String, String)> {
+    vec![(original.to_owned(), modified.to_owned())]
+}
+
+#[gpui::test]
+fn a_click_previews_what_the_commit_did_to_a_file(cx: &mut TestAppContext) {
+    let (repository, _tree, files) = show_changes(cx);
+    let window = &repository.window;
+    for (name, texts_shown, labels) in [
+        ("added.txt", pair("", "added 2\n"), ["Empty", "c2"]),
+        (
+            "modified.txt",
+            pair("modified 1\n", "modified 2\n"),
+            ["c1", "c2"],
+        ),
+        ("gone.txt", pair("gone 1\n", ""), ["c1", "Empty"]),
+        ("new.txt", pair("old 1\n", "new 2\n"), ["c1", "c2"]),
+    ] {
+        files.gesture(name, "click", cx);
+        wait_until_eq(cx, |cx| texts(window, cx), texts_shown);
+        assert_eq!(window.composite_titles(cx), [format!("Diff: {name} (c2)")]);
+        assert_eq!(window.composite_labels(cx), labels);
+        assert_eq!(window.composite_previews(cx), [true]);
+        assert!(files.is_focused(cx), "a click keeps the list focused");
+    }
+
+    // A binary file has no diff, and leaves the one shown.
+    files.gesture("binary.txt", "click", cx);
+    wait_until_eq(
+        cx,
+        |cx| window.message(cx),
+        Some("This file is binary, so its changes cannot be shown.".to_owned()),
+    );
+    assert_eq!(window.composite_titles(cx), ["Diff: new.txt (c2)"]);
+}
+
+#[gpui::test]
+fn each_commit_and_file_has_one_diff_which_enter_keeps(cx: &mut TestAppContext) {
+    let (repository, tree, files) = show_changes(cx);
+    let window = &repository.window;
+    files.gesture("modified.txt", "click", cx);
+    wait_until_eq(cx, |cx| window.composite_previews(cx), [true]);
+    files.gesture("modified.txt", "enter", cx);
+    wait_until_eq(cx, |cx| window.composite_previews(cx), [false]);
+    assert!(!files.is_focused(cx), "Enter focuses the diff");
+
+    // The same file of another commit has a diff of its own.
+    select(&repository, &tree, "end", cx);
+    wait_until_eq(cx, |cx| files.labels(cx), ["modified.txt"]);
+    files.gesture("modified.txt", "doubleClick", cx);
+    let both = ["Diff: modified.txt (c2)", "Diff: modified.txt (c1)"];
+    wait_until_eq(cx, |cx| window.composite_titles(cx), both);
+
+    select(&repository, &tree, "home", cx);
+    wait_until(cx, |cx| files.labels(cx).len() == 5);
+    files.gesture("modified.txt", "click", cx);
+    settle(cx);
+    assert_eq!(window.composite_titles(cx), both);
+    assert_eq!(window.composite_previews(cx), [false, false]);
 }

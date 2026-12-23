@@ -88,8 +88,8 @@ with the commit each names, and HEAD. `log(query)` answers a page of commits
 with their parents, newest first, from one ref or all, optionally limited to a
 file across its renames or by message or author, and an opaque cursor for the
 next page. `commitDetails` answers a commit's full message and the files that
-differ from its first parent. The
-[contract](../../extensions/@knot/vcs/src/contract.ts) describes all three.
+differ from its first parent, and `textAt` a file's text in a commit. The
+[contract](../../extensions/@knot/vcs/src/contract.ts) describes them.
 
 The `vcs.log` layout tool window, titled Log, sits at `bottomLeft`, hidden at
 first; `vcs.showLog` shows it. Each window's log lists one repository, the first
@@ -117,6 +117,13 @@ gave it, whatever the commit, and scrolls. The pane asks for the details once th
 rows and the layout settings of the [Changes view](#changes-view), with a
 `decoration` of their own for what the commit did to them, made by the function
 that decorates [file status](#file-status).
+
+A file opens its diff against the commit's first parent, or against an empty
+text for a root commit, through [`@knot/diff`](#the-diff-package)
+(`commitdiff.ts`). A click previews it and leaves the focus in the list;
+double-click or Enter keeps the tab and focuses it. Each commit and file has at
+most one tab. Both sides are read-only snapshots, in the languages
+`languages.forFile` gives their names. A binary file shows a message instead.
 
 ## Hunk popup
 
@@ -469,7 +476,8 @@ not register.
 - **Baseline** is HEAD, read with `git cat-file --filters` so it is the
   checked-out text. A staged rename reads the old path's text, found as the
   origin in the status entry. Any other file in the index but not in HEAD has an
-  empty baseline and shows as added. The status that finds renames is read only
+  empty baseline and shows as added. The text at a commit is read the same way.
+  The status that finds renames is read only
   for files the index holds and HEAD lacks, and shared by those asked for at
   once. Reads set `GIT_OPTIONAL_LOCKS=0`.
 - **Freshness** comes from `files.watch` with `includeHidden`, since `.git` is

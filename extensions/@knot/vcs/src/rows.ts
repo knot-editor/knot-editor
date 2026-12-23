@@ -12,6 +12,7 @@ export const VIEW_ID = "vcs.changes";
 /** The embedded tree of the Changes tool window. */
 export const TREE_ID = "vcs.changes.tree";
 export const SHOW_FILE_CHANGES = "vcs.showFileChanges";
+export const SHOW_COMMIT_CHANGES = "vcs.log.showFileChanges";
 export const OPEN_FILE = "vcs.changes.openFile";
 /** The explorer's command that reveals a row's file there. */
 const REVEAL_IN_EXPLORER = "explorer.reveal-active-file";
@@ -27,11 +28,12 @@ export type Layout = "tree" | "list";
 export type CommitFile = { readonly file: string; readonly status: "added" | "modified" | "deleted" | "renamed"; readonly oldFile?: string };
 
 /**
- * The files a view lists together. Those of a commit have `changes`, by file:
- * their rows show what the commit did in place of the status of the working
- * tree.
+ * The files a view lists together. Those of a commit, whose ID is the group's,
+ * have its first `parent`, null for a root commit, and its `changes`, by file:
+ * their rows show and open what the commit did in place of the status of the
+ * working tree.
  */
-export type FileGroup = Group & { readonly changes?: ReadonlyMap<string, CommitFile> };
+export type FileGroup = Group & { readonly parent?: string | null; readonly changes?: ReadonlyMap<string, CommitFile> };
 
 /** What a row stands for; the row's ID is its JSON. */
 export type RowId =
@@ -177,7 +179,12 @@ function fileItem(repository: Repository, group: FileGroup, uri: string, folder:
   if (change !== undefined) {
     const decoration = fileDecoration(change.status);
     const from = change.oldFile === undefined ? "" : ` from ${relative(repository.root, change.oldFile)}`;
-    return { ...row, decoration: { ...decoration, tooltip: `${decoration.tooltip}${from}` } };
+    return {
+      ...row,
+      decoration: { ...decoration, tooltip: `${decoration.tooltip}${from}` },
+      command: SHOW_COMMIT_CHANGES,
+      arguments: { backend: repository.backend, repository: repository.root, commit: group.id, parent: group.parent ?? null, change },
+    };
   }
   return {
     ...row,

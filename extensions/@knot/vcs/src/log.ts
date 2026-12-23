@@ -3,7 +3,8 @@
 // commits loads at a time. The list is read again only when the backend's
 // refs answer something new, and a window that hides the log asks the
 // backend nothing until it shows it again. A pane beside the list shows the
-// files and the message of the selected commit.
+// files and the message of the selected commit, and a file opens its diff
+// (commitdiff.ts).
 import { commands, icons, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
@@ -21,13 +22,14 @@ import type {
   WindowTarget,
 } from "knot";
 import { relativeDate } from "./blame.js";
-import { compact, COMPACT_FOLDERS, layout, LAYOUT } from "./changes.js";
+import { compact, COMPACT_FOLDERS, layout, LAYOUT, openingOf } from "./changes.js";
+import { createCommitDiffs, shortHash, type CommitDiffRequest } from "./commitdiff.js";
 import type { Backend } from "./contract.js";
 import { layOut, NO_LANES, type Lanes } from "./lanes.js";
 import { splitMessage } from "./message.js";
 import { repositoryName } from "./ref.js";
 import { isGone, type Repository } from "./repositories.js";
-import { childrenOf, parseId, type FileGroup } from "./rows.js";
+import { childrenOf, parseId, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
 import { keyOf } from "./status.js";
 
 export const LOG_VIEW = "vcs.log";
@@ -190,7 +192,7 @@ function messageOf(row: string, commit: Commit, message: string): Message {
           selectable: true,
           text: [
             { text: subject === "" ? "(no message)" : subject, fontWeight: 700 },
-            { text: `\n${commit.author} · ${date} · ${commit.id.slice(0, 8)}`, color: "text.muted" },
+            { text: `\n${commit.author} · ${date} · ${shortHash(commit.id)}`, color: "text.muted" },
             ...(body === "" ? [] : [{ text: `\n\n${body}` }]),
           ],
         },
@@ -202,6 +204,7 @@ function messageOf(row: string, commit: Commit, message: string): Message {
 
 export async function createLog(deps: LogDeps): Promise<Log> {
   const logs = new Map<WindowTarget, WindowLog>();
+  const commitDiffs = createCommitDiffs(deps.backend);
 
   function logOf(window: WindowTarget): WindowLog {
     let log = logs.get(window);
@@ -392,7 +395,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       const { repository } = list;
       const { commit } = list.rows[position]!;
       try {
-        const { message, files } = await deps.backend(repository.backend).commitDetails({ repository: repository.root, commit: commit.id });
+        const { message, parent, files } = await deps.backend(repository.backend).commitDetails({ repository: repository.root, commit: commit.id });
         details = {
           row: id,
           repository,
@@ -401,6 +404,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
             label: "",
             files: files.map(({ file }) => file),
             actions: [],
+            parent,
             changes: new Map(files.map((file) => [file.file, file])),
           },
           folders: new Set(),
@@ -525,6 +529,16 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     sync(window);
   }
 
+  /** Opens the diff of a file of a commit, or shows the one open for it. */
+  async function showCommitChanges({ arguments: args }: CommandContext) {
+    const opening = openingOf(args);
+    if (opening === null) return;
+    const { backend, repository, commit, parent, change } = opening.given;
+    if (typeof backend !== "string" || typeof repository !== "string" || typeof commit !== "string" || change == null) commands.unavailable();
+    const request = { repository: { backend, root: repository }, commit, parent, change, preview: opening.preview } as CommitDiffRequest;
+    if (!(await commitDiffs.show(request))) await workbench.showMessage("This file is binary, so its changes cannot be shown.");
+  }
+
   await icons.define(`tool.${LOG_VIEW}`, { lucide: "git-graph" });
   const commitTree: ViewRegistration = await workbench.registerView({
     id: LOG_TREE,
@@ -563,6 +577,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     }),
     await commands.register(CHOOSE_BRANCH, chooseBranch, { palette: false }),
     await commands.register(CHOOSE_LOG_REPOSITORY, chooseRepository, { palette: false }),
+    await commands.register(SHOW_COMMIT_CHANGES, showCommitChanges, { title: "Show File Changes", icon: "diff.tab", palette: false }),
     await commands.register(
       COPY_HASH,
       async ({ arguments: args }) => {
@@ -589,6 +604,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       clearTimeout(log?.rest);
     },
     async [Symbol.asyncDispose]() {
+      await commitDiffs[Symbol.asyncDispose]();
       for (const registration of registrations.reverse()) await registration[Symbol.asyncDispose]().catch(() => {});
       for (const log of logs.values()) clearTimeout(log.rest);
     },

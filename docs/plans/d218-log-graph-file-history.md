@@ -174,7 +174,7 @@ selectable label beside a button that copies the hash, in a controls row with
 `wrap: false`; see [log and refs](../architecture/version-control.md#log-and-refs).
 File rows have no command or actions yet.
 
-### 12. Diffs of a commit's files
+### 12. 🚧 Diffs of a commit's files
 
 Deliverables:
 - `textAt` in the backend's methods and in `@knot/git`.

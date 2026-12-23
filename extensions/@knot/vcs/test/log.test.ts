@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { diffs } from "@knot/diff";
-import { settings, type Disposable, type WindowTarget } from "knot";
+import { languages, settings, type Disposable, type WindowTarget } from "knot";
 import * as host from "knot/testing";
 import { type Backend, vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
@@ -19,6 +19,9 @@ type Refs = Awaited<ReturnType<Backend["refs"]>>;
 type Fake = { count: number; branches: Record<string, string>; head: string; calls: string[]; queries: Query[]; details: (commit: string) => Details | Promise<Details> };
 
 let started: Promise<unknown> | null = null;
+/** What `@knot/diff` was asked, and the diffs whose tabs are open. */
+let asked: unknown[][] = [];
+let tabs = new Set<string>();
 const settle = async () => {
   for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 };
@@ -28,7 +31,23 @@ beforeEach(async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
   host.reset();
   started = null;
-  await diffs.serve({ open: () => "diff", setActions: () => {}, setText: () => {}, keep: () => {}, activate: () => {}, close: () => {} });
+  asked = [];
+  tabs = new Set();
+  await diffs.serve({
+    open: ({ title, original, modified, preview, focus }) => {
+      const id = `diff${asked.push(["open", title, original, modified, preview, focus])}`;
+      tabs.add(id);
+      return id;
+    },
+    setActions: () => {},
+    setText: () => {},
+    keep: () => void asked.push(["keep"]),
+    activate: ({ id, focus }) => {
+      if (!tabs.has(id)) throw new Error("closed");
+      asked.push(["activate", focus]);
+    },
+    close: (id) => void tabs.delete(id),
+  });
 });
 
 const fake = (count = 3): Fake => ({ count, branches: { main: `c${count}`, topic: "c2" }, head: "main", calls: [], queries: [], details: (commit) => ({ message: `Message of ${commit}`, parent: null, files: [] }) });
@@ -57,6 +76,7 @@ async function backend(states: Record<string, Fake>): Promise<Disposable> {
       return { commits, cursor: to === 0 ? null : String(to) };
     },
     commitDetails: ({ repository, commit }) => states[repository]!.details(commit),
+    textAt: ({ commit, file }) => `${file} at ${commit}`,
   });
   await settle();
   return registered;
@@ -381,4 +401,42 @@ test("each commit's message starts at its top, one without a body ends after the
   const third = messageMember().key;
   await select(window, "c2");
   assert.equal(new Set([empty, third, messageMember().key]).size, 3);
+});
+
+test("a file opens its diff in the language of its name on each side, and a second gesture shows it unless its tab was closed", async () => {
+  await languages.register({ id: "rust", name: "Rust", grammar: "rust", fileExtensions: ["rs"], queries: { highlights: "" } });
+  const { window } = await follow(() => ({
+    message: "",
+    parent: "c1",
+    files: [{ file: `${ROOT}/a%20b.rs`, status: "renamed", oldFile: `${ROOT}/old.txt` }],
+  }));
+  await select(window, "c2");
+  const [row] = await files(window);
+  const run = (gesture: string) => host.run(row!.command!, { view: "vcs.log.files", arguments: { gesture, arguments: row!.arguments! } });
+  const opened = (preview: boolean) => [
+    "open",
+    "Diff: a b.rs (c2)",
+    { label: "c1", text: `${ROOT}/old.txt at c1`, language: "plaintext" },
+    { label: "c2", text: `${ROOT}/a%20b.rs at c2`, language: "rust" },
+    preview,
+    !preview,
+  ];
+  // The second gesture comes while the first is still opening.
+  await Promise.all([run("click"), run("doubleClick")]);
+  assert.deepEqual(asked, [opened(true), ["keep"], ["activate", true]]);
+  await run("rightClick");
+  await run("click");
+  assert.deepEqual(asked.splice(0), [opened(true), ["keep"], ["activate", true], ["activate", false]]);
+
+  tabs.clear();
+  await run("enter");
+  assert.deepEqual(asked, [["keep"], opened(false)]);
+});
+
+test("the files of a root commit compare with nothing", async () => {
+  const { window } = await follow(() => ({ message: "", parent: null, files: [{ file: `${ROOT}/a.txt`, status: "added" }] }));
+  await select(window, "c1");
+  const [row] = await files(window);
+  await host.run(row!.command!, { view: "vcs.log.files", arguments: { gesture: "click", arguments: row!.arguments! } });
+  assert.deepEqual(asked[0]!.slice(2, 4), [{ label: "Empty", text: "" }, { label: "c1", text: `${ROOT}/a.txt at c1`, language: "plaintext" }]);
 });
