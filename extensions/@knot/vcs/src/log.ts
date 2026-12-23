@@ -375,7 +375,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     }),
     await commands.register(SHOW_LOG, ({ target }) => view.focus(target.windowTarget), {
       title: "VCS: Show Log",
-      keywords: ["git", "version control", "history", "commits", "graph"],
+      keywords: ["git log", "version control log", "commit history", "branch graph"],
       description: "Show the commits of the repository and their branches.",
     }),
     await commands.register(CHOOSE_BRANCH, chooseBranch, { palette: false }),

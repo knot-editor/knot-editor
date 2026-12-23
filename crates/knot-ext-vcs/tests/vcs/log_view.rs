@@ -2,7 +2,7 @@
 use gpui::TestAppContext;
 use serde_json::{Value, json};
 
-use super::fake::{Repository, uri};
+use super::fake::{Repository, uri, workbench_package};
 use knot::test_support::{CommandOutcome, TestTree, settle, wait_until, wait_until_eq};
 
 const TOOL: &str = "vcs.log";
@@ -144,4 +144,21 @@ fn the_row_menu_copies_the_commit_hash(cx: &mut TestAppContext) {
     wait_until(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text()) == Some("c2".to_owned())
     });
+}
+
+#[gpui::test]
+fn the_palette_finds_the_log_as_git_log(cx: &mut TestAppContext) {
+    let search = workbench_package("@knot/search-everywhere");
+    let repository = Repository::launch(&[], true, &[search], cx);
+    let window = &repository.window;
+    for query in ["git log", "vcs log", "commit history"] {
+        let _palette = window.start_command("workbench.show-command-palette", cx);
+        wait_until(cx, |cx| !window.picker_labels(cx).is_empty());
+        window.type_input(query, cx);
+        wait_until(cx, |cx| {
+            window.picker_labels(cx).first().map(String::as_str) == Some("VCS: Show Log")
+        });
+        window.press("escape", cx);
+        wait_until(cx, |cx| window.picker_labels(cx).is_empty());
+    }
 }
