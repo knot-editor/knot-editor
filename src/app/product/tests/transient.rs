@@ -2555,3 +2555,67 @@ fn an_opening_row_without_on_open_is_rejected(cx: &mut TestAppContext) {
         Some("|picker items that open require onOpen")
     );
 }
+
+#[gpui::test]
+fn long_picker_lists_have_a_scrollbar_the_pointer_drags(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let (window, native_window) = empty_product_window(&documents, cx);
+    let items = (0..40)
+        .map(|n| PickerItem {
+            id: format!("{n}"),
+            label: format!("Item {n}"),
+            section: Some("all".into()),
+            ..picker_items().remove(0)
+        })
+        .collect();
+    let _receiver = cx
+        .update_window(native_window, |_, _, cx| {
+            window.update(cx, |window, cx| {
+                window.begin_picker(owner(None), "Pick".into(), items, None, cx)
+            })
+        })
+        .unwrap()
+        .unwrap();
+    let picker = transient_picker(&window, cx);
+    let handle = |cx: &TestAppContext| cx.read(|cx| picker.read(cx).scroll_handle());
+    crate::app::scrollbar::assert_drags(native_window, &handle(cx), cx);
+
+    // A sectioned picker scrolls a plain column.
+    picker.update(cx, |picker, cx| {
+        picker.set_sections(
+            vec![crate::app::picker::PickerSection {
+                id: "all".into(),
+                label: Some("All".into()),
+            }],
+            cx,
+        )
+    });
+    crate::app::scrollbar::assert_drags(native_window, &handle(cx), cx);
+    // Dragging chose no row.
+    cx.read(|cx| assert!(window.read(cx).transient.is_some()));
+}
+
+#[gpui::test]
+fn a_long_completion_list_has_a_scrollbar_the_pointer_drags(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let (window, native_window) = empty_product_window(&documents, cx);
+    let history = (0..20).map(|n| format!("entry {n}")).collect();
+    let _pending = cx
+        .update_window(native_window, |_, _, cx| {
+            window.update(cx, |window, cx| {
+                window.begin_input(
+                    owner(None),
+                    InputSpec::new("Search", "").history(history),
+                    None,
+                    cx,
+                )
+            })
+        })
+        .unwrap()
+        .unwrap();
+    let input = transient_input(&window, cx);
+    let handle = cx.read(|cx| input.read(cx).scroll_handle());
+    crate::app::scrollbar::assert_drags(native_window, &handle, cx);
+    // Dragging accepted no row.
+    assert_eq!(cx.read(|cx| field_text(&input, cx)), "");
+}

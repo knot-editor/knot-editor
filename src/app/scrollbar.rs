@@ -1,4 +1,4 @@
-//! The scrollbars of editors, terminals, and dropdowns: a thumb on a faint track along
+//! The scrollbars of editors, terminals, and popup lists: a thumb on a faint track along
 //! the right edge, and for sideways scrolling the bottom edge, in view
 //! whenever the content overflows. The pointer takes them: dragging the thumb
 //! scrolls, and pressing the track moves the thumb there.
@@ -6,9 +6,9 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    App, Bounds, CursorStyle, DispatchPhase, HitboxBehavior, Hsla, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, Styled as _, Window,
-    canvas, fill, point, px, size,
+    App, Bounds, CursorStyle, DispatchPhase, Div, HitboxBehavior, Hsla, IntoElement, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, ScrollHandle,
+    Styled as _, Window, canvas, div, fill, point, px, size,
 };
 
 use super::{
@@ -148,10 +148,17 @@ pub(crate) fn hovered(
     press_with(Metrics::new(cx), axis, bounds, scroll, p).is_some()
 }
 
-/// The vertical scrollbar of the element that tracks `handle`, laid over it:
-/// a later sibling in a relative parent of the same size. `drag` holds the
-/// thumb's drag between frames.
-pub(crate) fn overlay(handle: ScrollHandle, drag: Rc<Cell<Option<Drag>>>) -> impl IntoElement {
+/// `list`, which tracks `handle`, with a vertical scrollbar over it. `drag`
+/// holds the thumb's drag between frames.
+pub(crate) fn over_list(
+    list: impl IntoElement,
+    handle: ScrollHandle,
+    drag: Rc<Cell<Option<Drag>>>,
+) -> Div {
+    div().relative().child(list).child(overlay(handle, drag))
+}
+
+fn overlay(handle: ScrollHandle, drag: Rc<Cell<Option<Drag>>>) -> impl IntoElement {
     const AXIS: Axis = Axis::Vertical;
     let scroll = |handle: &ScrollHandle, bounds: Bounds<Pixels>| {
         let visible = f32::from(bounds.size.height);
@@ -378,6 +385,36 @@ fn thumb_bounds(
             size: size(px(length), metrics.thickness),
         },
     })
+}
+
+/// Drag the thumb of the list that tracks `handle`, at its top in
+/// `native_window`, to the end, then press the track's top to go back.
+#[cfg(test)]
+pub(crate) fn assert_drags(
+    native_window: gpui::AnyWindowHandle,
+    handle: &ScrollHandle,
+    cx: &mut gpui::TestAppContext,
+) {
+    use gpui::Modifiers;
+
+    cx.refresh().unwrap();
+    crate::test_support::settle(cx);
+    let (list, end) = (handle.bounds(), handle.max_offset().y);
+    assert!(end > px(0.));
+    assert_eq!(handle.offset().y, px(0.));
+    let grab = point(list.right() - px(5.), list.top() + px(5.));
+    let below = point(grab.x, list.bottom() + px(20.));
+    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_down(grab, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_move(below, MouseButton::Left, Modifiers::default());
+    assert_eq!(handle.offset().y, -end);
+    visual.simulate_mouse_up(below, MouseButton::Left, Modifiers::default());
+    // The released thumb no longer follows the pointer.
+    visual.simulate_mouse_move(grab, None, Modifiers::default());
+    assert_eq!(handle.offset().y, -end);
+    visual.simulate_click(grab, Modifiers::default());
+    crate::test_support::settle(&mut visual);
+    assert_eq!(handle.offset().y, px(0.));
 }
 
 #[cfg(test)]

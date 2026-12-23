@@ -828,24 +828,21 @@ impl KnotWindow {
                     }
                 }))
                 .children(query)
-                .child(
+                .child(scrollbar::over_list(
                     div()
-                        .relative()
-                        .child(
-                            div()
-                                .id(("breadcrumb-rows", level))
-                                .when(Self::two_lines(list), |rows| {
-                                    rows.flex()
-                                        .flex_col()
-                                        .gap(crate::app::zoom::rems(TWO_LINE_ROW_GAP))
-                                })
-                                .max_h(px(height * MAX_ROWS))
-                                .overflow_y_scroll()
-                                .track_scroll(&scroll)
-                                .children(rows),
-                        )
-                        .child(scrollbar::overlay(scroll, scrollbar_drag)),
-                )
+                        .id(("breadcrumb-rows", level))
+                        .when(Self::two_lines(list), |rows| {
+                            rows.flex()
+                                .flex_col()
+                                .gap(crate::app::zoom::rems(TWO_LINE_ROW_GAP))
+                        })
+                        .max_h(px(height * MAX_ROWS))
+                        .overflow_y_scroll()
+                        .track_scroll(&scroll)
+                        .children(rows),
+                    scroll,
+                    scrollbar_drag,
+                ))
                 .children(nested);
         deferred(
             anchored()

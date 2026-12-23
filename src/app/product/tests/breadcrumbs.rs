@@ -473,36 +473,14 @@ fn a_long_list_has_a_scrollbar_the_pointer_drags(cx: &mut TestAppContext) {
     let (window, native_window) = dropdown_fixture_with(&files, cx);
     open(&window, native_window, "mem://product/src/util/00.txt", cx);
     click_segment(native_window, "breadcrumb-3", cx);
-    cx.refresh().unwrap();
-    settle(cx);
     let scroll = cx.read(|cx| {
         let dropdown = window.read(cx).list_dropdown.as_ref().unwrap();
         dropdown.layout.borrow()[0].scroll.clone()
     });
-    let (list, end) = (scroll.bounds(), scroll.max_offset().y);
-    assert!(end > px(0.));
-    assert_eq!(scroll.offset().y, px(0.));
-
-    // Dragging the thumb to the end scrolls to the last row.
-    let grab = gpui::point(list.right() - px(5.), list.top() + px(5.));
-    let below = gpui::point(grab.x, list.bottom() + px(20.));
-    let mut visual = VisualTestContext::from_window(native_window, cx);
-    visual.simulate_mouse_down(grab, MouseButton::Left, Modifiers::default());
-    visual.simulate_mouse_move(below, MouseButton::Left, Modifiers::default());
-    assert_eq!(scroll.offset().y, -end);
-    visual.simulate_mouse_up(below, MouseButton::Left, Modifiers::default());
-
-    // The released thumb stays, and the list is still open on its file.
-    visual.simulate_mouse_move(grab, None, Modifiers::default());
-    assert_eq!(scroll.offset().y, -end);
+    crate::app::scrollbar::assert_drags(native_window, &scroll, cx);
+    // The list is still open, and no row was chosen.
     assert_eq!(rows(&window, cx).len(), 42);
     assert_eq!(active_uri(&window, cx), "mem://product/src/util/00.txt");
-
-    // A press on the track scrolls there without choosing the row under it.
-    VisualTestContext::from_window(native_window, cx).simulate_click(grab, Modifiers::default());
-    settle(cx);
-    assert_eq!(scroll.offset().y, px(0.));
-    assert_eq!(rows(&window, cx).len(), 42);
 }
 
 #[gpui::test]

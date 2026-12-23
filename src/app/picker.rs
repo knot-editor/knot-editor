@@ -23,13 +23,13 @@
 //! header wherever the section changes.
 
 use crate::app::convert::ThemePaint as _;
-use std::ops::Range;
+use std::{cell::Cell, ops::Range, rc::Rc};
 
 use gpui::{prelude::*, *};
 
 use super::icons::{AppIcon, ref_definition};
 use super::keys::Keystroke;
-use super::{design_system, zoom};
+use super::{design_system, scrollbar, zoom};
 use knot_model::icons::IconDefinition;
 use knot_model::matching::{Matcher, Query, styles_from_names};
 
@@ -357,6 +357,7 @@ pub(crate) struct Picker {
     scroll: UniformListScrollHandle,
     /// Scrolls the plain column a sectioned picker shows.
     section_scroll: ScrollHandle,
+    scrollbar_drag: Rc<Cell<Option<scrollbar::Drag>>>,
     matcher: Matcher,
     key_context: &'static str,
     /// Whether the owner supplies the rows for each query, shown as given,
@@ -442,6 +443,7 @@ impl Picker {
             input,
             scroll: UniformListScrollHandle::new(),
             section_scroll: ScrollHandle::new(),
+            scrollbar_drag: Rc::default(),
             matcher: Matcher::new(),
             key_context,
             supplied,
@@ -888,6 +890,15 @@ impl Picker {
             lines.push(ListLine::Match(index));
         }
         self.lines = lines;
+    }
+
+    /// The scroll position of the list as it is laid out.
+    pub(crate) fn scroll_handle(&self) -> ScrollHandle {
+        if self.sections.is_empty() {
+            self.scroll.0.borrow().base_handle.clone()
+        } else {
+            self.section_scroll.clone()
+        }
     }
 
     /// Scroll the selected match into view.
@@ -1774,6 +1785,7 @@ impl Render for Picker {
                 )
                 .into_any_element()
         };
+        let list = scrollbar::over_list(list, self.scroll_handle(), self.scrollbar_drag.clone());
 
         div()
             .id("picker")

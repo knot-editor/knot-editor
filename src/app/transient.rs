@@ -7,7 +7,7 @@
 //! the native platform prompt instead of an overlay.
 
 use crate::app::convert::ThemePaint as _;
-use std::path::PathBuf;
+use std::{cell::Cell, path::PathBuf, rc::Rc};
 
 use gpui::{prelude::*, *};
 
@@ -22,7 +22,7 @@ use knot_model::input_history::matching_entries;
 use knot_model::matching::{byte_ranges, utf16_ranges};
 
 use super::design_system::list::PANEL_WIDTH;
-use super::{design_system, zoom};
+use super::{design_system, scrollbar, zoom};
 
 /// Completion rows visible at once; the highlight scrolls into view.
 const MAX_VISIBLE_ROWS: usize = 8;
@@ -147,6 +147,7 @@ pub(crate) struct InputView {
     history_rows: usize,
     selected: usize,
     scroll: UniformListScrollHandle,
+    scrollbar_drag: Rc<Cell<Option<scrollbar::Drag>>>,
     /// The field text the caller's feedback last applied to.
     answered: Option<String>,
     _changes: Option<Subscription>,
@@ -205,6 +206,7 @@ impl InputView {
             history_rows: 0,
             selected: 0,
             scroll: UniformListScrollHandle::new(),
+            scrollbar_drag: Rc::default(),
             answered: None,
             _changes: subscription,
             _history: history_subscription,
@@ -365,6 +367,11 @@ impl InputView {
         true
     }
 
+    /// The scroll position of the completion list.
+    pub(crate) fn scroll_handle(&self) -> ScrollHandle {
+        self.scroll.0.borrow().base_handle.clone()
+    }
+
     /// Type `text` into the field.
     pub(crate) fn insert_text(&mut self, text: &str, cx: &mut Context<Self>) {
         self.input
@@ -381,7 +388,7 @@ impl Render for InputView {
         let entity = cx.entity();
         let row_height = picker::row_height(false, zoom);
         let list = (rows > 0).then(|| {
-            uniform_list("input-completions", rows, move |range, _, cx| {
+            let list = uniform_list("input-completions", rows, move |range, _, cx| {
                 let view = entity.read(cx);
                 range
                     .map(|index| {
@@ -425,7 +432,8 @@ impl Render for InputView {
                     .collect()
             })
             .track_scroll(&self.scroll)
-            .h(px(rows.min(MAX_VISIBLE_ROWS) as f32 * row_height))
+            .h(px(rows.min(MAX_VISIBLE_ROWS) as f32 * row_height));
+            scrollbar::over_list(list, self.scroll_handle(), self.scrollbar_drag.clone())
         });
         div()
             .id("extension-input")
