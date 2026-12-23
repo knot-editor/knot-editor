@@ -6,11 +6,15 @@
 //! rows as the user types.
 
 use super::*;
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use crate::app::design_system;
 use crate::app::picker::{PickerEntry, PickerRowContent, picker_row};
 use crate::app::prepaint::PrepaintExt as _;
+use crate::app::scrollbar;
 use crate::app::zoom;
 use knot_model::{
     filesystem::ResourceKind,
@@ -36,7 +40,8 @@ const MAX_ROWS: f32 = 14.;
 pub(super) struct LevelLayout {
     pub(super) card: Bounds<Pixels>,
     pub(super) rows: Vec<Bounds<Pixels>>,
-    scroll: ScrollHandle,
+    pub(super) scroll: ScrollHandle,
+    scrollbar_drag: Rc<Cell<Option<scrollbar::Drag>>>,
 }
 
 /// What opened a dropdown, and what its rows lead to.
@@ -673,7 +678,10 @@ impl KnotWindow {
         let list = &dropdown.list.levels()[level];
         let height = Self::row_height(list, cx);
         let layout = dropdown.layout.clone();
-        let scroll = layout.borrow()[level].scroll.clone();
+        let (scroll, scrollbar_drag) = {
+            let layout = &layout.borrow()[level];
+            (layout.scroll.clone(), layout.scrollbar_drag.clone())
+        };
         let rows: Vec<AnyElement> = match list.listing() {
             Listing::Loading => vec![message("Loading…", muted)],
             Listing::Failed(error) => {
@@ -822,16 +830,21 @@ impl KnotWindow {
                 .children(query)
                 .child(
                     div()
-                        .id(("breadcrumb-rows", level))
-                        .when(Self::two_lines(list), |rows| {
-                            rows.flex()
-                                .flex_col()
-                                .gap(crate::app::zoom::rems(TWO_LINE_ROW_GAP))
-                        })
-                        .max_h(px(height * MAX_ROWS))
-                        .overflow_y_scroll()
-                        .track_scroll(&scroll)
-                        .children(rows),
+                        .relative()
+                        .child(
+                            div()
+                                .id(("breadcrumb-rows", level))
+                                .when(Self::two_lines(list), |rows| {
+                                    rows.flex()
+                                        .flex_col()
+                                        .gap(crate::app::zoom::rems(TWO_LINE_ROW_GAP))
+                                })
+                                .max_h(px(height * MAX_ROWS))
+                                .overflow_y_scroll()
+                                .track_scroll(&scroll)
+                                .children(rows),
+                        )
+                        .child(scrollbar::overlay(scroll, scrollbar_drag)),
                 )
                 .children(nested);
         deferred(

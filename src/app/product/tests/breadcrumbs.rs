@@ -108,6 +108,14 @@ fn a_files_editor_lays_out_the_strip_and_an_untitled_one_does_not(cx: &mut TestA
 
 /// A window in `mem://product/` whose `src/main.txt` is open.
 fn dropdown_fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandle) {
+    dropdown_fixture_with(&[], cx)
+}
+
+/// The fixture with more `files` in the workspace.
+fn dropdown_fixture_with(
+    files: &[String],
+    cx: &mut TestAppContext,
+) -> (Entity<KnotWindow>, gpui::AnyWindowHandle) {
     let documents = install_globals(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();
     for directory in ["src/util", "src/util/inner"] {
@@ -121,7 +129,10 @@ fn dropdown_fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWi
         "src/Zed.txt",
         "src/util/deep.txt",
         "README.txt",
-    ] {
+    ]
+    .into_iter()
+    .chain(files.iter().map(String::as_str))
+    {
         provider
             .seed_file(
                 ResourceUri::parse(&format!("mem://product/{file}")).unwrap(),
@@ -454,6 +465,44 @@ fn clicking_a_folder_opens_a_level_and_a_file_from_a_nested_level_opens_and_clos
     assert_eq!(active_uri(&window, cx), "mem://product/src/lib.txt");
     assert_eq!(layout(&window, cx), (panes, tabs + 1, true));
     assert_eq!(focus(&window, cx), crate::app::product::Focus::Workbench);
+}
+
+#[gpui::test]
+fn a_long_list_has_a_scrollbar_the_pointer_drags(cx: &mut TestAppContext) {
+    let files: Vec<_> = (0..40).map(|n| format!("src/util/{n:02}.txt")).collect();
+    let (window, native_window) = dropdown_fixture_with(&files, cx);
+    open(&window, native_window, "mem://product/src/util/00.txt", cx);
+    click_segment(native_window, "breadcrumb-3", cx);
+    cx.refresh().unwrap();
+    settle(cx);
+    let scroll = cx.read(|cx| {
+        let dropdown = window.read(cx).list_dropdown.as_ref().unwrap();
+        dropdown.layout.borrow()[0].scroll.clone()
+    });
+    let (list, end) = (scroll.bounds(), scroll.max_offset().y);
+    assert!(end > px(0.));
+    assert_eq!(scroll.offset().y, px(0.));
+
+    // Dragging the thumb to the end scrolls to the last row.
+    let grab = gpui::point(list.right() - px(5.), list.top() + px(5.));
+    let below = gpui::point(grab.x, list.bottom() + px(20.));
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_down(grab, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_move(below, MouseButton::Left, Modifiers::default());
+    assert_eq!(scroll.offset().y, -end);
+    visual.simulate_mouse_up(below, MouseButton::Left, Modifiers::default());
+
+    // The released thumb stays, and the list is still open on its file.
+    visual.simulate_mouse_move(grab, None, Modifiers::default());
+    assert_eq!(scroll.offset().y, -end);
+    assert_eq!(rows(&window, cx).len(), 42);
+    assert_eq!(active_uri(&window, cx), "mem://product/src/util/00.txt");
+
+    // A press on the track scrolls there without choosing the row under it.
+    VisualTestContext::from_window(native_window, cx).simulate_click(grab, Modifiers::default());
+    settle(cx);
+    assert_eq!(scroll.offset().y, px(0.));
+    assert_eq!(rows(&window, cx).len(), 42);
 }
 
 #[gpui::test]

@@ -1,11 +1,21 @@
-//! The scrollbars of editors and terminals: a thumb on a faint track along
+//! The scrollbars of editors, terminals, and dropdowns: a thumb on a faint track along
 //! the right edge, and for sideways scrolling the bottom edge, in view
 //! whenever the content overflows. The pointer takes them: dragging the thumb
 //! scrolls, and pressing the track moves the thumb there.
 
-use gpui::{App, Bounds, Hsla, Pixels, Point, Window, fill, point, px, size};
+use std::{cell::Cell, rc::Rc};
 
-use super::zoom;
+use gpui::{
+    App, Bounds, CursorStyle, DispatchPhase, HitboxBehavior, Hsla, IntoElement, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollHandle, Styled as _, Window,
+    canvas, fill, point, px, size,
+};
+
+use super::{
+    convert::ThemePaint as _,
+    theme::{color, theme},
+    zoom,
+};
 
 /// The thumb's width and its gap to the right edge, at 100% zoom.
 const THUMB_WIDTH: f32 = 8.;
@@ -136,6 +146,108 @@ pub(crate) fn hovered(
     cx: &App,
 ) -> bool {
     press_with(Metrics::new(cx), axis, bounds, scroll, p).is_some()
+}
+
+/// The vertical scrollbar of the element that tracks `handle`, laid over it:
+/// a later sibling in a relative parent of the same size. `drag` holds the
+/// thumb's drag between frames.
+pub(crate) fn overlay(handle: ScrollHandle, drag: Rc<Cell<Option<Drag>>>) -> impl IntoElement {
+    const AXIS: Axis = Axis::Vertical;
+    let scroll = |handle: &ScrollHandle, bounds: Bounds<Pixels>| {
+        let visible = f32::from(bounds.size.height);
+        Scroll {
+            offset: -f32::from(handle.offset().y),
+            total: visible + f32::from(handle.max_offset().y),
+            visible,
+        }
+    };
+    let laid_out = handle.clone();
+    canvas(
+        move |bounds, window, cx| {
+            let metrics = Metrics::new(cx);
+            thumb_bounds(AXIS, bounds, scroll(&laid_out, bounds), metrics).map(|_| {
+                window.insert_hitbox(
+                    hit_bounds(AXIS, bounds, metrics),
+                    HitboxBehavior::BlockMouseExceptScroll,
+                )
+            })
+        },
+        move |bounds, hitbox, window, cx| {
+            let Some(hitbox) = hitbox else {
+                drag.set(None);
+                return;
+            };
+            let hover = hitbox.is_hovered(window);
+            let color = theme(cx).paint_color(color::SCROLLBAR_THUMB);
+            paint_track(
+                window,
+                cx,
+                AXIS,
+                bounds,
+                scroll(&handle, bounds),
+                hover || drag.get().is_some(),
+                color,
+            );
+            window.set_cursor_style(CursorStyle::Arrow, &hitbox);
+
+            let scroll_to = |handle: &ScrollHandle, offset: f32| {
+                handle.set_offset(point(handle.offset().x, px(-offset)));
+            };
+            window.on_mouse_event({
+                let (handle, drag, hitbox) = (handle.clone(), drag.clone(), hitbox.clone());
+                move |event: &MouseDownEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture
+                        || event.button != MouseButton::Left
+                        || !hitbox.is_hovered(window)
+                    {
+                        return;
+                    }
+                    if let Some((held, offset)) =
+                        press(AXIS, bounds, scroll(&handle, bounds), event.position, cx)
+                    {
+                        drag.set(Some(held));
+                        scroll_to(&handle, offset);
+                        window.refresh();
+                        cx.stop_propagation();
+                    }
+                }
+            });
+            window.on_mouse_event({
+                let drag = drag.clone();
+                move |event: &MouseMoveEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture {
+                        return;
+                    }
+                    if let Some(held) = drag.get() {
+                        if event.pressed_button == Some(MouseButton::Left) {
+                            let offset =
+                                held.offset(bounds, scroll(&handle, bounds), event.position, cx);
+                            scroll_to(&handle, offset);
+                            cx.stop_propagation();
+                        } else {
+                            drag.set(None);
+                        }
+                        window.refresh();
+                    } else if hitbox.is_hovered(window) != hover {
+                        window.refresh();
+                    }
+                }
+            });
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                if phase == DispatchPhase::Capture
+                    && event.button == MouseButton::Left
+                    && drag.take().is_some()
+                {
+                    window.refresh();
+                    cx.stop_propagation();
+                }
+            });
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
 }
 
 /// Paint a faint track with the thumb on it along `axis` of `bounds`, for as

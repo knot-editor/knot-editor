@@ -258,8 +258,8 @@ in any file size. Documents always
 have the gutter, while an extension editor member shows it unless `editor.gutter` is false
 in the scope of the view that holds it.
 A view without a gutter and a terminal leave a small inset before the text.
-Editors and terminals draw a thin overlay scrollbar at the right edge that
-shows while the content moves and fades out shortly after.
+Editors, terminals, and dropdowns draw a thin overlay scrollbar at the right
+edge for as long as the content overflows.
 
 A view can show read-only blocks above buffer lines, as `EditorState::set_blocks`
 takes them: each block line carries its text, syntax highlights, and a
