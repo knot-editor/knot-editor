@@ -244,6 +244,10 @@ touches.
 - [Version control commit](decisions/bundled-packages.md#version-control-commit):
   one `commit` method that asks its own questions, options and suggested
   messages as data, and the panel following the last chosen file.
+- [Version control log](decisions/bundled-packages.md#version-control-log): file
+  history as a filter of the one log, without a graph; lanes laid out by
+  `@knot/vcs`; Git's default order and a cursor of commits, not topological
+  order or a count to skip.
 - [Hunk popup](decisions/bundled-packages.md#hunk-popup): the baseline's lines
   only, toolbar-only for an insertion, an editor zone between the lines with a
   gutter strip; "hunk" names everywhere.

@@ -365,6 +365,27 @@ window.
 
 References: [version control](../architecture/version-control.md#commit-panel).
 
+## Version control log
+
+File history is a filter of the one log, not a view of its own, so paging,
+details, and diffs work the same in both. A filtered list has no graph:
+the matching commits leave gaps, and Git gives no usable parents for a followed
+file. A branch does keep the graph, since every commit it reaches is listed.
+
+Backends answer commits with their parents and `@knot/vcs` lays out the lanes,
+so no backend draws. Git lists in its default order rather than `--topo-order`,
+which walks the whole history when the repository has no commit-graph file: the
+first page of 200 commits of Go's 62,000 took about 20 ms and 28 MB against
+482 ms and 132 MB. The price is that wrong commit dates can list a parent before
+its child, which the lanes tolerate. The cursor holds the commits left to walk
+from rather than a count to skip, which took 159 ms instead of 20 ms for page
+100 and shifts when commits are made while paging.
+
+Diffs compare with the first parent, merges included, so a merge shows what it
+brought into its branch.
+
+References: [version control](../architecture/version-control.md#log-and-refs).
+
 ## Hunk popup
 
 The popup shows only the baseline's lines, banded as removed, with the current
