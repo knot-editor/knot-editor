@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D306 — Program status and progress on terminal tabs.
 - D307 — System notifications.
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
@@ -550,17 +549,6 @@ Kakoune mode could use them too. The
     workflows. Do it when daily use requires command boundaries or exit status:
     select supported shells and integration setup, and give the semantic
     prompts (OSC 133) that libghostty already parses a product contract.
-
-- **D306 — Program status and progress on terminal tabs** 🚧
-  - Depends on: none
-  - Description: A terminal tab does not show whether its program is working,
-    finished, or waiting for the user, which matters most with several coding
-    agents open. libghostty already parses program status reports (OSC 7501,
-    which Claude Code sends to a terminal that answers its support query) and
-    progress reports (OSC 9;4), and Knot ignores both. Show working, done,
-    blocked, and error on the tab, with the percentage when there is one, and
-    decide which changes raise a notice. Share the look of progress with D200.
-    [Plan](plans/d306-terminal-program-status.md).
 
 - **D307 — System notifications**
   - Depends on: none
