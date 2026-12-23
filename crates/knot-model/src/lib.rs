@@ -48,6 +48,7 @@ pub mod open;
 pub mod perf;
 pub mod picker_queries;
 pub mod popup_list;
+pub mod program_status;
 pub mod providers;
 pub mod reload;
 pub mod resource;

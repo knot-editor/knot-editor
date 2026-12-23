@@ -1,6 +1,6 @@
 # Program status and progress on terminal tabs (D306)
 
-Status: 🚧 approved, not started. Source: D306 in the [roadmap](../roadmap.md).
+Status: 🚧 in progress. Source: D306 in the [roadmap](../roadmap.md).
 Current behavior: [terminal](../architecture/terminal.md).
 
 ## Outcome
@@ -21,7 +21,8 @@ support query, which is what turns Claude Code's reports on.
 [specification](https://www.superlogical.com/rex/docs/build/program-status):
 a report replaces its record, `clear` removes a record and those beneath it,
 and 256 records are kept, dropping the least recently updated. OSC 9;4
-progress is held apart and only used while there are no records.
+progress is held apart and only used while there are no records other than seen
+results, so an old result does not hide a later program's progress.
 
 **Summary.** A terminal shows one state, the most urgent of its records:
 blocked, error, working, done. Idle shows nothing. The percentage is that of
@@ -47,7 +48,8 @@ result leaves the summary, so an old error does not hide a working record.
 blocked, then info for done or a bell. A badge set by its package wins. The
 warning dot is a new `ToolBadge`, also accepted by `setBadge`.
 
-**Stale states.** Working and blocked, and OSC 9;4 progress, are cleared when:
+**Stale states.** Working, blocked, and idle, and OSC 9;4 progress, are cleared
+when:
 
 - a shell prompt starts (OSC 133), if the shell reports it;
 - the process ends or restarts (restart clears everything);
@@ -80,7 +82,7 @@ OSC 9;4 never raises a notice: it describes a progress bar, not a result.
 
 ## Checkpoints
 
-### 1. Engine reports and the status model
+### 1. Engine reports and the status model 🚧
 
 - `TerminalEvent` gains program status, progress, and prompt start.
 - A gpui-free `ProgramStatus` in `knot-model`: records, clearing, limit,

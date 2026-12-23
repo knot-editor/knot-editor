@@ -451,7 +451,8 @@ impl TerminalSession {
                 PtyEvent::Terminal(TerminalEvent::Notification { title, body }) => {
                     cx.emit(TerminalSessionEvent::Notification { title, body });
                 }
-                // The engine answers queries itself.
+                // The engine answers queries itself, and program status and
+                // progress have no presentation.
                 PtyEvent::Terminal(_) | PtyEvent::Output => {}
             }
         }

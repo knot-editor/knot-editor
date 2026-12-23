@@ -28,6 +28,54 @@ pub enum TerminalEvent {
     /// The program asked for a desktop notification (OSC 9 or 777). The
     /// title is empty when the program gave none.
     Notification { title: String, body: String },
+    /// The program reported the status of the record `id` (OSC 7501),
+    /// replacing it whole. The root record's ID is empty, and `/` separates
+    /// a record from those beneath it.
+    ProgramStatus { id: String, report: ProgramReport },
+    /// The program withdrew the record with this ID and those beneath it
+    /// (OSC 7501); an empty ID withdraws every record. A full reset does so
+    /// too.
+    ProgramStatusCleared(String),
+    /// The program reported its progress (OSC 9;4), or removed it, as a
+    /// full reset does too.
+    Progress(Option<ProgressReport>),
+    /// The shell started drawing its main prompt (OSC 133).
+    PromptStart,
+}
+
+/// What a program reports about one record. Text is empty when the program
+/// gave none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProgramReport {
+    pub state: ProgramState,
+    /// The percentage of a working or blocked record, when known.
+    pub percent: Option<u8>,
+    pub title: String,
+    pub message: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProgramState {
+    /// At rest, waiting for the next instruction.
+    Idle,
+    Working,
+    /// Unable to continue until the user acts.
+    Blocked,
+    Done,
+    Error,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProgressReport {
+    pub state: ProgressState,
+    pub percent: Option<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProgressState {
+    Working,
+    Paused,
+    Error,
 }
 
 pub(crate) type EventHandler = Box<dyn FnMut(TerminalEvent) + Send>;
@@ -46,7 +94,7 @@ pub(crate) struct Callbacks {
 /// `callbacks` must stay valid, and not be accessed through a reference
 /// during any terminal call, until `raw` is freed.
 pub(crate) unsafe fn register(raw: ffi::GhosttyTerminal, callbacks: *mut Callbacks) {
-    let options: [(ffi::GhosttyTerminalOption, *const c_void); 7] = [
+    let options: [(ffi::GhosttyTerminalOption, *const c_void); 10] = [
         (ffi::GHOSTTY_TERMINAL_OPT_USERDATA, callbacks.cast()),
         (
             ffi::GHOSTTY_TERMINAL_OPT_WRITE_PTY,
@@ -64,6 +112,19 @@ pub(crate) unsafe fn register(raw: ffi::GhosttyTerminal, callbacks: *mut Callbac
         (
             ffi::GHOSTTY_TERMINAL_OPT_DESKTOP_NOTIFICATION,
             desktop_notification as *const c_void,
+        ),
+        // Registering this also makes the terminal answer the support query.
+        (
+            ffi::GHOSTTY_TERMINAL_OPT_PROGRAM_STATUS,
+            program_status as *const c_void,
+        ),
+        (
+            ffi::GHOSTTY_TERMINAL_OPT_PROGRESS_REPORT,
+            progress_report as *const c_void,
+        ),
+        (
+            ffi::GHOSTTY_TERMINAL_OPT_SEMANTIC_PROMPT,
+            semantic_prompt as *const c_void,
         ),
         (ffi::GHOSTTY_TERMINAL_OPT_SIZE, size as *const c_void),
     ];
@@ -103,10 +164,21 @@ unsafe fn read_string(raw: ffi::GhosttyTerminal, data: ffi::GhosttyTerminalData)
     let result = unsafe {
         ffi::ghostty_terminal_get(raw, data, (&mut string as *mut ffi::GhosttyString).cast())
     };
-    if result != ffi::GHOSTTY_SUCCESS || string.len == 0 {
+    if result != ffi::GHOSTTY_SUCCESS {
         return String::new();
     }
-    // SAFETY: the library returned `len` readable bytes.
+    // SAFETY: the library returned a readable string.
+    unsafe { copy_string(string) }
+}
+
+/// # Safety
+///
+/// `string` points to `len` readable bytes, unless it is empty.
+unsafe fn copy_string(string: ffi::GhosttyString) -> String {
+    if string.len == 0 {
+        return String::new();
+    }
+    // SAFETY: guaranteed by the caller.
     String::from_utf8_lossy(unsafe { slice::from_raw_parts(string.ptr, string.len) }).into_owned()
 }
 
@@ -146,22 +218,100 @@ unsafe extern "C" fn desktop_notification(
     userdata: *mut c_void,
     notification: *const ffi::GhosttyTerminalDesktopNotification,
 ) {
-    let text = |string: ffi::GhosttyString| {
-        if string.len == 0 {
-            return String::new();
-        }
-        // SAFETY: the library passes `len` readable bytes for the call.
-        String::from_utf8_lossy(unsafe { slice::from_raw_parts(string.ptr, string.len) })
-            .into_owned()
-    };
     // SAFETY: the library passes a readable notification for the call.
     let notification = unsafe { *notification };
-    let event = TerminalEvent::Notification {
-        title: text(notification.title),
-        body: text(notification.body),
+    // SAFETY: its strings are readable for the call.
+    let (title, body) = unsafe {
+        (
+            copy_string(notification.title),
+            copy_string(notification.body),
+        )
+    };
+    // SAFETY: the library passes back the registered userdata.
+    unsafe { emit(userdata, TerminalEvent::Notification { title, body }) };
+}
+
+unsafe extern "C" fn program_status(
+    _raw: ffi::GhosttyTerminal,
+    userdata: *mut c_void,
+    report: *const ffi::GhosttyTerminalProgramStatus,
+) {
+    // SAFETY: the library passes a readable report for the call.
+    let report = unsafe { *report };
+    // SAFETY: its strings are readable for the call.
+    let (id, title, message) = unsafe {
+        (
+            copy_string(report.id),
+            copy_string(report.title),
+            copy_string(report.message),
+        )
+    };
+    let state = match report.state {
+        ffi::GHOSTTY_PROGRAM_STATUS_STATE_IDLE => Some(ProgramState::Idle),
+        ffi::GHOSTTY_PROGRAM_STATUS_STATE_WORKING => Some(ProgramState::Working),
+        ffi::GHOSTTY_PROGRAM_STATUS_STATE_BLOCKED => Some(ProgramState::Blocked),
+        ffi::GHOSTTY_PROGRAM_STATUS_STATE_DONE => Some(ProgramState::Done),
+        ffi::GHOSTTY_PROGRAM_STATUS_STATE_ERROR => Some(ProgramState::Error),
+        ffi::GHOSTTY_PROGRAM_STATUS_STATE_CLEAR => None,
+        _ => return,
+    };
+    let event = match state {
+        Some(state) => TerminalEvent::ProgramStatus {
+            id,
+            report: ProgramReport {
+                state,
+                percent: percent(report.progress),
+                title,
+                message,
+            },
+        },
+        None => TerminalEvent::ProgramStatusCleared(id),
     };
     // SAFETY: the library passes back the registered userdata.
     unsafe { emit(userdata, event) };
+}
+
+unsafe extern "C" fn progress_report(
+    _raw: ffi::GhosttyTerminal,
+    userdata: *mut c_void,
+    report: *const ffi::GhosttyTerminalProgressReport,
+) {
+    // SAFETY: the library passes a readable report for the call.
+    let report = unsafe { *report };
+    let progress = |state, percent| Some(ProgressReport { state, percent });
+    let known = percent(report.progress);
+    let event = TerminalEvent::Progress(match report.state {
+        ffi::GHOSTTY_TERMINAL_PROGRESS_STATE_REMOVE => None,
+        ffi::GHOSTTY_TERMINAL_PROGRESS_STATE_SET => progress(ProgressState::Working, known),
+        ffi::GHOSTTY_TERMINAL_PROGRESS_STATE_INDETERMINATE => {
+            progress(ProgressState::Working, None)
+        }
+        ffi::GHOSTTY_TERMINAL_PROGRESS_STATE_ERROR => progress(ProgressState::Error, known),
+        ffi::GHOSTTY_TERMINAL_PROGRESS_STATE_PAUSE => progress(ProgressState::Paused, known),
+        _ => return,
+    });
+    // SAFETY: the library passes back the registered userdata.
+    unsafe { emit(userdata, event) };
+}
+
+/// A reported percentage, which is negative when absent.
+fn percent(progress: i8) -> Option<u8> {
+    u8::try_from(progress).ok()
+}
+
+unsafe extern "C" fn semantic_prompt(
+    _raw: ffi::GhosttyTerminal,
+    userdata: *mut c_void,
+    event: *const ffi::GhosttyTerminalSemanticPrompt,
+) {
+    // SAFETY: the library passes a readable event for the call.
+    let event = unsafe { *event };
+    if event.kind == ffi::GHOSTTY_SEMANTIC_PROMPT_PROMPT_START
+        && event.prompt_kind == ffi::GHOSTTY_SEMANTIC_PROMPT_PROMPT_PRIMARY
+    {
+        // SAFETY: the library passes back the registered userdata.
+        unsafe { emit(userdata, TerminalEvent::PromptStart) };
+    }
 }
 
 unsafe extern "C" fn size(

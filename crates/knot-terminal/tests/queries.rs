@@ -4,8 +4,8 @@
 use std::sync::{Arc, Mutex};
 
 use knot_terminal::{
-    Mode, Point, Pointer, RenderState, Rgb, Scroll, Terminal, TerminalEvent, TerminalSize,
-    default_palette,
+    Mode, Point, Pointer, ProgramReport, ProgramState, ProgressReport, ProgressState, RenderState,
+    Rgb, Scroll, Terminal, TerminalEvent, TerminalSize, default_palette,
 };
 
 fn size(columns: u16, rows: u16) -> TerminalSize {
@@ -138,6 +138,86 @@ fn desktop_notifications_are_reported() {
             },
         ]
     );
+}
+
+#[test]
+fn program_status_is_reported() {
+    let (mut terminal, events) = recording(80, 24);
+    // The texts are "Deploy" and "Apply?".
+    terminal.write(
+        b"\x1b]7501;id=eu/west:state=blocked:kind=permission:progress=40:title=RGVwbG95:msg=QXBwbHk/\x1b\\",
+    );
+    terminal.write(b"\x1b]7501;state=done\x07\x1b]7501;state=unknown\x07");
+    terminal.write(b"\x1b]7501;id=eu:state=clear\x07");
+    assert_eq!(
+        take(&events),
+        [
+            TerminalEvent::ProgramStatus {
+                id: "eu/west".into(),
+                report: ProgramReport {
+                    state: ProgramState::Blocked,
+                    percent: Some(40),
+                    title: "Deploy".into(),
+                    message: "Apply?".into(),
+                },
+            },
+            TerminalEvent::ProgramStatus {
+                id: String::new(),
+                report: ProgramReport {
+                    state: ProgramState::Done,
+                    percent: None,
+                    title: String::new(),
+                    message: String::new(),
+                },
+            },
+            TerminalEvent::ProgramStatusCleared("eu".into()),
+        ]
+    );
+
+    // A full reset clears every record and the progress.
+    terminal.write(b"\x1bc");
+    assert_eq!(
+        take(&events),
+        [
+            TerminalEvent::Progress(None),
+            TerminalEvent::ProgramStatusCleared(String::new()),
+        ]
+    );
+}
+
+#[test]
+fn program_status_support_is_answered() {
+    let (mut terminal, events) = recording(80, 24);
+    terminal.write(b"\x1b]7501;?\x1b\\");
+    let replies = replies(&events);
+    assert_eq!(replies.len(), 1);
+    assert!(replies[0].starts_with("\x1b]7501;?"), "{replies:?}");
+}
+
+#[test]
+fn progress_is_reported() {
+    let (mut terminal, events) = recording(80, 24);
+    terminal.write(b"\x1b]9;4;1;42\x07\x1b]9;4;3\x07\x1b]9;4;4;50\x07\x1b]9;4;2\x07\x1b]9;4;0\x07");
+    let progress =
+        |state, percent| TerminalEvent::Progress(Some(ProgressReport { state, percent }));
+    assert_eq!(
+        take(&events),
+        [
+            progress(ProgressState::Working, Some(42)),
+            progress(ProgressState::Working, None),
+            progress(ProgressState::Paused, Some(50)),
+            progress(ProgressState::Error, None),
+            TerminalEvent::Progress(None),
+        ]
+    );
+}
+
+#[test]
+fn only_main_prompts_are_reported() {
+    let (mut terminal, events) = recording(80, 24);
+    terminal.write(b"\x1b]133;A\x07\x1b]133;B\x07\x1b]133;C\x07\x1b]133;D;0\x07");
+    terminal.write(b"\x1b]133;A;k=s\x07\x1b]133;P;k=r\x07");
+    assert_eq!(take(&events), [TerminalEvent::PromptStart]);
 }
 
 #[test]
