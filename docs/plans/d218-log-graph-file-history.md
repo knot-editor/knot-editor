@@ -183,23 +183,13 @@ name; see [languages](../extension-api/languages-and-themes.md). A file's row
 passes its command the commit, the parent, and the change with its `oldFile`. In
 the product tests, `texts` gives each fake commit the texts of its files.
 
-### 13. 🚧 Filters and file history
+### 13. ✅ Filters and file history
 
-Deliverables:
-- A Filter button that asks for text matching the message, or an author with
-  `author:name`. The active filter shows above the list with a clear button.
-- Show File History, from the palette, the editor menu, and the `resource`
-  menu on files: the log filtered to that file, across renames. A click on a
-  commit then opens the file's diff under its name at that commit, which the
-  backend's `log` gives as the commit's `file`. The diff follows the keyboard
-  selection too, once it rests.
-
-Validation:
-- Product tests: each filter set and cleared, no graph while filtered, no
-  matches, file history across a rename, and a file outside any repository.
-
-Review gate: `just check`, then file history of a renamed file from the
-explorer and from an editor, moving through it with the arrows.
+The log takes one filter, a text, an author, or a file, and `vcs.showFileHistory`
+sets the last; see [log and refs](../architecture/version-control.md#log-and-refs).
+The backend's `log` names the followed `file` in each commit, and the diff of
+that file follows the selection. In the product tests, `renamed` scripts a file
+renamed between commits, and `filter` types into the filter input.
 
 ### 14. File histories in closable tabs
 
