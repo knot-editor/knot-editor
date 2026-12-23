@@ -90,25 +90,10 @@ instance, and null while a refresh leaves that row out; see
 The selection at the time of the call is not reported. In the test host,
 `selectTreeItem` selects a row and runs the listeners.
 
-### 4. 🚧 Resizable members in rows
+### 4. ✅ Resizable members in rows
 
-Deliverables:
-- `resize` works on a `pixels` member of a row, with a handle on its left
-  edge, remembered by name as in columns. Rows allow a larger maximum than
-  the 480 pixels of columns: 1600. In a row too narrow for it, the member
-  shrinks so the others keep 40 pixels.
-
-Validation:
-- Layout tests: dragging, limits, zoom, and a remembered width.
-
-Review gate: `just check`, then dragging the divider of a Try: layout.
-
-**Implementation context:**
-- `resize_handle` and the drag in `src/app/view_layout.rs`, now guarded by
-  `!row`; `src/app/layout_sizes.rs`; the `resize` text in `knot.d.ts` and
-  `docs/extension-api/ui.md`.
-
-**Model:** Sonnet.
+A `pixels` member of a row with a `resize` name has a handle on its left edge;
+see the [UI guide](../extension-api/ui.md).
 
 ### 5. Disposables end with their holder
 
