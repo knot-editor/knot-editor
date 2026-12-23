@@ -21,6 +21,7 @@ export async function register(id: string, methods: Partial<Omit<Backend, "id">>
     refs: () => ({ head: null, refs: [] }),
     log: () => ({ commits: [], cursor: null }),
     commitDetails: () => ({ message: "", parent: null, files: [] }),
+    textAt: () => null,
     ...methods,
   });
 }

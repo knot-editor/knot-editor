@@ -2,7 +2,8 @@
 // it, which `cat-file --filters` produces: line-ending and other smudge
 // filters apply, so a file compares cleanly with its checked-out form. A file
 // the index holds but HEAD lacks has an empty baseline and shows as added. The
-// staged text is the index entry's, read the same way.
+// staged text is the index entry's, and the text at a commit the commit's, read
+// the same way.
 import { git } from "./git.js";
 import { headPath } from "./status.js";
 import { relative } from "./uri.js";
@@ -12,10 +13,16 @@ function textOf(output: string): string | null {
   return output.includes("\0") ? null : output;
 }
 
-/** The index entry of `path` as the working tree would have it, or null when it has none or is binary. */
-async function indexText(repository: string, path: string): Promise<string | null> {
-  const index = await git(repository, ["cat-file", "--filters", `:${path}`]);
-  return index !== null && index.exitCode === 0 ? textOf(index.stdout) : null;
+/** The file `path` of `tree`, a commit or "" for the index, as the working tree would have it, or null when it has none or is binary. */
+async function textIn(repository: string, tree: string, path: string): Promise<string | null> {
+  const found = await git(repository, ["cat-file", "--filters", `${tree}:${path}`]);
+  return found !== null && found.exitCode === 0 ? textOf(found.stdout) : null;
+}
+
+/** The text of `file` in `commit`, or null when it is absent there or binary. */
+export async function textAt({ repository, commit, file }: { repository: string; commit: string; file: string }): Promise<string | null> {
+  const path = relative(repository, file);
+  return path === null ? null : textIn(repository, commit, path);
 }
 
 /** The baseline of `file` in the HEAD of `repository` and its staged text, or null when it has no baseline. */
@@ -38,7 +45,7 @@ export async function baseline(repository: string, file: string): Promise<{ text
   if (added && !mode.startsWith("100")) return null;
   const text = added ? "" : textOf(head.stdout);
   if (text === null) return null;
-  const staged = await indexText(repository, path);
+  const staged = await textIn(repository, "", path);
   // An added file whose index entry is binary has no baseline either.
   if (added && staged === null) return null;
   return staged === null || staged === text ? { text } : { text, staged };

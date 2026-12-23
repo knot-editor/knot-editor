@@ -345,3 +345,44 @@ fn commit_details_compare_with_the_first_parent(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui::test]
+fn the_text_at_a_commit_is_the_checked_out_one_or_null(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let directory = directory.path();
+    repository(
+        directory,
+        &[
+            (".gitattributes", b"*.txt text eol=crlf\n"),
+            ("a [1].txt", b"one\n"),
+            ("empty.rs", b""),
+            ("data.bin", b"a\0b"),
+        ],
+    );
+    std::fs::write(directory.join("a [1].txt"), "two\n").unwrap();
+    std::fs::remove_file(directory.join("empty.rs")).unwrap();
+    commit(directory, "Ann", 1, "edit");
+    // Neither the index nor the working tree has a say.
+    std::fs::write(directory.join("a [1].txt"), "three\n").unwrap();
+    git(directory, &["add", "-A"]);
+
+    let (_product, window) = probe::launch(cx);
+    for (name, file, text) in [
+        ("main", "a [1].txt", json!("two\r\n")),
+        ("main~1", "a [1].txt", json!("one\r\n")),
+        ("main~1", "empty.rs", json!("")),
+        ("main", "empty.rs", Value::Null),
+        ("main", "data.bin", Value::Null),
+    ] {
+        let query = json!({
+            "repository": uri(directory),
+            "commit": git_trimmed(directory, &["rev-parse", name]),
+            "file": uri(&directory.join(file)),
+        });
+        assert_eq!(
+            probe::ask(&window, "textAt", query, cx),
+            text,
+            "{name} {file}"
+        );
+    }
+}

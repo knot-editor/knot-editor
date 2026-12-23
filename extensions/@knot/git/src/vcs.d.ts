@@ -106,6 +106,7 @@ declare module "@knot/vcs" {
         files: readonly { file: string; status: "added" | "modified" | "deleted" | "renamed"; oldFile?: string }[];
       }
     >;
+    textAt: Callback<{ repository: string; commit: string; file: string }, string | null>;
   };
 
   export const vcs: Contract<{

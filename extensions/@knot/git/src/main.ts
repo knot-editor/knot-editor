@@ -3,7 +3,7 @@ import type { ContractCallContext } from "knot/contract";
 import { vcs } from "@knot/vcs";
 import { registerActions, discard, unstageFile } from "./actions.js";
 import { blame } from "./blame.js";
-import { baseline } from "./baseline.js";
+import { baseline, textAt } from "./baseline.js";
 import { commit, commitMessage, commitOptions } from "./commit.js";
 import { isMissingProgram } from "./git.js";
 import { commitDetails, log, refs } from "./log.js";
@@ -64,5 +64,6 @@ if (await available()) {
     refs,
     log,
     commitDetails,
+    textAt,
   });
 }

@@ -110,6 +110,8 @@ await client.register({
   hunkActions: (repository) => [],
   refs: (repository) => ({ head: null, refs: [] }),
   log: ({ repository, count }) => ({ commits: [], cursor: null }),
+  commitDetails: ({ repository, commit }) => ({ message: "", parent: null, files: [] }),
+  textAt: ({ repository, commit, file }) => null,
 });
 // Later: await client.changed({ backend: "mine", repository: "file:///work/" });
 ```

@@ -216,6 +216,8 @@ const backend = s.object({
       ),
     }),
   ),
+  /** The text of a file URI in a commit, or null when the commit has no such file or it is binary. */
+  textAt: s.callback(s.object({ repository: s.string(), commit: s.string(), file: s.string() }), s.nullable(s.string())),
 });
 
 export type Backend = Infer<typeof backend>;
