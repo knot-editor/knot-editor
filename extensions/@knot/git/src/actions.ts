@@ -3,9 +3,9 @@
 // never touches files that belong to another group, and runs one `git` call
 // per kind of change.
 import { commands, workbench } from "knot";
-import { git, gitLogged } from "./git.js";
+import { git } from "./git.js";
 import { exclusive, idle } from "./lock.js";
-import { changed, confirm } from "./operation.js";
+import { changeIndex, confirm } from "./operation.js";
 import { parseGroups, type Groups } from "./status.js";
 import { relative } from "./uri.js";
 
@@ -26,9 +26,8 @@ async function listed(repository: string, path: string, groups: readonly (keyof 
 }
 
 async function run(repository: string, args: readonly string[]) {
-  const output = await gitLogged(repository, args);
+  const output = await changeIndex(repository, args);
   if (output.exitCode !== 0) throw new Error(`git ${args[0]} failed`);
-  await changed(repository);
 }
 
 /** The paths of `paths` that HEAD has. */

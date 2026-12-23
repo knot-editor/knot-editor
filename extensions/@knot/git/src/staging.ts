@@ -5,7 +5,7 @@ import type { CommandContext } from "knot";
 import { hunkAt, stagedText, unstagedText } from "./hunks.js";
 import { git, gitLogged } from "./git.js";
 import { exclusive, idle } from "./lock.js";
-import { changed } from "./operation.js";
+import { changeIndex } from "./operation.js";
 import { headPath } from "./status.js";
 import { relative } from "./uri.js";
 
@@ -44,9 +44,8 @@ async function writeIndex(repository: string, path: string, text: string): Promi
   if (hash.exitCode !== 0) throw new Error("git hash-object failed");
   const object = hash.stdout.trim();
   if (object === (await indexed(repository, path))) return false;
-  const update = await gitLogged(repository, ["update-index", "--add", "--cacheinfo", `${mode},${object},${path}`]);
+  const update = await changeIndex(repository, ["update-index", "--add", "--cacheinfo", `${mode},${object},${path}`]);
   if (update.exitCode !== 0) throw new Error("git update-index failed");
-  await changed(repository);
   return true;
 }
 

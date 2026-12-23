@@ -491,6 +491,9 @@ not register.
   the change shows. The watch then reports the same index write, so `changed`
   first notes the index's `files.stat` version, and a batch whose only relevant
   entry is the repository's own index, still at that version, is skipped. The
+  watcher can report the write before `git` exits, so such a batch waits while
+  an operation that writes only the index (stage, unstage, discard, the hunk
+  actions, applying a stash) runs and notes the version. The
   version is read before the refresh, so an outside write that lands earlier is
   covered by it, and a later one has another version.
 - **Blame** is `git blame --porcelain HEAD -- <file>`, with the messages read

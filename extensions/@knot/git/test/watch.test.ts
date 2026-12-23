@@ -3,7 +3,7 @@ import { beforeEach, test } from "node:test";
 import { processes } from "knot";
 import { vcs } from "@knot/vcs";
 import * as host from "knot/testing";
-import { changed } from "../src/operation.js";
+import { changed, changeIndex } from "../src/operation.js";
 import { watch } from "../src/watch.js";
 
 let refreshes = 0;
@@ -13,6 +13,7 @@ let directories: [string, string] = ["", ""];
 beforeEach(async () => {
   host.reset();
   refreshes = 0;
+  running = async () => {};
   await vcs.serve({
     register: () => ({ [Symbol.asyncDispose]: async () => {} }),
     changed: () => void (refreshes += 1),
@@ -25,8 +26,16 @@ beforeEach(async () => {
   });
 });
 
+/** What running `git` does before it exits. */
+let running: () => Promise<void> = async () => {};
+
 Object.assign(processes, {
-  run: async () => ({ exitCode: 0, stdout: `${directories.join("\n")}\n`, stderr: "" }),
+  run: async () => {
+    // A process does nothing before the call that starts it returns.
+    await Promise.resolve();
+    await running();
+    return { exitCode: 0, stdout: `${directories.join("\n")}\n`, stderr: "" };
+  },
 });
 
 /** Watches the repository at `root`, whose git directories are the paths `own` and `common`. */
@@ -60,6 +69,20 @@ test("the index as an operation left it is not reported again, and a later write
 
   host.seedFile("file:///one/.git/index", "2");
   assert.equal(await report("/one/.git", "/one/.git/index"), 1);
+});
+
+test("an index write reported before the operation's git exits is not reported again", async () => {
+  await watching("/early", "/early/.git");
+  running = async () => {
+    host.seedFile("file:///early/.git/index", "1");
+    assert.equal(await report("/early/.git", "/early/.git/index.lock", "/early/.git/index"), 0);
+  };
+  await changeIndex("file:///early", ["add", "a.txt"]);
+  assert.equal(await report("/early/.git"), 0);
+  assert.equal(refreshes, 1);
+
+  host.seedFile("file:///early/.git/index", "2");
+  assert.equal(await report("/early/.git", "/early/.git/index"), 1);
 });
 
 test("a batch that names more than the index is reported", async () => {

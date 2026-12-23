@@ -1,7 +1,7 @@
 // Stashes: saving the working changes, and applying, popping, or dropping a saved one.
 import { workbench } from "knot";
 import { gitLogged } from "./git.js";
-import { changed, confirm, fail, nothing, reason, saveAll } from "./operation.js";
+import { changed, changeIndex, confirm, fail, nothing, reason, saveAll } from "./operation.js";
 
 /** Asks for an optional message and stashes; `untracked` includes untracked files. */
 async function save(repository: string, untracked: boolean) {
@@ -48,9 +48,8 @@ async function pick(repository: string, title: string): Promise<string | null> {
 async function restore(repository: string, verb: "apply" | "pop") {
   const id = await pick(repository, verb === "apply" ? "Apply Stash" : "Pop Stash");
   if (id === null) return;
-  const output = await gitLogged(repository, ["stash", verb, id]);
+  const output = await changeIndex(repository, ["stash", verb, id]);
   const text = output.stderr + output.stdout;
-  await changed(repository);
   if (output.exitCode === 0) {
     await confirm(verb === "apply" ? "Applied." : "Popped.");
   } else if (/CONFLICT/.test(text)) {

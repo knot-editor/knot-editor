@@ -5,7 +5,7 @@
 import { commands, documents, windows, workbench } from "knot";
 import type { CommandContext } from "knot";
 import { vcs } from "@knot/vcs";
-import { noteIndex } from "./echo.js";
+import { noteIndex, writingIndex } from "./echo.js";
 import { gitLogged, type Output } from "./git.js";
 import { ref } from "./ref.js";
 import { repositories, repositoryOf } from "./repositories.js";
@@ -55,11 +55,26 @@ export async function saveAll(): Promise<boolean> {
  */
 export async function changed(repository: string) {
   await noteIndex(repository);
+  await report(repository);
+}
+
+async function report(repository: string) {
   try {
     await (await vcs.client()).changed({ backend: "git", repository });
   } catch {
     // `@knot/vcs` stopped: the next lookup finds the repository again.
   }
+}
+
+/**
+ * Runs `git args`, a command that writes the index, through the log, and
+ * reports the repository as changed whether it succeeded or not. The watcher's
+ * report of the index is skipped, even when it comes before `git` exits.
+ */
+export async function changeIndex(repository: string, args: readonly string[]): Promise<Output> {
+  const output = await writingIndex(repository, () => gitLogged(repository, args));
+  await report(repository);
+  return output;
 }
 
 /** Tells `@knot/vcs` that a repository appeared or went, so it finds them again. */
