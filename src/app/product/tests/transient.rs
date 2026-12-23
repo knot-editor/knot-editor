@@ -1238,6 +1238,7 @@ await commands.register("transient.command-row", async () => {
       { id: "child", label: "Child", command: "transient.child-picker" },
       { id: "none", label: "None", command: "transient.child-nothing" },
     ],
+    onCommand: (id, path) => note(`accepted ${id}@${path.join("/")}`),
   });
   await note(`top ${JSON.stringify(result)}`);
 });
@@ -2481,6 +2482,11 @@ fn a_command_row_whose_command_shows_no_picker_leaves_the_picker(cx: &mut TestAp
     });
     cx.simulate_keystrokes(native_window, "down down enter");
     wait_for_api_condition(cx, clipboard_has("nothing ran"));
+    let text = clipboard(cx).unwrap();
+    assert!(
+        text.find("accepted none@").unwrap() < text.find("nothing ran").unwrap(),
+        "{text}"
+    );
     wait_for_api_condition(cx, |cx| !top.read(cx).is_opening());
     assert_eq!(transient_picker(&window, cx), top);
     // The field takes keys again.

@@ -355,6 +355,7 @@ await workbench.showPicker({
   path: ["a"],
   items: [{ id: "a", label: "A", opens: true }],
   onHighlight: (id: string | null, path: readonly string[]) => void [id, path],
+  onCommand: async (id: string, path: readonly string[]) => void [id, path],
   onOpen: async (path: readonly string[]) => ({
     title: path.join("/"),
     onQuery: (query: string) => [{ id: query, label: query, opens: true }],

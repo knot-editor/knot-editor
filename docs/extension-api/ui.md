@@ -589,7 +589,9 @@ shows takes this one's place as the row's list, with the titles leading to it
 in its trail. ← on an empty query or Esc at its top settles it `dismissed` and
 returns here with the query and highlight; choosing in it settles it and closes
 both, this picker settling `dismissed` once the command finishes. A command that shows no picker leaves
-this one as it was. The palette lists commands registered with `opens` this way.
+this one as it was. `onCommand(id, path)` runs before the command, since
+accepting such a row does not settle the picker. The palette lists commands
+registered with `opens` this way.
 
 ```js
 const picked = await workbench.showPicker({

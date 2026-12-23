@@ -152,6 +152,20 @@ test("the row of a command that shows a picker names the command, so it opens in
   );
 });
 
+test("a command that shows a picker ranks first once run", async () => {
+  let ran = 0;
+  await commands.register("demo.rerun", async () => {}, { title: "Rerun Thing" });
+  await commands.register("demo.run", async () => void ran++, { title: "Run Thing", opens: true });
+  assert.deepEqual((await search("actions", "demo.r")).at(-1), ["Rerun Thing", "Run Thing"]);
+
+  host.selectTab("actions");
+  host.acceptCommandRow("command::demo.run");
+  host.answer("showPicker", { kind: "dismissed" });
+  await host.run(SEARCH_EVERYWHERE_COMMAND);
+  assert.equal(ran, 1);
+  assert.deepEqual((await search("actions", "demo.r")).at(-1), ["Run Thing", "Rerun Thing"]);
+});
+
 test("choosing an action runs it and choosing a file opens it", async () => {
   let ran = 0;
   await commands.register("demo.run", async () => { ran += 1; }, { title: "Run Me" });

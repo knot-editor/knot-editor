@@ -233,6 +233,8 @@ export async function searchEverywhere({ target, arguments: argument }: CommandC
     tabs,
     ...(initialTab === undefined ? {} : { initialTab }),
     onQuery: rows,
+    // Accepting the row of a command that shows a picker does not settle this one.
+    onCommand: (id) => history.record(ACTION_HISTORY, parseRowId(id).target),
     ...(lineMode === null
       ? {}
       : {

@@ -3834,6 +3834,14 @@ declare module "knot" {
      */
     readonly onHighlight?: (id: string | null, path: readonly string[]) => void | Promise<void>;
     /**
+     * Called when a row with a `command` is accepted, before the command runs,
+     * which waits for it; such a row does not settle the picker, so this is
+     * how the caller learns of it. `id` is the row's and `path` the IDs of the
+     * rows opened to reach its list, empty at the top level. A throw keeps the
+     * command from running and is rethrown once the picker settles.
+     */
+    readonly onCommand?: (id: string, path: readonly string[]) => void | Promise<void>;
+    /**
      * Answers the list a row with `opens` shows. `path` is the IDs of the
      * rows opened from the top, the last being the row just opened. Enter or
      * → on such a row calls it, freezes the field until the answer applies,

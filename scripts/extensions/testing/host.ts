@@ -193,6 +193,7 @@ function emptyState() {
     answers: new Map<keyof Answers, unknown[]>(),
     prompts: [] as Prompt[],
     pickerHighlights: [] as (string | null)[],
+    pickerCommandRows: [] as string[],
     pickerQueries: [] as ({ query: string } | { tab: string } | { toggle: string })[],
     /** Settles the picker reading an async iterable. */
     settlePicker: null as (() => void) | null,
@@ -1386,6 +1387,12 @@ export function answer<K extends keyof Answers>(kind: K, result: Answers[K]) {
  * before it settles with its scripted answer. */
 export function highlight(...ids: (string | null)[]) {
   state.pickerHighlights.push(...ids);
+}
+
+/** Rows with a `command` the next picker accepts, in order, by their ID among
+ * the rows it last showed, before it settles with its scripted answer. */
+export function acceptCommandRow(...ids: string[]) {
+  state.pickerCommandRows.push(...ids);
 }
 
 /** Queries the next picker with `onQuery` reports after the empty one, in
@@ -4156,6 +4163,8 @@ export const api: KnotApi = {
       const result = (answered.kind === "dismissed" ? answered : { ...answered, path: answered.path ?? [] }) as Knot.PickerResult;
       const highlights = state.pickerHighlights;
       state.pickerHighlights = [];
+      const accepted = state.pickerCommandRows;
+      state.pickerCommandRows = [];
       const asks = state.pickerQueries;
       state.pickerQueries = [];
       if (options.onQuery !== undefined) {
@@ -4214,6 +4223,13 @@ export const api: KnotApi = {
       }
       if (options.onHighlight !== undefined) {
         for (const id of highlights) await options.onHighlight(id, []);
+      }
+      const shown = options.onQuery === undefined ? options.items : state.pickerRows.at(-1);
+      for (const id of accepted) {
+        const command = shown?.find((row) => row.id === id)?.command;
+        if (command == null) throw new Error(`no picker row ${id} with a command`);
+        await options.onCommand?.(id, []);
+        await run(command, options.target === undefined ? {} : { window: options.target });
       }
       return result;
     },

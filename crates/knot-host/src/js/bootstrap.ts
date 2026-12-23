@@ -1977,6 +1977,8 @@ export async function showPicker(options: Opts) {
   const top = pickerSpec(options, onOpen != null);
   const { title, items, tabs, initialTab, sections, actions } = top;
   const onHighlight = options.onHighlight;
+  const onCommand = options.onCommand;
+  if (onCommand != null) expectFunction(onCommand, "picker onCommand must be a function");
   const toggles = options.toggles == null ? [] : arrayItems(options.toggles, pickerToggle);
   if (new Set(toggles.map((toggle) => toggle.id)).size !== toggles.length) {
     throw new TypeError("picker toggle IDs must be unique");
@@ -2067,6 +2069,7 @@ export async function showPicker(options: Opts) {
       // command shows stands in for it, and none answers here.
       const command = commandRows.get(JSON.stringify(event.path));
       if (command !== undefined) {
+        await onCommand?.(event.path.at(-1), Object.freeze(event.path.slice(0, -1)));
         await invokeCommand(command, undefined);
         return null;
       }
