@@ -13,6 +13,10 @@ Task, and running it again shows and restarts that terminal while it is open,
 wherever it was moved. The Rerun button of an ended task
 repeats the same command, without evaluating the task's functions again.
 
+Run Task is ctrl-alt-r. Rerun Last Task is ctrl-r on macOS, except in
+terminals, where the shell keeps it, and ctrl-f5 on Windows and Linux. Vim's
+normal mode keeps ctrl-r for redo.
+
 ```js
 import { tasks } from "@knot/tasks";
 

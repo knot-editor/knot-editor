@@ -3,7 +3,7 @@ import { beforeEach, test } from "node:test";
 import { commands } from "knot";
 import * as host from "knot/testing";
 import { tasks } from "../src/contract.js";
-import { RERUN, RUN, start } from "../src/extension.js";
+import { bindKeys, RERUN, RUN, start } from "../src/extension.js";
 
 beforeEach(() => host.reset());
 
@@ -155,4 +155,20 @@ test("recent lines are kept per workspace root", async () => {
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(RUN, { window });
   assert.deepEqual(lines((host.prompts().at(-1)!.options as { items: unknown[] }).items), []);
+});
+
+test("Run Task and Rerun Last Task have keys, and macOS terminals keep ctrl-r", () => {
+  const bound = (os: Parameters<typeof bindKeys>[0]) => {
+    host.reset();
+    bindKeys(os);
+    return host.bindings().map((binding) => [binding.key, binding.command, binding.view ?? null]);
+  };
+  assert.deepEqual(bound("macos"), [
+    ["ctrl-alt-r", RUN, null],
+    ["ctrl-r", RERUN, null],
+    ["ctrl-r", null, "terminal"],
+  ]);
+  for (const os of ["windows", "linux"] as const) {
+    assert.deepEqual(bound(os), [["ctrl-alt-r", RUN, null], ["ctrl-f5", RERUN, null]]);
+  }
 });

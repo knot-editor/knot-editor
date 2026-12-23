@@ -2,7 +2,7 @@
 // window, and the Run Task and Rerun Last Task commands. A task runs in a
 // command terminal keyed by its identity, so running it again restarts that
 // terminal while it is open.
-import { commands, history, icons, terminals, workbench, workspaces } from "knot";
+import { commands, history, icons, keymaps, platform, terminals, workbench, workspaces } from "knot";
 import type { CommandContext } from "knot";
 import { tasks } from "./contract.js";
 import {
@@ -22,6 +22,19 @@ import {
 
 export const RUN = "tasks.run";
 export const RERUN = "tasks.rerun-last";
+
+/** Binds IntelliJ's macOS keys there. Elsewhere its Run keys, shift-f10 and
+ * alt-shift-f10, open menus in Knot, so Rerun takes its ctrl-f5. */
+export function bindKeys(os: typeof platform) {
+  keymaps.bind("ctrl-alt-r", RUN);
+  if (os === "macos") {
+    keymaps.bind("ctrl-r", RERUN);
+    // Shells search their history with ctrl-r.
+    keymaps.bind("ctrl-r", null, { view: "terminal" });
+  } else {
+    keymaps.bind("ctrl-f5", RERUN);
+  }
+}
 
 /** The context a command was invoked in. */
 async function contextOf(command: CommandContext): Promise<Context> {
@@ -110,4 +123,6 @@ export async function start() {
     },
     { title: "Rerun Last Task" },
   );
+
+  bindKeys(platform);
 }
