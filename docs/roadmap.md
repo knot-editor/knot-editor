@@ -395,11 +395,12 @@ These build on [version control](architecture/version-control.md).
     theirs, or both per conflict from the editor, and a three-way merge view
     built on composite views.
 
-- **D234 — Next hunk across files**
+- **D234 — Next hunk across files** 🚧
   - Depends on: none
   - Description: Next and previous difference wrap within the open diff. From
     a diff opened out of the Changes view, continue into the next or previous
-    changed file after the last or first hunk, as IntelliJ does.
+    changed file after the last or first hunk, as IntelliJ does. See the
+    [plan](plans/d234-next-hunk-across-files.md).
 
 - **D232 — Multi-file diff view**
   - Depends on: none
