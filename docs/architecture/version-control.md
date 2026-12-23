@@ -104,22 +104,27 @@ from page to page, so the graph does not depend on the page size. It drops the
 commits a page repeats, and draws no line from a child to a parent listed before
 it.
 
-A window's log has at most one filter, which its header names: a text in the
-message, an author, or a file. The Filter button asks for the first two
-(`author:name` is an author), and Clear Filter removes any. `vcs.showFileHistory`
-(Show File History), in the palette and the menus of editors, file tabs, and
-file rows, shows the log filtered to a file across its renames, in the file's
-repository even when that covers no root. The branch stays a separate
-choice; choosing another repository ends a file's history. A filtered list has
-no graph. In a file's history each commit names the file as it was then, and a
-click on the commit opens that file's diff, as one in the details pane does. The
-diff also follows a selection moved with the keyboard, once it rests as the
-details do, and leaves the focus in the list.
+The log has at most one filter, which its header names: a text in the message or
+an author. The Filter button asks for it (`author:name` is an author), and Clear
+Filter removes it. The branch stays a separate choice. A filtered list has no
+graph.
 
-A backend's `changed` also fires on every index write, so the log asks for the
+`vcs.showFileHistory` (Show File History), in the palette and the menus of
+editors, file tabs, and file rows, opens a tab named after the file, or shows
+the one open for it. It lists the commits that changed the file across its
+renames, in the file's repository even when that covers no root, without a
+graph. Each tab has its own branch, selection, and details. The first tab, Log,
+has no close button, and the strip shows only while a history is open. Histories
+are not restored after a restart. Each of their commits names the file as it was
+then, and a click on the commit opens that file's diff, as one in the details
+pane does. The diff also follows a selection moved with the keyboard, once it
+rests as the details do, and leaves the focus in the list.
+
+A backend's `changed` also fires on every index write, so a tab asks for the
 refs again and loads its commits again only when they differ, as many as were
-loaded. A window that hides the log makes neither call: it notes that a change
-was reported, and refreshes once when the log is shown again.
+loaded. A tab that is not shown, or whose window hides the log, makes neither
+call: it notes that a change was reported, and refreshes once when it is shown
+again.
 
 A resizable pane at the right shows the selected commit: its files in the
 embedded `vcs.log.files` tree, over a selectable label with its

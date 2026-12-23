@@ -191,7 +191,7 @@ The backend's `log` names the followed `file` in each commit, and the diff of
 that file follows the selection. In the product tests, `renamed` scripts a file
 renamed between commits, and `filter` types into the filter input.
 
-### 14. File histories in closable tabs
+### 14. 🚧 File histories in closable tabs
 
 Native deliverables, for the `tabs` member of any layout:
 - A member can be closable: its tab has a close button that runs a command of

@@ -192,6 +192,12 @@ impl LayoutView {
             .unwrap_or_default()
     }
 
+    /// The titles of the layout's first tabs and the index of the one shown.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn tabs(&self, cx: &App) -> Option<(Vec<String>, usize)> {
+        self.layout.as_ref()?.tabs(cx)
+    }
+
     /// Every button's label and whether it is disabled, in layout order.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn control_buttons(&self, cx: &App) -> Vec<(String, bool)> {

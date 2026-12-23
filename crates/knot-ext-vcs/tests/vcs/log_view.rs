@@ -427,15 +427,27 @@ fn renamed(repository: &Repository, cx: &mut TestAppContext) {
     repository.set(state, cx);
 }
 
+/// The commits in the tab with the history of `file`.
+fn history_tree(repository: &Repository, file: &str, cx: &mut TestAppContext) -> TestTree {
+    let key = format!("commits:{}", repository.file(file));
+    repository.window.member_tree(TREE, &key, cx)
+}
+
+/// Opens `file` in the editor and shows its history.
+fn show_history(repository: &Repository, file: &str, cx: &mut TestAppContext) -> TestTree {
+    let window = &repository.window;
+    window.open_path(&repository.root().join(file), cx);
+    window.run_command("vcs.showFileHistory", cx);
+    history_tree(repository, file, cx)
+}
+
 #[gpui::test]
 fn a_files_history_opens_its_diffs_across_a_rename(cx: &mut TestAppContext) {
     let repository = Repository::launch(&[("new.txt", "three\n")], true, &[], cx);
     let window = &repository.window;
     renamed(&repository, cx);
-    window.open_path(&repository.root().join("new.txt"), cx);
     assert!(!window.tool_shown(TOOL, cx));
-    window.run_command("vcs.showFileHistory", cx);
-    let tree = window.tree(TREE, cx);
+    let tree = show_history(&repository, "new.txt", cx);
     wait_until_eq(
         cx,
         |cx| tree.labels(cx),
@@ -472,6 +484,73 @@ fn a_files_history_opens_its_diffs_across_a_rename(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn each_history_is_a_tab_with_its_own_branch_and_selection(cx: &mut TestAppContext) {
+    let files = [("new.txt", "three\n"), ("other.txt", "other\n")];
+    let repository = Repository::launch(&files, true, &[], cx);
+    let window = &repository.window;
+    let other = repository.file("other.txt");
+    renamed(&repository, cx);
+    window.run_command("vcs.showLog", cx);
+    let log = window.tree(TREE, cx);
+    wait_until(cx, |cx| log.labels(cx).len() == 4);
+    assert_eq!(window.tool_tabs(TOOL, cx), None);
+    select(&repository, &log, "home", cx);
+
+    let new = show_history(&repository, "new.txt", cx);
+    wait_until(cx, |cx| new.labels(cx).len() == 3);
+    assert!(new.is_focused(cx));
+    choose(&repository, "vcs.log.chooseBranch", "ref:topic", cx);
+    wait_until(cx, |cx| new.labels(cx) != summaries((1..=3).rev()));
+    let on_topic = new.labels(cx);
+    let empty = show_history(&repository, "other.txt", cx);
+    wait_until_eq(cx, |cx| empty.labels(cx), ["No matching commits"]);
+    let titles = |names: &[&str]| {
+        names
+            .iter()
+            .map(|&name| name.to_owned())
+            .collect::<Vec<_>>()
+    };
+    let all = titles(&["Log", "new.txt", "other.txt"]);
+    assert_eq!(window.tool_tabs(TOOL, cx), Some((all.clone(), 2)));
+
+    // The same file again shows its tab, as it was left.
+    show_history(&repository, "new.txt", cx);
+    wait_until_eq(cx, |cx| window.tool_tabs(TOOL, cx), Some((all.clone(), 1)));
+    assert_eq!(new.labels(cx), on_topic);
+
+    // The log kept its rows and selection, and only the tab shown asks.
+    window.click_tool_tab(0, false, cx);
+    assert_eq!(window.tool_tabs(TOOL, cx), Some((all, 0)));
+    assert!(log.is_focused(cx));
+    assert_eq!(log.selected(cx).as_deref(), Some("Commit 4"));
+    let before = repository.asked(cx).len();
+    let mut state = history(5);
+    state["commits"][0]["files"] = json!([{ "file": other, "status": "modified" }]);
+    repository.set(state, cx);
+    wait_until(cx, |cx| log.labels(cx).len() == 5);
+    settle(cx);
+    assert_eq!(repository.asked(cx)[before..], ["refs", "log"]);
+    window.click_tool_tab(2, false, cx);
+    wait_until_eq(cx, |cx| empty.labels(cx), ["Commit 5"]);
+    assert_eq!(
+        repository.asked(cx)[before..],
+        ["refs", "log", "refs", "log"]
+    );
+
+    // Closing the tab shown shows its neighbor, and the log alone has no strip.
+    window.click_tool_tab(2, true, cx);
+    wait_until_eq(
+        cx,
+        |cx| window.tool_tabs(TOOL, cx),
+        Some((titles(&["Log", "new.txt"]), 1)),
+    );
+    window.click_tool_tab(1, true, cx);
+    wait_until_eq(cx, |cx| window.tool_tabs(TOOL, cx), None);
+    assert_eq!(log.labels(cx).len(), 5);
+    assert_eq!(log.selected(cx).as_deref(), Some("Commit 4"));
+}
+
+#[gpui::test]
 fn a_file_outside_any_repository_has_no_history(cx: &mut TestAppContext) {
     let repository = Repository::launch(&[], true, &[], cx);
     let window = &repository.window;
@@ -501,7 +580,7 @@ fn the_menu_of_a_file_in_the_explorer_shows_its_history(cx: &mut TestAppContext)
     let menu = files.context_menu(&row, cx);
     assert!(menu.contains(&ITEM.to_owned()), "{menu:?}");
     files.choose_in_context_menu(ITEM, cx);
-    let tree = window.tree(TREE, cx);
+    let tree = history_tree(&repository, "new.txt", cx);
     wait_until_eq(
         cx,
         |cx| tree.labels(cx),

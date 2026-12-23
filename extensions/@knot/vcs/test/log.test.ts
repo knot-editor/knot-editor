@@ -33,6 +33,7 @@ beforeEach(async () => {
   started = null;
   asked = [];
   tabs = new Set();
+  shownTab = "log";
   await diffs.serve({
     open: ({ title, original, modified, preview, focus }) => {
       const id = `diff${asked.push(["open", title, original, modified, preview, focus])}`;
@@ -91,7 +92,16 @@ const changed = async (repository = ROOT) => {
   await (await vcs.client()).changed({ backend: "one", repository });
   await settle();
 };
-const layout = () => host.view("vcs.log").updates.at(-1)!.layout as unknown as { children: any[] };
+const sent = () => host.view("vcs.log").updates.at(-1)!.layout as unknown as { children: any[] };
+/** The tabs of the tool window, none while the log is alone. */
+const tabsMember = () => sent().children.find((child) => child.type === "tabs");
+/** The key of the tab shown, as the tool window keeps it between updates. */
+let shownTab = "log";
+/** What the tab shown holds. */
+const layout = (): { children: any[] } => {
+  const member = tabsMember();
+  return member === undefined ? sent() : member.children.find((tab: { key: string }) => tab.key === shownTab);
+};
 const controls = () => layout().children[0].children[0].items as any[];
 const shownText = () => controls()[0].text.map((piece: { text: string }) => piece.text).join("");
 const dropdown = (label: string) => controls().find((item) => item.label === label);
@@ -102,7 +112,7 @@ const choose = async (label: string, option: string) => {
   await settle();
 };
 const invalidations = () => host.view("vcs.log.tree").invalidations;
-const page = (window: WindowTarget, options?: { after?: string | null; count?: number }) => host.treePage("vcs.log.tree", window, null, options);
+const page = (window: WindowTarget, options?: { after?: string | null; count?: number }) => host.treePage("vcs.log.tree", window, null, { ...options, key: `commits:${shownTab}` });
 const labels = (items: readonly { label: unknown }[]) => items.map((item) => item.label);
 
 test("the log starts hidden, and asks the backend nothing until it is shown", async () => {
@@ -282,7 +292,7 @@ test("Show Log shows and focuses the tool window", async () => {
 });
 
 const select = async (window: WindowTarget, commit: string | null, rest = REST) => {
-  await host.selectTreeItem("vcs.log.tree", window, commit === null ? null : JSON.stringify(["commit", "one", ROOT, commit]));
+  await host.selectTreeItem("vcs.log.tree", window, commit === null ? null : JSON.stringify(["commit", "one", ROOT, commit]), `commits:${shownTab}`);
   mock.timers.tick(rest);
   await settle();
 };
@@ -292,7 +302,7 @@ const message = (): string[] => {
   const { text } = messageMember().children[0].items[0];
   return typeof text === "string" ? [text] : text.map((piece: { text: string }) => piece.text.trim());
 };
-const files = (window: WindowTarget, parent: string | null = null) => host.treeItems("vcs.log.files", window, parent);
+const files = (window: WindowTarget, parent: string | null = null) => host.treeItems("vcs.log.files", window, parent, `files:${shownTab}`);
 
 /** A shown log of three commits, whose details `details` answers. */
 async function follow(details?: Fake["details"]) {
@@ -490,39 +500,133 @@ test("a filter lists commits without a graph on the chosen branch, starts from t
   assert.deepEqual(matched(state), none);
 });
 
-test("a file's history shows the hidden log, from the menus of files, until the filter is cleared", async () => {
+/** Shows the history of `file`, whose tab the tool window then shows. */
+const history = async (window: WindowTarget, file: string) => {
+  host.present(window, host.addDocument({ uri: file }));
+  assert.equal(await host.run("vcs.showFileHistory"), "completed");
+  await settle();
+  shownTab = file;
+};
+/** Shows the tab `key` as a click on it does. */
+const showTab = async (key: string) => {
+  shownTab = key;
+  assert.equal(await host.run(tabsMember().change.command, { view: "vcs.log", arguments: { choice: key } }), "completed");
+  await settle();
+};
+const closeTab = async (key: string) => {
+  const { close } = tabsMember().children.find((tab: { key: string }) => tab.key === key);
+  assert.equal(await host.run(close.command, { view: "vcs.log", arguments: close.arguments }), "completed");
+  await settle();
+};
+const A = `${ROOT}/src/a.txt`;
+const B = `${ROOT}/b.txt`;
+
+test("a file's history opens in a tab beside the hidden log, from the menus of files", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   const state = fake();
   await backend({ [ROOT]: state });
-  host.present(window, host.addDocument({ uri: `${ROOT}/src/a.txt` }));
-  assert.equal(await host.run("vcs.showFileHistory"), "completed");
-  await settle();
+  await history(window, A);
   assert.equal(host.view("vcs.log").focuses.length, 1);
   assert.deepEqual(state.calls, ["refs"]);
   for (const location of ["content", "resource"] as const) {
     const item = host.menuItems(location).find(({ command }) => command === "vcs.showFileHistory");
     assert.deepEqual(item?.when, ["resource:file"]);
   }
+  assert.deepEqual(tabsMember().children.map(({ title, close }: any) => [title, close !== undefined]), [["Log", false], ["a.txt", true]]);
+  assert.equal(tabsMember().selected, A);
   assert.equal(shownText(), "Commits in work on all branches that changed src/a.txt");
+  assert.deepEqual([dropdown("Filter Commits"), dropdown("Clear Filter")], [undefined, undefined]);
   const rows = (await page(window)).items;
-  assert.equal(matched(state).file, `${ROOT}/src/a.txt`);
-  assert.deepEqual(rows.map((row) => (row.arguments as { file: string }).file), [`${ROOT}/src/a.txt`, `${ROOT}/src/a.txt`, `${ROOT}/old.txt`]);
+  assert.equal(matched(state).file, A);
+  assert.deepEqual(rows.map((row) => (row.arguments as { file: string }).file), [A, A, `${ROOT}/old.txt`]);
 
-  await host.run(dropdown("Clear Filter").command, { view: "vcs.log" });
-  await settle();
+  // The log, not shown before, asks for its commits now.
+  state.calls.length = 0;
+  assert.deepEqual((await host.treePage("vcs.log.tree", window, null, { key: "commits:log" })).items, []);
+  assert.deepEqual(state.calls, []);
+  await showTab("log");
   assert.equal(shownText(), "Commits in work on all branches");
-  assert.equal(dropdown("Clear Filter"), undefined);
+  assert.deepEqual(state.calls, ["refs"]);
+  assert.equal((await page(window)).items.length, 3);
 });
 
-test("a file's history is of its repository, even one no root is in, until another is chosen", async () => {
+test("each tab keeps its own branch, filter, and details, and a file has one", async () => {
+  const { window } = await follow((commit) => ({ message: `Message of ${commit}`, parent: null, files: [{ file: `${ROOT}/${commit}`, status: "added" }] }));
+  await filter("fix");
+  await select(window, "c3");
+  await history(window, A);
+  await choose("Choose Branch", "topic");
+  await page(window);
+  await select(window, "c2");
+  await history(window, B);
+  assert.equal(shownText(), "Commits in work on all branches that changed b.txt");
+  assert.deepEqual(message(), ["Select a commit"]);
+
+  await history(window, A);
+  assert.deepEqual(tabsMember().children.map(({ title }: any) => title), ["Log", "a.txt", "b.txt"]);
+  assert.equal(tabsMember().selected, A);
+  assert.equal(shownText(), "Commits in work on topic that changed src/a.txt");
+  assert.equal(message()[0], "Message of c2");
+  assert.deepEqual(labels(await files(window)), ["c2"]);
+  await showTab("log");
+  assert.equal(shownText(), "Commits in work on all branches matching fix");
+  assert.equal(message()[0], "Message of c3");
+  assert.deepEqual(labels(await files(window)), ["c3"]);
+});
+
+test("closing a shown history shows the next tab, and the log alone has no tabs", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  await backend({ [ROOT]: fake() });
+  await show(window);
+  assert.equal(tabsMember(), undefined);
+  await history(window, A);
+  await history(window, B);
+  await showTab(A);
+  await closeTab(A);
+  assert.deepEqual([tabsMember().selected, tabsMember().children.length], [B, 2]);
+  await history(window, A);
+  // Closing a tab that is not shown selects nothing.
+  await closeTab(B);
+  assert.deepEqual([tabsMember().selected, tabsMember().children.length], [undefined, 2]);
+  await closeTab(A);
+  assert.equal(tabsMember(), undefined);
+  assert.equal(shownText(), "Commits in work on all branches");
+});
+
+test("only the tab shown asks the backend, and another refreshes once when shown if something changed", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const state = fake();
+  await backend({ [ROOT]: state });
+  await show(window);
+  await page(window);
+  await history(window, A);
+  await page(window);
+  state.calls.length = 0;
+  await showTab("log");
+  assert.deepEqual(state.calls, []);
+  const { invalidated } = host.view("vcs.log.tree");
+  invalidated.length = 0;
+  state.count = 4;
+  state.branches.main = "c4";
+  await changed();
+  await changed();
+  assert.deepEqual(state.calls, ["refs", "refs"]);
+  assert.deepEqual(invalidated.map(({ key }) => key), ["commits:log"]);
+  await showTab(A);
+  assert.deepEqual(state.calls, ["refs", "refs", "refs"]);
+  assert.deepEqual(invalidated.map(({ key }) => key), ["commits:log", `commits:${A}`]);
+  await showTab("log");
+  assert.deepEqual(state.calls, ["refs", "refs", "refs"]);
+});
+
+test("a file's history is of its repository, even one no root is in, and offers no other", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   await backend({ [ROOT]: fake(), [OTHER]: fake(1) });
   await show(window);
-  host.present(window, host.addDocument({ uri: `${OTHER}/a.txt` }));
-  await host.run("vcs.showFileHistory");
-  await settle();
+  await history(window, `${OTHER}/a.txt`);
   assert.equal(shownText(), "Commits in other on all branches that changed a.txt");
-  await choose("Choose Repository", "work");
+  assert.equal(dropdown("Choose Repository"), undefined);
+  await showTab("log");
   assert.equal(shownText(), "Commits in work on all branches");
 });
 
@@ -535,9 +639,7 @@ test("a commit of a file's history opens the file's diff, asking what the commit
     return { message: "", parent: "c0", files: [{ file: `${ROOT}/b.txt`, status: "added" }, { file: `${ROOT}/a.txt`, status: "renamed", oldFile: `${ROOT}/old.txt` }] };
   };
   await backend({ [ROOT]: state });
-  host.present(window, host.addDocument({ uri: `${ROOT}/a.txt` }));
-  await host.run("vcs.showFileHistory");
-  await show(window);
+  await history(window, `${ROOT}/a.txt`);
   const [row] = (await page(window)).items;
   const run = (gesture: string) => host.run(row!.command!, { view: "vcs.log.tree", arguments: { gesture, arguments: row!.arguments! } });
   await Promise.all([run("click"), run("doubleClick")]);
@@ -560,9 +662,7 @@ test("the diff follows the selection in a file's history only, once it rests", a
   const { window } = await follow(() => ({ message: "", parent: "c0", files: [{ file: `${ROOT}/a.txt`, status: "modified" }] }));
   await select(window, "c3");
   assert.equal(asked.length, 0);
-  host.present(window, host.addDocument({ uri: `${ROOT}/a.txt` }));
-  await host.run("vcs.showFileHistory");
-  await settle();
+  await history(window, `${ROOT}/a.txt`);
   await page(window);
   await select(window, "c2", REST - 1);
   assert.equal(asked.length, 0);

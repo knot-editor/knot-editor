@@ -367,8 +367,13 @@ References: [version control](../architecture/version-control.md#commit-panel).
 
 ## Version control log
 
-File history is a filter of the one log, not a view of its own, so paging,
-details, and diffs work the same in both. A filtered list has no graph:
+A file's history is a tab beside the log with the same contents, so paging,
+details, and diffs work the same in both. As a filter of the one log it replaced
+the commits the user was reading, and only one could be open. The tabs are those
+of [layouts](../architecture/workbench-and-lifecycle.md#layout-tool-windows), which a package
+closes and selects, rather than of a container tool window, which holds only
+terminals: letting one hold any view adds splitting and dragging, which the log
+does not need. A filtered list and a history have no graph:
 the matching commits leave gaps, and Git gives no usable parents for a followed
 file. A branch does keep the graph, since every commit it reaches is listed.
 

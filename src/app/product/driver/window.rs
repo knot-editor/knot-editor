@@ -624,6 +624,27 @@ impl TestWindow {
         cx.read(|cx| tool.read(cx).control_labels(cx))
     }
 
+    /// The titles of the tabs in the layout tool window `view` and the index
+    /// of the one shown; none without tabs.
+    pub fn tool_tabs(&self, view: &str, cx: &mut TestAppContext) -> Option<(Vec<String>, usize)> {
+        let tool = self.layout_tool(view, cx);
+        cx.read(|cx| tool.read(cx).tabs(cx))
+    }
+
+    /// Click the `index`th tab of the layout tool window shown, or its close
+    /// button.
+    pub fn click_tool_tab(&self, index: usize, close: bool, cx: &mut TestAppContext) {
+        let native_window = self.native_window.expect("a native window");
+        let part = if close { "tab-close" } else { "tab" };
+        let selector: &'static str =
+            Box::leak(format!("composite-{part}-{index}").into_boxed_str());
+        cx.refresh().unwrap();
+        let mut visual = VisualTestContext::from_window(native_window, cx);
+        let at = visual.debug_bounds(selector).expect("the tab is painted");
+        visual.simulate_click(at.center(), gpui::Modifiers::default());
+        settle(cx);
+    }
+
     /// The commands of the toolbar buttons of the layout tool window `view`.
     pub fn tool_toolbar(&self, view: &str, cx: &mut TestAppContext) -> Vec<String> {
         let tool = self.layout_tool(view, cx);
@@ -1574,6 +1595,16 @@ impl TestWindow {
 
     /// The tree contributed as view `id`, waiting until it attaches.
     pub fn tree(&self, id: &str, cx: &mut TestAppContext) -> TestTree {
+        self.find_tree(id, None, cx)
+    }
+
+    /// The embedded tree `id` that the layout member keyed `key` shows, once
+    /// it is there.
+    pub fn member_tree(&self, id: &str, key: &str, cx: &mut TestAppContext) -> TestTree {
+        self.find_tree(id, Some(key), cx)
+    }
+
+    fn find_tree(&self, id: &str, key: Option<&str>, cx: &mut TestAppContext) -> TestTree {
         let mut tree = None;
         wait_until(cx, |cx| {
             tree = cx.read(|cx| {
@@ -1598,7 +1629,8 @@ impl TestWindow {
                             .flat_map(|layout| layout.read(cx).hosted_views())
                             .find_map(|hosted| match &hosted {
                                 crate::app::workbench::ExtensionView::Tree(tree)
-                                    if hosted.kind(cx) == id =>
+                                    if hosted.kind(cx) == id
+                                        && (key.is_none() || tree.read(cx).member() == key) =>
                                 {
                                     Some(tree.clone())
                                 }

@@ -5,7 +5,9 @@
 // backend nothing until it shows it again. A pane beside the list shows the
 // files and the message of the selected commit, and a file opens its diff
 // (commitdiff.ts). A filter limits the list to the commits matching a text or
-// an author, or to the history of one file, whose commits open its diff.
+// an author. The history of a file is a tab of its own beside the log, which
+// asks the backend nothing while another tab shows, and whose commits open
+// the file's diff.
 import { commands, icons, menus, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
@@ -19,6 +21,7 @@ import type {
   TreeGraph,
   TreeItem,
   TreePage,
+  TreeSelection,
   ViewRegistration,
   WindowTarget,
 } from "knot";
@@ -30,7 +33,7 @@ import { layOut, NO_LANES, type Lanes } from "./lanes.js";
 import { splitMessage } from "./message.js";
 import { repositoryName } from "./ref.js";
 import { isGone, type Repository } from "./repositories.js";
-import { childrenOf, parseId, relative, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
+import { childrenOf, nameOf, parseId, relative, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
 import { keyOf } from "./status.js";
 
 export const LOG_VIEW = "vcs.log";
@@ -42,6 +45,8 @@ export const CHOOSE_LOG_REPOSITORY = "vcs.log.chooseRepository";
 export const FILTER_LOG = "vcs.log.filter";
 export const CLEAR_FILTER = "vcs.log.clearFilter";
 export const SHOW_FILE_HISTORY = "vcs.showFileHistory";
+export const SHOW_TAB = "vcs.log.showTab";
+export const CLOSE_TAB = "vcs.log.closeTab";
 export const COPY_HASH = "vcs.log.copyHash";
 
 /** How many commits load at a time. */
@@ -91,22 +96,26 @@ type Details = {
 /** The part of the details pane under the files. A new `key` starts it at its top. */
 type Message = { readonly key: string; readonly row: CompositeControls };
 
-/** What one window's log shows. */
-type WindowLog = {
-  shown: boolean;
-  /** Something may have changed since the log was last brought up to date. */
+/** A list of commits with its details: the log, or the history of a file. */
+type Tab = {
+  /** `LOG_TAB`, or the URI of the file. */
+  readonly key: string;
+  /** Laid out: a history is once its repository and refs are known, and the log with the first tab. */
+  ready: boolean;
+  /** Something may have changed since the tab was last brought up to date. */
   stale: boolean;
   /** The repository picked in the dropdown, else the first is shown. */
   chosen: Repository | null;
-  repository: Repository | null;
+  /** Undefined until the tab first shows. */
+  repository: Repository | null | undefined;
   /** The ID of the branch listed, null for all. */
   ref: string | null;
+  /** In the history of a file, always the file. */
   filter: Filter | null;
   refs: Refs;
   /** The controls over the list, or null without a repository. */
   controls: CompositeLayout | null;
-  /** The layout and the rows last sent, to send only what changed. */
-  layout: string | null;
+  /** The list and refs last shown, to load only what changed. */
   signature: string | null;
   list: List | null;
   syncing: boolean;
@@ -116,6 +125,43 @@ type WindowLog = {
   details: Details | null;
   message: Message;
 };
+
+/** What one window's tool window shows. */
+type WindowLog = {
+  shown: boolean;
+  /** The log first, then the histories in the order they were opened. */
+  readonly tabs: [Tab, ...Tab[]];
+  active: Tab;
+  /** The next layout is to show the active tab, which the user did not pick. */
+  select: boolean;
+  /** The layout last sent, to send only what changed. */
+  layout: string | null;
+};
+
+/** The key of the tab with every commit. */
+const LOG_TAB = "log";
+/** The keys of a tab's trees in the layout. */
+const commitsKey = (tab: Tab) => `commits:${tab.key}`;
+const filesKey = (tab: Tab) => `files:${tab.key}`;
+
+const newTab = (key: string, filter: Filter | null): Tab => ({
+  key,
+  ready: false,
+  stale: true,
+  chosen: null,
+  repository: undefined,
+  ref: null,
+  filter,
+  refs: NO_REFS,
+  controls: null,
+  signature: null,
+  list: null,
+  syncing: false,
+  followed: null,
+  rest: undefined,
+  details: null,
+  message: NO_COMMIT,
+});
 
 export type LogDeps = {
   /** The repositories covering the roots of a window. */
@@ -238,28 +284,18 @@ export async function createLog(deps: LogDeps): Promise<Log> {
   function logOf(window: WindowTarget): WindowLog {
     let log = logs.get(window);
     if (log === undefined) {
-      log = {
-        shown: false,
-        stale: true,
-        chosen: null,
-        repository: null,
-        ref: null,
-        filter: null,
-        refs: NO_REFS,
-        controls: null,
-        layout: null,
-        signature: null,
-        list: null,
-        syncing: false,
-        followed: null,
-        rest: undefined,
-        details: null,
-        message: NO_COMMIT,
-      };
+      const tab = newTab(LOG_TAB, null);
+      log = { shown: false, tabs: [tab], active: tab, select: false, layout: null };
       logs.set(window, log);
     }
     return log;
   }
+
+  /** The tab of a window whose tree, keyed by `keyOfTree`, has the key `key`. */
+  const tabOf = (window: WindowTarget, keyOfTree: (tab: Tab) => string, key: string | null): Tab | undefined =>
+    logs.get(window)?.tabs.find((tab) => keyOfTree(tab) === key);
+
+  const isOpen = (window: WindowTarget, tab: Tab) => logs.get(window)?.tabs.includes(tab) === true;
 
   /** Loads the next page of `list`, with `count` commits; callers meanwhile share it. */
   function loadPage(list: List, count: number): Promise<void> {
@@ -291,12 +327,13 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     }
   }
 
-  async function children(parent: string | null, { window, after, count }: TreeChildrenContext): Promise<TreePage> {
-    const log = logOf(window);
-    const { repository, ref, filter } = log;
-    if (parent !== null) return { items: [], more: false };
+  async function children(parent: string | null, { window, key: member, after, count }: TreeChildrenContext): Promise<TreePage> {
+    const tab = tabOf(window, commitsKey, member);
+    if (parent !== null || tab === undefined) return { items: [], more: false };
+    const { repository, ref, filter } = tab;
+    if (repository === undefined) return { items: [], more: false };
     if (repository === null) return { items: [note("vcs.log.none", "No repository")], more: false };
-    let list = log.list;
+    let list = tab.list;
     let start = 0;
     if (after === null) {
       const key = keyOfList(repository, ref, filter);
@@ -304,7 +341,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       const wanted = list?.key === key ? Math.max(PAGE, count) : PAGE;
       list = { key, repository, ref, filter, rows: [], positions: new Map(), lanes: NO_LANES, cursor: undefined, loading: null };
       await loadTo(list, wanted);
-      log.list = list;
+      tab.list = list;
     } else {
       const last = commitOfRow(after);
       const position = last === null ? undefined : list?.positions.get(last);
@@ -314,7 +351,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       await loadTo(list, start + 1);
     }
     if (list.rows.length === 0) return { items: [note("vcs.log.empty", list.filter === null ? "No commits" : "No matching commits")], more: false };
-    const pills = pillsOf(log.refs);
+    const pills = pillsOf(tab.refs);
     const now = Date.now();
     const of = list.repository;
     return {
@@ -326,22 +363,22 @@ export async function createLog(deps: LogDeps): Promise<Log> {
   /** "Commits in name on branch", as the Changes header, and the filter: a
    * click on the branch, or on the name when the window has several
    * repositories, lists the others, as the dropdowns do. */
-  function controlsOf(log: WindowLog, repository: Repository, repositories: readonly Repository[]) {
-    const { refs, head } = log.refs;
+  function controlsOf(tab: Tab, repository: Repository, repositories: readonly Repository[]) {
+    const { refs, head } = tab.refs;
     const branches = refs.filter((ref) => ref.kind !== "tag");
     const rank = (ref: NamedRef) => (ref.id === head?.ref ? 0 : ref.kind === "branch" ? 1 : 2);
     const options: CompositeDropdownOption[] = [
-      { id: ALL, label: "All branches", ...(log.ref === null ? { selected: true } : {}) },
+      { id: ALL, label: "All branches", ...(tab.ref === null ? { selected: true } : {}) },
       ...branches
         .sort((left, right) => rank(left) - rank(right))
         .map((ref) => ({
           id: `ref:${ref.id}`,
           label: ref.name,
           ...(ref.id === head?.ref ? { description: "current" } : {}),
-          ...(ref.id === log.ref ? { selected: true } : {}),
+          ...(ref.id === tab.ref ? { selected: true } : {}),
         })),
     ];
-    const branch = refs.find((ref) => ref.id === log.ref)?.name ?? "all branches";
+    const branch = refs.find((ref) => ref.id === tab.ref)?.name ?? "all branches";
     const several = repositories.length > 1;
     const repositoryOptions = repositories.map((one) => ({
       id: keyOf(one),
@@ -349,7 +386,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       ...(keyOf(one) === keyOf(repository) ? { selected: true } : {}),
     }));
     const strong = { color: "text", fontWeight: 700 } as const;
-    const { filter } = log;
+    const { filter } = tab;
     const filtered = (kind: Filter["kind"], value: string) =>
       kind === "file"
         ? [{ text: " that changed " }, { text: relative(repository.root, value), ...strong }]
@@ -371,8 +408,8 @@ export async function createLog(deps: LogDeps): Promise<Log> {
             ...(filter === null ? [] : filtered(filter.kind, filter.value)),
           ],
         },
-        { type: "button" as const, label: "Filter Commits", icon: FILTER_LOG, command: FILTER_LOG },
-        ...(filter === null ? [] : [{ type: "button" as const, label: "Clear Filter", icon: CLEAR_FILTER, command: CLEAR_FILTER }]),
+        ...(filter?.kind === "file" ? [] : [{ type: "button" as const, label: "Filter Commits", icon: FILTER_LOG, command: FILTER_LOG }]),
+        ...(filter === null || filter.kind === "file" ? [] : [{ type: "button" as const, label: "Clear Filter", icon: CLEAR_FILTER, command: CLEAR_FILTER }]),
         { type: "dropdown" as const, label: "Choose Branch", icon: "vcs.branch", command: CHOOSE_BRANCH, options },
         ...(several
           ? [
@@ -389,34 +426,63 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     } as const;
   }
 
-  /** Lays the window's log out when its controls or the message changed. */
-  async function render(window: WindowTarget, log: WindowLog) {
-    const { controls, message } = log;
-    const sent = JSON.stringify([controls, message]);
-    if (sent === log.layout) return;
-    const tree = { type: "tree", key: "commits", view: commitTree } as const;
+  /** A tab's list under its controls, beside the details. */
+  function contentOf(tab: Tab): CompositeGroup {
+    const { controls, message } = tab;
+    const tree = { type: "tree", key: commitsKey(tab), view: commitTree } as const;
+    if (controls === null) return { type: "column", children: [tree] };
     const pane: CompositeGroup = {
       type: "column",
       size: { pixels: 360 },
       resize: "vcs.log.details",
       children: [
-        { type: "tree", key: "files", view: fileTree },
+        { type: "tree", key: filesKey(tab), view: fileTree },
         {
           // Without a weighted member it scrolls when its row does not fit.
           type: "column",
-          key: message.key,
+          key: `${message.key}:${tab.key}`,
           size: { pixels: 180 },
           resize: "vcs.log.message",
           children: [message.row],
         },
       ],
     };
+    return { type: "row", children: [{ type: "column", children: [controls, tree] }, pane] };
+  }
+
+  /** The log alone, or tabs of it and the histories. */
+  function layoutOf(tabs: readonly Tab[], selected: string | null): CompositeGroup {
+    if (tabs.length === 1) return contentOf(tabs[0]!);
+    return {
+      type: "column",
+      children: [
+        {
+          type: "tabs",
+          key: "tabs",
+          change: { command: SHOW_TAB },
+          ...(selected === null ? {} : { selected }),
+          children: tabs.map((tab) => ({
+            ...contentOf(tab),
+            key: tab.key,
+            ...(tab.key === LOG_TAB ? { title: "Log" } : { title: nameOf(tab.key), close: { command: CLOSE_TAB, arguments: tab.key } }),
+          })),
+        },
+      ],
+    };
+  }
+
+  /** Lays the window's tabs out when their controls or messages changed, or another is to show. */
+  async function render(window: WindowTarget, log: WindowLog) {
+    if (!log.tabs.some((tab) => tab.ready)) return;
+    log.tabs[0].ready = true;
+    const tabs = log.tabs.filter((tab) => tab.ready);
+    const sent = JSON.stringify(tabs.map(({ key, controls, message }) => [key, controls, message]));
+    const select = log.select && log.active.ready;
+    if (sent === log.layout && !select) return;
     log.layout = sent;
+    if (select) log.select = false;
     try {
-      await view.update(
-        { layout: controls === null ? { type: "column", children: [tree] } : { type: "row", children: [{ type: "column", children: [controls, tree] }, pane] } },
-        { window },
-      );
+      await view.update({ layout: layoutOf(tabs, select ? log.active.key : null) }, { window });
     } catch (error) {
       log.layout = null;
       throw error;
@@ -424,10 +490,10 @@ export async function createLog(deps: LogDeps): Promise<Log> {
   }
 
   /** Shows the commit of the row `id`, or nothing. An answer that comes after another row was followed is dropped. */
-  async function showDetails(window: WindowTarget, log: WindowLog, id: string | null) {
-    log.followed = id;
+  async function showDetails(window: WindowTarget, log: WindowLog, tab: Tab, id: string | null) {
+    tab.followed = id;
     const commitId = id === null ? null : commitOfRow(id);
-    const { list } = log;
+    const { list } = tab;
     const position = commitId === null ? undefined : list?.positions.get(commitId);
     let details: Details | null = null;
     let shown = NO_COMMIT;
@@ -453,13 +519,13 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       } catch (error) {
         shown = notice(`Could not load the commit: ${reasonOf(error)}`);
       }
-      if (log.followed !== id || logs.get(window) !== log) return;
-      if (details === null) log.followed = undefined;
+      if (tab.followed !== id || !isOpen(window, tab)) return;
+      if (details === null) tab.followed = undefined;
     }
-    log.details = details;
-    log.message = shown;
+    tab.details = details;
+    tab.message = shown;
     await render(window, log);
-    await fileTree.invalidate(null, window);
+    await fileTree.invalidate(null, window, filesKey(tab));
   }
 
   /** Opens the diff `request` asks for, or says why there is none. */
@@ -468,7 +534,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
   }
 
   /** Previews what the commit of the row `id` did to the file whose history is listed, if one is. */
-  async function previewFile({ list }: WindowLog, id: string | null) {
+  async function previewFile({ list }: Tab, id: string | null) {
     const commit = id === null ? null : commitOfRow(id);
     const position = commit === null ? undefined : list?.positions.get(commit);
     if (list == null || position === undefined) return;
@@ -476,22 +542,23 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     if (file !== undefined) await openDiff({ repository: list.repository, commit: listed, file, preview: true });
   }
 
-  /** Follows the selected row of a window's list once it rests. */
-  function follow(window: WindowTarget, id: string | null) {
+  /** Follows the selected row of a tab's list once it rests. */
+  function follow({ window, key, id }: TreeSelection) {
     const log = logs.get(window);
-    if (log === undefined) return;
-    clearTimeout(log.rest);
-    if (id === log.followed) return;
-    log.rest = setTimeout(() => {
-      // It fails only when the window is gone, or shows no details for want of a repository.
-      void showDetails(window, log, id).catch(() => {});
+    const tab = tabOf(window, commitsKey, key);
+    if (log === undefined || tab === undefined) return;
+    clearTimeout(tab.rest);
+    if (id === tab.followed) return;
+    tab.rest = setTimeout(() => {
+      // It fails only when the window or the tab is gone, or shows no details for want of a repository.
+      void showDetails(window, log, tab, id).catch(() => {});
       // The details say why a commit cannot be read.
-      void previewFile(log, id).catch(() => {});
+      void previewFile(tab, id).catch(() => {});
     }, REST);
   }
 
-  async function files(parent: string | null, { window }: TreeChildrenContext): Promise<TreeItem[]> {
-    const details = logs.get(window)?.details;
+  async function files(parent: string | null, { window, key }: TreeChildrenContext): Promise<TreeItem[]> {
+    const details = tabOf(window, filesKey, key)?.details;
     if (details == null) return [];
     const { repository, group, folders } = details;
     const id = parent === null ? (["group", repository.backend, repository.root, group.id] as const) : parseId(parent);
@@ -503,70 +570,84 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     return (await childrenOf(id, group, await layout(), await compact(), deleted)) ?? [];
   }
 
-  /** Lists the files of every window again, after a change of their layout. */
+  /** Lists the files of every tab again, after a change of their layout. */
   async function relist() {
-    for (const [window, { details }] of logs) {
-      if (details === null) continue;
-      for (const id of [null, ...details.folders]) {
-        await fileTree.invalidate(id, window).catch(() => id !== null && details.folders.delete(id));
+    for (const [window, { tabs }] of logs) {
+      for (const tab of [...tabs]) {
+        const { details } = tab;
+        if (details === null) continue;
+        for (const id of [null, ...details.folders]) {
+          await fileTree.invalidate(id, window, filesKey(tab)).catch(() => id !== null && details.folders.delete(id));
+        }
       }
     }
   }
 
-  /** Brings the log of a window that shows it up to date with its repositories and their refs. */
-  async function syncNow(window: WindowTarget, log: WindowLog) {
+  /** Brings the shown tab of a window up to date with its repositories and their refs. */
+  async function syncNow(window: WindowTarget, log: WindowLog, tab: Tab) {
     const info = await windows.get(window);
     if (info === null) return;
     const roots = info.workspace.roots.map((root) => root.uri);
-    const repositories = await deps.covering(roots);
-    // The repository of a file may cover none of the roots.
-    const owner = log.filter?.kind === "file" ? await deps.find(log.filter.value, roots) : null;
-    if (owner !== null && !repositories.some((one) => keyOf(one) === keyOf(owner))) repositories.push(owner);
-    const wanted = owner ?? log.chosen;
-    const repository = repositories.find((one) => wanted !== null && keyOf(one) === keyOf(wanted)) ?? repositories[0] ?? null;
-    if (repository !== null && log.repository !== null && keyOf(repository) !== keyOf(log.repository)) log.ref = null;
+    let repositories: Repository[];
+    if (tab.filter?.kind === "file") {
+      // Its repository may cover none of the roots.
+      const owner = await deps.find(tab.filter.value, roots);
+      repositories = owner === null ? [] : [owner];
+    } else {
+      repositories = await deps.covering(roots);
+    }
+    const { chosen } = tab;
+    const repository = repositories.find((one) => chosen !== null && keyOf(one) === keyOf(chosen)) ?? repositories[0] ?? null;
+    if (repository !== null && tab.repository != null && keyOf(repository) !== keyOf(tab.repository)) tab.ref = null;
     let refs = NO_REFS;
     if (repository !== null) {
       try {
         refs = await deps.backend(repository.backend).refs(repository.root);
-        if (log.ref !== null && !refs.refs.some((ref) => ref.id === log.ref)) log.ref = null;
+        if (tab.ref !== null && !refs.refs.some((ref) => ref.id === tab.ref)) tab.ref = null;
       } catch (error) {
         // Without its refs a repository still has commits, or the tree shows why it does not.
         if (isGone(error)) return;
       }
     }
-    log.repository = repository;
-    log.refs = refs;
-    const signature = JSON.stringify([repository === null ? null : keyOfList(repository, log.ref, log.filter), refs]);
-    log.controls = repository === null ? null : controlsOf(log, repository, repositories);
+    tab.repository = repository;
+    tab.refs = refs;
+    const signature = JSON.stringify([repository === null ? null : keyOfList(repository, tab.ref, tab.filter), refs]);
+    tab.controls = repository === null ? null : controlsOf(tab, repository, repositories);
     // The tree asks for its rows by itself once it is laid out.
-    const attached = log.layout !== null;
+    const attached = tab.ready;
+    tab.ready = true;
     await render(window, log);
-    if (signature !== log.signature) {
-      log.signature = signature;
-      if (attached) await commitTree.invalidate(null, window);
+    if (signature !== tab.signature) {
+      tab.signature = signature;
+      if (attached) await commitTree.invalidate(null, window, commitsKey(tab));
     }
   }
 
-  async function run(window: WindowTarget, log: WindowLog) {
-    log.syncing = true;
+  /** Brings the shown tab up to date, until no request came meanwhile. */
+  async function run(window: WindowTarget, log: WindowLog, tab: Tab) {
+    tab.syncing = true;
     try {
-      while (log.shown && log.stale) {
-        log.stale = false;
-        await syncNow(window, log);
+      while (log.shown && log.active === tab && tab.stale) {
+        tab.stale = false;
+        await syncNow(window, log, tab);
       }
     } catch {
-      // The window or the backend is gone, or the log stays as it was until the next change.
+      // The window, the tab, or the backend is gone, or the tab stays as it was until the next change.
     } finally {
-      log.syncing = false;
+      tab.syncing = false;
     }
   }
 
-  /** Brings a window's log up to date, once it is shown; requests meanwhile are joined into one more run. */
-  function sync(window: WindowTarget) {
-    const log = logOf(window);
-    log.stale = true;
-    if (!log.syncing) void run(window, log);
+  /** Brings the active tab up to date if something changed and the window shows it. */
+  function update(window: WindowTarget, log: WindowLog) {
+    const { active } = log;
+    if (active.stale && !active.syncing) void run(window, log, active);
+  }
+
+  /** Brings `tabs` up to date, each once it is shown. */
+  function sync(window: WindowTarget, log: WindowLog, tabs: readonly Tab[]) {
+    for (const tab of tabs) tab.stale = true;
+    update(window, log);
   }
 
   const choiceOf = ({ arguments: args }: CommandContext): string => {
@@ -577,8 +658,9 @@ export async function createLog(deps: LogDeps): Promise<Log> {
   function chooseBranch(context: CommandContext) {
     const choice = choiceOf(context);
     const window = context.target.windowTarget;
-    logOf(window).ref = choice === ALL ? null : choice.slice("ref:".length);
-    sync(window);
+    const log = logOf(window);
+    log.active.ref = choice === ALL ? null : choice.slice("ref:".length);
+    sync(window, log, [log.active]);
   }
 
   async function chooseRepository(context: CommandContext) {
@@ -588,48 +670,81 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     const repository = (await deps.covering(roots.map((root) => root.uri))).find((one) => keyOf(one) === choice);
     if (repository === undefined) commands.unavailable();
     const log = logOf(window);
-    log.chosen = repository;
-    // A file belongs to one repository.
-    if (log.filter?.kind === "file") log.filter = null;
-    sync(window);
+    const [tab] = log.tabs;
+    tab.chosen = repository;
+    sync(window, log, [tab]);
   }
 
   /** Asks for a text or an author to list the commits of; an empty answer clears the filter. */
   async function chooseFilter({ target }: CommandContext) {
     const window = target.windowTarget;
-    const { filter } = logOf(window);
+    const log = logOf(window);
+    const [tab] = log.tabs;
+    const { filter } = tab;
     const answer = await workbench.showInput({
       title: "Filter Commits",
       placeholder: "Text in the message, or author:name",
-      value: filter === null || filter.kind === "file" ? "" : filter.kind === "author" ? `author:${filter.value}` : filter.value,
+      value: filter === null ? "" : filter.kind === "author" ? `author:${filter.value}` : filter.value,
       target: window,
     });
     if (answer.kind !== "accepted") return;
-    logOf(window).filter = parseFilter(answer.value);
-    sync(window);
+    tab.filter = parseFilter(answer.value);
+    sync(window, log, [tab]);
   }
 
   function clearFilter({ target }: CommandContext) {
-    logOf(target.windowTarget).filter = null;
-    sync(target.windowTarget);
+    const log = logOf(target.windowTarget);
+    const [tab] = log.tabs;
+    tab.filter = null;
+    sync(target.windowTarget, log, [tab]);
   }
 
-  /** Shows the log with only the commits that changed the file the command acts on. */
+  /** Shows the commits that changed the file the command acts on, in the tab open for it or a new one. */
   async function showFileHistory({ resource, target }: CommandContext) {
     if (resource?.kind !== "file") commands.unavailable();
     const window = target.windowTarget;
+    const { uri } = resource;
     const roots = (await windows.get(window))?.workspace.roots ?? [];
-    const repository = await deps.find(resource.uri, roots.map((root) => root.uri));
-    if (repository === null) {
+    if ((await deps.find(uri, roots.map((root) => root.uri))) === null) {
       await workbench.showMessage("This file is not in a repository, so it has no history.");
       return;
     }
     const log = logOf(window);
-    log.filter = { kind: "file", value: resource.uri };
-    // Clearing the filter leaves the log in the repository it shows.
-    log.chosen = repository;
-    sync(window);
+    let tab = log.tabs.find(({ key }) => key === uri);
+    if (tab === undefined) log.tabs.push((tab = newTab(uri, { kind: "file", value: uri })));
+    await activate(window, log, tab);
     await view.focus(window);
+  }
+
+  /** Shows `tab`, which a new one does once it knows its refs. */
+  async function activate(window: WindowTarget, log: WindowLog, tab: Tab) {
+    log.active = tab;
+    log.select = true;
+    update(window, log);
+    await render(window, log);
+  }
+
+  /** The user shows another tab. */
+  function showTab(context: CommandContext) {
+    const window = context.target.windowTarget;
+    const log = logOf(window);
+    const tab = log.tabs.find(({ key }) => key === choiceOf(context));
+    if (tab === undefined) return;
+    log.active = tab;
+    log.select = false;
+    update(window, log);
+  }
+
+  /** Closes the history whose file the arguments name; the tab that takes its place shows if it did. */
+  async function closeTab({ target, arguments: key }: CommandContext) {
+    const window = target.windowTarget;
+    const log = logOf(window);
+    const index = log.tabs.findIndex((tab) => tab.key === key);
+    if (index < 1) return;
+    const [closed] = log.tabs.splice(index, 1);
+    clearTimeout(closed!.rest);
+    if (log.active === closed) await activate(window, log, log.tabs[index] ?? log.tabs[index - 1]!);
+    else await render(window, log);
   }
 
   /** Opens the diff of a file of a commit, or shows the one open for it. */
@@ -674,13 +789,13 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     commitTree,
     fileTree,
     view,
-    await commitTree.onDidChangeSelection(({ window, id }) => follow(window, id)),
+    await commitTree.onDidChangeSelection(follow),
     await settings.observe(LAYOUT, relist),
     await settings.observe(COMPACT_FOLDERS, relist),
     await view.onDidChangeShown(({ window, shown }) => {
       const log = logOf(window);
       log.shown = shown;
-      if (shown && log.stale) sync(window);
+      update(window, log);
     }),
     await commands.register(SHOW_LOG, ({ target }) => view.focus(target.windowTarget), {
       title: "VCS: Show Log",
@@ -691,6 +806,8 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     await commands.register(CHOOSE_LOG_REPOSITORY, chooseRepository, { palette: false }),
     await commands.register(FILTER_LOG, chooseFilter, { palette: false }),
     await commands.register(CLEAR_FILTER, clearFilter, { palette: false }),
+    await commands.register(SHOW_TAB, showTab, { palette: false }),
+    await commands.register(CLOSE_TAB, closeTab, { palette: false }),
     await commands.register(SHOW_FILE_HISTORY, showFileHistory, {
       title: "Show File History",
       icon: SHOW_FILE_HISTORY,
@@ -715,21 +832,21 @@ export async function createLog(deps: LogDeps): Promise<Log> {
   return {
     changed(repository) {
       for (const [window, log] of logs) {
-        if (log.repository !== null && keyOf(log.repository) === keyOf(repository)) sync(window);
+        sync(window, log, log.tabs.filter((tab) => tab.repository != null && keyOf(tab.repository) === keyOf(repository)));
       }
     },
     refresh() {
-      for (const window of logs.keys()) sync(window);
+      for (const [window, log] of logs) sync(window, log, log.tabs);
     },
     closed(window) {
       const log = logs.get(window);
       logs.delete(window);
-      clearTimeout(log?.rest);
+      for (const tab of log?.tabs ?? []) clearTimeout(tab.rest);
     },
     async [Symbol.asyncDispose]() {
       await commitDiffs[Symbol.asyncDispose]();
       for (const registration of registrations.reverse()) await registration[Symbol.asyncDispose]().catch(() => {});
-      for (const log of logs.values()) clearTimeout(log.rest);
+      for (const { tabs } of logs.values()) for (const tab of tabs) clearTimeout(tab.rest);
     },
   };
 }

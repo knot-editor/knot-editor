@@ -1261,7 +1261,7 @@ impl Group {
 
     /// The nested groups beneath this one in layout order, this one's
     /// excluded.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     fn groups(&self, cx: &App) -> Vec<Entity<GroupView>> {
         let mut groups = Vec::new();
         for member in &self.members {
@@ -2418,6 +2418,16 @@ impl Layout {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn control_labels(&self, cx: &App) -> Vec<String> {
         self.root.control_labels(cx)
+    }
+
+    /// The titles of the first tabs group and the index of the member it shows.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn tabs(&self, cx: &App) -> Option<(Vec<String>, usize)> {
+        self.root.groups(cx).iter().find_map(|group| {
+            let group = &group.read(cx).0;
+            let titles = group.members.iter().filter_map(|tab| tab.title.clone());
+            (group.arrangement == Arrangement::Tabs).then(|| (titles.collect(), group.active))
+        })
     }
 
     /// Every button's label and whether it is disabled, in layout order.
