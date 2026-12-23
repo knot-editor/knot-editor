@@ -113,7 +113,9 @@ graph.
 editors, file tabs, and file rows, opens a tab named after the file, or shows
 the one open for it. It lists the commits that changed the file across its
 renames, in the file's repository even when that covers no root, without a
-graph. Each tab has its own branch, selection, and details. The first tab, Log,
+graph. Each tab has its own branch, selection, and details. A history starts on
+the current branch, or on a detached HEAD's commit, stays on it when another is
+checked out, and can list any single branch but not all of them. The first tab, Log,
 has no close button, and the strip shows only while a history is open. Histories
 are not restored after a restart. Each of their commits names the file as it was
 then, and a click on the commit opens that file's diff, as one in the details

@@ -108,7 +108,7 @@ type Tab = {
   chosen: Repository | null;
   /** Undefined until the tab first shows. */
   repository: Repository | null | undefined;
-  /** The ID of the branch listed, null for all. */
+  /** The ID of the branch listed, null for all. A history is of one branch, or of a detached HEAD's commit. */
   ref: string | null;
   /** In the history of a file, always the file. */
   filter: Filter | null;
@@ -367,8 +367,16 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     const { refs, head } = tab.refs;
     const branches = refs.filter((ref) => ref.kind !== "tag");
     const rank = (ref: NamedRef) => (ref.id === head?.ref ? 0 : ref.kind === "branch" ? 1 : 2);
+    // A backend follows a file's renames from one commit, not from several branches at once.
+    const detached = head !== null && head.ref === null ? head.commit : null;
+    const first: CompositeDropdownOption[] =
+      tab.filter?.kind !== "file"
+        ? [{ id: ALL, label: "All branches", ...(tab.ref === null ? { selected: true } : {}) }]
+        : detached === null
+          ? []
+          : [{ id: `ref:${detached}`, label: shortHash(detached), description: "current", ...(tab.ref === detached ? { selected: true } : {}) }];
     const options: CompositeDropdownOption[] = [
-      { id: ALL, label: "All branches", ...(tab.ref === null ? { selected: true } : {}) },
+      ...first,
       ...branches
         .sort((left, right) => rank(left) - rank(right))
         .map((ref) => ({
@@ -378,7 +386,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
           ...(ref.id === tab.ref ? { selected: true } : {}),
         })),
     ];
-    const branch = refs.find((ref) => ref.id === tab.ref)?.name ?? "all branches";
+    const branch = refs.find((ref) => ref.id === tab.ref)?.name ?? (tab.ref === null ? "all branches" : shortHash(tab.ref));
     const several = repositories.length > 1;
     const repositoryOptions = repositories.map((one) => ({
       id: keyOf(one),
@@ -603,7 +611,10 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     if (repository !== null) {
       try {
         refs = await deps.backend(repository.backend).refs(repository.root);
-        if (tab.ref !== null && !refs.refs.some((ref) => ref.id === tab.ref)) tab.ref = null;
+        const { head } = refs;
+        const history = tab.filter?.kind === "file";
+        const listed = refs.refs.some((ref) => ref.id === tab.ref) || (history && head?.ref === null && tab.ref === head.commit);
+        if (!listed) tab.ref = history && head !== null ? (head.ref ?? head.commit) : null;
       } catch (error) {
         // Without its refs a repository still has commits, or the tree shows why it does not.
         if (isGone(error)) return;

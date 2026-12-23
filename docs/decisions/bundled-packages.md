@@ -377,6 +377,11 @@ does not need. A filtered list and a history have no graph:
 the matching commits leave gaps, and Git gives no usable parents for a followed
 file. A branch does keep the graph, since every commit it reaches is listed.
 
+A history lists one branch, the current one at first, while the log lists all:
+`git log --follow` tracks one name at a time, so walking several branches ends
+a history at a rename once a branch that still has the old name has a newer
+commit, and misses changes under the old name.
+
 Backends answer commits with their parents and `@knot/vcs` lays out the lanes,
 so no backend draws. Git lists in its default order rather than `--topo-order`,
 which walks the whole history when the repository has no commit-graph file: the

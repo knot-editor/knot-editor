@@ -203,7 +203,8 @@ Log deliverables:
 - The first tab, Log, cannot be closed, and keeps its branch and its text or
   author filter. The strip is hidden while it is the only tab.
 - Show File History opens a tab named after the file, or selects the one open
-  for it. Each has its own branch, selection, and details. Closing it replaces
+  for it. Each has its own branch, the current one at first and never all of
+  them, selection, and details. Closing it replaces
   Clear Filter, which stays for the Log tab's own filter.
 - Only the shown tab asks the backend anything; another refreshes once when it
   is selected, if a change was reported meanwhile.

@@ -166,7 +166,8 @@ const backend = s.object({
    * limited to those that changed `file`, a file URI, followed across renames,
    * and to those whose message or author contains a text in any case. `date` is
    * in milliseconds since the epoch. With `file`, each commit has as its own
-   * `file` the one it changed, under the name that has in the commit.
+   * `file` the one it changed, under the name that has in the commit. A
+   * backend may lose a rename when it follows a file without a `ref`.
    *
    * `cursor` is null at the end; else passing it with the same query gives the
    * next page, whatever was committed meanwhile. Wrong or equal commit dates

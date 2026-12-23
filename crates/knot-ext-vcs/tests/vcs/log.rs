@@ -291,6 +291,25 @@ fn a_file_is_followed_across_a_rename(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_file_is_followed_on_one_branch_past_newer_commits_of_another(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let directory = directory.path();
+    repository(directory, &[("old.txt", b"a\nb\nc\n")]);
+    git(directory, &["branch", "topic"]);
+    git(directory, &["mv", "old.txt", "new.txt"]);
+    commit(directory, "Ann", 1, "rename");
+    // A newer commit of a branch that still has the old name.
+    git(directory, &["switch", "-q", "topic"]);
+    commit(directory, "Bob", 2, "elsewhere");
+    let (_product, window) = probe::launch(cx);
+    let query = json!({ "ref": "refs/heads/main", "file": uri(&directory.join("new.txt")) });
+    assert_eq!(
+        pages(&window, directory, &query, 10, cx),
+        ["rename", "base"]
+    );
+}
+
+#[gpui::test]
 fn commit_details_compare_with_the_first_parent(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let directory = directory.path();

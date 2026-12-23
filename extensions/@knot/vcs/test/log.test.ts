@@ -16,7 +16,7 @@ type Details = Awaited<ReturnType<Backend["commitDetails"]>>;
 type Refs = Awaited<ReturnType<Backend["refs"]>>;
 
 /** A repository whose commits `c<n>` to `c1` are a line, with the branches given by name. */
-type Fake = { count: number; branches: Record<string, string>; head: string; calls: string[]; queries: Query[]; details: (commit: string) => Details | Promise<Details> };
+type Fake = { count: number; branches: Record<string, string>; head: string; /** The commit checked out without a branch. */ detached?: string; calls: string[]; queries: Query[]; details: (commit: string) => Details | Promise<Details> };
 
 let started: Promise<unknown> | null = null;
 /** What `@knot/diff` was asked, and the diffs whose tabs are open. */
@@ -62,13 +62,13 @@ async function backend(states: Record<string, Fake>): Promise<Disposable> {
       const state = states[repository]!;
       state.calls.push("refs");
       const refs = Object.entries(state.branches).map(([name, commit]) => ({ id: `refs/heads/${name}`, name, kind: "branch" as const, commit }));
-      return { head: { commit: state.branches[state.head]!, ref: `refs/heads/${state.head}` }, refs };
+      return { head: state.detached === undefined ? { commit: state.branches[state.head]!, ref: `refs/heads/${state.head}` } : { commit: state.detached, ref: null }, refs };
     },
     log: (query) => {
       const state = states[query.repository]!;
       state.calls.push("log");
       state.queries.push(query);
-      const tip = query.ref === undefined ? state.count : Number(state.branches[query.ref.slice("refs/heads/".length)]!.slice(1));
+      const tip = query.ref === undefined ? state.count : Number((state.branches[query.ref.slice("refs/heads/".length)] ?? query.ref).slice(1));
       const from = query.cursor === undefined ? tip : Number(query.cursor);
       const to = Math.max(0, from - query.count);
       const commits = [];
@@ -534,7 +534,7 @@ test("a file's history opens in a tab beside the hidden log, from the menus of f
   }
   assert.deepEqual(tabsMember().children.map(({ title, close }: any) => [title, close !== undefined]), [["Log", false], ["a.txt", true]]);
   assert.equal(tabsMember().selected, A);
-  assert.equal(shownText(), "Commits in work on all branches that changed src/a.txt");
+  assert.equal(shownText(), "Commits in work on main that changed src/a.txt");
   assert.deepEqual([dropdown("Filter Commits"), dropdown("Clear Filter")], [undefined, undefined]);
   const rows = (await page(window)).items;
   assert.equal(matched(state).file, A);
@@ -559,7 +559,7 @@ test("each tab keeps its own branch, filter, and details, and a file has one", a
   await page(window);
   await select(window, "c2");
   await history(window, B);
-  assert.equal(shownText(), "Commits in work on all branches that changed b.txt");
+  assert.equal(shownText(), "Commits in work on main that changed b.txt");
   assert.deepEqual(message(), ["Select a commit"]);
 
   await history(window, A);
@@ -572,6 +572,40 @@ test("each tab keeps its own branch, filter, and details, and a file has one", a
   assert.equal(shownText(), "Commits in work on all branches matching fix");
   assert.equal(message()[0], "Message of c3");
   assert.deepEqual(labels(await files(window)), ["c3"]);
+});
+
+test("a history starts on the current branch, stays on it, and offers single branches only", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const state = fake();
+  await backend({ [ROOT]: state });
+  await history(window, A);
+  await page(window);
+  assert.equal(state.queries.at(-1)!.ref, "refs/heads/main");
+  assert.deepEqual(dropdown("Choose Branch").options.map(({ label }: any) => label), ["main", "topic"]);
+
+  state.head = "topic";
+  await changed();
+  assert.equal(shownText(), "Commits in work on main that changed src/a.txt");
+  // Without its branch it is of the current one.
+  delete state.branches.main;
+  await changed();
+  assert.equal(shownText(), "Commits in work on topic that changed src/a.txt");
+});
+
+test("a history on a detached HEAD starts from its commit, which its branches do not replace", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const state = fake();
+  state.detached = "c2";
+  await backend({ [ROOT]: state });
+  await history(window, A);
+  assert.equal(shownText(), "Commits in work on c2 that changed src/a.txt");
+  await page(window);
+  assert.equal(state.queries.at(-1)!.ref, "c2");
+  assert.deepEqual(dropdown("Choose Branch").options.map(({ label, selected }: any) => [label, selected]), [["c2", true], ["main", undefined], ["topic", undefined]]);
+  await choose("Choose Branch", "topic");
+  assert.equal(shownText(), "Commits in work on topic that changed src/a.txt");
+  await choose("Choose Branch", "c2");
+  assert.equal(shownText(), "Commits in work on c2 that changed src/a.txt");
 });
 
 test("closing a shown history shows the next tab, and the log alone has no tabs", async () => {
@@ -624,7 +658,7 @@ test("a file's history is of its repository, even one no root is in, and offers 
   await backend({ [ROOT]: fake(), [OTHER]: fake(1) });
   await show(window);
   await history(window, `${OTHER}/a.txt`);
-  assert.equal(shownText(), "Commits in other on all branches that changed a.txt");
+  assert.equal(shownText(), "Commits in other on main that changed a.txt");
   assert.equal(dropdown("Choose Repository"), undefined);
   await showTab("log");
   assert.equal(shownText(), "Commits in work on all branches");
