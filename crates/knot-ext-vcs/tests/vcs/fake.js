@@ -1,15 +1,17 @@
 // A version control backend for the tests, `fake`, held in memory. Hidden
 // `test.vcs.*` commands script it: `test.vcs.set` declares a repository with
 // its files' baselines and its status, and `test.vcs.calls` puts on the
-// clipboard, as JSON, every call it received that changes something.
+// clipboard, as JSON, every call it received that changes something, and
+// `test.vcs.asked` every `refs` and `log` one.
 import { vcs } from "@knot/vcs";
 import { commands, icons, workbench } from "knot";
 
 const ID = "fake";
 
-/** Per repository root URI: `files`, a file URI's `{ text, staged? }`, `blame`, a file URI's answer of `blame`, and `status`, the answer of `status`. */
+/** Per repository root URI: `files`, a file URI's `{ text, staged? }`, `blame`, a file URI's answer of `blame`, `status`, the answer of `status`, `refs`, the answer of `refs`, and `commits`, those of the log, newest first. */
 const repositories = new Map();
 const calls = [];
+const asked = [];
 
 const trimmed = (uri) => uri.replace(/\/$/, "");
 const inside = (uri, root) => trimmed(uri) === trimmed(root) || uri.startsWith(`${trimmed(root)}/`);
@@ -55,23 +57,35 @@ const backend = {
     { label: "Stage Hunk", icon: "test.vcs.stageHunk", command: "test.vcs.stageHunk", on: ["unstaged"] },
     { label: "Unstage Hunk", icon: "test.vcs.unstageHunk", command: "test.vcs.unstageHunk", on: ["staged"] },
   ],
-  refs: () => ({ head: null, refs: [] }),
-  log: () => ({ commits: [], cursor: null }),
+  refs: (repository) => {
+    asked.push("refs");
+    return stateOf(repository)?.refs ?? { head: null, refs: [] };
+  },
+  log: ({ repository, ref, cursor, count }) => {
+    asked.push("log");
+    const { refs, commits } = stateOf(repository);
+    const reached = new Set(ref === undefined ? commits.map(({ id }) => id) : [refs.refs.find(({ id }) => id === ref).commit]);
+    const listed = commits.filter(({ id, parents }) => reached.has(id) && parents.every((parent) => reached.add(parent)));
+    const start = Number(cursor ?? 0);
+    return { commits: listed.slice(start, start + count), cursor: start + count < listed.length ? String(start + count) : null };
+  },
 };
 await icons.define("test.vcs.stageHunk", { lucide: "plus" });
 await icons.define("test.vcs.unstageHunk", { lucide: "minus" });
 
 const hidden = { palette: false };
-/** `{ repository, files?, status? }`: declares the repository, replacing what it is given, and reports the change. */
+/** `{ repository, files?, blame?, status?, refs?, commits? }`: declares the repository, replacing what it is given, and reports the change. */
 await commands.register(
   "test.vcs.set",
-  async ({ arguments: { repository, files, blame, status } }) => {
+  async ({ arguments: { repository, files, blame, status, refs, commits } }) => {
     const known = stateOf(repository);
-    const state = known ?? { files: {}, blame: {}, status: { files: [], groups: [] } };
+    const state = known ?? { files: {}, blame: {}, status: { files: [], groups: [] }, refs: { head: null, refs: [] }, commits: [] };
     // Command arguments are frozen; stage and unstage replace entries.
     if (files !== undefined) state.files = { ...files };
     if (blame !== undefined) state.blame = { ...blame };
     if (status !== undefined) state.status = status;
+    if (refs !== undefined) state.refs = refs;
+    if (commits !== undefined) state.commits = commits;
     repositories.set(trimmed(repository), state);
     if (known === undefined) await (await client()).repositoriesChanged({ backend: ID });
     await changed(trimmed(repository));
@@ -79,6 +93,7 @@ await commands.register(
   hidden,
 );
 await commands.register("test.vcs.calls", () => workbench.writeClipboardText(JSON.stringify(calls)), hidden);
+await commands.register("test.vcs.asked", () => workbench.writeClipboardText(JSON.stringify(asked)), hidden);
 // The commands a test's group and hunk actions run: they only record their arguments.
 for (const name of ["act", "stageHunk", "unstageHunk"]) {
   await commands.register(`test.vcs.${name}`, ({ arguments: given }) => void calls.push({ call: name, ...given }), hidden);

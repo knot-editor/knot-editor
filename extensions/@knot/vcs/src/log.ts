@@ -1,0 +1,410 @@
+// The Log tool window: the commits of one repository per window, newest
+// first, with the graph of their parents and the refs naming them. A page of
+// commits loads at a time. The list is read again only when the backend's
+// refs answer something new, and a window that hides the log asks the
+// backend nothing until it shows it again.
+import { commands, icons, windows, workbench } from "knot";
+import type {
+  CommandContext,
+  CompositeDropdownOption,
+  CompositeGroup,
+  Disposable,
+  PickerBadge,
+  TreeChildrenContext,
+  TreeGraph,
+  TreeItem,
+  TreePage,
+  ViewRegistration,
+  WindowTarget,
+} from "knot";
+import { relativeDate } from "./blame.js";
+import type { Backend } from "./contract.js";
+import { layOut, NO_LANES, type Lanes } from "./lanes.js";
+import { repositoryName } from "./ref.js";
+import { isGone, type Repository } from "./repositories.js";
+import { keyOf } from "./status.js";
+
+export const LOG_VIEW = "vcs.log";
+export const LOG_TREE = "vcs.log.tree";
+export const SHOW_LOG = "vcs.showLog";
+export const CHOOSE_BRANCH = "vcs.log.chooseBranch";
+export const CHOOSE_LOG_REPOSITORY = "vcs.log.chooseRepository";
+export const COPY_HASH = "vcs.log.copyHash";
+
+/** How many commits load at a time. */
+export const PAGE = 200;
+/** The most refs a row shows; the tooltip has them all. */
+const PILLS = 3;
+/** The branch dropdown's choice for every ref. */
+const ALL = "all";
+
+type Refs = Awaited<ReturnType<Backend["refs"]>>;
+type Commit = Awaited<ReturnType<Backend["log"]>>["commits"][number];
+type NamedRef = Refs["refs"][number];
+
+/** The commits loaded of one repository and branch. */
+type List = {
+  /** What it lists, as `keyOfList` gives it. */
+  readonly key: string;
+  readonly repository: Repository;
+  readonly ref: string | null;
+  readonly rows: { readonly commit: Commit; readonly graph: TreeGraph }[];
+  /** The position in `rows` of each commit. */
+  readonly positions: Map<string, number>;
+  lanes: Lanes;
+  /** Undefined before the first page, null at the end. */
+  cursor: string | null | undefined;
+  /** The page being loaded. */
+  loading: Promise<void> | null;
+};
+
+/** What one window's log shows. */
+type WindowLog = {
+  shown: boolean;
+  /** Something may have changed since the log was last brought up to date. */
+  stale: boolean;
+  /** The repository picked in the dropdown, else the first is shown. */
+  chosen: Repository | null;
+  repository: Repository | null;
+  /** The ID of the branch listed, null for all. */
+  ref: string | null;
+  refs: Refs;
+  /** The controls and the rows last sent, to send only what changed. */
+  controls: string | null;
+  signature: string | null;
+  list: List | null;
+  syncing: boolean;
+};
+
+export type LogDeps = {
+  /** The repositories covering the roots of a window. */
+  covering(roots: readonly string[]): Promise<Repository[]>;
+  /** The registered backend `id`; throws `BackendGone` without one. */
+  backend(id: string): Backend;
+};
+
+export type Log = Disposable & {
+  /** The refs of a repository may have changed. */
+  changed(repository: Repository): void;
+  /** The repositories or the roots of the windows may have changed. */
+  refresh(): void;
+  closed(window: WindowTarget): void;
+};
+
+const NO_REFS: Refs = { head: null, refs: [] };
+
+const keyOfList = (repository: Repository, ref: string | null) => JSON.stringify([keyOf(repository), ref]);
+
+/** The ID of a commit's row. */
+export const rowId = (repository: Repository, commit: string) => JSON.stringify(["commit", repository.backend, repository.root, commit]);
+
+function commitOfRow(id: string): string | null {
+  const parsed: unknown = JSON.parse(id);
+  return Array.isArray(parsed) && parsed[0] === "commit" ? parsed[3] : null;
+}
+
+const note = (id: string, label: string): TreeItem => ({ id, label, collapsibleState: "none", muted: true, selectable: false });
+
+/** The refs of each commit, the checked out branch first; a detached HEAD counts as one. */
+function pillsOf({ head, refs }: Refs): Map<string, PickerBadge[]> {
+  const colors = { branch: "text.accent", remote: "text.muted", tag: "warning" } as const;
+  const pills = new Map<string, PickerBadge[]>();
+  const add = (commit: string, pill: PickerBadge) => {
+    const known = pills.get(commit);
+    if (known === undefined) pills.set(commit, [pill]);
+    else known.push(pill);
+  };
+  const current = refs.find((ref) => ref.id === head?.ref);
+  if (head !== null) add(head.commit, { text: current?.name ?? "HEAD", color: "success" });
+  for (const ref of refs) if (ref !== current) add(ref.commit, { text: ref.name, color: colors[ref.kind] });
+  return pills;
+}
+
+function commitItem(repository: Repository, { commit, graph }: List["rows"][number], pills: readonly PickerBadge[], now: number): TreeItem {
+  const shown = pills.length > PILLS ? [...pills.slice(0, PILLS), { text: `+${pills.length - PILLS}`, color: "text.muted" }] : pills;
+  return {
+    id: rowId(repository, commit.id),
+    label: commit.summary === "" ? "(no message)" : commit.summary,
+    collapsibleState: "none",
+    graph,
+    pills: shown,
+    cells: [commit.author, relativeDate(commit.date, now)],
+    tooltip: [
+      commit.summary,
+      `${commit.author} <${commit.email}>`,
+      new Date(commit.date).toLocaleString(),
+      ...(pills.length > PILLS ? [pills.map((pill) => pill.text).join(", ")] : []),
+    ].join("\n"),
+    actions: [{ label: "Copy Commit Hash", command: COPY_HASH, arguments: { commit: commit.id }, menuOnly: true }],
+  };
+}
+
+export async function createLog(deps: LogDeps): Promise<Log> {
+  const logs = new Map<WindowTarget, WindowLog>();
+
+  function logOf(window: WindowTarget): WindowLog {
+    let log = logs.get(window);
+    if (log === undefined) {
+      log = {
+        shown: false,
+        stale: true,
+        chosen: null,
+        repository: null,
+        ref: null,
+        refs: NO_REFS,
+        controls: null,
+        signature: null,
+        list: null,
+        syncing: false,
+      };
+      logs.set(window, log);
+    }
+    return log;
+  }
+
+  /** Loads the next page of `list`, with `count` commits; callers meanwhile share it. */
+  function loadPage(list: List, count: number): Promise<void> {
+    if (list.loading !== null) return list.loading;
+    const load = async () => {
+      const { commits, cursor } = await deps.backend(list.repository.backend).log({
+        repository: list.repository.root,
+        count,
+        ...(list.ref === null ? {} : { ref: list.ref }),
+        ...(typeof list.cursor === "string" ? { cursor: list.cursor } : {}),
+      });
+      const { lanes, rows } = layOut(list.lanes, commits);
+      for (const row of rows) list.positions.set(row.commit.id, list.rows.push(row) - 1);
+      list.lanes = lanes;
+      list.cursor = cursor;
+    };
+    list.loading = load().finally(() => {
+      list.loading = null;
+    });
+    return list.loading;
+  }
+
+  /** Loads pages until `list` has `count` rows or ends. */
+  async function loadTo(list: List, count: number) {
+    while (list.rows.length < count && list.cursor !== null) {
+      await loadPage(list, Math.max(PAGE, count - list.rows.length));
+    }
+  }
+
+  async function children(parent: string | null, { window, after, count }: TreeChildrenContext): Promise<TreePage> {
+    const log = logOf(window);
+    const { repository, ref } = log;
+    if (parent !== null) return { items: [], more: false };
+    if (repository === null) return { items: [note("vcs.log.none", "No repository")], more: false };
+    let list = log.list;
+    let start = 0;
+    if (after === null) {
+      const key = keyOfList(repository, ref);
+      // `count` is of the rows on screen, which another list does not keep.
+      const wanted = list?.key === key ? Math.max(PAGE, count) : PAGE;
+      list = { key, repository, ref, rows: [], positions: new Map(), lanes: NO_LANES, cursor: undefined, loading: null };
+      await loadTo(list, wanted);
+      log.list = list;
+    } else {
+      const last = commitOfRow(after);
+      const position = last === null ? undefined : list?.positions.get(last);
+      // The list was replaced meanwhile, and the tree drops this answer.
+      if (list === null || position === undefined) return { items: [], more: false };
+      start = position + 1;
+      await loadTo(list, start + 1);
+    }
+    if (list.rows.length === 0) return { items: [note("vcs.log.empty", "No commits")], more: false };
+    const pills = pillsOf(log.refs);
+    const now = Date.now();
+    const of = list.repository;
+    return {
+      items: list.rows.slice(start).map((row) => commitItem(of, row, pills.get(row.commit.id) ?? [], now)),
+      more: list.cursor !== null,
+    };
+  }
+
+  /** The branch shown, and the repository when the window has several, each with a dropdown. */
+  function controlsOf(log: WindowLog, repository: Repository, repositories: readonly Repository[]) {
+    const { refs, head } = log.refs;
+    const branches = refs.filter((ref) => ref.kind !== "tag");
+    const rank = (ref: NamedRef) => (ref.id === head?.ref ? 0 : ref.kind === "branch" ? 1 : 2);
+    const options: CompositeDropdownOption[] = [
+      { id: ALL, label: "All branches", ...(log.ref === null ? { selected: true } : {}) },
+      ...branches
+        .sort((left, right) => rank(left) - rank(right))
+        .map((ref) => ({
+          id: `ref:${ref.id}`,
+          label: ref.name,
+          ...(ref.id === head?.ref ? { description: "current" } : {}),
+          ...(ref.id === log.ref ? { selected: true } : {}),
+        })),
+    ];
+    const branch = options.find((option) => option.selected)?.label ?? "All branches";
+    const several = repositories.length > 1;
+    return {
+      type: "controls",
+      items: [
+        {
+          type: "label" as const,
+          text: [
+            ...(several ? [{ text: repositoryName(repository.root), color: "text", fontWeight: 700 }, { text: " · " }] : []),
+            { text: branch, color: "text" },
+          ],
+        },
+        { type: "dropdown" as const, label: "Choose Branch", icon: "vcs.branch", command: CHOOSE_BRANCH, options },
+        ...(several
+          ? [
+              {
+                type: "dropdown" as const,
+                label: "Choose Repository",
+                icon: "vcs.commit.repository",
+                command: CHOOSE_LOG_REPOSITORY,
+                options: repositories.map((one) => ({
+                  id: keyOf(one),
+                  label: repositoryName(one.root),
+                  ...(keyOf(one) === keyOf(repository) ? { selected: true } : {}),
+                })),
+              },
+            ]
+          : []),
+      ],
+    } as const;
+  }
+
+  /** Brings the log of a window that shows it up to date with its repositories and their refs. */
+  async function syncNow(window: WindowTarget, log: WindowLog) {
+    const info = await windows.get(window);
+    if (info === null) return;
+    const repositories = await deps.covering(info.workspace.roots.map((root) => root.uri));
+    const wanted = log.chosen === null ? null : keyOf(log.chosen);
+    const repository = repositories.find((one) => keyOf(one) === wanted) ?? repositories[0] ?? null;
+    if (repository !== null && log.repository !== null && keyOf(repository) !== keyOf(log.repository)) log.ref = null;
+    let refs = NO_REFS;
+    if (repository !== null) {
+      try {
+        refs = await deps.backend(repository.backend).refs(repository.root);
+        if (log.ref !== null && !refs.refs.some((ref) => ref.id === log.ref)) log.ref = null;
+      } catch (error) {
+        // Without its refs a repository still has commits, or the tree shows why it does not.
+        if (isGone(error)) return;
+      }
+    }
+    log.repository = repository;
+    log.refs = refs;
+    const signature = JSON.stringify([repository === null ? null : keyOfList(repository, log.ref), refs]);
+    const tree = { type: "tree", key: "commits", view: commitTree } as const;
+    const layout: CompositeGroup = {
+      type: "column",
+      children: repository === null ? [tree] : [controlsOf(log, repository, repositories), tree],
+    };
+    const controls = JSON.stringify(layout.children.slice(0, -1));
+    // The tree asks for its rows by itself once it is laid out.
+    const attached = log.controls !== null;
+    if (controls !== log.controls) {
+      await view.update({ layout }, { window });
+      log.controls = controls;
+    }
+    if (signature !== log.signature) {
+      log.signature = signature;
+      if (attached) await commitTree.invalidate(null, window);
+    }
+  }
+
+  async function run(window: WindowTarget, log: WindowLog) {
+    log.syncing = true;
+    try {
+      while (log.shown && log.stale) {
+        log.stale = false;
+        await syncNow(window, log);
+      }
+    } catch {
+      // The window or the backend is gone, or the log stays as it was until the next change.
+    } finally {
+      log.syncing = false;
+    }
+  }
+
+  /** Brings a window's log up to date, once it is shown; requests meanwhile are joined into one more run. */
+  function sync(window: WindowTarget) {
+    const log = logOf(window);
+    log.stale = true;
+    if (!log.syncing) void run(window, log);
+  }
+
+  const choiceOf = ({ arguments: args }: CommandContext): string => {
+    const choice = (args as { choice?: unknown } | null)?.choice;
+    return typeof choice === "string" ? choice : commands.unavailable();
+  };
+
+  function chooseBranch(context: CommandContext) {
+    const choice = choiceOf(context);
+    const window = context.target.windowTarget;
+    logOf(window).ref = choice === ALL ? null : choice.slice("ref:".length);
+    sync(window);
+  }
+
+  async function chooseRepository(context: CommandContext) {
+    const choice = choiceOf(context);
+    const window = context.target.windowTarget;
+    const roots = (await windows.get(window))?.workspace.roots ?? [];
+    const repository = (await deps.covering(roots.map((root) => root.uri))).find((one) => keyOf(one) === choice);
+    if (repository === undefined) commands.unavailable();
+    logOf(window).chosen = repository;
+    sync(window);
+  }
+
+  await icons.define(`tool.${LOG_VIEW}`, { lucide: "git-graph" });
+  const commitTree: ViewRegistration = await workbench.registerView({
+    id: LOG_TREE,
+    title: "Log",
+    embedded: true,
+    content: { kind: "tree", provider: { getChildren: children }, columns: [{ width: 140 }, { width: 110 }] },
+  });
+  const view: ViewRegistration = await workbench.registerView({
+    id: LOG_VIEW,
+    title: "Log",
+    content: { kind: "layout" },
+    placement: { location: "bottomLeft", order: 1, visible: false },
+  });
+  const registrations: Disposable[] = [
+    commitTree,
+    view,
+    await view.onDidChangeShown(({ window, shown }) => {
+      const log = logOf(window);
+      log.shown = shown;
+      if (shown && log.stale) sync(window);
+    }),
+    await commands.register(SHOW_LOG, ({ target }) => view.focus(target.windowTarget), {
+      title: "Show Log",
+      keywords: ["history", "commits", "graph"],
+      description: "Show the commits of the repository and their branches.",
+    }),
+    await commands.register(CHOOSE_BRANCH, chooseBranch, { palette: false }),
+    await commands.register(CHOOSE_LOG_REPOSITORY, chooseRepository, { palette: false }),
+    await commands.register(
+      COPY_HASH,
+      async ({ arguments: args }) => {
+        const commit = (args as { commit?: unknown } | null)?.commit;
+        if (typeof commit !== "string") commands.unavailable();
+        await workbench.writeClipboardText(commit);
+      },
+      { palette: false },
+    ),
+  ];
+
+  return {
+    changed(repository) {
+      for (const [window, log] of logs) {
+        if (log.repository !== null && keyOf(log.repository) === keyOf(repository)) sync(window);
+      }
+    },
+    refresh() {
+      for (const window of logs.keys()) sync(window);
+    },
+    closed(window) {
+      logs.delete(window);
+    },
+    async [Symbol.asyncDispose]() {
+      for (const registration of registrations.reverse()) await registration[Symbol.asyncDispose]().catch(() => {});
+    },
+  };
+}

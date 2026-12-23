@@ -29,6 +29,7 @@ import { createRefs } from "./ref.js";
 import { registerChanges, TOGGLE_LAYOUT } from "./changes.js";
 import { configuredBase, createFileDiffs, type Base } from "./filediff.js";
 import { createPanel } from "./commit.js";
+import { createLog } from "./log.js";
 import { createOutput } from "./output.js";
 import { createStatuses, defineColors, keyOf } from "./status.js";
 import { type BlameDeps, createColumn, createCurrentLine, defineColors as defineBlameColors, defineSettings as defineBlameSettings, type Blame } from "./blame.js";
@@ -156,6 +157,7 @@ export async function start(): Promise<Disposable> {
     for (const follow of follows.values()) invalidate(follow, { resolve: true, fetch: follow.repository?.backend === id });
     statuses.request();
     refs.refresh();
+    log.refresh();
   };
   /** The label of the operation each repository's backend is running. */
   const running = new Map<string, string>();
@@ -248,6 +250,7 @@ export async function start(): Promise<Disposable> {
     refLabel: async (repository) => statuses.snapshot(repository)?.ref?.label ?? null,
   });
   await panel.render();
+  const log = await createLog({ covering: (rootUris) => discovery.covering(rootUris), backend: backendOf });
 
   /** The URIs of every window's roots. */
   const roots = async () => [...new Set((await windows.list()).flatMap((window) => window.workspace.roots.map((root) => root.uri)))];
@@ -444,6 +447,7 @@ export async function start(): Promise<Disposable> {
   const resolveAll = () => {
     statuses.request();
     refs.refresh();
+    log.refresh();
     for (const follow of follows.values()) invalidate(follow, { resolve: true });
   };
 
@@ -471,6 +475,7 @@ export async function start(): Promise<Disposable> {
       for (const follow of follows.values()) {
         if (follow.repository?.backend === backend && follow.repository.root === repository) void invalidate(follow, { fetch: true });
       }
+      log.changed({ backend, root: repository });
       await statuses.request(keyOf({ backend, root: repository }));
       await output.trace(backend, repository, "status landed");
     },
@@ -1034,6 +1039,7 @@ export async function start(): Promise<Disposable> {
     }
     else if (event.type === "activeTargetChanged") refs.refresh();
     if (event.type === "presentationsChanged" || event.type === "windowClosed") syncToolbars();
+    if (event.type === "windowClosed") log.closed(event.window);
   });
 
   return {
@@ -1047,6 +1053,7 @@ export async function start(): Promise<Disposable> {
       await tracker[Symbol.asyncDispose]();
       await statuses[Symbol.asyncDispose]();
       await panel[Symbol.asyncDispose]();
+      await log[Symbol.asyncDispose]();
       await changes[Symbol.asyncDispose]();
       await fileDiffs[Symbol.asyncDispose]();
       await output[Symbol.asyncDispose]();

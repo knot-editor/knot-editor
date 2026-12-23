@@ -64,6 +64,7 @@ glyphs!(
     "folder-tree",
     "git-branch",
     "git-compare",
+    "git-graph",
     "git-pull-request-arrow",
     "hammer",
     "hash",

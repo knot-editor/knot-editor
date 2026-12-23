@@ -1,0 +1,147 @@
+//! The Log tool window over the fake backend.
+use gpui::TestAppContext;
+use serde_json::{Value, json};
+
+use super::fake::{Repository, uri};
+use knot::test_support::{CommandOutcome, TestTree, settle, wait_until, wait_until_eq};
+
+const TOOL: &str = "vcs.log";
+const TREE: &str = "vcs.log.tree";
+
+/// `refs` and `commits` for `test.vcs.set`: a line of `count` commits with
+/// `main` on the last, and `topic` on the second.
+fn history(count: usize) -> Value {
+    let commits: Vec<Value> = (1..=count)
+        .rev()
+        .map(|number| {
+            json!({
+                "id": format!("c{number}"),
+                "parents": if number == 1 { vec![] } else { vec![format!("c{}", number - 1)] },
+                "author": "Ada",
+                "email": "ada@example.com",
+                "date": 1_900_000_000_000_u64,
+                "summary": format!("Commit {number}"),
+            })
+        })
+        .collect();
+    json!({
+        "refs": {
+            "head": { "commit": format!("c{count}"), "ref": "main" },
+            "refs": [
+                { "id": "main", "name": "main", "kind": "branch", "commit": format!("c{count}") },
+                { "id": "topic", "name": "topic", "kind": "branch", "commit": "c2" },
+            ],
+        },
+        "commits": commits,
+    })
+}
+
+fn summaries(numbers: impl Iterator<Item = usize>) -> Vec<String> {
+    numbers.map(|number| format!("Commit {number}")).collect()
+}
+
+/// A repository of `count` commits, with the log shown.
+fn show(count: usize, cx: &mut TestAppContext) -> (Repository, TestTree) {
+    let repository = Repository::launch(&[], true, &[], cx);
+    repository.set(history(count), cx);
+    repository.window.run_command("vcs.showLog", cx);
+    let tree = repository.window.tree(TREE, cx);
+    let first = summaries((count.saturating_sub(199).max(1)..=count).rev());
+    wait_until(cx, |cx| tree.labels(cx) == first);
+    (repository, tree)
+}
+
+fn choose(repository: &Repository, command: &str, choice: &str, cx: &mut TestAppContext) {
+    let outcome = repository
+        .window
+        .run_command_json(command, json!({ "choice": choice }), cx);
+    assert_eq!(outcome, CommandOutcome::Completed);
+}
+
+#[gpui::test]
+fn the_end_of_the_loaded_commits_loads_the_next_page(cx: &mut TestAppContext) {
+    let (repository, tree) = show(450, cx);
+    tree.focus(cx);
+    repository.window.press("end", cx);
+    wait_until(cx, |cx| tree.labels(cx).len() == 400);
+    repository.window.press("end", cx);
+    wait_until(cx, |cx| tree.labels(cx) == summaries((1..=450).rev()));
+}
+
+#[gpui::test]
+fn a_refresh_keeps_the_loaded_rows_and_the_selection(cx: &mut TestAppContext) {
+    let (repository, tree) = show(450, cx);
+    tree.focus(cx);
+    repository.window.press("end", cx);
+    wait_until(cx, |cx| tree.labels(cx).len() == 400);
+    assert_eq!(tree.selected(cx).as_deref(), Some("Commit 251"));
+    repository.set(history(451), cx);
+    wait_until(cx, |cx| {
+        tree.labels(cx).first().map(String::as_str) == Some("Commit 451")
+    });
+    assert_eq!(tree.labels(cx).len(), 400);
+    assert_eq!(tree.selected(cx).as_deref(), Some("Commit 251"));
+}
+
+#[gpui::test]
+fn the_dropdowns_choose_the_branch_and_the_repository(cx: &mut TestAppContext) {
+    let (repository, tree) = show(3, cx);
+    let window = &repository.window;
+    assert_eq!(window.tool_labels(TOOL, cx), ["All branches"]);
+    choose(&repository, "vcs.log.chooseBranch", "ref:topic", cx);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["Commit 2", "Commit 1"]);
+    assert_eq!(window.tool_labels(TOOL, cx), ["topic"]);
+
+    let other = knot::test_support::resolved_tempdir();
+    let root = uri(other.path());
+    let mut state = history(5);
+    state["repository"] = json!(root);
+    repository.set(state, cx);
+    window.set_roots(&[&uri(repository.root()), &root], cx);
+    let name = |path: &std::path::Path| path.file_name().unwrap().to_str().unwrap().to_owned();
+    let shown = format!("{} · topic", name(repository.root()));
+    wait_until_eq(cx, |cx| window.tool_labels(TOOL, cx), [shown]);
+    let choice = format!("fake\0{}", root.trim_end_matches('/'));
+    choose(&repository, "vcs.log.chooseRepository", &choice, cx);
+    wait_until(cx, |cx| tree.labels(cx) == summaries((1..=5).rev()));
+    let shown = format!("{} · All branches", name(other.path()));
+    assert_eq!(window.tool_labels(TOOL, cx), [shown]);
+}
+
+#[gpui::test]
+fn a_hidden_log_asks_the_backend_nothing_and_refreshes_once_when_shown(cx: &mut TestAppContext) {
+    let repository = Repository::launch(&[], true, &[], cx);
+    let window = &repository.window;
+    repository.set(history(3), cx);
+    settle(cx);
+    assert!(!window.tool_shown(TOOL, cx));
+    assert_eq!(repository.asked(cx), Vec::<Value>::new());
+
+    window.run_command("vcs.showLog", cx);
+    let tree = window.tree(TREE, cx);
+    wait_until(cx, |cx| tree.labels(cx) == summaries((1..=3).rev()));
+    assert_eq!(repository.asked(cx), ["refs", "log"]);
+
+    window.click_tool_button(TOOL, cx);
+    wait_until(cx, |cx| !window.tool_shown(TOOL, cx));
+    settle(cx);
+    repository.set(history(4), cx);
+    repository.set(history(5), cx);
+    settle(cx);
+    assert_eq!(repository.asked(cx), ["refs", "log"]);
+
+    window.click_tool_button(TOOL, cx);
+    wait_until(cx, |cx| tree.labels(cx) == summaries((1..=5).rev()));
+    assert_eq!(repository.asked(cx), ["refs", "log", "refs", "log"]);
+}
+
+#[gpui::test]
+fn the_row_menu_copies_the_commit_hash(cx: &mut TestAppContext) {
+    let (_repository, tree) = show(3, cx);
+    let row = tree.row_id("Commit 2", cx).unwrap();
+    assert_eq!(tree.context_menu(&row, cx), ["Copy Commit Hash"]);
+    tree.choose_in_context_menu("Copy Commit Hash", cx);
+    wait_until(cx, |cx| {
+        cx.read_from_clipboard().and_then(|item| item.text()) == Some("c2".to_owned())
+    });
+}

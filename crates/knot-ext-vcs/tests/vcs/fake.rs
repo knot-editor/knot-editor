@@ -94,11 +94,13 @@ impl Repository {
         uri(&self.root().join(name))
     }
 
-    /// Replaces the parts of the backend's state `state` gives, `files` and
-    /// `status` as `test.vcs.set` takes them, and waits until `@knot/vcs`
-    /// has taken the change.
+    /// Replaces the parts of the backend's state `state` gives, as
+    /// `test.vcs.set` takes them, and waits until `@knot/vcs` has taken the
+    /// change. The repository is the window's unless `state` names another.
     pub(crate) fn set(&self, mut state: Value, cx: &mut TestAppContext) {
-        state["repository"] = uri(self.root()).into();
+        if state.get("repository").is_none() {
+            state["repository"] = uri(self.root()).into();
+        }
         assert_eq!(
             self.window.run_command_json("test.vcs.set", state, cx),
             CommandOutcome::Completed
@@ -159,8 +161,17 @@ impl Repository {
 
     /// Every call the backend received that changes something, oldest first.
     pub(crate) fn calls(&self, cx: &mut TestAppContext) -> Vec<Value> {
+        self.recorded("test.vcs.calls", cx)
+    }
+
+    /// Every `refs` and `log` call the backend received, oldest first.
+    pub(crate) fn asked(&self, cx: &mut TestAppContext) -> Vec<Value> {
+        self.recorded("test.vcs.asked", cx)
+    }
+
+    fn recorded(&self, command: &str, cx: &mut TestAppContext) -> Vec<Value> {
         assert_eq!(
-            self.window.run_command("test.vcs.calls", cx),
+            self.window.run_command(command, cx),
             CommandOutcome::Completed
         );
         let text = cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap());

@@ -8,7 +8,7 @@ are described in [packages](../extension-api/packages.md#contracts-knot-defines)
 
 Version control is two bundled packages in the `knot-ext-vcs` crate. `@knot/vcs`
 is backend-agnostic and owns the change gutter, navigation, file status, the
-current ref, and the changes view; a backend such as `@knot/git` only answers questions about
+current ref, the changes view, and the log; a backend such as `@knot/git` only answers questions about
 repositories. Several backends can be
 active at once.
 
@@ -89,6 +89,23 @@ with their parents, newest first, from one ref or all, optionally limited to a
 file across its renames or by message or author, and an opaque cursor for the
 next page. The [contract](../../extensions/@knot/vcs/src/contract.ts) describes
 both.
+
+The `vcs.log` layout tool window, titled Log, sits at `bottomLeft`, hidden at
+first; `vcs.showLog` shows it. Each window's log lists one repository, the first
+covering the window unless its dropdown picked another, and all branches or the
+one its dropdown picked. The embedded `vcs.log.tree` holds a row per commit with
+its [graph](semantic-ui.md#extension-trees), refs, author, and date, and loads
+the next page as the end of the rows comes near.
+
+A pure function in `lanes.ts` lays the commits out in lanes, carrying its state
+from page to page, so the graph does not depend on the page size. It drops the
+commits a page repeats, and draws no line from a child to a parent listed before
+it.
+
+A backend's `changed` also fires on every index write, so the log asks for the
+refs again and loads its commits again only when they differ, as many as were
+loaded. A window that hides the log makes neither call: it notes that a change
+was reported, and refreshes once when the log is shown again.
 
 ## Hunk popup
 

@@ -146,7 +146,7 @@ clone:
 - V8 (92,000 commits, 30,902 tips): about 250 ms and 107 MB for page 1, and
   192 ms for page 100, plus 458 ms to list the refs.
 
-### 9. The Log tool window
+### 9. 🚧 The Log tool window
 
 Deliverables:
 - `vcs.log` at the bottom left, hidden at first, with its icon and a Show Log

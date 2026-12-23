@@ -13,6 +13,7 @@ mod fake;
 mod git;
 mod gutter;
 mod log;
+mod log_view;
 mod panel;
 mod popup;
 mod probe;
