@@ -499,6 +499,7 @@ pub(crate) fn quit_after_storage(cx: &mut App) {
     #[cfg(test)]
     QUITS.with(|quits| quits.set(quits.get() + 1));
     let Some(host) = entity(cx) else {
+        KnotWindow::close_all_terminals(cx);
         crate::app::logging::flush();
         cx.quit();
         return;
@@ -513,8 +514,13 @@ pub(crate) fn quit_after_storage(cx: &mut App) {
     };
     let window_flush = cx.spawn(async move |cx| {
         // Windows are recorded once the window that started quit is released,
-        // and before quitting closes them.
-        match cx.update(crate::app::window_record::record_for_quit) {
+        // and before quitting closes them and their terminals.
+        let flush = cx.update(|cx| {
+            let flush = crate::app::window_record::record_for_quit(cx);
+            KnotWindow::close_all_terminals(cx);
+            flush
+        });
+        match flush {
             Some(flush) => flush.await.is_ok(),
             None => true,
         }

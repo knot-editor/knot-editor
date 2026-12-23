@@ -1973,6 +1973,16 @@ impl KnotWindow {
         }
     }
 
+    /// Stop every terminal session. Quit records the window layouts first,
+    /// since they read each session's directory and name.
+    pub(crate) fn close_all_terminals(cx: &mut App) {
+        let ids: Vec<_> = cx
+            .try_global::<ApplicationTerminalSessions>()
+            .map(|sessions| sessions.0.borrow().sessions.keys().copied().collect())
+            .unwrap_or_default();
+        Self::close_terminal_ids(ids, cx);
+    }
+
     /// Give Knot-side focus to `focus` and have the window follow. The
     /// workbench's focus lands on the modal while one is open.
     fn set_focus(&mut self, focus: Focus, cx: &mut Context<Self>) {

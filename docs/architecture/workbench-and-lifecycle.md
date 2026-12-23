@@ -378,8 +378,10 @@ Presentation mutation waits until all decisions succeed, then revalidates the
 capture, view counts, and approved content revisions. Cancellation, persistence
 failure, racing edits, stale targets, and concurrent closure leave presentations
 intact. An already accepted save remains committed if closure later cancels.
-Terminal sessions stop only after the scope transition succeeds. Native close
-requests are vetoed until authorized; Quit uses the same flow.
+Terminal sessions stop only after the scope transition succeeds, and at quit
+only after the window layouts are recorded, since those read each session's
+directory and name. Native close requests are vetoed until authorized; Quit uses
+the same flow.
 
 Workbench transitions remain independent of dialogs and document removal. The weak
 window registry counts views in open windows without retaining windows or

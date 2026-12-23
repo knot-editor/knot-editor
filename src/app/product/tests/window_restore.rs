@@ -956,3 +956,40 @@ fn launch_logs_its_first_frame_once_and_quits_after_it_when_asked(cx: &mut TestA
     assert_eq!(log.count("first frame painted"), 1);
     assert_eq!(log.count("first frame showing the document"), 1);
 }
+
+#[gpui::test]
+fn quit_records_terminal_directories_and_names(cx: &mut TestAppContext) {
+    let launch = Launch::new(cx);
+    launch.start(Vec::new(), cx);
+    cx.update(super::super::super::extensions::host::install);
+    let (native_window, window) = windows_by_creation(cx).remove(0);
+    let temp = tempfile::tempdir().unwrap();
+    let directory = temp.path().canonicalize().unwrap();
+    window.update(cx, |window, cx| {
+        let (id, view) = window.create_terminal_in(Some(directory.clone()), cx);
+        KnotWindow::set_terminal_name(id, "build".into(), cx);
+        window.workbench.update(cx, |workbench, _| {
+            workbench.open_terminal_in_center(id, view).unwrap();
+        });
+    });
+
+    let execution = dispatch_product_command(&window, native_window, QUIT_COMMAND, cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    settle(cx);
+
+    let recorded = cx.read(window_record::current).unwrap();
+    let layout = serde_json::to_string(&recorded.windows[0].layout).unwrap();
+    let uri = url::Url::from_directory_path(&directory).unwrap();
+    assert!(
+        layout.contains(&format!("\"directory\":\"{uri}\"")),
+        "{layout}"
+    );
+    assert!(layout.contains("\"name\":\"build\""), "{layout}");
+    assert!(cx.read(|cx| {
+        cx.global::<ApplicationTerminalSessions>()
+            .0
+            .borrow()
+            .sessions
+            .is_empty()
+    }));
+}

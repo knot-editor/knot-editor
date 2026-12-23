@@ -609,15 +609,6 @@ impl KnotWindow {
                     };
                     workbench.read(cx).record_view_states(cx);
                 }
-                Self::close_terminal_ids(
-                    current_scope.iter().filter_map(|key| match key.surface {
-                        TabSurfaceId::Terminal(id) => Some(id),
-                        TabSurfaceId::Document(_)
-                        | TabSurfaceId::Composite(_)
-                        | TabSurfaceId::Tool(_) => None,
-                    }),
-                    cx,
-                );
                 crate::app::extensions::host::quit_after_storage(cx);
                 Ok(())
             }
