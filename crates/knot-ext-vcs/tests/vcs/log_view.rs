@@ -56,9 +56,10 @@ fn show(count: usize, cx: &mut TestAppContext) -> (Repository, TestTree) {
     (repository, tree)
 }
 
-/// The labels under the files of the selected commit.
+/// The lines under the files of the selected commit.
 fn message(repository: &Repository, cx: &mut TestAppContext) -> Vec<String> {
-    repository.window.tool_labels(TOOL, cx).split_off(1)
+    let label = repository.window.tool_labels(TOOL, cx).remove(1);
+    label.split('\n').map(str::to_owned).collect()
 }
 
 /// The header over the commits.
@@ -196,10 +197,10 @@ fn the_pane_follows_the_selected_commit(cx: &mut TestAppContext) {
         settle(cx);
         advance(cx, REST);
         wait_until_eq(cx, |cx| files.labels(cx), [format!("{number}.txt")]);
-        let labels = message(&repository, cx);
-        assert_eq!(labels[0], format!("Commit {number}"));
-        assert!(labels[1].starts_with("Ada · ") && labels[1].ends_with(&format!(" · c{number}")));
-        assert_eq!(labels[2], format!("Why {number}."));
+        let lines = message(&repository, cx);
+        assert_eq!(lines[0], format!("Commit {number}"));
+        assert!(lines[1].starts_with("Ada · ") && lines[1].ends_with(&format!(" · c{number}")));
+        assert_eq!(lines[2..], [String::new(), format!("Why {number}.")]);
         assert!(tree.is_focused(cx));
     }
 

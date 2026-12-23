@@ -266,8 +266,11 @@ const select = async (window: WindowTarget, commit: string | null, rest = REST) 
   await settle();
 };
 const messageMember = () => layout().children[1].children[1];
-/** The text of each label under the files. */
-const message = (): string[] => messageMember().children.flatMap((row: any) => row.items.filter((item: any) => item.type === "label").map((item: any) => item.text));
+/** The paragraphs under the files, the subject and the line about the commit apart. */
+const message = (): string[] => {
+  const { text } = messageMember().children[0].items[0];
+  return typeof text === "string" ? [text] : text.map((piece: { text: string }) => piece.text.trim());
+};
 const files = (window: WindowTarget, parent: string | null = null) => host.treeItems("vcs.log.files", window, parent);
 
 /** A shown log of three commits, whose details `details` answers. */
@@ -297,7 +300,7 @@ test("the pane shows the message and the files of the selected commit with what 
   const [subject, line, body] = message();
   assert.deepEqual([subject, body], ["Commit 2", "Why it changed.\n\nRefs: 1\nRefs: 2"]);
   assert.match(line!, /^Ada · .+ · c2$/);
-  const button = messageMember().children[1].items[1];
+  const button = messageMember().children[0].items[1];
   await host.run(button.command, { view: "vcs.log", arguments: button.arguments });
   assert.equal(host.clipboard(), "c2");
   const rows = await files(window);
@@ -362,7 +365,7 @@ test("a late answer does not replace the details of a newer selection", async ()
   assert.deepEqual(await files(window), []);
 });
 
-test("each commit's message starts at its top, one without a body has no row for it, and a failure shows and can be tried again", async () => {
+test("each commit's message starts at its top, one without a body ends after the line about the commit, and a failure shows and can be tried again", async () => {
   let fail = true;
   const { window } = await follow((commit) => {
     if (fail) throw new Error("No such commit");

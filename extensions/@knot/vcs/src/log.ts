@@ -78,7 +78,7 @@ type Details = {
 };
 
 /** The part of the details pane under the files. A new `key` starts it at its top. */
-type Message = { readonly key: string; readonly rows: readonly CompositeControls[] };
+type Message = { readonly key: string; readonly row: CompositeControls };
 
 /** What one window's log shows. */
 type WindowLog = {
@@ -170,7 +170,7 @@ function commitItem(repository: Repository, { commit, graph }: List["rows"][numb
   };
 }
 
-const notice = (text: string): Message => ({ key: "message", rows: [{ type: "controls", items: [{ type: "label", text, color: "text.muted" }] }] });
+const notice = (text: string): Message => ({ key: "message", row: { type: "controls", wrap: false, items: [{ type: "label", text, color: "text.muted" }] } });
 
 const NO_COMMIT = notice("Select a commit");
 
@@ -180,17 +180,23 @@ function messageOf(row: string, commit: Commit, message: string): Message {
   const date = new Date(commit.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   return {
     key: `message:${row}`,
-    rows: [
-      { type: "controls", items: [{ type: "label", text: subject === "" ? "(no message)" : subject, color: "text", fontWeight: 700, selectable: true }] },
-      {
-        type: "controls",
-        items: [
-          { type: "label", text: `${commit.author} · ${date} · ${commit.id.slice(0, 8)}`, color: "text.muted", selectable: true },
-          { type: "button", label: "Copy Commit Hash", icon: "edit.copy", command: COPY_HASH, arguments: { commit: commit.id } },
-        ],
-      },
-      ...(body === "" ? [] : [{ type: "controls" as const, items: [{ type: "label" as const, text: body, color: "text", selectable: true }] }]),
-    ],
+    row: {
+      type: "controls",
+      wrap: false,
+      items: [
+        {
+          type: "label",
+          color: "text",
+          selectable: true,
+          text: [
+            { text: subject === "" ? "(no message)" : subject, fontWeight: 700 },
+            { text: `\n${commit.author} · ${date} · ${commit.id.slice(0, 8)}`, color: "text.muted" },
+            ...(body === "" ? [] : [{ text: `\n\n${body}` }]),
+          ],
+        },
+        { type: "button", label: "Copy Commit Hash", icon: "edit.copy", command: COPY_HASH, arguments: { commit: commit.id } },
+      ],
+    },
   };
 }
 
@@ -353,13 +359,12 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       children: [
         { type: "tree", key: "files", view: fileTree },
         {
-          // Its members all keep their size, so it scrolls when they don't fit.
+          // Without a weighted member it scrolls when its row does not fit.
           type: "column",
           key: message.key,
           size: { pixels: 180 },
           resize: "vcs.log.message",
-          dividers: false,
-          children: message.rows,
+          children: [message.row],
         },
       ],
     };
