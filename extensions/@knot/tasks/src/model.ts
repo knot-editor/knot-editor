@@ -1,6 +1,9 @@
 // The task model: what a context is, which tasks apply to it, and the terminal
 // a task runs in. Pure data and functions, so tests need no host.
 
+/** The container tool window tasks run in. */
+export const TASKS_VIEW = "builtin.tasks";
+
 export type Context = {
   readonly uri: string | null;
   readonly line: number | null;
@@ -18,6 +21,7 @@ export type Task = {
   readonly cwd?: Resolvable<string>;
   readonly env?: Resolvable<Env>;
   readonly folder?: string;
+  readonly location?: "editor";
 };
 
 /** A defined task and its identity, which names its terminal. */
@@ -31,6 +35,7 @@ export type Launch = {
   env?: Env;
   name: string;
   key: string;
+  location: string;
 };
 
 const resolve = async <T>(value: Resolvable<T>, context: Context): Promise<T> =>
@@ -69,6 +74,7 @@ export async function launchOf(entry: Entry, context: Context): Promise<Launch> 
     args: typeof command === "string" ? ["-c", command] : [...(command.args ?? [])],
     name: task.label,
     key: `task:${entry.id}`,
+    location: task.location ?? TASKS_VIEW,
   };
   if (cwd !== undefined) launch.cwd = cwd;
   if (env !== undefined) launch.env = env;
@@ -95,7 +101,13 @@ export function adhocLine(id: string): string | null {
 
 /** The terminal launch of an ad-hoc line, run at the root; the line names its terminal. */
 export function adhocLaunch(line: string, root: string | null): Launch {
-  const launch: Launch = { command: "/bin/sh", args: ["-c", line], name: line, key: `${ADHOC}${root ?? ""}:${line}` };
+  const launch: Launch = {
+    command: "/bin/sh",
+    args: ["-c", line],
+    name: line,
+    key: `${ADHOC}${root ?? ""}:${line}`,
+    location: TASKS_VIEW,
+  };
   if (root !== null) launch.cwd = root;
   return launch;
 }

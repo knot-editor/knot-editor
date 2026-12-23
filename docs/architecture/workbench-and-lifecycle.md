@@ -266,7 +266,7 @@ shows it.
 
 A tool window is fixed or a container. A fixed one (Explorer, Notifications)
 holds the single tree or text tab it registered with and shows only a title
-row. A container (Terminal) holds tabs opened into it: every pane shows its tab
+row. A container (Terminal, Tasks) holds tabs opened into it: every pane shows its tab
 strip, even with one tab, and a `+` button that runs the container's `newTab`
 command, which also runs when the window is shown empty. Closing or moving out
 a container's last tab hides it, and a pane whose last tab goes away.

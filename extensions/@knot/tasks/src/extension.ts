@@ -1,7 +1,8 @@
-// Tasks: the `tasks` contract config code defines tasks through, and the Run
-// Task and Rerun Last Task commands. A task runs in a command terminal keyed by
-// its identity, so running it again restarts that terminal while it is open.
-import { commands, history, terminals, workbench, workspaces } from "knot";
+// Tasks: the `tasks` contract config code defines tasks through, the Tasks tool
+// window, and the Run Task and Rerun Last Task commands. A task runs in a
+// command terminal keyed by its identity, so running it again restarts that
+// terminal while it is open.
+import { commands, history, icons, terminals, workbench, workspaces } from "knot";
 import type { CommandContext } from "knot";
 import { tasks } from "./contract.js";
 import {
@@ -11,6 +12,7 @@ import {
   historyName,
   launchOf,
   rootFor,
+  TASKS_VIEW,
   visible,
   type Context,
   type Entry,
@@ -48,6 +50,14 @@ export async function start() {
     await history.record(historyName(context.root), line);
     await open(adhocLaunch(line, context.root));
   };
+
+  await icons.define(`tool.${TASKS_VIEW}`, { lucide: "hammer" });
+  await workbench.registerView({
+    id: TASKS_VIEW,
+    title: "Tasks",
+    newTab: RUN,
+    placement: { location: "bottomRight", visible: false },
+  });
 
   await tasks.serve({
     define: (task: Task) => {

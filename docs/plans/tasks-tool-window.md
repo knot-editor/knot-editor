@@ -41,7 +41,7 @@ reopened in the center gets Terminal as its home.
 The four Split commands are unavailable there
 ([terminal sessions](../architecture/terminal.md)).
 
-### 3. The Tasks window
+### 3. 🚧 The Tasks window
 
 - Register the container and its icon, open tasks and typed lines in it, and
   add `location` to `define`.
@@ -53,7 +53,7 @@ The four Split commands are unavailable there
 **Implementation context:** `extensions/@knot/tasks/src/` (`contract.ts`,
 `model.ts` for `Launch`, `extension.ts`); mirror `registerTerminal` in
 `extensions/@knot/chrome/src/terminal.ts`. The icon is
-`icons.define("tool.builtin.tasks", { lucide: … })`. Keyed reuse is
+`icons.define("tool.builtin.tasks", { lucide: "hammer" })`. Keyed reuse is
 `reuse_keyed_terminal` in `src/app/product.rs`; check that it shows a hidden
 tool window.
 

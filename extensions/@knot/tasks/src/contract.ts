@@ -33,6 +33,8 @@ export const tasks = defineContract("tasks", {
       env: s.optional(s.union([env, s.callback(context, env)])),
       /** Restricts the task to contexts under this folder URI. */
       folder: s.optional(s.string()),
+      /** Runs the task in the center instead of the Tasks tool window. */
+      location: s.optional(s.literal("editor")),
     }),
     s.disposable(),
   ),

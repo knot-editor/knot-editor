@@ -7,7 +7,8 @@ A terminal tab lives in the center or in its [home
 container](workbench-and-lifecycle.md#workbench-and-protected-closure). The Terminal container, New Terminal, New Terminal in Editor, New
 Terminal Here (a folder's `uri`, offered by the Explorer's folder rows), and
 `terminal.toggle` (ctrl-`) belong to the bundled `@knot/chrome` package;
-the engine, restore, and sessions stay native. A terminal is labelled after its
+the engine, restore, and sessions stay native. The Tasks container belongs to
+[`@knot/tasks`](../extension-api/tasks.md). A terminal is labelled after its
 shell with the lowest free ` (N)` suffix from 2 in its window, and reads the
 same in the tool window and the center. While the program has set a non-empty
 title (OSC 0 or 2) the tab shows it instead, without a suffix; Rename Session

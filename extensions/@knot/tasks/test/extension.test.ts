@@ -30,7 +30,25 @@ test("Run Task lists the defined tasks and runs the chosen one in a keyed termin
     cwd: "file:///work/app",
     name: "Build",
     key: "task:0",
+    location: "builtin.tasks",
   });
+});
+
+test("a task located in the editor runs in the center", async () => {
+  const { client } = await setup();
+  await client.define({ label: "Build", command: "make", location: "editor" });
+  host.answer("showPicker", { kind: "selected", id: "0" });
+  await host.run(RUN);
+  assert.equal(host.terminalOpens()[0]!.location, "editor");
+});
+
+test("Tasks is a hidden container whose new tab is Run Task", async () => {
+  await setup();
+  const { contribution, visible } = host.view("builtin.tasks");
+  assert.equal(contribution.newTab, RUN);
+  assert.equal(contribution.content, undefined);
+  assert.equal(contribution.placement?.location, "bottomRight");
+  assert.equal(visible, false);
 });
 
 test("Run Task shows its picker in place of its palette row", async () => {
@@ -107,6 +125,7 @@ test("Run Task runs a typed line at the root, and lists it next time, most recen
     cwd: "file:///work/app",
     name: "make",
     key: "adhoc:file:///work/app:make",
+    location: "builtin.tasks",
   });
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(RUN);

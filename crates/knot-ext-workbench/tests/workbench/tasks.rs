@@ -3,7 +3,7 @@
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::{TestProduct, wait_until};
+use knot::test_support::{TestProduct, wait_until, wait_until_eq};
 
 const CONFIG: &str = r#"
 import { commands } from "knot";
@@ -56,4 +56,44 @@ fn editing_a_folder_config_replaces_its_tasks(cx: &mut TestAppContext) {
     let _running = window.start_command("tasks.run", cx);
     wait_until(cx, |cx| window.transient_open(cx));
     assert_eq!(window.picker_labels(cx), ["after"]);
+}
+
+const TASKS: &str = "builtin.tasks";
+
+#[gpui::test]
+fn a_task_runs_in_the_tasks_window_and_running_it_again_shows_the_window(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let runs = directory.path().join("runs");
+    let config = format!(
+        r#"import {{ commands }} from "knot";
+import {{ tasks }} from "@knot/tasks";
+await (await tasks.client()).define({{ label: "Count", command: "echo run >> '{}'" }});
+await commands.register("test.defined", () => {{}});
+"#,
+        runs.display()
+    );
+    let count = || std::fs::read_to_string(&runs).map_or(0, |text| text.lines().count());
+    let product = TestProduct::launch_with_post_init(only(&["@knot/tasks"]), &config, cx);
+    let window = product.active_window(cx);
+    wait_until(cx, |cx| product.command_names(cx).contains("test.defined"));
+    wait_until(cx, |cx| window.has_tool(TASKS, cx));
+    assert!(!window.tool_shown(TASKS, cx));
+
+    // Showing the empty window opens the Run Task picker.
+    window.click_tool_button(TASKS, cx);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), vec!["Count".to_owned()]);
+    window.press("enter", cx);
+    wait_until_eq(cx, |cx| window.terminals(TASKS, cx).len(), 1);
+    assert!(
+        window.terminals(TASKS, cx)[0].0,
+        "the task is in the Tasks window"
+    );
+    wait_until_eq(cx, |_| count(), 1);
+
+    window.run_command("builtin.tasks.toggle", cx);
+    wait_until(cx, |cx| !window.tool_shown(TASKS, cx));
+    window.run_command("tasks.rerun-last", cx);
+    wait_until(cx, |cx| window.tool_shown(TASKS, cx));
+    wait_until_eq(cx, |_| count(), 2);
+    assert_eq!(window.terminals(TASKS, cx).len(), 1);
 }

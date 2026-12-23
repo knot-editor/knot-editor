@@ -259,7 +259,7 @@ touches.
 
 - [Workbench layout and view lifetime](decisions/workbench-and-lifecycle.md#workbench-layout-and-view-lifetime):
   a center and six slots of tool windows as split trees, protected closure,
-  terminals in a container, stripes that replace within a slot.
+  terminals in a container and tasks in their own, stripes that replace within a slot.
 - [Start surface in the empty center](decisions/workbench-and-lifecycle.md#start-surface-in-the-empty-center):
   a package's layout view in the empty center, with sections from other
   packages through a contract; no web view, Welcome tab, or native list.

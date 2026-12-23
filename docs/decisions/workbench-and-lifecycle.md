@@ -32,7 +32,10 @@ than as flat tabs in any dock: a container owns its tabs, strip, and `+`, so a
 later agent window needs no second tab model, and splitting, moving, and focus
 stay the center's. The package owns the new-tab command and starting directory
 so that policy is JavaScript. Floating, windowed, and sliding tool windows and
-a top dock were left out as more surface than daily use asks for. A stripe
+a top dock were left out as more surface than daily use asks for. Tasks have
+their own container rather than sharing Terminal, where their tabs would mix
+with shells and `+` could open only one of the two, or the center, where they
+would crowd documents. A stripe
 button shows its window in its slot and hides the one there, keeping that
 window's tabs, as IntelliJ does; switching among tools by a tab strip in the
 dock was rejected because users found stacked tabs confusing, and Show Beside

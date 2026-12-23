@@ -19,6 +19,7 @@ test("a shell line runs under sh with the root as its directory", async () => {
     cwd: "file:///work/app",
     name: "Build",
     key: "task:1",
+    location: "builtin.tasks",
   });
 });
 
@@ -91,6 +92,7 @@ test("ad-hoc lines run under sh at the root, in a terminal named by root and lin
     args: ["-c", "ls -l"],
     name: "ls -l",
     key: "adhoc:file:///a:ls -l",
+    location: "builtin.tasks",
     cwd: "file:///a",
   });
   assert.equal("cwd" in adhocLaunch("ls", null), false);

@@ -8,8 +8,9 @@ config, or in a workspace root's `.knot/init.js`, through its `tasks` contract.
 Run Task lists the defined tasks and the recent command lines of the
 workspace root; typing a line that matches no row runs it at the root
 (Cmd+Enter runs it exactly as typed). Rerun Last Task runs the last one again.
-A task runs in a terminal tab in the center area, and running it again
-restarts that terminal while it is open. The Rerun button of an ended task
+A task runs in a terminal tab of the Tasks tool window, whose `+` opens Run
+Task, and running it again shows and restarts that terminal while it is open,
+wherever it was moved. The Rerun button of an ended task
 repeats the same command, without evaluating the task's functions again.
 
 ```js
@@ -29,6 +30,7 @@ the context's root by default; `env` is merged over the login-shell
 environment and `null` unsets a variable. Each may be a function of the
 context: `uri` (the active document), `line` (its caret), `root` (the
 workspace root holding it, else the window's first), and `window`.
+Set `location: "editor"` to open the task in the center instead.
 Disposing the result of `define` removes the task. An optional `folder` URI
 restricts the task to contexts under that folder.
 
