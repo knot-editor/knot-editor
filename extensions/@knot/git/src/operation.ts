@@ -5,6 +5,7 @@
 import { commands, documents, windows, workbench } from "knot";
 import type { CommandContext } from "knot";
 import { vcs } from "@knot/vcs";
+import { noteIndex } from "./echo.js";
 import { gitLogged, type Output } from "./git.js";
 import { ref } from "./ref.js";
 import { repositories, repositoryOf } from "./repositories.js";
@@ -50,9 +51,10 @@ export async function saveAll(): Promise<boolean> {
 /**
  * Tells `@knot/vcs` that a command changed `repository`, and resolves once
  * the status, baselines, and ref views show it, so an action's spinner lasts
- * until the change is visible.
+ * until the change is visible. Called after `git` exits.
  */
 export async function changed(repository: string) {
+  await noteIndex(repository);
   try {
     await (await vcs.client()).changed({ backend: "git", repository });
   } catch {

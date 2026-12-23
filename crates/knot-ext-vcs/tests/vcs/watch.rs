@@ -7,7 +7,7 @@ use gpui::TestAppContext;
 
 use super::repo::{git, git_trimmed, repository};
 use knot::test_support::{
-    TestProduct, TestTree, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
+    TestProduct, TestTree, TestWindow, resolved_tempdir, settle, wait_until, wait_until_eq,
 };
 
 const BASE: &str = "a\nb\nc\nd\n";
@@ -349,4 +349,64 @@ fn a_repository_made_below_a_root_that_is_in_none_is_found(cx: &mut TestAppConte
     repository(&two, &[("b.txt", b"b1\n")]);
     std::fs::write(two.join("b.txt"), "b2\n").unwrap();
     wait_until(cx, |cx| lists(&tree, "b.txt", cx));
+}
+
+/// How many debug lines of the Version Control output hold `message`.
+fn traced(window: &TestWindow, message: &str, cx: &mut TestAppContext) -> usize {
+    window
+        .tool_text("vcs.output", cx)
+        .map_or(0, |text| text.matches(message).count())
+}
+
+/// Stages `a.txt` from the Changes tree of a `changes` window and waits until
+/// the watcher has reported the write of the index.
+fn stage(product: &TestProduct, tree: &TestTree, cx: &mut TestAppContext) -> TestWindow {
+    product.set_setting("vcs.debug", true.into(), cx);
+    let window = product.active_window(cx);
+    let id = tree.row_id("a.txt", cx).unwrap();
+    tree.invoke(&id, "git.stage", cx);
+    wait_until_eq(cx, |cx| crate::change_rows(tree, cx), ["Staged", "a.txt"]);
+    wait_until(cx, |cx| traced(&window, "(1 relevant)", cx) > 0);
+    settle(cx);
+    window
+}
+
+#[gpui::test]
+fn staging_from_knot_refreshes_once(cx: &mut TestAppContext) {
+    let (product, tree, _directory) = changes(cx);
+    let window = stage(&product, &tree, cx);
+    assert_eq!(traced(&window, "changed received", cx), 1);
+}
+
+#[gpui::test]
+fn staging_with_git_after_staging_from_knot_refreshes(cx: &mut TestAppContext) {
+    let (product, tree, directory) = changes(cx);
+    let window = stage(&product, &tree, cx);
+    git(directory.path(), &["reset", "-q", "a.txt"]);
+    wait_until_eq(
+        cx,
+        |cx| crate::change_rows(&tree, cx),
+        ["Unstaged", "a.txt"],
+    );
+    assert_eq!(traced(&window, "changed received", cx), 2);
+}
+
+#[gpui::test]
+fn staging_with_git_while_knot_stages_refreshes(cx: &mut TestAppContext) {
+    let (_product, tree, directory) = changes(cx);
+    let root = directory.path();
+    std::fs::write(root.join("b.txt"), "b\n").unwrap();
+    wait_until(cx, |cx| lists(&tree, "b.txt", cx));
+    let id = tree.row_id("a.txt", cx).unwrap();
+    tree.invoke(&id, "git.stage", cx);
+    // As soon as Knot's write lands, before the watcher reports it.
+    wait_until(cx, |_| {
+        !super::repo::cached_changes(root, "a.txt").is_empty()
+    });
+    git(root, &["add", "b.txt"]);
+    wait_until_eq(
+        cx,
+        |cx| crate::change_rows(&tree, cx),
+        ["Staged", "a.txt", "b.txt"],
+    );
 }

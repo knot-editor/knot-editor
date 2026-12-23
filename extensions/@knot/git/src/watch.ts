@@ -1,17 +1,20 @@
 // Watching repository metadata. A commit, checkout, reset, or `git add` made
 // outside Knot changes HEAD, a ref, `packed-refs`, or the index, so those are
 // watched for each repository the backend has served and `vcs` is told when
-// one moves. The directories are watched with `includeHidden`, since `.git`
-// is hidden, and the object store is left alone: it is large and busy, and
-// nothing the baselines depend on is found there. The working tree is watched
-// too, since an edit on disk changes the status; a batch of only ignored
-// files, such as a build's output, is skipped. Finding repositories is slow in
-// a large one, so it is asked for again only when one appears or goes: when
-// `.gitmodules` or a submodule's checkout changes, when a git directory is
-// gone, and when one appears below a root that was searched for them.
+// one moves, unless it is the index as this package's own operation left it,
+// which the operation has reported. The directories are watched with
+// `includeHidden`, since `.git` is hidden, and the object store is left alone:
+// it is large and busy, and nothing the baselines depend on is found there. The
+// working tree is watched too, since an edit on disk changes the status; a
+// batch of only ignored files, such as a build's output, is skipped. Finding
+// repositories is slow in a large one, so it is asked for again only when one
+// appears or goes: when `.gitmodules` or a submodule's checkout changes, when a
+// git directory is gone, and when one appears below a root that was searched
+// for them.
 import { files } from "knot";
 import type { Disposable } from "knot";
 import { vcs } from "@knot/vcs";
+import { followIndex, isEcho, unfollowIndex } from "./echo.js";
 import { git } from "./git.js";
 import { repositoriesChanged } from "./operation.js";
 import { DEPTH, isRepository, submodulesMoved } from "./repositories.js";
@@ -66,6 +69,7 @@ async function start(repository: string): Promise<Watched | null> {
   const stop = async () => {
     for (const disposable of disposables.splice(0)) await disposable[Symbol.asyncDispose]().catch(() => {});
     watched.delete(repository);
+    unfollowIndex(repository);
   };
   const trace = async (message: string) => {
     try {
@@ -78,6 +82,10 @@ async function start(repository: string): Promise<Watched | null> {
     const relevant = uris.filter((uri) => matters(uri, everything));
     void trace(`metadata batch of ${uris.length} (${relevant.length} relevant): ${uris.slice(0, 3).join(" ")}`);
     if (relevant.length === 0) return;
+    if (await isEcho(repository, relevant)) {
+      void trace("index as our own operation left it");
+      return;
+    }
     // A deleted repository ends its watches, and the files in it have no baseline.
     const gone = (await files.stat(own).catch(() => null)) === null;
     if (gone) {
@@ -102,6 +110,7 @@ async function start(repository: string): Promise<Watched | null> {
       // `@knot/vcs` stopped: the next lookup watches again.
     }
   };
+  followIndex(repository, below(own, "index"));
   try {
     for (const directory of directories) {
       disposables.push(await files.watch(directory, listener, { includeHidden: true }));

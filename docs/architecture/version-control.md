@@ -460,7 +460,11 @@ not register.
   the hunk actions, commit, branch operations, stash, fetch, pull, push) do
   not wait for the watches: after `git` exits they call `changed` and await it,
   so a control's [running state](semantic-ui.md#running-controls) lasts until
-  the change shows.
+  the change shows. The watch then reports the same index write, so `changed`
+  first notes the index's `files.stat` version, and a batch whose only relevant
+  entry is the repository's own index, still at that version, is skipped. The
+  version is read before the refresh, so an outside write that lands earlier is
+  covered by it, and a later one has another version.
 - **Blame** is `git blame --porcelain HEAD -- <file>`, with the messages read
   from one `git log`; a staged rename is blamed under its old path.
 - **Log** is `git log` in its default order, which walks only the commits it
