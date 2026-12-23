@@ -82,26 +82,12 @@ OSC 9;4 never raises a notice: it describes a progress bar, not a result.
 
 ## Checkpoints
 
-### 1. Engine reports and the status model 🚧
+### 1. Engine reports and the status model ✅
 
-- `TerminalEvent` gains program status, progress, and prompt start.
-- A gpui-free `ProgramStatus` in `knot-model`: records, clearing, limit,
-  progress, stale clearing, and the summary with and without seen results.
-
-**Implementation context:** register the callbacks in
-`crates/knot-terminal/src/events.rs`, mirroring `desktop_notification`; the
-bindings are in `ffi.rs` (`GHOSTTY_TERMINAL_OPT_PROGRAM_STATUS`,
-`_PROGRESS_REPORT`, `_SEMANTIC_PROMPT`). `session.rs` ignores the new events
-for now. The model goes in a new `crates/knot-model/src/program_status.rs`,
-with plain types that the application converts to: `knot-model` does not
-depend on `knot-terminal`.
-
-**Tests:** `crates/knot-terminal/tests/queries.rs` for both reports, the prompt,
-a full reset, and the support query's answer; unit tests for the model.
-
-**Review gate:** `just check`; review the model's API.
-
-**Model:** Sonnet
+`TerminalEvent` in [events.rs](../../crates/knot-terminal/src/events.rs)
+carries program status, progress, and prompt start, which the session ignores
+for now. The records and their summary are in
+[program_status.rs](../../crates/knot-model/src/program_status.rs).
 
 ### 2. Status on the tab
 
