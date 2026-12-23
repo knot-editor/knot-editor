@@ -146,39 +146,15 @@ clone:
 - V8 (92,000 commits, 30,902 tips): about 250 ms and 107 MB for page 1, and
   192 ms for page 100, plus 458 ms to list the refs.
 
-### 9. 🚧 The Log tool window
+### 9. ✅ The Log tool window
 
-Deliverables:
-- `vcs.log` at the bottom left, hidden at first, with its icon and a Show Log
-  command: the graph, ref pills, author and date, loading more on scroll.
-- A branch dropdown ("All branches" first), and a repository dropdown when the
-  window has several.
-- Refresh when refs change; Copy Commit Hash in the row menu.
-- No Git calls while the log is hidden, through `onDidChangeShown`.
-
-Validation:
-- Unit tests of the lane layout: linear, branch and merge, octopus, several
-  roots, lane reuse, a parent before its child, a repeated commit, and the
-  same result whatever the page size.
-- Product tests over the fake backend: paging, both dropdowns, a refresh that
-  keeps the selection, and no backend calls while hidden.
-
-Review gate: `just check`, then browse Knot's log and one of a repository with
-many merges, committing from a terminal meanwhile.
-
-**Implementation context:**
-- New `log.ts` and a pure `lanes.ts` in `extensions/@knot/vcs/src`. Mirror
-  `commit.ts` for a per-window layout holding an embedded tree and a
-  repository dropdown, and `rows.ts` for row IDs.
-- Wire into `extension.ts` where `changed` is handled and repositories are
-  found again. Reuse `relativeDate` from `blame.ts`.
-- A lane's color follows its index, so a new commit does not recolor the graph.
-- Give a window its layout when the log is first shown there: an embedded tree
-  asks for rows as soon as it is attached.
-- Choosing another branch or repository loads one page; only a refresh of the
-  same list honors `context.count`.
-
-**Model:** Opus. The lane layout is a subtle incremental algorithm.
+`vcs.log` lists a repository's commits with their graph and refs; see
+[log and refs](../architecture/version-control.md#log-and-refs). `log.ts` holds
+each window's state and `lanes.ts` the lane layout. In the product tests,
+`history` in `crates/knot-ext-vcs/tests/vcs/log_view.rs` scripts the fake
+backend's commits, and `asked` lists the `refs` and `log` calls it received.
+The palette matches a query against one keyword at a time, so a phrase to find
+a command by, such as "git log", is a keyword of its own.
 
 ### 10. Commit details
 
