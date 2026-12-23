@@ -29,8 +29,12 @@ enum Schema {
     Object(BTreeMap<String, Field>),
     Union(Vec<Schema>),
     /// A function of the sender's package, carried as a handle the receiver
-    /// calls back through the host.
-    Callback(Box<Method>),
+    /// calls back through the host. A disposable's one use is to end what the
+    /// sender answered with.
+    Callback {
+        method: Box<Method>,
+        disposable: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +47,14 @@ struct Field {
 struct Method {
     argument: Schema,
     result: Schema,
+}
+
+/// A callback a value carries: the registration to call, and whether it is a
+/// disposable.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CallbackHandle {
+    pub id: u64,
+    pub disposable: bool,
 }
 
 /// One side's compiled contract: its methods and their argument and result
@@ -193,7 +205,7 @@ impl ContractBinding {
         &self,
         method: &str,
         argument: &Value,
-    ) -> Result<Vec<u64>, ContractViolation> {
+    ) -> Result<Vec<CallbackHandle>, ContractViolation> {
         let sides = [
             self.consumer
                 .as_deref()
@@ -214,7 +226,7 @@ impl ContractBinding {
         &self,
         method: &str,
         result: &Value,
-    ) -> Result<Vec<u64>, ContractViolation> {
+    ) -> Result<Vec<CallbackHandle>, ContractViolation> {
         let sides = [
             Some((Side::Provider, self.provider.as_ref())),
             self.consumer
@@ -249,7 +261,7 @@ fn check(
     root: &str,
     method: &str,
     side: Side,
-) -> Result<Vec<u64>, ContractViolation> {
+) -> Result<Vec<CallbackHandle>, ContractViolation> {
     let mut path = vec![Segment::Root(root)];
     let mut handles = Vec::new();
     validate(schema, value, &mut path, &mut handles).map_err(|message| ContractViolation {
@@ -309,7 +321,7 @@ fn validate<'a>(
     schema: &Schema,
     value: &'a Value,
     path: &mut Vec<Segment<'a>>,
-    handles: &mut Vec<u64>,
+    handles: &mut Vec<CallbackHandle>,
 ) -> Result<(), String> {
     let mismatch = || {
         Err(format!(
@@ -387,13 +399,18 @@ fn validate<'a>(
             }
             mismatch()
         }
-        (Schema::Callback(_), Value::Object(values)) => match callback_handle(values) {
-            Some(handle) => {
-                handles.push(handle);
-                Ok(())
+        (Schema::Callback { disposable, .. }, Value::Object(values)) => {
+            match callback_handle(values) {
+                Some(id) => {
+                    handles.push(CallbackHandle {
+                        id,
+                        disposable: *disposable,
+                    });
+                    Ok(())
+                }
+                None => mismatch(),
             }
-            None => mismatch(),
-        },
+        }
         _ => mismatch(),
     }
 }
@@ -438,7 +455,7 @@ fn expected(schema: &Schema) -> String {
         Schema::Array(_) => "array".into(),
         Schema::Tuple(items) => format!("tuple of {}", items.len()),
         Schema::Record(_) | Schema::Object(_) => "object".into(),
-        Schema::Callback(_) => "callback".into(),
+        Schema::Callback { .. } => "callback".into(),
         Schema::Union(options) => options
             .iter()
             .map(expected)
@@ -603,15 +620,17 @@ fn compile_schema(value: &Value, path: &mut Vec<String>) -> Result<Schema, Descr
             Schema::Union(options)
         }
         "callback" => {
-            if node
-                .get("disposable")
-                .is_some_and(|flag| !flag.is_boolean())
-            {
-                return Err(error(path, "disposable must be a boolean"));
-            }
+            let disposable = match node.get("disposable") {
+                None => false,
+                Some(Value::Bool(flag)) => *flag,
+                Some(_) => return Err(error(path, "disposable must be a boolean")),
+            };
             let argument = compile_part(node, "argument", path)?;
             let result = compile_part(node, "result", path)?;
-            Schema::Callback(Box::new(Method { argument, result }))
+            Schema::Callback {
+                method: Box::new(Method { argument, result }),
+                disposable,
+            }
         }
         "object" => {
             let fields = object(member(node, "fields", path)?, path, "fields")?;

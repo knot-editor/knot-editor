@@ -725,7 +725,7 @@ impl ExtensionSemanticBridge {
     /// Lets a lifecycle call the callbacks whose handles it received.
     pub(crate) fn grant_callbacks(
         &mut self,
-        handles: &[u64],
+        handles: &[knot_model::contracts::CallbackHandle],
         extension: ExtensionId,
         lifecycle: ExtensionLifecycleId,
     ) {
@@ -769,7 +769,7 @@ impl ExtensionSemanticBridge {
         extension: ExtensionId,
         lifecycle: ExtensionLifecycleId,
         cx: &mut App,
-    ) -> Vec<String> {
+    ) -> RemovedLifecycle {
         self.lifecycles.remove(&(extension, lifecycle));
         let removed = self
             .tree_registrations
@@ -792,9 +792,19 @@ impl ExtensionSemanticBridge {
             self.tree_registrations.remove(&registration);
             ids.push(kind);
         }
-        self.providers.remove_lifecycle(extension, lifecycle);
-        ids
+        RemovedLifecycle {
+            view_kinds: ids,
+            unheld_disposables: self.providers.remove_lifecycle(extension, lifecycle),
+        }
     }
+}
+
+/// What ending a lifecycle leaves for the host to clean up.
+pub(crate) struct RemovedLifecycle {
+    /// The view kinds it registered.
+    pub(crate) view_kinds: Vec<String>,
+    /// The disposables of other lifecycles that it was the last to hold.
+    pub(crate) unheld_disposables: Vec<knot_model::providers::ProviderRegistration>,
 }
 
 impl Default for ExtensionSemanticBridge {

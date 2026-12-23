@@ -3885,7 +3885,8 @@ pub(crate) async fn call_contract(
 }
 
 /// Awaits a provider's answer, checks it against `binding`, and lets the
-/// caller call the callbacks it carries.
+/// caller call the callbacks it carries. When the caller stopped waiting, the
+/// disposables it would have received are disposed.
 async fn settle_call(
     context: &HostContext,
     execution: knot_host::pool::ExtensionProviderExecution<knot_protocol::ProviderCallResponse>,
@@ -3912,10 +3913,19 @@ async fn settle_call(
         .map_err(|violation| ContractCallError::Violation {
             message: format!("{label}: {violation}"),
         })?;
-    context.foreground(move |host, _| {
+    let granted = context.foreground(|host, _| {
         host.semantics
             .grant_callbacks(&handles, caller, caller_lifecycle);
-    })?;
+    });
+    if let Err(error) = granted {
+        let _ = context
+            .host
+            .update(&mut context.application.clone(), |host, cx| {
+                let unheld = host.semantics.providers().unheld_disposables(&handles);
+                host.dispose_unheld(unheld, cx);
+            });
+        return Err(error.into());
+    }
     Ok(result)
 }
 
@@ -3996,7 +4006,7 @@ pub(crate) async fn call_callback(
 }
 
 /// The one method of a callback's contract.
-const CALLBACK_METHOD: &str = "call";
+pub(super) const CALLBACK_METHOD: &str = "call";
 
 use crate::app::commands::catalog::CommandMetadata;
 use crate::app::commands::extension::CommandError;

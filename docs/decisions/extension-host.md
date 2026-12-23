@@ -367,6 +367,9 @@ cause mistakes.
   callback outlives its call and is released only with its lifecycle, because
   nothing tells the sender when a receiver drops one; senders are few and
   long-lived, so this was preferred to release tracking.
+- **The host disposes a disposable whose last holder ended.** A provider cannot
+  see its callers' lifecycles, so leaving this to packages would keep, for
+  example, the tasks of a folder configuration after every reload.
 - **Knot-defined contracts native code interprets** (completion, paste) keep
   native aggregation and failure isolation instead of `client()` semantics,
   since Knot is the consumer. Paste is a memoized per-language factory so a

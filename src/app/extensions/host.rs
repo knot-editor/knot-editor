@@ -5059,14 +5059,55 @@ impl ProductExtensionHost {
     }
 
     fn remove_lifecycle(&mut self, key: ExtensionKey, cx: &mut Context<Self>) {
-        self.remove_foreground_lifecycle(key, cx);
+        let unheld = self.remove_foreground_lifecycle(key, cx);
+        self.dispose_unheld(unheld, cx);
         self.drain_command_events(cx);
         cx.notify();
     }
 
-    fn remove_foreground_lifecycle(&mut self, key: ExtensionKey, cx: &mut App) {
+    /// Dispose, in the packages that sent them, disposables that no live
+    /// lifecycle holds any more.
+    fn dispose_unheld(
+        &self,
+        disposables: Vec<knot_model::providers::ProviderRegistration>,
+        cx: &mut Context<Self>,
+    ) {
+        for disposable in disposables {
+            let sender = ExtensionKey::new(disposable.extension, disposable.lifecycle);
+            // A sender that stopped took what it would dispose with it.
+            let Ok(execution) = self.pool.call_provider(
+                sender,
+                knot_protocol::ProviderCallRequest {
+                    registration: disposable.id,
+                    method: handlers::CALLBACK_METHOD.into(),
+                    argument: "null".into(),
+                    window: None,
+                },
+            ) else {
+                continue;
+            };
+            let label = self.lifecycle_label(sender).unwrap_or_default();
+            cx.spawn(async move |_, _| {
+                if let Ok(Err(message)) = execution.await {
+                    tracing::warn!(
+                        target: "knot::extensions",
+                        "{label} failed to dispose what a stopped package held: {message}"
+                    );
+                }
+            })
+            .detach();
+        }
+    }
+
+    /// Remove what `key` owns in the foreground, and return the disposables
+    /// it was the last to hold.
+    fn remove_foreground_lifecycle(
+        &mut self,
+        key: ExtensionKey,
+        cx: &mut App,
+    ) -> Vec<knot_model::providers::ProviderRegistration> {
         if !self.lifecycles.remove(&key) {
-            return;
+            return Vec::new();
         }
         self.release_extension_buffers_of(key, cx);
         self.release_web_views_of(key, cx);
@@ -5132,12 +5173,13 @@ impl ProductExtensionHost {
                 self.cancel_completion_provider(provider.id, cx);
             }
         }
-        let removed_views = self
+        let removed = self
             .semantics
             .remove_lifecycle(key.extension, key.lifecycle, cx);
-        for id in removed_views {
+        for id in removed.view_kinds {
             self.remove_view_kind(&id, cx);
         }
+        removed.unheld_disposables
     }
 }
 

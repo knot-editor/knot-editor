@@ -522,10 +522,65 @@ fn a_provider_runs_a_function_the_consumer_sent_and_its_disposable_ends_it(
 
 #[gpui::test]
 fn a_callback_ends_with_the_lifecycle_that_sent_it(cx: &mut TestAppContext) {
-    let fixture = start_jobs(cx);
+    let keeps = SERVES_JOBS.replace("defined.delete(id);", "");
+    let fixture = start_with_contracts(
+        &[
+            (PROVIDER, &[], &keeps, Some(JOBS)),
+            (CONSUMER, &[PROVIDER], DEFINES_JOBS, None),
+        ],
+        cx,
+    );
     assert_eq!(json(&fixture, "consumer.define", cx), "ran make");
     fixture.restart(CONSUMER, cx);
     let (code, message) = failure(&fixture, "consumer.run", cx);
     assert_eq!(code, "ProviderFailure");
     assert!(message.contains("no longer served"), "{message}");
+}
+
+#[gpui::test]
+fn a_disposable_is_disposed_when_the_lifecycle_holding_it_ends(cx: &mut TestAppContext) {
+    let fixture = start_jobs(cx);
+    assert_eq!(json(&fixture, "consumer.define", cx), "ran make");
+    fixture.restart(CONSUMER, cx);
+    assert_eq!(json(&fixture, "consumer.run", cx), "none");
+}
+
+#[gpui::test]
+fn a_disposable_answered_after_its_caller_ended_is_disposed(cx: &mut TestAppContext) {
+    let slow = SERVES_JOBS
+        .replace(
+            "  define({ id, command }) {",
+            "  async define({ id, command }) {",
+        )
+        .replace("    return { [", "    await released;\n    return { [")
+        + r#"
+import { commands } from "knot";
+await commands.register("provider.release", () => release());
+"#;
+    let slow = format!(
+        "let release;\nconst released = new Promise((resolve) => {{ release = resolve; }});\n{slow}"
+    );
+    let starts = DEFINES_JOBS.to_owned()
+        + r#"
+await commands.register("consumer.start", async () => {
+  const client = await jobs.client();
+  void client.define({ id: "build", command: (line) => `ran ${line}` });
+});
+"#;
+    let fixture = start_with_contracts(
+        &[
+            (PROVIDER, &[], &slow, Some(JOBS)),
+            (CONSUMER, &[PROVIDER], &starts, None),
+        ],
+        cx,
+    );
+    let started = fixture.command("consumer.start", cx);
+    assert_eq!(wait_for_command(started, cx), CommandOutcome::Completed);
+    crate::test_support::wait_until(cx, |cx| json(&fixture, "consumer.run", cx) == "ran make");
+
+    fixture.restart(CONSUMER, cx);
+    assert_eq!(failure(&fixture, "consumer.run", cx).0, "ProviderFailure");
+    let released = fixture.command("provider.release", cx);
+    assert_eq!(wait_for_command(released, cx), CommandOutcome::Completed);
+    crate::test_support::wait_until(cx, |cx| json(&fixture, "consumer.run", cx) == "none");
 }

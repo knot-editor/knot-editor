@@ -4,13 +4,14 @@
 //! client binds one consumer to one registration and lives as long as both.
 //! A callback a package sends in a call is a registration of the contract
 //! `knot callback`, whose one method `call` is the function; the packages it
-//! was sent to are granted calls to it.
+//! was sent to are granted calls to it. A disposable ends with its receivers:
+//! removing the last lifecycle granted one reports it for disposal.
 
 use std::sync::Arc;
 
 use knot_protocol::{ContractClientId, ExtensionId, ExtensionLifecycleId, ProviderRegistrationId};
 
-use crate::contracts::{ContractBinding, ContractSchema};
+use crate::contracts::{CallbackHandle, ContractBinding, ContractSchema};
 
 /// The owner and name of the contract a callback registers as.
 pub const CALLBACK_OWNER: &str = "knot";
@@ -55,6 +56,15 @@ pub struct ContractClient {
     pub binding: ContractBinding,
 }
 
+/// A lifecycle's permission to call a callback whose handle it received.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Grant {
+    callback: ProviderRegistrationId,
+    disposable: bool,
+    extension: ExtensionId,
+    lifecycle: ExtensionLifecycleId,
+}
+
 #[derive(Debug, Default)]
 pub struct ProviderRegistry {
     next_registration: u64,
@@ -63,7 +73,7 @@ pub struct ProviderRegistry {
     registrations: Vec<ProviderRegistration>,
     clients: Vec<ContractClient>,
     /// The callbacks each lifecycle may call: it received their handles.
-    grants: Vec<(ProviderRegistrationId, ExtensionId, ExtensionLifecycleId)>,
+    grants: Vec<Grant>,
 }
 
 impl ProviderRegistry {
@@ -105,7 +115,7 @@ impl ProviderRegistry {
                 && registration.lifecycle == lifecycle)
         });
         self.clients.retain(|client| client.registration != id);
-        self.grants.retain(|(callback, ..)| *callback != id);
+        self.grants.retain(|grant| grant.callback != id);
         self.registrations.len() != before
     }
 
@@ -183,12 +193,17 @@ impl ProviderRegistry {
     /// Lets a lifecycle call the callbacks whose handles it received.
     pub fn grant(
         &mut self,
-        handles: &[u64],
+        handles: &[CallbackHandle],
         extension: ExtensionId,
         lifecycle: ExtensionLifecycleId,
     ) {
         for handle in handles {
-            let grant = (ProviderRegistrationId::new(*handle), extension, lifecycle);
+            let grant = Grant {
+                callback: ProviderRegistrationId::new(handle.id),
+                disposable: handle.disposable,
+                extension,
+                lifecycle,
+            };
             if !self.grants.contains(&grant) {
                 self.grants.push(grant);
             }
@@ -203,7 +218,9 @@ impl ProviderRegistry {
         lifecycle: ExtensionLifecycleId,
     ) -> Option<&ProviderRegistration> {
         let id = ProviderRegistrationId::new(handle);
-        if !self.grants.contains(&(id, extension, lifecycle)) {
+        if !self.grants.iter().any(|grant| {
+            (grant.callback, grant.extension, grant.lifecycle) == (id, extension, lifecycle)
+        }) {
             return None;
         }
         self.registration(id).filter(|registration| {
@@ -212,24 +229,50 @@ impl ProviderRegistry {
         })
     }
 
-    pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
+    /// The live disposables among `handles` that no lifecycle holds, so
+    /// nobody is left to dispose them.
+    pub fn unheld_disposables(&self, handles: &[CallbackHandle]) -> Vec<ProviderRegistration> {
+        handles
+            .iter()
+            .filter(|handle| handle.disposable)
+            .map(|handle| ProviderRegistrationId::new(handle.id))
+            .filter(|id| !self.grants.iter().any(|grant| grant.callback == *id))
+            .filter_map(|id| self.registration(id).cloned())
+            .collect()
+    }
+
+    /// Drops what a lifecycle registered and was granted, and returns the
+    /// disposables of other lifecycles that it was the last to hold.
+    #[must_use]
+    pub fn remove_lifecycle(
+        &mut self,
+        extension: ExtensionId,
+        lifecycle: ExtensionLifecycleId,
+    ) -> Vec<ProviderRegistration> {
         self.registrations.retain(|registration| {
             (registration.extension, registration.lifecycle) != (extension, lifecycle)
         });
         let registrations = &self.registrations;
-        self.grants
-            .retain(|(callback, grantee, grantee_lifecycle)| {
-                (*grantee, *grantee_lifecycle) != (extension, lifecycle)
-                    && registrations
-                        .iter()
-                        .any(|registration| registration.id == *callback)
-            });
+        let mut held = Vec::new();
+        self.grants.retain(|grant| {
+            if (grant.extension, grant.lifecycle) == (extension, lifecycle) {
+                held.push(CallbackHandle {
+                    id: grant.callback.value(),
+                    disposable: grant.disposable,
+                });
+                return false;
+            }
+            registrations
+                .iter()
+                .any(|registration| registration.id == grant.callback)
+        });
         self.clients.retain(|client| {
             (client.extension, client.lifecycle) != (extension, lifecycle)
                 && registrations
                     .iter()
                     .any(|registration| registration.id == client.registration)
         });
+        self.unheld_disposables(&held)
     }
 }
 
@@ -297,7 +340,7 @@ mod tests {
         serve(&mut registry, owner(2), "other");
 
         let (extension, lifecycle) = owner(2);
-        registry.remove_lifecycle(extension, lifecycle);
+        assert!(registry.remove_lifecycle(extension, lifecycle).is_empty());
 
         assert_eq!(
             registry
@@ -349,7 +392,11 @@ mod tests {
                 .callback(handle, receiver, receiver_lifecycle)
                 .is_none()
         );
-        registry.grant(&[handle, plain.value()], receiver, receiver_lifecycle);
+        registry.grant(
+            &[function(callback), function(plain)],
+            receiver,
+            receiver_lifecycle,
+        );
         assert_eq!(
             registry
                 .callback(handle, receiver, receiver_lifecycle)
@@ -385,13 +432,70 @@ mod tests {
             },
             Vec::new(),
         );
-        registry.grant(&[again.value()], receiver, receiver_lifecycle);
-        registry.remove_lifecycle(receiver, receiver_lifecycle);
+        registry.grant(&[function(again)], receiver, receiver_lifecycle);
+        assert!(
+            registry
+                .remove_lifecycle(receiver, receiver_lifecycle)
+                .is_empty(),
+            "a plain callback is not disposed"
+        );
         assert!(
             registry
                 .callback(again.value(), receiver, receiver_lifecycle)
                 .is_none()
         );
+    }
+
+    fn function(callback: ProviderRegistrationId) -> CallbackHandle {
+        CallbackHandle {
+            id: callback.value(),
+            disposable: false,
+        }
+    }
+
+    fn disposable(callback: ProviderRegistrationId) -> CallbackHandle {
+        CallbackHandle {
+            id: callback.value(),
+            disposable: true,
+        }
+    }
+
+    #[test]
+    fn a_disposable_is_reported_when_its_last_holder_ends() {
+        let mut registry = ProviderRegistry::new();
+        let shared = serve(&mut registry, owner(1), "shared");
+        let disposed = serve(&mut registry, owner(1), "disposed");
+        for holder in [owner(2), owner(3)] {
+            registry.grant(&[disposable(shared)], holder.0, holder.1);
+        }
+        registry.grant(&[disposable(disposed)], owner(2).0, owner(2).1);
+        registry.unregister(disposed, owner(1).0, owner(1).1);
+
+        assert!(
+            registry.remove_lifecycle(owner(2).0, owner(2).1).is_empty(),
+            "one is held elsewhere and the other is already disposed"
+        );
+        assert!(
+            registry
+                .unheld_disposables(&[disposable(shared)])
+                .is_empty()
+        );
+        let last = registry.remove_lifecycle(owner(3).0, owner(3).1);
+        assert_eq!(
+            last.iter().map(|found| found.id).collect::<Vec<_>>(),
+            [shared]
+        );
+        assert_eq!(registry.unheld_disposables(&[disposable(shared)]).len(), 1);
+        assert!(registry.unheld_disposables(&[function(shared)]).is_empty());
+    }
+
+    #[test]
+    fn a_disposable_whose_sender_ended_is_not_reported() {
+        let mut registry = ProviderRegistry::new();
+        let callback = serve(&mut registry, owner(1), "rows");
+        registry.grant(&[disposable(callback)], owner(2).0, owner(2).1);
+        assert!(registry.remove_lifecycle(owner(1).0, owner(1).1).is_empty());
+        assert!(registry.remove_lifecycle(owner(2).0, owner(2).1).is_empty());
     }
 
     #[test]
@@ -477,7 +581,7 @@ mod tests {
         let client = registry
             .bind(consumer, consumer_lifecycle, served, schema("string"))
             .unwrap();
-        registry.remove_lifecycle(consumer, consumer_lifecycle);
+        let _ = registry.remove_lifecycle(consumer, consumer_lifecycle);
         assert!(registry.client(client, consumer).is_none());
         let client = registry
             .bind(
@@ -487,7 +591,7 @@ mod tests {
                 schema("string"),
             )
             .unwrap();
-        registry.remove_lifecycle(provider, provider_lifecycle);
+        let _ = registry.remove_lifecycle(provider, provider_lifecycle);
         assert!(registry.client(client, consumer).is_none());
     }
 }

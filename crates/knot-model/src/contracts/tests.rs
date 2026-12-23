@@ -215,6 +215,29 @@ fn callback(argument: Value, result: Value) -> Value {
     json!({ "kind": "callback", "argument": argument, "result": result })
 }
 
+fn plain(id: u64) -> CallbackHandle {
+    CallbackHandle {
+        id,
+        disposable: false,
+    }
+}
+
+#[test]
+fn a_disposable_is_reported_as_one() {
+    let void = json!({ "kind": "void" });
+    let mut disposable = callback(void.clone(), void);
+    disposable["disposable"] = json!(true);
+    assert_eq!(
+        taking(disposable)
+            .validate_argument("call", &json!({ "$callback": 3 }))
+            .unwrap(),
+        vec![CallbackHandle {
+            id: 3,
+            disposable: true
+        }]
+    );
+}
+
 #[test]
 fn a_callback_is_a_handle_object_and_reports_its_handles() {
     let void = json!({ "kind": "void" });
@@ -232,7 +255,7 @@ fn a_callback_is_a_handle_object_and_reports_its_handles() {
                 &json!({ "run": { "$callback": 4 }, "later": [{ "$callback": 5 }, { "$callback": 6 }] }),
             )
             .unwrap(),
-        vec![5, 6, 4]
+        vec![plain(5), plain(6), plain(4)]
     );
     for bad in [
         json!("fn"),
@@ -261,7 +284,7 @@ fn a_union_reports_the_handles_of_the_option_that_matched() {
         binding
             .validate_argument("call", &json!({ "$callback": 2 }))
             .unwrap(),
-        vec![2]
+        vec![plain(2)]
     );
     assert!(
         binding
