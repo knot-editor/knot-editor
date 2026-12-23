@@ -51,7 +51,7 @@ export type Snapshot = {
 /** Most important first: the status a folder takes when its changes differ. */
 const PRIORITY: readonly Status[] = ["conflicted", "deleted", "modified", "renamed", "added", "untracked"];
 
-export const LABELS: Record<Status, { badge: string; tooltip: string }> = {
+const LABELS: Record<Status, { badge: string; tooltip: string }> = {
   added: { badge: "A", tooltip: "Added" },
   modified: { badge: "M", tooltip: "Modified" },
   deleted: { badge: "D", tooltip: "Deleted" },
@@ -60,7 +60,18 @@ export const LABELS: Record<Status, { badge: string; tooltip: string }> = {
   conflicted: { badge: "C", tooltip: "Conflicted" },
 };
 
-export const colorOf = (status: Status) => `vcs.${status}`;
+const colorOf = (status: Status) => `vcs.${status}`;
+
+/** What a file with `status` shows, wherever it is listed. */
+export function fileDecoration(status: Status) {
+  const { badge, tooltip } = LABELS[status];
+  return { color: colorOf(status), badge: { text: badge }, tooltip };
+}
+
+/** What a folder shows whose changes have `statuses`: the color of the most important one. */
+export const folderDecoration = (statuses: Iterable<Status>) => ({
+  color: colorOf([...statuses].reduce((one, other) => (rank(other) < rank(one) ? other : one))),
+});
 
 /** Defines the color keys; those without a counterpart in the diff colors pick their own. */
 export async function defineColors() {
@@ -101,7 +112,7 @@ function ancestors(root: string, file: string): string[] {
  */
 export function decorate(snapshots: readonly Snapshot[]): Map<string, ResourceDecoration> {
   const files = new Map<string, Status>();
-  const folders = new Map<string, Status>();
+  const folders = new Map<string, Set<Status>>();
   for (const { repository, entries } of snapshots) {
     const inner = snapshots
       .map((other) => other.repository.root)
@@ -110,17 +121,15 @@ export function decorate(snapshots: readonly Snapshot[]): Map<string, ResourceDe
       if (inner.some((root) => contains(root, file)) || files.has(file)) continue;
       files.set(file, status);
       for (const folder of ancestors(repository.root, file)) {
-        const current = folders.get(folder);
-        if (current === undefined || rank(status) < rank(current)) folders.set(folder, status);
+        const known = folders.get(folder);
+        if (known === undefined) folders.set(folder, new Set([status]));
+        else known.add(status);
       }
     }
   }
   const result = new Map<string, ResourceDecoration>();
-  for (const [folder, status] of folders) result.set(folder, { color: colorOf(status) });
-  for (const [file, status] of files) {
-    const { badge, tooltip } = LABELS[status];
-    result.set(file, { color: colorOf(status), badge: { text: badge }, tooltip });
-  }
+  for (const [folder, statuses] of folders) result.set(folder, folderDecoration(statuses));
+  for (const [file, status] of files) result.set(file, fileDecoration(status));
   return result;
 }
 

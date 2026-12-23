@@ -56,6 +56,16 @@ fn show(count: usize, cx: &mut TestAppContext) -> (Repository, TestTree) {
     (repository, tree)
 }
 
+/// The labels under the files of the selected commit.
+fn message(repository: &Repository, cx: &mut TestAppContext) -> Vec<String> {
+    repository.window.tool_labels(TOOL, cx).split_off(1)
+}
+
+/// The header over the commits.
+fn header(repository: &Repository, cx: &mut TestAppContext) -> String {
+    repository.window.tool_labels(TOOL, cx).remove(0)
+}
+
 fn choose(repository: &Repository, command: &str, choice: &str, cx: &mut TestAppContext) {
     let outcome = repository
         .window
@@ -93,12 +103,12 @@ fn the_dropdowns_choose_the_branch_and_the_repository(cx: &mut TestAppContext) {
     let (repository, tree) = show(3, cx);
     let window = &repository.window;
     let name = |path: &std::path::Path| path.file_name().unwrap().to_str().unwrap().to_owned();
-    let header = |path, branch: &str| [format!("Commits in {} on {branch}", name(path))];
+    let titled = |path, branch: &str| format!("Commits in {} on {branch}", name(path));
     let first = repository.root();
-    assert_eq!(window.tool_labels(TOOL, cx), header(first, "all branches"));
+    assert_eq!(header(&repository, cx), titled(first, "all branches"));
     choose(&repository, "vcs.log.chooseBranch", "ref:topic", cx);
     wait_until_eq(cx, |cx| tree.labels(cx), ["Commit 2", "Commit 1"]);
-    assert_eq!(window.tool_labels(TOOL, cx), header(first, "topic"));
+    assert_eq!(header(&repository, cx), titled(first, "topic"));
 
     let other = knot::test_support::resolved_tempdir();
     let root = uri(other.path());
@@ -107,13 +117,13 @@ fn the_dropdowns_choose_the_branch_and_the_repository(cx: &mut TestAppContext) {
     repository.set(state, cx);
     window.set_roots(&[&uri(repository.root()), &root], cx);
     settle(cx);
-    assert_eq!(window.tool_labels(TOOL, cx), header(first, "topic"));
+    assert_eq!(header(&repository, cx), titled(first, "topic"));
     let choice = format!("fake\0{}", root.trim_end_matches('/'));
     choose(&repository, "vcs.log.chooseRepository", &choice, cx);
     wait_until(cx, |cx| tree.labels(cx) == summaries((1..=5).rev()));
     assert_eq!(
-        window.tool_labels(TOOL, cx),
-        header(other.path(), "all branches")
+        header(&repository, cx),
+        titled(other.path(), "all branches")
     );
 }
 
@@ -178,7 +188,7 @@ fn the_pane_follows_the_selected_commit(cx: &mut TestAppContext) {
     let window = &repository.window;
     let files = window.tree(FILES, cx);
     assert_eq!(files.labels(cx), Vec::<String>::new());
-    assert_eq!(window.tool_text(TOOL, cx).as_deref(), Some(""));
+    assert_eq!(message(&repository, cx), ["Select a commit"]);
 
     tree.focus(cx);
     for (key, number) in [("end", 1), ("up", 2)] {
@@ -186,9 +196,10 @@ fn the_pane_follows_the_selected_commit(cx: &mut TestAppContext) {
         settle(cx);
         advance(cx, REST);
         wait_until_eq(cx, |cx| files.labels(cx), [format!("{number}.txt")]);
-        let text = window.tool_text(TOOL, cx).unwrap();
-        assert!(text.starts_with(&format!("c{number}\nAda <ada@example.com>\n")));
-        assert!(text.ends_with(&format!("\n\nCommit {number}\n\nWhy {number}.")));
+        let labels = message(&repository, cx);
+        assert_eq!(labels[0], format!("Commit {number}"));
+        assert!(labels[1].starts_with("Ada · ") && labels[1].ends_with(&format!(" · c{number}")));
+        assert_eq!(labels[2], format!("Why {number}."));
         assert!(tree.is_focused(cx));
     }
 
@@ -198,5 +209,42 @@ fn the_pane_follows_the_selected_commit(cx: &mut TestAppContext) {
     settle(cx);
     advance(cx, REST);
     wait_until(cx, |cx| files.labels(cx).is_empty());
-    assert_eq!(window.tool_text(TOOL, cx).as_deref(), Some(""));
+    assert_eq!(message(&repository, cx), ["Select a commit"]);
+}
+
+#[gpui::test]
+fn a_commits_rows_look_like_those_of_the_changes_view(cx: &mut TestAppContext) {
+    let (repository, tree) = show(1, cx);
+    let window = &repository.window;
+    let files = |status: &str| json!([{ "file": repository.file("src/a.txt"), "status": status }]);
+    let mut state = history(1);
+    state["commits"][0]["files"] = files("deleted");
+    state["refs"]["refs"][1]["commit"] = json!("c1");
+    repository.set(state, cx);
+    // The working tree says otherwise.
+    repository.set_status(&[("Changes", &[("src/a.txt", "modified")])], cx);
+    let commit = window.tree(FILES, cx);
+    let shown = |tree: &TestTree, cx: &mut TestAppContext| {
+        let row = tree.row_id("a.txt", cx)?;
+        tree.decoration(&row, cx)
+    };
+    tree.focus(cx);
+    window.press("end", cx);
+    settle(cx);
+    advance(cx, REST);
+    wait_until_eq(cx, |cx| commit.labels(cx), ["a.txt"]);
+    let deleted = shown(&commit, cx);
+    assert_eq!(
+        deleted,
+        Some((
+            Some("vcs.deleted".into()),
+            Some("text:D".into()),
+            Some("Deleted".into())
+        ))
+    );
+
+    repository.set_status(&[("Changes", &[("src/a.txt", "deleted")])], cx);
+    window.run_command("vcs.showChanges", cx);
+    let changes = window.tree("vcs.changes.tree", cx);
+    wait_until(cx, |cx| shown(&changes, cx) == deleted);
 }

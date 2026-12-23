@@ -4,14 +4,14 @@
 // refs answer something new, and a window that hides the log asks the
 // backend nothing until it shows it again. A pane beside the list shows the
 // files and the message of the selected commit.
-import { buffers, commands, icons, settings, windows, workbench } from "knot";
+import { commands, icons, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
+  CompositeControls,
   CompositeDropdownOption,
   CompositeGroup,
   CompositeLayout,
   Disposable,
-  ExtensionBuffer,
   PickerBadge,
   TreeChildrenContext,
   TreeGraph,
@@ -24,6 +24,7 @@ import { relativeDate } from "./blame.js";
 import { compact, COMPACT_FOLDERS, layout, LAYOUT } from "./changes.js";
 import type { Backend } from "./contract.js";
 import { layOut, NO_LANES, type Lanes } from "./lanes.js";
+import { splitMessage } from "./message.js";
 import { repositoryName } from "./ref.js";
 import { isGone, type Repository } from "./repositories.js";
 import { childrenOf, parseId, type FileGroup } from "./rows.js";
@@ -76,6 +77,9 @@ type Details = {
   readonly folders: Set<string>;
 };
 
+/** The part of the details pane under the files. A new `key` starts it at its top. */
+type Message = { readonly key: string; readonly rows: readonly CompositeControls[] };
+
 /** What one window's log shows. */
 type WindowLog = {
   shown: boolean;
@@ -98,8 +102,7 @@ type WindowLog = {
   followed: string | null | undefined;
   rest: ReturnType<typeof setTimeout> | undefined;
   details: Details | null;
-  /** The text of the details pane. */
-  readonly message: Promise<ExtensionBuffer>;
+  message: Message;
 };
 
 export type LogDeps = {
@@ -167,6 +170,30 @@ function commitItem(repository: Repository, { commit, graph }: List["rows"][numb
   };
 }
 
+const notice = (text: string): Message => ({ key: "message", rows: [{ type: "controls", items: [{ type: "label", text, color: "text.muted" }] }] });
+
+const NO_COMMIT = notice("Select a commit");
+
+/** The subject of a commit, its author, date, and hash, and the rest of its message. */
+function messageOf(row: string, commit: Commit, message: string): Message {
+  const { subject, body } = splitMessage(message);
+  const date = new Date(commit.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return {
+    key: `message:${row}`,
+    rows: [
+      { type: "controls", items: [{ type: "label", text: subject === "" ? "(no message)" : subject, color: "text", fontWeight: 700, selectable: true }] },
+      {
+        type: "controls",
+        items: [
+          { type: "label", text: `${commit.author} · ${date} · ${commit.id.slice(0, 8)}`, color: "text.muted", selectable: true },
+          { type: "button", label: "Copy Commit Hash", icon: "edit.copy", command: COPY_HASH, arguments: { commit: commit.id } },
+        ],
+      },
+      ...(body === "" ? [] : [{ type: "controls" as const, items: [{ type: "label" as const, text: body, color: "text", selectable: true }] }]),
+    ],
+  };
+}
+
 export async function createLog(deps: LogDeps): Promise<Log> {
   const logs = new Map<WindowTarget, WindowLog>();
 
@@ -188,7 +215,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
         followed: null,
         rest: undefined,
         details: null,
-        message: buffers.create({ readOnly: true }),
+        message: NO_COMMIT,
       };
       logs.set(window, log);
     }
@@ -313,12 +340,10 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     } as const;
   }
 
-  /** Lays the window's log out when its controls or the commit of its details changed. */
+  /** Lays the window's log out when its controls or the message changed. */
   async function render(window: WindowTarget, log: WindowLog) {
-    const { controls, details } = log;
-    const message = await log.message;
-    if (controls !== log.controls || details !== log.details) return render(window, log);
-    const sent = JSON.stringify([controls, details?.row]);
+    const { controls, message } = log;
+    const sent = JSON.stringify([controls, message]);
     if (sent === log.layout) return;
     const tree = { type: "tree", key: "commits", view: commitTree } as const;
     const pane: CompositeGroup = {
@@ -328,13 +353,13 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       children: [
         { type: "tree", key: "files", view: fileTree },
         {
-          type: "editor",
-          // An editor of its own for each commit starts at the top of the text.
-          key: `message:${details?.row ?? ""}`,
-          buffer: message,
-          placeholder: "Select a commit",
-          size: { pixels: 160 },
+          // Its members all keep their size, so it scrolls when they don't fit.
+          type: "column",
+          key: message.key,
+          size: { pixels: 180 },
           resize: "vcs.log.message",
+          dividers: false,
+          children: message.rows,
         },
       ],
     };
@@ -357,7 +382,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     const { list } = log;
     const position = commitId === null ? undefined : list?.positions.get(commitId);
     let details: Details | null = null;
-    let text = "";
+    let shown = NO_COMMIT;
     if (id !== null && list !== null && position !== undefined) {
       const { repository } = list;
       const { commit } = list.rows[position]!;
@@ -375,15 +400,15 @@ export async function createLog(deps: LogDeps): Promise<Log> {
           },
           folders: new Set(),
         };
-        text = [commit.id, `${commit.author} <${commit.email}>`, new Date(commit.date).toLocaleString(), "", message].join("\n");
+        shown = messageOf(id, commit, message);
       } catch (error) {
-        text = `Could not load the commit: ${reasonOf(error)}`;
+        shown = notice(`Could not load the commit: ${reasonOf(error)}`);
       }
       if (log.followed !== id || logs.get(window) !== log) return;
       if (details === null) log.followed = undefined;
     }
     log.details = details;
-    await (await log.message).setText(text);
+    log.message = shown;
     await render(window, log);
     await fileTree.invalidate(null, window);
   }
@@ -514,13 +539,6 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     content: { kind: "layout" },
     placement: { location: "bottomLeft", order: 1, visible: false },
   });
-  await settings.set("editor.gutter", false, { view: LOG_VIEW });
-  await settings.set("editor.renderWhitespace", "none", { view: LOG_VIEW });
-  await settings.set("editor.softWrap", true, { view: LOG_VIEW });
-  const discard = (log: WindowLog) => {
-    clearTimeout(log.rest);
-    void log.message.then((buffer) => buffer[Symbol.asyncDispose]()).catch(() => {});
-  };
   const registrations: Disposable[] = [
     commitTree,
     fileTree,
@@ -563,11 +581,11 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     closed(window) {
       const log = logs.get(window);
       logs.delete(window);
-      if (log !== undefined) discard(log);
+      clearTimeout(log?.rest);
     },
     async [Symbol.asyncDispose]() {
       for (const registration of registrations.reverse()) await registration[Symbol.asyncDispose]().catch(() => {});
-      for (const log of logs.values()) discard(log);
+      for (const log of logs.values()) clearTimeout(log.rest);
     },
   };
 }

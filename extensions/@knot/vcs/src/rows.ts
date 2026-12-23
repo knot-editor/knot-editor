@@ -5,7 +5,7 @@ import type { JsonValue, TreeAction, TreeItem } from "knot";
 import { followChain, type ChainEntry } from "../../../lib/tree/src/compact.js";
 import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
 import { contains, type Repository } from "./repositories.js";
-import { colorOf, LABELS, type Group, type GroupAction } from "./status.js";
+import { fileDecoration, folderDecoration, type Group, type GroupAction } from "./status.js";
 
 /** The Changes tool window, which holds the tree and the commit panel. */
 export const VIEW_ID = "vcs.changes";
@@ -28,8 +28,8 @@ export type CommitFile = { readonly file: string; readonly status: "added" | "mo
 
 /**
  * The files a view lists together. Those of a commit have `changes`, by file:
- * their rows show what the commit did, and stand for no resource, which would
- * show the status of the working tree.
+ * their rows show what the commit did in place of the status of the working
+ * tree.
  */
 export type FileGroup = Group & { readonly changes?: ReadonlyMap<string, CommitFile> };
 
@@ -170,20 +170,17 @@ function fileItem(repository: Repository, group: FileGroup, uri: string, folder:
     icon: { file: name },
     collapsibleState: "none",
     ...(folder === null || folder === "" ? {} : { description: folder }),
+    resource: { uri, kind: "file" },
+    decorationColor: "badge",
   };
   const change = group.changes?.get(uri);
   if (change !== undefined) {
-    const { badge, tooltip } = LABELS[change.status];
-    return {
-      ...row,
-      pills: [{ text: badge, color: colorOf(change.status) }],
-      tooltip: change.oldFile === undefined ? tooltip : `${tooltip} from ${relative(repository.root, change.oldFile)}`,
-    };
+    const decoration = fileDecoration(change.status);
+    const from = change.oldFile === undefined ? "" : ` from ${relative(repository.root, change.oldFile)}`;
+    return { ...row, decoration: { ...decoration, tooltip: `${decoration.tooltip}${from}` } };
   }
   return {
     ...row,
-    resource: { uri, kind: "file" },
-    decorationColor: "badge",
     command: SHOW_FILE_CHANGES,
     arguments: changesArguments(repository, group.id, uri),
     actions: [
@@ -198,12 +195,14 @@ function fileItem(repository: Repository, group: FileGroup, uri: string, folder:
 /** A folder row for a chain of folders; `leaf` marks a deepest folder the backend lists as one entry, which has no children. */
 function folderItem(repository: Repository, group: FileGroup, folders: readonly ChainEntry[], label: string, leaf: boolean): TreeItem {
   const folder = folders[folders.length - 1]!.uri;
+  const changes = [...(group.changes?.values() ?? [])].filter(({ file }) => contains(folder, file));
   return {
     id: idOf(["folder", repository.backend, repository.root, group.id, folder]),
     label,
     icon: { folder: folders[0]!.name },
     collapsibleState: leaf ? "none" : "expanded",
-    ...(group.changes === undefined ? { resource: { uri: folder, kind: "folder" as const } } : {}),
+    resource: { uri: folder, kind: "folder" },
+    ...(changes.length === 0 ? {} : { decoration: folderDecoration(changes.map(({ status }) => status)) }),
     actions: backendActions(group.actions, "folder", repository, group, folder),
   };
 }

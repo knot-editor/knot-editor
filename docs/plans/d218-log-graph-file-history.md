@@ -165,7 +165,7 @@ and [Git](../architecture/version-control.md#git). It needs Git 2.31 for
 commit a `message` and `files`, and the pane follows only after `advance` by
 `REST`.
 
-### 11. Polished commit details
+### 11. 🚧 Polished commit details
 
 Deliverables:
 - `decoration` on a tree item: `{ color, badge, tooltip }`, as a resource

@@ -109,12 +109,14 @@ loaded. A window that hides the log makes neither call: it notes that a change
 was reported, and refreshes once when the log is shown again.
 
 A resizable pane at the right shows the selected commit: its files in the
-embedded `vcs.log.files` tree, over its hash, author, date, and message in a
-read-only editor. It asks for the details once the selection has rested for
+embedded `vcs.log.files` tree, over a column of selectable labels with its
+subject, author, date, short hash, and body. The body's hard-wrapped lines are
+joined (`message.ts`). The column's height is the user's, whatever the commit,
+and it scrolls. The pane asks for the details once the selection has rested for
 150 ms and drops an answer that a newer selection overtook. The files use the
-rows and the layout settings of the [Changes view](#changes-view), but show what
-the commit did to them as a pill and carry no `resource`, whose decoration would
-be the working tree's status.
+rows and the layout settings of the [Changes view](#changes-view), with a
+`decoration` of their own for what the commit did to them, made by the function
+that decorates [file status](#file-status).
 
 ## Hunk popup
 

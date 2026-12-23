@@ -266,7 +266,8 @@ const select = async (window: WindowTarget, commit: string | null, rest = REST) 
   await settle();
 };
 const messageMember = () => layout().children[1].children[1];
-const message = async (): Promise<string> => (await messageMember().buffer.snapshot()).text;
+/** The text of each label under the files. */
+const message = (): string[] => messageMember().children.flatMap((row: any) => row.items.filter((item: any) => item.type === "label").map((item: any) => item.text));
 const files = (window: WindowTarget, parent: string | null = null) => host.treeItems("vcs.log.files", window, parent);
 
 /** A shown log of three commits, whose details `details` answers. */
@@ -282,7 +283,7 @@ async function follow(details?: Fake["details"]) {
 
 test("the pane shows the message and the files of the selected commit with what it did to them", async () => {
   const { window } = await follow(() => ({
-    message: "Commit 2\n\nWhy.",
+    message: "Commit 2\n\nWhy it\nchanged.\n\nRefs: 1\nRefs: 2",
     parent: "c1",
     files: [
       { file: `${ROOT}/src/a.rs`, status: "modified" },
@@ -290,23 +291,27 @@ test("the pane shows the message and the files of the selected commit with what 
       { file: `${ROOT}/z.txt`, status: "deleted" },
     ],
   }));
-  assert.equal(await message(), "");
+  assert.deepEqual(message(), ["Select a commit"]);
   assert.deepEqual(await files(window), []);
   await select(window, "c2");
-  assert.match(await message(), /^c2\nAda <ada@example.com>\n.+\n\nCommit 2\n\nWhy\.$/);
+  const [subject, line, body] = message();
+  assert.deepEqual([subject, body], ["Commit 2", "Why it changed.\n\nRefs: 1\nRefs: 2"]);
+  assert.match(line!, /^Ada · .+ · c2$/);
+  const button = messageMember().children[1].items[1];
+  await host.run(button.command, { view: "vcs.log", arguments: button.arguments });
+  assert.equal(host.clipboard(), "c2");
   const rows = await files(window);
-  assert.deepEqual(rows.map((row) => row.pills), [
-    [{ text: "M", color: "vcs.modified" }],
-    [{ text: "R", color: "vcs.renamed" }],
-    [{ text: "D", color: "vcs.deleted" }],
+  assert.deepEqual(rows.map((row) => row.decoration), [
+    { color: "vcs.modified", badge: { text: "M" }, tooltip: "Modified" },
+    { color: "vcs.renamed", badge: { text: "R" }, tooltip: "Renamed from lib/old.rs" },
+    { color: "vcs.deleted", badge: { text: "D" }, tooltip: "Deleted" },
   ]);
-  assert.deepEqual(rows.map((row) => [row.description, row.tooltip]), [["src", "Modified"], ["src", "Renamed from lib/old.rs"], [undefined, "Deleted"]]);
-  // The working tree's status would show on a row with a resource.
-  assert.deepEqual(rows.map((row) => row.resource), [undefined, undefined, undefined]);
+  assert.deepEqual(rows.map((row) => row.description), ["src", "src", undefined]);
+  assert.deepEqual(rows.map((row) => row.resource?.uri), [`${ROOT}/src/a.rs`, `${ROOT}/src/new.rs`, `${ROOT}/z.txt`]);
 
   await settings.set("vcs.changes.layout", "tree");
   const [folder] = await files(window);
-  assert.deepEqual([folder!.label, folder!.resource], ["src", undefined]);
+  assert.deepEqual([folder!.label, folder!.resource?.uri, folder!.decoration], ["src", `${ROOT}/src`, { color: "vcs.modified" }]);
   assert.deepEqual(labels(await files(window, folder!.id)), ["a.rs", "new.rs"]);
   const before = host.view("vcs.log.files").invalidations;
   await settings.set("vcs.changes.layout", "list");
@@ -314,7 +319,7 @@ test("the pane shows the message and the files of the selected commit with what 
   assert.equal(host.view("vcs.log.files").invalidations, before + 2);
 
   await select(window, null);
-  assert.equal(await message(), "");
+  assert.deepEqual(message(), ["Select a commit"]);
   assert.deepEqual(await files(window), []);
   assert.deepEqual(await files(window, folder!.id), []);
 });
@@ -347,17 +352,17 @@ test("a late answer does not replace the details of a newer selection", async ()
   await select(window, "c2");
   await answer("c2");
   await answer("c3");
-  assert.match(await message(), /Message of c2$/);
+  assert.equal(message()[0], "Message of c2");
   assert.deepEqual(labels(await files(window)), ["c2"]);
 
   await select(window, "c1");
   await select(window, null);
   await answer("c1");
-  assert.equal(await message(), "");
+  assert.deepEqual(message(), ["Select a commit"]);
   assert.deepEqual(await files(window), []);
 });
 
-test("each commit's message has an editor of its own, and a failure shows and can be tried again", async () => {
+test("each commit's message starts at its top, one without a body has no row for it, and a failure shows and can be tried again", async () => {
   let fail = true;
   const { window } = await follow((commit) => {
     if (fail) throw new Error("No such commit");
@@ -365,11 +370,11 @@ test("each commit's message has an editor of its own, and a failure shows and ca
   });
   const empty = messageMember().key;
   await select(window, "c3");
-  assert.match(await message(), /^Could not load the commit: .*No such commit/);
+  assert.match(message()[0]!, /^Could not load the commit: .*No such commit/);
   assert.deepEqual(await files(window), []);
   fail = false;
   await select(window, "c3");
-  assert.match(await message(), /\nc3$/);
+  assert.deepEqual([message()[0], message().length], ["c3", 2]);
   const third = messageMember().key;
   await select(window, "c2");
   assert.equal(new Set([empty, third, messageMember().key]).size, 3);
