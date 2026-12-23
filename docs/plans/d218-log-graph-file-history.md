@@ -174,34 +174,14 @@ selectable label beside a button that copies the hash, in a controls row with
 `wrap: false`; see [log and refs](../architecture/version-control.md#log-and-refs).
 File rows have no command or actions yet.
 
-### 12. 🚧 Diffs of a commit's files
+### 12. ✅ Diffs of a commit's files
 
-Deliverables:
-- `textAt` in the backend's methods and in `@knot/git`.
-- `languages.forFile(uri)`, the language Knot would give a file by its name,
-  so snapshots of files no longer on disk are highlighted.
-- A file row opens its diff, titled with the file and short hash. Each commit
-  and file has at most one tab. A binary file shows a message instead.
-
-Validation:
-- Product tests: added, modified, deleted, renamed, and binary files; preview
-  and kept tabs; the same file from two commits.
-- API tests of `languages.forFile`.
-
-Review gate: `just check`, then step through a commit's files with the
-keyboard.
-
-**Implementation context:**
-- New `commitdiff.ts` in `extensions/@knot/vcs/src`, through the `diff`
-  contract. `filediff.ts` shows the open, reuse, and preview handling, but
-  follows a working document, so don't extend it.
-- `git cat-file --filters <commit>:<path>` as in
-  `extensions/@knot/git/src/baseline.ts`.
-- Language detection: `src/app/languages.rs` and
-  `crates/knot-model/src/languages.rs`; the `languages` API in `bootstrap.ts`
-  and `knot.d.ts`.
-
-**Model:** Sonnet.
+A file of a commit opens its diff through `commitdiff.ts`; see
+[log and refs](../architecture/version-control.md#log-and-refs). The Git backend
+answers `textAt`, and `languages.forFile` names the language of a file by its
+name; see [languages](../extension-api/languages-and-themes.md). A file's row
+passes its command the commit, the parent, and the change with its `oldFile`. In
+the product tests, `texts` gives each fake commit the texts of its files.
 
 ### 13. Filters and file history
 
