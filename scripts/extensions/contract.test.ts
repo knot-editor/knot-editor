@@ -690,7 +690,7 @@ await association[Symbol.asyncDispose]();
 await languages.associate("markdown", { fileExtensions: "mdx" });
 
 import { defineContract, s } from "knot/contract";
-import type { ContractClient, ContractImplementation, Infer } from "knot/contract";
+import type { ContractCallContext, ContractClient, ContractImplementation, Infer } from "knot/contract";
 
 const row = s.object({
   label: s.string(),
@@ -763,6 +763,9 @@ declare const jobsClient: ContractClient<typeof jobsContract.methods>;
 const jobHandle: Disposable = await jobsClient.define({ command: (line) => line.toUpperCase() });
 await jobsClient.define({ command: async (line) => line, done: () => {} });
 void jobHandle;
+await jobsClient.define({ command: (line, context: ContractCallContext) => `${line} ${context.window === null}` });
+// @ts-expect-error the context is a ContractCallContext
+await jobsClient.define({ command: (line, context: number) => `${line} ${context}` });
 // @ts-expect-error the callback takes the declared argument
 await jobsClient.define({ command: (line: number) => `${line}` });
 // @ts-expect-error the callback returns the declared result

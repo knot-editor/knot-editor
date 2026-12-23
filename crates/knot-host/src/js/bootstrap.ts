@@ -3039,7 +3039,7 @@ function callbackFunction(schema: Rec, handle: number) {
 /** Registers `value` as a callback of `schema` and answers its handle. */
 function registerCallback(schema: Rec, value: unknown): Promise<number> {
   const key = JSON.stringify(schema);
-  let function_: (argument: unknown) => unknown;
+  let function_: (argument: unknown, context: unknown) => unknown;
   let owner: object;
   let registered: Promise<number> | undefined;
   if (schema.disposable === true) {
@@ -3057,7 +3057,7 @@ function registerCallback(schema: Rec, value: unknown): Promise<number> {
     };
   } else if (typeof value === "function") {
     owner = value;
-    function_ = value as (argument: unknown) => unknown;
+    function_ = value as typeof function_;
   } else {
     return Promise.reject(new TypeError("a callback requires a function"));
   }
@@ -3068,7 +3068,7 @@ function registerCallback(schema: Rec, value: unknown): Promise<number> {
     const methods = { call: { kind: "fn", argument: schema.argument, result: schema.result } };
     registered = registerCallable(
       (registration: number) => {
-        providerImplementations.set(registration, { call: (argument: unknown) => function_(argument) });
+        providerImplementations.set(registration, { call: (argument: unknown, context: unknown) => function_(argument, context) });
         servedMethods.set(registration, methods);
       },
       () => request("serveContract", "knot", "callback", JSON.stringify(methods), ""));

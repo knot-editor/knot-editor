@@ -521,6 +521,44 @@ fn a_provider_runs_a_function_the_consumer_sent_and_its_disposable_ends_it(
 }
 
 #[gpui::test]
+fn a_callback_prompts_in_the_window_of_the_command_that_calls_it(cx: &mut TestAppContext) {
+    let runs = SERVES_JOBS.to_owned()
+        + r#"
+import { commands, workbench } from "knot";
+await commands.register("provider.ask", async () =>
+  workbench.writeClipboardText(JSON.stringify(await defined.get("ask")("make"))));
+"#;
+    let asks = r#"
+import { commands, workbench } from "knot";
+import { jobs } from "@example/provider";
+await commands.register("consumer.define", async () => {
+  await (await jobs.client()).define({
+    id: "ask",
+    async command(line, { window, signal }) {
+      const answer = await workbench.showConfirmation({ title: line, target: window });
+      return `${answer.kind} ${signal.aborted}`;
+    },
+  });
+});
+"#;
+    let fixture = start_with_contracts(
+        &[
+            (PROVIDER, &[], &runs, Some(JOBS)),
+            (CONSUMER, &[PROVIDER], asks, None),
+        ],
+        cx,
+    );
+    let defined = fixture.command("consumer.define", cx);
+    assert_eq!(wait_for_command(defined, cx), CommandOutcome::Completed);
+    let asked = fixture.command("provider.ask", cx);
+    crate::test_support::wait_until(cx, |cx| cx.has_pending_prompt());
+    cx.simulate_prompt_answer("OK");
+    assert_eq!(wait_for_command(asked, cx), CommandOutcome::Completed);
+    let text = cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap());
+    assert_eq!(text, r#""confirmed false""#);
+}
+
+#[gpui::test]
 fn a_callback_ends_with_the_lifecycle_that_sent_it(cx: &mut TestAppContext) {
     let keeps = SERVES_JOBS.replace("defined.delete(id);", "");
     let fixture = start_with_contracts(

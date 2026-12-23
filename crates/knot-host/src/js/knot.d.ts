@@ -5317,7 +5317,9 @@ declare module "knot/contract" {
      * A function of the sending package, which the receiving package calls
      * through the host: the sender passes a function and the receiver gets
      * one that resolves with its result, after the argument and result are
-     * checked like a method's. It runs in the sender's isolate, ends with the
+     * checked like a method's. The host passes the function a
+     * `ContractCallContext` after the argument, as it does a method; the
+     * receiver passes only the argument. It runs in the sender's isolate, ends with the
      * sender's lifecycle (calls then reject ContractNotFound), and only the
      * package it was sent to may call it. A callback is kept until its
      * lifecycle ends, so send few.
@@ -5325,7 +5327,7 @@ declare module "knot/contract" {
     callback<A = void, R = void>(
       argument: Schema<A> | VoidSchema,
       result: Schema<R> | VoidSchema,
-    ): Schema<[A] extends [void] ? () => R | Promise<R> : (argument: A) => R | Promise<R>>;
+    ): Schema<ContractCallback<A, R>>;
     /**
      * A handle the sender returns or passes and the receiver disposes. The
      * sender supplies a `Disposable` (or one with `Symbol.dispose`), which
@@ -5380,6 +5382,15 @@ declare module "knot/contract" {
     /** Aborts when the caller stops waiting for the answer. */
     readonly signal: import("knot").CancellationSignal;
   }
+  /**
+   * A function in a contract value. The context is optional because the
+   * receiver leaves it out; the sender's function always gets one, and may
+   * declare its parameter as a `ContractCallContext`.
+   */
+  export type ContractCallback<A, R> = {
+    // A method's parameters are bivariant, which lets the sender require the context.
+    call(argument: A, context?: ContractCallContext): R | Promise<R>;
+  }["call"];
   /** What a provider serves: each method receives the validated argument. */
   export type ContractImplementation<M extends ContractMethods> = {
     readonly [K in keyof M]: M[K] extends FnSchema<infer A, infer R>

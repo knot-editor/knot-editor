@@ -101,7 +101,7 @@ The host disposes an `s.disposable` when the last lifecycle holding it ends;
 see [the extension host](../architecture/extension-host.md). That quit does not
 wait for these calls has no test: quitting makes none.
 
-### 6. Callbacks know their caller's window
+### 6. 🚧 Callbacks know their caller's window
 
 Deliverables:
 - An `s.callback` function receives `{ window, signal }` as its second argument,

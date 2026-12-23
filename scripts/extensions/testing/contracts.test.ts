@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { completionContract, pasteContract } from "knot";
 import { defineContract, s } from "knot/contract";
+import type { ContractCallContext } from "knot/contract";
 import * as host from "knot/testing";
 
 beforeEach(() => host.reset());
@@ -57,6 +58,16 @@ test("callbacks and disposables cross a contract", async () => {
   await handle[Symbol.asyncDispose]();
   await handle[Symbol.asyncDispose]();
   assert.equal(removed, 1);
+});
+
+test("a callback receives the context a method does", async () => {
+  const window = host.openWindow({ roots: [] });
+  const asks = defineContract("asks", { ask: s.fn(s.callback(s.void(), s.boolean()), s.boolean()) });
+  await asks.serve({ ask: (callback) => callback() });
+  const answer = await (await asks.client()).ask(
+    (_, context: ContractCallContext) => context.window === window && !context.signal.aborted,
+  );
+  assert.equal(answer, true);
 });
 
 test("serve requires every method", async () => {
