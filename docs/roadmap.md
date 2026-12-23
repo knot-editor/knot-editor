@@ -32,7 +32,6 @@ point.
 - D307 — System notifications.
 - D234 — Next hunk across files.
 - D232 — Multi-file diff view.
-- D218 — Log, graph, and file history.
 - D293 — Push approval dialog.
 
 - D290 — Persisted user settings
@@ -376,15 +375,8 @@ These build on [version control](architecture/version-control.md).
     step to the blame before the commit that last changed a line, as
     IntelliJ's "Annotate Previous Revision" and GitLens do.
 
-- **D218 — Log, graph, and file history** 🚧
-  - Depends on: none
-  - Description: There is no view of a repository's history. A log view of commits with the
-    branch graph, each commit's changed files opening in the diff view, and
-    the same view filtered to one file's history across renames. See the
-    [plan](plans/d218-log-graph-file-history.md).
-
 - **D305 — Commit actions in the log**
-  - Depends on: D218
+  - Depends on: none
   - Description: The log only shows history. Do it when acting on a commit
     from the log beats a terminal: check out, create a branch or tag at,
     cherry-pick, revert, and reset to the selected commit, as actions the
@@ -414,7 +406,7 @@ These build on [version control](architecture/version-control.md).
   - Depends on: none
   - Description: Changes can only be read one file per tab. Do it when
     reviewing a set of changes file by file becomes the bottleneck, as before
-    committing or in a commit's details (D218): one scrollable tab showing
+    committing or in a commit's details: one scrollable tab showing
     the diffs of all changed files, each collapsible, with navigation between
     files and hunks, as Zed's project diff and VS Code's multi-diff editor do.
 
