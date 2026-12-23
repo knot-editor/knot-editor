@@ -1127,7 +1127,10 @@ async function released(value) {
 }
 // Answers twice, the second time after a timer, and notes the closed ones.
 const closed = [];
+const closing = [];
 const streamed = (list) => async function* (query) {
+  const { promise, resolve: noted } = Promise.withResolvers();
+  closing.push(promise);
   const rows = (...ids) => ids.map((id) => ({ id, label: `${id} ${list}${query}`, opens: id === "open" }));
   try {
     yield query === "late" || query === "none" ? [] : query === "open" ? rows("open") : rows("a", "b");
@@ -1141,6 +1144,7 @@ const streamed = (list) => async function* (query) {
   } finally {
     closed.push(`[${list}${query}]`);
     await workbench.writeClipboardText(`closed ${closed.join("")}`);
+    noted();
   }
 };
 await commands.register("transient.streamed", async () => {
@@ -1152,6 +1156,8 @@ await commands.register("transient.streamed", async () => {
       onQuery: streamed(""),
       onOpen: () => ({ title: "Level", onQuery: streamed("level") }),
     });
+    // A list closing late must not write its note over the outcome.
+    if (result.kind !== "dismissed") await Promise.all(closing);
     await workbench.writeClipboardText(`|${JSON.stringify(result)}`);
     // Stay alive for the note of a list closed by settling.
     if (result.kind === "dismissed") await new Promise((done) => setTimeout(done, 20));
