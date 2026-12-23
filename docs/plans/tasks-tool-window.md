@@ -1,6 +1,6 @@
 # Tasks tool window
 
-Status: checkpoint 1 in review. Builds on [tasks](../extension-api/tasks.md) and
+Status: checkpoint 1 done. Builds on [tasks](../extension-api/tasks.md) and
 [terminal sessions](../architecture/terminal.md).
 
 ## Outcome
@@ -22,38 +22,19 @@ and documents keep the center to themselves.
   open a plain shell among the tasks. Split and Move still works, and Split in
   the center is unchanged.
 - **A terminal has a home container**: the one it was opened into, else
-  Terminal. Outside the center it may live only there. The architecture
-  already says so, but `Workbench::allows` accepts any container and Return to
-  Tool Window picks the first, which goes wrong once there are two.
+  Terminal. Outside the center it may live only there.
 
 Excluded: a task list view, restoring task tabs after a restart, running a
 task without focusing it, problem matchers (D301), and detected tasks (D302).
 
 ## Checkpoints
 
-### 1. 🚧 Terminals return to their own container
+### 1. ✅ Terminals return to their own container
 
-- Keep the home container's stable ID with the terminal's tab. A split's new
-  shell inherits it, a restored tab takes the container it is restored in, and
-  moves between windows carry it.
-- Placement, drags, directional moves, and Return to Tool Window follow it.
-
-**Implementation context:** `Workbench::allows`, `WorkbenchTab`, and
-`split_pane_with_terminal` in `crates/knot-model/src/workbench.rs`;
-`open_terminal_in_tool` in `workbench/terminals.rs`; `workbench/relocate.rs`
-for moves; `return_to_tool_window` in `src/app/product/tool_commands.rs`;
-`src/app/window_layout.rs` for restore; `TERMINAL_TOOL_ID` in
-`src/app/terminal/mod.rs` is the default home.
-
-**Validation:** model tests with two containers for placement, moves within
-and across windows, and splits; app tests for Return to Tool Window and
-restore.
-
-**Review gate:** `just check`; review the ownership of the home ID. Nothing
-visible changes while Terminal is the only container.
-
-**Model:** Opus, since the placement rule crosses the model, relocation, and
-restore.
+A terminal's tab keeps its [home
+container](../architecture/workbench-and-lifecycle.md#workbench-and-protected-closure).
+Layouts and Reopen Closed Tab don't record it, so a terminal restored or
+reopened in the center gets Terminal as its home.
 
 ### 2. No Split on a command terminal in a tool window
 
