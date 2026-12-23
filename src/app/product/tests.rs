@@ -35,6 +35,7 @@ mod key_hold;
 mod keybindings;
 mod languages;
 mod layout_resize;
+mod layout_scroll;
 mod layout_tool;
 mod line_actions;
 mod menu_bar;

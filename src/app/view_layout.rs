@@ -861,6 +861,7 @@ impl Group {
                     (ContentSpec::Group(group), Some(Content::Group(entity))) => {
                         let before = entity.read(cx).0.shown_key();
                         entity.update(cx, |view, cx| {
+                            let scroll = view.0.scroll.clone();
                             view.0 = Self::build(
                                 group,
                                 window,
@@ -870,6 +871,7 @@ impl Group {
                                 before.as_deref(),
                                 cx,
                             );
+                            view.0.scroll = scroll;
                             cx.notify();
                         });
                         Content::Group(entity)
