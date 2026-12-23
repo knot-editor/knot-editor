@@ -108,38 +108,14 @@ contract method does; see
 [the extension host](../architecture/extension-host.md). A TypeScript sender
 that uses it annotates the parameter as `ContractCallContext`.
 
-### 7. 🚧 Backends register with callbacks (D303)
+### 7. ✅ Backends register with callbacks (D303)
 
-Deliverables:
-- `vcs.register({ id, ...methods })` returning a disposable, with every
-  current backend method as an `s.callback`. `backendContract`, its memoizing,
-  and `unregister` are gone.
-- `@knot/vcs` drops a backend, with its marks and rows, when its registration
-  is disposed. No other user-visible change.
-- `packages.md`, the architecture, and the decision on backends updated, and
-  D303 removed from the roadmap. D227 there loses its vanished-backend example.
-
-Validation:
-- The existing `@knot/vcs` and `@knot/git` suites, moved to the new form.
-- Two backends at once, the same ID registered twice, and a backend restarted.
-
-Review gate: `just check`, then restart `@knot/git` in Knot: the gutter and
-the Changes view clear and come back.
-
-**Implementation context:**
-- `extensions/@knot/vcs/src/contract.ts`; mirror `define` in
-  `extensions/@knot/tasks/src/contract.ts` for callbacks and a disposable.
-- Callers to move to the registered methods: `extension.ts` (also
-  `registered`, `drop`, and `backends`), `repositories.ts`, `filediff.ts`,
-  `commit.ts`. A call racing a stop still rejects `ContractNotFound`, so
-  `isGone` stays.
-- Backends: `extensions/@knot/git/src/main.ts` and `vcs.d.ts`;
-  `crates/knot-ext-vcs/tests/vcs/fake.js`.
-- Tests binding `backendContract`: `contracts.rs`, `status.rs`, `blame.rs`,
-  and `ref.rs` in `crates/knot-ext-vcs/tests/vcs`, and most of
-  `extensions/@knot/vcs/test`.
-
-**Model:** Sonnet.
+A backend passes `vcs.register` its ID and functions and holds a disposable; see
+[version control](../architecture/version-control.md#repositories) and
+[packages](../extension-api/packages.md#contracts-knot-defines). Diff tabs stay
+open when their backend stops. New backend methods also go in the defaults of
+`extensions/@knot/vcs/test/backend.ts`, in `fake.js`, and in `contracts.rs`;
+`probe::ask` in `crates/knot-ext-vcs/tests/vcs` asks the Git backend one.
 
 ### 8. Backend: refs and log
 
