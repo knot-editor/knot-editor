@@ -3,24 +3,16 @@
 // types; this declaration restates the shapes the provider's schemas check on
 // every call (see vcs/src/contract.ts).
 declare module "@knot/vcs" {
-  import type { Contract, FnSchema } from "knot/contract";
+  import type { Disposable } from "knot";
+  import type { Contract, ContractCallback as Callback, FnSchema } from "knot/contract";
 
-  export const vcs: Contract<{
-    register: FnSchema<string, void>;
-    unregister: FnSchema<string, void>;
-    changed: FnSchema<{ backend: string; repository: string }, void>;
-    statusChanged: FnSchema<{ backend: string; repository: string }, void>;
-    log: FnSchema<{ backend: string; repository: string; command: string; output: string; failed: boolean }, void>;
-    trace: FnSchema<{ backend: string; repository: string; message: string }, void>;
-    busy: FnSchema<{ backend: string; repository: string; label: string | null }, void>;
-  }>;
-
-  /** The contract of the backend `id`, served by that backend. */
-  export function backendContract(id: string): Contract<{
-    repositories: FnSchema<string, readonly string[]>;
-    repositoryOf: FnSchema<string, string | null>;
-    baseline: FnSchema<{ repository: string; file: string }, { text: string; staged?: string } | null>;
-    blame: FnSchema<
+  /** A backend, whose functions `@knot/vcs` calls. */
+  type Backend = {
+    id: string;
+    repositories: Callback<string, readonly string[]>;
+    repositoryOf: Callback<string, string | null>;
+    baseline: Callback<{ repository: string; file: string }, { text: string; staged?: string } | null>;
+    blame: Callback<
       { repository: string; file: string },
       {
         runs: readonly { start: number; end: number; commit: string }[];
@@ -34,7 +26,7 @@ declare module "@knot/vcs" {
         }[];
       } | null
     >;
-    status: FnSchema<
+    status: Callback<
       string,
       {
         readonly files: readonly {
@@ -64,18 +56,27 @@ declare module "@knot/vcs" {
         } | null;
       }
     >;
-    discard: FnSchema<{ repository: string; path: string }, void>;
-    stage: FnSchema<{ repository: string; path: string; text: string }, boolean>;
-    unstage: FnSchema<{ repository: string; path: string }, boolean>;
-    commitOptions: FnSchema<string, readonly { id: string; label: string; tooltip?: string }[]>;
-    commitMessage: FnSchema<{ repository: string; options: readonly string[] }, string | null>;
-    commit: FnSchema<
+    discard: Callback<{ repository: string; path: string }, void>;
+    stage: Callback<{ repository: string; path: string; text: string }, boolean>;
+    unstage: Callback<{ repository: string; path: string }, boolean>;
+    commitOptions: Callback<string, readonly { id: string; label: string; tooltip?: string }[]>;
+    commitMessage: Callback<{ repository: string; options: readonly string[] }, string | null>;
+    commit: Callback<
       { repository: string; message: string; options: readonly string[] },
       { summary: string } | null
     >;
-    hunkActions: FnSchema<
+    hunkActions: Callback<
       string,
       readonly { label: string; icon: string; command: string; on: readonly ("staged" | "unstaged")[] }[]
     >;
+  };
+
+  export const vcs: Contract<{
+    register: FnSchema<Backend, Disposable>;
+    changed: FnSchema<{ backend: string; repository: string }, void>;
+    statusChanged: FnSchema<{ backend: string; repository: string }, void>;
+    log: FnSchema<{ backend: string; repository: string; command: string; output: string; failed: boolean }, void>;
+    trace: FnSchema<{ backend: string; repository: string; message: string }, void>;
+    busy: FnSchema<{ backend: string; repository: string; label: string | null }, void>;
   }>;
 }

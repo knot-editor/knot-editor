@@ -13,7 +13,7 @@ import type {
   WindowInfo,
   WindowTarget,
 } from "knot";
-import { backendContract } from "./contract.js";
+import type { Backend } from "./contract.js";
 import { OUTPUT_VIEW, SHOW_OUTPUT, TOGGLE_OUTPUT } from "./output.js";
 import { isGone, type Repository } from "./repositories.js";
 import { VIEW_ID } from "./rows.js";
@@ -51,8 +51,8 @@ export type PanelDeps = {
   readonly tree: ViewRegistration;
   /** The repositories covering the roots of a window. */
   covering(roots: readonly string[]): Promise<Repository[]>;
-  /** A backend whose contract no longer binds. */
-  gone(backend: string): void;
+  /** The registered backend `id`; throws `BackendGone` without one. */
+  backend(id: string): Backend;
   /** A repository's files changed, so its status must be read again. */
   changed(repository: Repository): void;
   /** The command that toggles the tree between folders and a list. */
@@ -111,8 +111,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     let draft = drafts.get(key);
     if (draft === undefined) {
       draft = (async () => {
-        const client = await backendContract(repository.backend).client();
-        const available = await client.commitOptions(repository.root);
+        const available = await deps.backend(repository.backend).commitOptions(repository.root);
         const buffer = await buffers.create({ persist: `commit:${key}` });
         const created: Draft = {
           repository,
@@ -304,7 +303,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     const draft = await draftOf({ backend, root: repository });
     draft.options = draft.options.includes(option) ? draft.options.filter((id) => id !== option) : [...draft.options, option];
     try {
-      const suggested = await (await backendContract(backend).client()).commitMessage({
+      const suggested = await deps.backend(backend).commitMessage({
         repository,
         options: draft.options,
       });
@@ -318,8 +317,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
         draft.suggestion = suggested;
       }
     } catch (error) {
-      if (isGone(error)) deps.gone(backend);
-      else throw error;
+      if (!isGone(error)) throw error;
     }
     await render();
   }
@@ -347,7 +345,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     committing.add(key);
     void render().catch(() => {});
     try {
-      result = await (await backendContract(repository.backend).client()).commit({
+      result = await deps.backend(repository.backend).commit({
         repository: repository.root,
         message: text,
         options: draft.options,
@@ -360,7 +358,6 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     if (result === null) {
       await render();
       if (failure === null) return;
-      if (isGone(failure)) deps.gone(repository.backend);
       await notice({ message: `Commit failed: ${message(failure)}`, severity: "error" });
       return;
     }

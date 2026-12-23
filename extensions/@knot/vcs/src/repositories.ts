@@ -2,7 +2,7 @@
 // is asked for the repositories covering each window root; a file under none
 // of them is looked up from its own directory. The deepest repository root
 // that contains the file wins, and the backend registered first wins a tie.
-import { backendContract } from "./contract.js";
+import type { Backend } from "./contract.js";
 
 /** The repository a file belongs to, and the backend that owns it. */
 export type Repository = { readonly backend: string; readonly root: string };
@@ -19,6 +19,15 @@ export function directoryOf(file: string): string {
   return cut <= 0 ? file : file.slice(0, cut);
 }
 
+/** What asking a backend that is not registered throws. */
+export class BackendGone extends Error {
+  readonly code = "ContractNotFound";
+  constructor(id: string) {
+    super(`The version control backend ${id} is gone.`);
+  }
+}
+
+/** Whether a backend was not registered, or stopped before it answered. */
 export function isGone(error: unknown): boolean {
   return (error as { code?: string }).code === "ContractNotFound";
 }
@@ -32,11 +41,8 @@ export type Discovery = {
   invalidate(backend?: string): void;
 };
 
-/**
- * `backends` lists the registered backend IDs in registration order; `drop`
- * is told of one whose contract no longer binds.
- */
-export function createDiscovery(backends: () => string[], drop: (backend: string) => void): Discovery {
+/** `backends` lists the registered backends in registration order. */
+export function createDiscovery(backends: () => readonly Backend[]): Discovery {
   const covering = new Map<string, Promise<string[]>>();
   const nearest = new Map<string, Promise<string | null>>();
 
@@ -44,7 +50,6 @@ export function createDiscovery(backends: () => string[], drop: (backend: string
   async function ask<T>(
     cache: Map<string, Promise<T>>,
     key: string,
-    backend: string,
     call: () => Promise<T>,
     fallback: T,
   ): Promise<T> {
@@ -55,9 +60,8 @@ export function createDiscovery(backends: () => string[], drop: (backend: string
     }
     try {
       return await answer;
-    } catch (error) {
+    } catch {
       cache.delete(key);
-      if (isGone(error)) drop(backend);
       return fallback;
     }
   }
@@ -69,14 +73,13 @@ export function createDiscovery(backends: () => string[], drop: (backend: string
       for (const root of roots) {
         const repositories = await ask(
           covering,
-          `${backend}\0${root}`,
-          backend,
-          async () => (await backendContract(backend).client()).repositories(root),
+          `${backend.id}\0${root}`,
+          async () => backend.repositories(root),
           [],
         );
         for (const repository of repositories) {
-          if (!found.some((known) => known.backend === backend && known.root === repository)) {
-            found.push({ backend, root: repository });
+          if (!found.some((known) => known.backend === backend.id && known.root === repository)) {
+            found.push({ backend: backend.id, root: repository });
           }
         }
       }
@@ -88,18 +91,16 @@ export function createDiscovery(backends: () => string[], drop: (backend: string
     covering: coveringAll,
     async find(file, roots) {
       const found = (await coveringAll(roots)).filter((repository) => contains(repository.root, file));
-      const ids = backends();
       if (found.length === 0) {
         const directory = directoryOf(file);
-        for (const backend of ids) {
+        for (const backend of backends()) {
           const repository = await ask(
             nearest,
-            `${backend}\0${directory}`,
-            backend,
-            async () => (await backendContract(backend).client()).repositoryOf(directory),
+            `${backend.id}\0${directory}`,
+            async () => backend.repositoryOf(directory),
             null,
           );
-          if (repository !== null && contains(repository, file)) found.push({ backend, root: repository });
+          if (repository !== null && contains(repository, file)) found.push({ backend: backend.id, root: repository });
         }
       }
       let best: Repository | null = null;

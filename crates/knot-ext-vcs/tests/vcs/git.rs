@@ -5,7 +5,7 @@ use std::path::Path;
 use gpui::TestAppContext;
 
 use super::repo::{git, repository};
-use knot::test_support::{TestProduct, TestWindow, wait_until};
+use knot::test_support::{TestProduct, TestWindow, wait_until, wait_until_eq};
 
 const BASE: &str = "a\nb\nc\nd\n";
 
@@ -219,4 +219,26 @@ fn repositories_below_a_root_that_is_not_one_are_found(cx: &mut TestAppContext) 
     window.open_path(&directory.path().join("one/file.txt"), cx);
     wait_until(cx, |cx| !bars(&window, 0, cx).is_empty());
     assert_eq!(bars(&window, 0, cx), [added(4)]);
+}
+
+#[gpui::test]
+fn the_marks_and_changes_go_when_git_stops_and_come_back_when_it_restarts(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    repository(directory.path(), &[("file.txt", BASE.as_bytes())]);
+    std::fs::write(directory.path().join("file.txt"), "a\nb\nc\nd\ne\n").unwrap();
+    let (product, window) = product(cx);
+    window.set_roots(&[&uri(directory.path())], cx);
+    window.open_path(&directory.path().join("file.txt"), cx);
+    let tree = window.tree("vcs.changes.tree", cx);
+    let changed = |cx: &mut TestAppContext| tree.labels(cx).contains(&"file.txt".to_owned());
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), [added(4)]);
+    wait_until(cx, changed);
+
+    // Nothing asks the stopped backend anything: its registration ends with it.
+    product.stop_package("@knot/git", cx);
+    wait_until(cx, |cx| bars(&window, 0, cx).is_empty() && !changed(cx));
+
+    product.restart_package("@knot/git", cx);
+    wait_until_eq(cx, |cx| bars(&window, 0, cx), [added(4)]);
+    wait_until(cx, changed);
 }

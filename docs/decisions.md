@@ -232,8 +232,8 @@ touches.
   nearest `.git` ancestor, adopted without asking only by a rootless window
   opened for the file; known projects open through the switch.
 - [Version control backends](decisions/bundled-packages.md#version-control-backends):
-  a contract per backend, defined by a factory in `@knot/vcs`, plus one the
-  backends call.
+  each registers its functions as callbacks with `@knot/vcs`, rather than
+  serving a contract of its own.
 - [Version control status](decisions/bundled-packages.md#version-control-status):
   against the baseline, not the index; disk only; a snapshot painted by
   `@knot/vcs`, which sets folder colors itself; untracked files listed one by

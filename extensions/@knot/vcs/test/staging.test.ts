@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { diffs } from "@knot/diff";
 import * as host from "knot/testing";
-import { backendContract, vcs } from "../src/contract.js";
+import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
+import { register } from "./backend.js";
 
 const ROOT = "file:///work";
 const FILE = `${ROOT}/a.txt`;
@@ -37,15 +38,13 @@ async function rest() {
 async function serve(answer: { text: string; staged?: string; wrote?: boolean }) {
   const calls: string[] = [];
   let held: Promise<void> | null = null;
-  const serving = await backendContract("one").serve({
+  await start();
+  const serving = await register("one", {
     repositories: () => [ROOT],
-    repositoryOf: () => null,
     baseline: async () => {
       await held;
       return answer;
     },
-    status: () => ({ files: [], groups: [], ref: null }),
-    discard: () => {},
     stage: ({ text }) => {
       calls.push(`stage ${JSON.stringify(text)}`);
       return answer.wrote ?? true;
@@ -54,13 +53,7 @@ async function serve(answer: { text: string; staged?: string; wrote?: boolean })
       calls.push("unstage");
       return answer.wrote ?? true;
     },
-    commitOptions: () => [],
-    commitMessage: () => null,
-    commit: () => null,
-    blame: () => null, hunkActions: () => [],
   });
-  await start();
-  await (await vcs.client()).register("one");
   return {
     calls,
     serving,

@@ -19,11 +19,14 @@ one containing a root and those nested below it. A document under none of them
 is looked up from its own directory, as if it were a root, and the answer is
 cached per directory. When several repositories contain a file, whichever
 backend serves them, the deepest root wins. Repositories are found again when a
-backend registers or is dropped, when a window opens or its roots change, and
+backend registers or is withdrawn, when a window opens or its roots change, and
 when a backend reports a change.
 
-A backend that stops is dropped when `@knot/vcs` next fails to bind its
-contract, and its marks are cleared.
+A backend passes `vcs.register` its ID and its functions, and holds the
+disposable it gets back. Disposing that withdraws the backend, with its marks,
+file status, and rows; the host does it [when the backend's package
+stops](extension-host.md). Diff tabs stay open, so they survive a restart of the
+backend. Of two registrations with one ID the later is used.
 
 ## Gutter
 

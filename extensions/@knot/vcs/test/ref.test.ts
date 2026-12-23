@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { windows } from "knot";
 import * as host from "knot/testing";
-import { backendContract, vcs } from "../src/contract.js";
+import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
+import { register } from "./backend.js";
 
 type Ref = { label: string; tooltip?: string; command?: { name: string; arguments?: { repository: string } } } | null;
 
@@ -25,14 +26,11 @@ const B = "file:///b";
 /** A backend whose repositories are the given roots and whose ref is read from `refs` by repository. */
 async function backend(refs: Record<string, Ref>) {
   await running();
-  await backendContract("one").serve({
+  return register("one", {
     repositories: (root) => Object.keys(refs).filter((repository) => root === repository || repository.startsWith(`${root}/`)),
     repositoryOf: (directory) => Object.keys(refs).find((repository) => directory === repository || directory.startsWith(`${repository}/`)) ?? null,
-    baseline: () => null,
-    status: (repository) => ({ files: [], groups: [], ref: refs[repository] ?? null }), discard: () => {}, stage: () => true, unstage: () => true, commitOptions: () => [], commitMessage: () => null, commit: () => null,
-    blame: () => null, hunkActions: () => [],
+    status: (repository) => ({ files: [], groups: [], ref: refs[repository] ?? null }),
   });
-  await (await vcs.client()).register("one");
 }
 
 /** What the window's status bar shows for the ref item. */
@@ -165,6 +163,20 @@ test("a busy repository shows its label and a busy icon until it is cleared", as
   await client.busy({ backend: "one", repository: A, label: null });
   await settle();
   assert.deepEqual(shown(window), { text: "main", icon: "vcs.branch", tooltip: "Branch main\n/a", command: undefined });
+});
+
+test("a withdrawn backend takes its ref and its running operation with it", async () => {
+  const window = host.openWindow({ roots: [A] });
+  const refs = { [A]: { label: "main" } };
+  const first = await backend(refs);
+  await settle();
+  await (await vcs.client()).busy({ backend: "one", repository: A, label: "Pushing…" });
+  await first[Symbol.asyncDispose]();
+  await settle();
+  assert.equal(shown(window), null);
+  await backend(refs);
+  await settle();
+  assert.equal(shown(window)?.icon, "vcs.branch");
 });
 
 test("a busy repository leaves other repositories' items alone", async () => {

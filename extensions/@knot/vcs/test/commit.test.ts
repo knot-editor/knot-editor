@@ -3,8 +3,9 @@ import { beforeEach, test } from "node:test";
 import { diffs } from "@knot/diff";
 import { commands } from "knot";
 import * as host from "knot/testing";
-import { backendContract, vcs } from "../src/contract.js";
+import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
+import { register } from "./backend.js";
 import type { Group } from "../src/status.js";
 
 const ROOT = "file:///work";
@@ -49,16 +50,12 @@ type Fake = {
 async function backend(id: string, roots: string[], fake: Fake) {
   await running();
   const groups: Group[] = [{ id: "staged", label: "Staged", files: [`${roots[0]}/a.txt`], actions: [] }];
-  await backendContract(id).serve({
+  await register(id, {
     repositories: (root) => (roots.includes(root) ? [root] : []),
-    repositoryOf: () => null,
-    baseline: () => null,
     status: (repository) => {
       fake.statuses.push(repository);
       return { files: [], groups: groups as never, ref: fake.refs?.[repository] === undefined ? null : { label: fake.refs[repository]! } };
     },
-   
-    discard: () => {}, stage: () => true, unstage: () => true,
     commitOptions: () => [
       { id: "amend", label: "Amend" },
       { id: "signoff", label: "Sign-off", tooltip: "Add a Signed-off-by line" },
@@ -70,9 +67,7 @@ async function backend(id: string, roots: string[], fake: Fake) {
       if (fake.answer instanceof Error) throw fake.answer;
       return fake.answer;
     },
-    blame: () => null, hunkActions: () => [],
   });
-  await (await vcs.client()).register(id);
   await settle();
 }
 

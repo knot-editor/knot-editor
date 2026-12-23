@@ -43,8 +43,7 @@ function commit(work: string, name: string) {
 test("outgoing counts the commits not on the remote, both before and after the upstream is set", async () => {
   const logged: string[] = [];
   await vcs.serve({
-    register: () => {},
-    unregister: () => {},
+    register: () => ({ [Symbol.asyncDispose]: async () => {} }),
     changed: () => {},
     statusChanged: () => {},
     log: ({ command, output }) => void logged.push(`${command}\n${output}`),

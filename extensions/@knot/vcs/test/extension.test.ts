@@ -1,40 +1,30 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import * as host from "knot/testing";
-import { backendContract, vcs } from "../src/contract.js";
+import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
+import { register } from "./backend.js";
 
 beforeEach(() => host.reset());
 
-test("the same backend ID yields the same contract and another ID another", () => {
-  assert.equal(backendContract("git"), backendContract("git"));
-  assert.notEqual(backendContract("git"), backendContract("other"));
-  assert.equal(backendContract("git").name, "backend.git");
-  assert.throws(() => backendContract(""), TypeError);
-});
-
-test("a registered backend is listed while it is served and not after it stops", async () => {
+test("a backend is listed from its registration until that is disposed", async () => {
   await start();
-  const serving = await backendContract("one").serve({
-    repositories: () => [],
-    repositoryOf: () => null,
-    baseline: () => null,
-    status: () => ({ files: [], groups: [], ref: null }), discard: () => {}, stage: () => true, unstage: () => true, commitOptions: () => [], commitMessage: () => null, commit: () => null,
-    blame: () => null, hunkActions: () => [],
-  });
   const client = await vcs.client();
-  await client.register("one");
-  assert.deepEqual(await client.backends(), ["one"]);
-
-  await serving[Symbol.asyncDispose]();
   assert.deepEqual(await client.backends(), []);
+  const one = await register("one");
+  await register("two");
+  assert.deepEqual(await client.backends(), ["one", "two"]);
+  await one[Symbol.asyncDispose]();
+  assert.deepEqual(await client.backends(), ["two"]);
 });
 
-test("a backend that unregisters is not listed", async () => {
+test("of two registrations of an ID the later one holds it", async () => {
   await start();
-  await backendContract("one").serve({ repositories: () => [], repositoryOf: () => null, baseline: () => null, status: () => ({ files: [], groups: [], ref: null }), discard: () => {}, stage: () => true, unstage: () => true, commitOptions: () => [], commitMessage: () => null, commit: () => null, blame: () => null, hunkActions: () => [] });
   const client = await vcs.client();
-  await client.register("one");
-  await client.unregister("one");
+  const first = await register("one");
+  const second = await register("one");
+  await first[Symbol.asyncDispose]();
+  assert.deepEqual(await client.backends(), ["one"]);
+  await second[Symbol.asyncDispose]();
   assert.deepEqual(await client.backends(), []);
 });

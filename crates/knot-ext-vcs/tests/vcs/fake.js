@@ -2,7 +2,7 @@
 // `test.vcs.*` commands script it: `test.vcs.set` declares a repository with
 // its files' baselines and its status, and `test.vcs.calls` puts on the
 // clipboard, as JSON, every call it received that changes something.
-import { backendContract, vcs } from "@knot/vcs";
+import { vcs } from "@knot/vcs";
 import { commands, icons, workbench } from "knot";
 
 const ID = "fake";
@@ -18,7 +18,8 @@ const stateOf = (repository) => repositories.get(trimmed(repository));
 const client = () => vcs.client();
 const changed = async (repository) => (await client()).changed({ backend: ID, repository });
 
-await backendContract(ID).serve({
+const backend = {
+  id: ID,
   repositories: (root) => [...repositories.keys()].filter((repository) => inside(root, repository) || inside(repository, root)),
   repositoryOf: (file) =>
     [...repositories.keys()].filter((repository) => inside(file, repository)).sort((a, b) => b.length - a.length)[0] ?? null,
@@ -54,7 +55,7 @@ await backendContract(ID).serve({
     { label: "Stage Hunk", icon: "test.vcs.stageHunk", command: "test.vcs.stageHunk", on: ["unstaged"] },
     { label: "Unstage Hunk", icon: "test.vcs.unstageHunk", command: "test.vcs.unstageHunk", on: ["staged"] },
   ],
-});
+};
 await icons.define("test.vcs.stageHunk", { lucide: "plus" });
 await icons.define("test.vcs.unstageHunk", { lucide: "minus" });
 
@@ -78,4 +79,4 @@ await commands.register("test.vcs.calls", () => workbench.writeClipboardText(JSO
 for (const name of ["act", "stageHunk", "unstageHunk"]) {
   await commands.register(`test.vcs.${name}`, ({ arguments: given }) => void calls.push({ call: name, ...given }), hidden);
 }
-await (await client()).register(ID);
+await (await client()).register(backend);

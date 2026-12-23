@@ -21,8 +21,7 @@ Object.assign(processes, {
 test("each fork is traced with its duration, then tallied once git goes quiet", async () => {
   const traced: string[] = [];
   await vcs.serve({
-    register: () => {},
-    unregister: () => {},
+    register: () => ({ [Symbol.asyncDispose]: async () => {} }),
     changed: () => {},
     statusChanged: () => {},
     log: () => {},

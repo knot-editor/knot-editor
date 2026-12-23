@@ -14,6 +14,7 @@ mod git;
 mod gutter;
 mod panel;
 mod popup;
+mod probe;
 mod r#ref;
 mod remotes;
 mod repo;

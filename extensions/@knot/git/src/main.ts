@@ -1,5 +1,6 @@
 import { icons, processes, workbench } from "knot";
-import { backendContract, vcs } from "@knot/vcs";
+import type { ContractCallContext } from "knot/contract";
+import { vcs } from "@knot/vcs";
 import { registerActions, discard, unstageFile } from "./actions.js";
 import { blame } from "./blame.js";
 import { baseline } from "./baseline.js";
@@ -37,7 +38,8 @@ if (await available()) {
   await registerActions();
   await registerStaging();
   await registerMenu();
-  await backendContract("git").serve({
+  await (await vcs.client()).register({
+    id: "git",
     repositories: async (root) => {
       const found = await repositories(root).catch(() => []);
       await Promise.all(found.map(watch));
@@ -56,8 +58,7 @@ if (await available()) {
     unstage: ({ repository, path }) => unstageFile(repository, path),
     commitOptions: () => commitOptions,
     commitMessage: ({ repository, options }) => commitMessage(repository, options),
-    commit: ({ repository, message, options }, { window }) => commit(repository, message, options, window),
+    commit: ({ repository, message, options }, { window }: ContractCallContext) => commit(repository, message, options, window),
     hunkActions: () => hunkActions,
   });
-  await (await vcs.client()).register("git");
 }

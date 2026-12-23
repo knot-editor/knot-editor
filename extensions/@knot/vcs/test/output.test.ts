@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { settings } from "knot";
 import * as host from "knot/testing";
-import { backendContract, vcs } from "../src/contract.js";
+import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
+import { register } from "./backend.js";
 import { LIMIT, OUTPUT_VIEW, SHOW_OUTPUT, TOGGLE_OUTPUT, trimmed } from "../src/output.js";
 
 beforeEach(() => {
@@ -16,20 +17,7 @@ const running = () => (started ??= start());
 
 async function backend(id: string) {
   await running();
-  const serving = await backendContract(id).serve({
-    repositories: () => [],
-    repositoryOf: () => null,
-    baseline: () => null,
-    status: () => ({ files: [], groups: [], ref: null }),
-   
-    discard: () => {}, stage: () => true, unstage: () => true,
-    commitOptions: () => [],
-    commitMessage: () => null,
-    commit: () => null,
-    blame: () => null, hunkActions: () => [],
-  });
-  await (await vcs.client()).register(id);
-  return serving;
+  return register(id);
 }
 
 /** The text of the buffer the output's editor shows. */
@@ -79,10 +67,9 @@ test("a backend that is not registered cannot log", async () => {
   const client = await vcs.client();
   await client.log({ ...entry("git status"), backend: "other" });
   assert.equal(await shown(), "");
-  const served = await backend("later");
-  await (await vcs.client()).unregister("later");
-  await (await vcs.client()).log({ ...entry("git status"), backend: "later" });
-  await served[Symbol.asyncDispose]();
+  const registration = await backend("later");
+  await registration[Symbol.asyncDispose]();
+  await client.log({ ...entry("git status"), backend: "later" });
   assert.equal(await shown(), "");
 });
 

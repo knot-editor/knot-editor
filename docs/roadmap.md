@@ -78,17 +78,6 @@ hold the analyses that support some items.
 
 ## Architecture and technical debt
 
-- **D303 — Simplify version control backends with callbacks** 🚧
-  - Depends on: none
-  - Description: Each backend serves its own `backendContract(id)`, built by a
-    factory in `@knot/vcs`, because contracts could not carry functions and
-    `client()` binds only the latest registration. Contracts now carry
-    callbacks and disposables, so a backend could pass its handlers to
-    `register` and get a disposable back. That would remove the factory and
-    its memoizing, and withdraw a backend when its lifecycle ends instead of
-    when `@knot/vcs` next fails to call it. No user-visible change. It is part
-    of the [D218 plan](plans/d218-log-graph-file-history.md).
-
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
   - Description: The 5 MB single-line fixture from `cargo run --release -p knot-model --example perf_fixtures -- <dir>`
@@ -836,13 +825,11 @@ and may move into a section above when daily use asks for them.
 
 - **D227 — Package unload signal**
   - Depends on: none
-  - Description: A package cannot learn that another unloaded or restarted, so
-    `@knot/vcs` finds out only when a call to a backend rejects
-    `ContractNotFound`, and the gutter marks of a vanished backend stay until
-    then. Do it when another package needs to react to a provider leaving
-    before its next call: add an observable package lifecycle event to the
-    extension API, with its native side, and let `@knot/vcs` drop a backend
-    and clear its marks when it fires.
+  - Description: A package cannot learn that another unloaded or restarted
+    unless that package holds one of its disposables. Do it when a package
+    needs to react to a provider leaving before its next call: add an
+    observable package lifecycle event to the extension API, with its native
+    side.
 
 - **D224 — Improve entitlement management window**
   - Depends on: none

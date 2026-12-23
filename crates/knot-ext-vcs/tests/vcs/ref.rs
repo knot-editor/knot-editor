@@ -5,46 +5,17 @@ use std::path::Path;
 
 use gpui::TestAppContext;
 
+use super::probe;
 use super::repo::{git_trimmed as git, repository};
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until};
+use knot::test_support::{TestWindow, resolved_tempdir, wait_until};
 
 fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
 }
 
-const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/vcs"] }"#;
-/// Writes the ref the Git backend's `status` reports for the repository URI on the clipboard.
-const PROBE: &str = r#"
-import { backendContract } from "@knot/vcs";
-import { commands, workbench } from "knot";
-await commands.register("probe.ref", async () => {
-  const repository = await workbench.readClipboardText();
-  const client = await backendContract("git").client();
-  await workbench.writeClipboardText(JSON.stringify((await client.status(repository)).ref));
-});
-"#;
-
-fn launch(cx: &mut TestAppContext) -> (TestProduct, TestWindow) {
-    let mut packages = knot_ext_vcs::PACKAGES.to_vec();
-    packages.push(knot_bundled::BundledSource {
-        manifest: PROBE_MANIFEST,
-        assets: &[],
-        sources: &[("dist/main.js", PROBE)],
-    });
-    let product = TestProduct::launch(Box::leak(packages.into_boxed_slice()), cx);
-    let window = product.active_window(cx);
-    (product, window)
-}
-
 /// The backend's answer for `directory`, as JSON.
 fn answer(window: &TestWindow, directory: &Path, cx: &mut TestAppContext) -> serde_json::Value {
-    cx.write_to_clipboard(gpui::ClipboardItem::new_string(uri(directory)));
-    assert_eq!(
-        window.run_command("probe.ref", cx),
-        CommandOutcome::Completed
-    );
-    let text = cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap());
-    serde_json::from_str(&text).unwrap()
+    probe::ask(window, "status", uri(directory).into(), cx)["ref"].take()
 }
 
 #[gpui::test]
@@ -52,7 +23,7 @@ fn a_branch_is_named(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     repository(directory.path(), &[("a.txt", b"a\n")]);
     git(directory.path(), &["checkout", "-q", "-b", "feature/x"]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     let found = answer(&window, directory.path(), cx);
     assert_eq!(found["label"], "feature/x");
 }
@@ -61,7 +32,7 @@ fn a_branch_is_named(cx: &mut TestAppContext) {
 fn an_unborn_branch_is_named(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     git(directory.path(), &["init", "-q", "-b", "fresh"]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     assert_eq!(answer(&window, directory.path(), cx)["label"], "fresh");
 }
 
@@ -71,7 +42,7 @@ fn a_detached_head_is_the_short_commit(cx: &mut TestAppContext) {
     repository(directory.path(), &[("a.txt", b"a\n")]);
     git(directory.path(), &["checkout", "-q", "--detach"]);
     let short = git(directory.path(), &["rev-parse", "--short", "HEAD"]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     assert_eq!(
         answer(&window, directory.path(), cx)["label"],
         short.as_str()
@@ -82,7 +53,7 @@ fn a_detached_head_is_the_short_commit(cx: &mut TestAppContext) {
 fn the_answer_carries_the_command_the_item_runs(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     repository(directory.path(), &[("a.txt", b"a\n")]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     let found = answer(&window, directory.path(), cx);
     assert_eq!(found["command"]["name"], "git.menu");
     assert_eq!(
@@ -102,7 +73,7 @@ fn the_label_counts_commits_ahead_of_and_behind_the_upstream(cx: &mut TestAppCon
         &["remote", "add", "origin", remote.path().to_str().unwrap()],
     );
     git(directory.path(), &["push", "-q", "-u", "origin", "main"]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     assert_eq!(answer(&window, directory.path(), cx)["label"], "main");
 
     // One commit here, and two that only the remote has.
@@ -136,7 +107,7 @@ fn a_workspace_with_several_repositories_names_the_repository(cx: &mut TestAppCo
     let second = resolved_tempdir();
     repository(first.path(), &[("a.txt", b"a\n")]);
     repository(second.path(), &[("a.txt", b"a\n")]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     window.set_roots(&[&uri(first.path()), &uri(second.path())], cx);
     let name = first.path().file_name().unwrap().to_str().unwrap();
     let expected = format!("{name} › main");

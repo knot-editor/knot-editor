@@ -73,27 +73,41 @@ Bundled packages publish contracts for each other:
 | `@knot/bookmarks` | `bookmarks` | Named bookmarks, which `@knot/vim` uses for letter marks in files: `set`, `get`, `remove`, `list` |
 | `@knot/tasks` | `tasks` | `define(task)`: a named command run from Run Task; see [tasks](tasks.md) |
 | `@knot/projects` | `projects` | `owners(uris)`: the project owning each file (deepest containing root, then most recently opened) as `{ id, name, badge }`, or null |
-| `@knot/vcs` | `vcs`, `backendContract(id)` | `vcs`, served by `@knot/vcs`: backends `register(id)`, `unregister(id)`, and report `changed(...)` baselines or `statusChanged(...)` files. `backendContract(id)`, served by the backend `id` and called by `@knot/vcs`: `repositories(root)`, `repositoryOf(file)`, `baseline(...)` (`{ text, staged? }`), `blame({ repository, file })` (`{ runs, commits }` of the baseline's lines, or null), `status(repository)`, `hunkActions(repository)`, `ref(repository)` |
+| `@knot/vcs` | `vcs` | `register(backend)`: a version control backend, below; `changed(...)`, `statusChanged(...)`, `busy(...)`, `log(...)`, and `trace(...)`: what a backend reports; `backends()`: the registered IDs |
 
-A version control backend lists `@knot/vcs` in `requires`, serves its own
-`backendContract(id)`, and registers; `@knot/vcs` then draws the change gutter
-from its baselines and paints file status and the current ref from `status` and
-`ref` (see [version control](../architecture/version-control.md)). Call
-`changed` when baselines may differ, such as after a checkout, and
-`statusChanged` when only the working tree did:
+A version control backend lists `@knot/vcs` in `requires` and passes `register`
+its ID and the functions that answer for its repositories, which `@knot/vcs`
+calls to draw the change gutter, file status, the current ref, and the Changes
+view (see [version control](../architecture/version-control.md)). Every function
+is required; [`contract.ts`](../../extensions/@knot/vcs/src/contract.ts)
+describes each. Disposing the result withdraws the backend, and it is withdrawn
+by itself when its package stops. Registering an ID again replaces the backend
+that had it. Call `changed` when baselines may differ, such as after a checkout,
+and `statusChanged` when only the working tree did:
 
 ```js
-import { backendContract, vcs } from "@knot/vcs";
+import { vcs } from "@knot/vcs";
 
-await backendContract("mine").serve({
+const client = await vcs.client();
+await client.register({
+  id: "mine",
   repositories: (root) => [root],
   repositoryOf: (file) => null,
   baseline: ({ repository, file }) => ({ text: "text of the file at the baseline\n" }),
-  status: (repository) => [{ file: "file:///work/a.txt", status: "modified" }],
-  ref: (repository) => ({ label: "main" }),
+  blame: ({ repository, file }) => null,
+  status: (repository) => ({
+    files: [{ file: "file:///work/a.txt", status: "modified" }],
+    groups: [{ id: "changes", label: "Changes", files: ["file:///work/a.txt"], actions: [] }],
+    ref: { label: "main" },
+  }),
+  discard: ({ repository, path }) => {},
+  stage: ({ repository, path, text }) => false,
+  unstage: ({ repository, path }) => false,
+  commitOptions: (repository) => [],
+  commitMessage: ({ repository, options }) => null,
+  commit: ({ repository, message, options }) => ({ summary: message }),
+  hunkActions: (repository) => [],
 });
-const client = await vcs.client();
-await client.register("mine");
 // Later: await client.changed({ backend: "mine", repository: "file:///work/" });
 ```
 

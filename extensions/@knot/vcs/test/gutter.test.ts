@@ -4,8 +4,9 @@ import { diffs } from "@knot/diff";
 import { documents } from "knot";
 import type { Buffer, DocumentId } from "knot";
 import * as host from "knot/testing";
-import { backendContract, vcs } from "../src/contract.js";
+import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
+import { register } from "./backend.js";
 
 let started: Promise<unknown> | null = null;
 /** Starts the package once per test, before anything that needs `vcs`. */
@@ -71,10 +72,10 @@ type Answers = {
   ref?: (repository: string) => { label: string } | null;
 };
 
-/** Serves a backend `id` and registers it; returns what stops it. */
+/** Registers a backend `id`; returns what withdraws it. */
 async function backend(id: string, answers: Answers) {
   await running();
-  const serving = await backendContract(id).serve({
+  return register(id, {
     repositories: (root) => (answers.repositories ?? (() => []))(root),
     repositoryOf: (directory) => (answers.repositoryOf ?? (() => null))(directory),
     baseline: ({ repository, file }) => {
@@ -83,11 +84,8 @@ async function backend(id: string, answers: Answers) {
       const staged = answers.staged?.(repository, file);
       return staged === undefined ? { text } : { text, staged };
     },
-    status: (repository) => ({ files: [], groups: [], ref: (answers.ref ?? (() => null))(repository) }), discard: () => {}, stage: () => true, unstage: () => true, commitOptions: () => [], commitMessage: () => null, commit: () => null,
-    blame: () => null, hunkActions: () => [],
+    status: (repository) => ({ files: [], groups: [], ref: (answers.ref ?? (() => null))(repository) }),
   });
-  await (await vcs.client()).register(id);
-  return serving;
 }
 
 /** The marks as [start, end, color, style] of byte offsets. */
@@ -294,7 +292,7 @@ test("an edit that races the marks does not lose them", async () => {
   assert.deepEqual(marks(id), [[0, 4, "diff.modified", "bar"]]);
 });
 
-test("a backend that stops serving loses its marks, and another takes the file over", async () => {
+test("a withdrawn backend loses its marks, and another takes the file over", async () => {
   const id = open("a\nb\n");
   const first = await backend("first", { repositories: () => [ROOT], baseline: () => "a\n" });
   await running();
@@ -302,14 +300,61 @@ test("a backend that stops serving loses its marks, and another takes the file o
   assert.deepEqual(marks(id), [[2, 3, "diff.added", "bar"]]);
 
   await first[Symbol.asyncDispose]();
-  await backend("second", { repositories: () => [ROOT], baseline: () => "a\nb\n" });
-  await (await vcs.client()).changed({ backend: "first", repository: ROOT });
   await settle();
   assert.deepEqual(marks(id), []);
-  assert.deepEqual(await (await vcs.client()).backends(), ["second"]);
+  await backend("second", { repositories: () => [ROOT], baseline: () => "b\n" });
+  await settle();
+  assert.deepEqual(marks(id), [[0, 1, "diff.added", "bar"]]);
 });
 
-test("a backend that stops with nothing else covering the file clears its marks", async () => {
+test("two backends at once each answer for their own files", async () => {
+  const OTHER = "file:///other";
+  const [mine, theirs] = [`${ROOT}/a.txt`, `${OTHER}/b.txt`].map((uri) => host.addDocument({ uri, text: "a\nb\n" }));
+  host.openWindow({ roots: [ROOT, OTHER], documents: [mine!, theirs!] });
+  await backend("first", { repositories: (root) => (root === ROOT ? [ROOT] : []), baseline: () => "a\n" });
+  const second = await backend("second", { repositories: (root) => (root === OTHER ? [OTHER] : []), baseline: () => "b\n" });
+  await settle();
+  assert.deepEqual(marks(mine!), [[2, 3, "diff.added", "bar"]]);
+  assert.deepEqual(marks(theirs!), [[0, 1, "diff.added", "bar"]]);
+
+  await second[Symbol.asyncDispose]();
+  await settle();
+  assert.deepEqual(marks(mine!), [[2, 3, "diff.added", "bar"]]);
+  assert.deepEqual(marks(theirs!), []);
+});
+
+test("a backend that registers an ID again takes its files over, whenever the earlier one is withdrawn", async () => {
+  const id = open("a\nb\n");
+  const first = await backend("one", { repositories: () => [ROOT], baseline: () => "a\n" });
+  await settle();
+  assert.deepEqual(marks(id), [[2, 3, "diff.added", "bar"]]);
+
+  await backend("one", { repositories: () => [ROOT], baseline: () => "b\n" });
+  await settle();
+  assert.deepEqual(marks(id), [[0, 1, "diff.added", "bar"]]);
+
+  await first[Symbol.asyncDispose]();
+  await settle();
+  assert.deepEqual(marks(id), [[0, 1, "diff.added", "bar"]]);
+  assert.deepEqual(await (await vcs.client()).backends(), ["one"]);
+});
+
+test("an open diff outlives a restart of its backend, and then follows it again", async () => {
+  open("a\nB\n");
+  const first = await backend("one", { repositories: () => [ROOT], baseline: () => "a\nb\n" });
+  await rest();
+  await host.run("vcs.showChanges");
+  const [diff] = shown;
+  await first[Symbol.asyncDispose]();
+  await rest();
+  assert.equal(diff!.closed, false);
+  await backend("one", { repositories: () => [ROOT], baseline: () => "a\nx\n" });
+  await rest();
+  assert.equal(diff!.closed, false);
+  assert.equal(diff!.original, "a\nx\n");
+});
+
+test("a withdrawn backend with nothing else covering the file clears its marks", async () => {
   const id = open("a\nb\n");
   const only = await backend("only", { repositories: () => [ROOT], baseline: () => "a\n" });
   await running();
@@ -317,7 +362,6 @@ test("a backend that stops with nothing else covering the file clears its marks"
   assert.equal(marks(id).length, 1);
 
   await only[Symbol.asyncDispose]();
-  await (await vcs.client()).changed({ backend: "only", repository: ROOT });
   await settle();
   assert.deepEqual(marks(id), []);
 });

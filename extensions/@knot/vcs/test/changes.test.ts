@@ -4,8 +4,9 @@ import { diffs } from "@knot/diff";
 import { settings } from "knot";
 import type { TreeItem } from "knot";
 import * as host from "knot/testing";
-import { backendContract, vcs } from "../src/contract.js";
+import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
+import { register } from "./backend.js";
 import { folderChildren, idOf, listChildren, parseId } from "../src/rows.js";
 import type { Group, GroupAction } from "../src/status.js";
 
@@ -80,21 +81,14 @@ const DISCARD_WITH_STAGED: GroupAction = { label: "Discard Including Staged", co
 
 async function backend(id: string, answers: Answers, root = ROOT) {
   await running();
-  const serving = await backendContract(id).serve({
+  const serving = await register(id, {
     repositories: () => [root],
-    repositoryOf: () => null,
     baseline: ({ file }) => (answers.baseline ?? (() => null))(file),
     status: async () => {
       await answers.hold;
       return { files: answers.files ?? [], groups: answers.groups as never, ref: { label: answers.ref ?? "main" } };
     },
-    discard: () => {}, stage: () => true, unstage: () => true,
-    commitOptions: () => [],
-    commitMessage: () => null,
-    commit: () => null,
-    blame: () => null, hunkActions: () => [],
   });
-  await (await vcs.client()).register(id);
   await settle();
   return serving;
 }

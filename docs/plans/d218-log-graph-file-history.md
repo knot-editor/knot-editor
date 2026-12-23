@@ -108,7 +108,7 @@ contract method does; see
 [the extension host](../architecture/extension-host.md). A TypeScript sender
 that uses it annotates the parameter as `ContractCallContext`.
 
-### 7. Backends register with callbacks (D303)
+### 7. 🚧 Backends register with callbacks (D303)
 
 Deliverables:
 - `vcs.register({ id, ...methods })` returning a disposable, with every

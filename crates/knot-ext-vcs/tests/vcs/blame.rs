@@ -1,32 +1,11 @@
-//! The Git backend's blame of a file, called as `@knot/vcs` does.
+//! The Git backend's blame of a file, as it answers `@knot/vcs`.
 use gpui::TestAppContext;
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow};
+use knot::test_support::TestWindow;
 use serde_json::{Value, json};
 
 use super::git::uri;
+use super::probe;
 use super::repo::{git, repository};
-
-const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/vcs"] }"#;
-const PROBE: &str = r#"
-import { backendContract } from "@knot/vcs";
-import { commands, workbench } from "knot";
-await commands.register("probe.blame", async ({ arguments: given }) => {
-  const answer = await (await backendContract("git").client()).blame(given);
-  await workbench.writeClipboardText(JSON.stringify(answer));
-});
-"#;
-
-fn launch(cx: &mut TestAppContext) -> (TestProduct, TestWindow) {
-    let mut packages = knot_ext_vcs::PACKAGES.to_vec();
-    packages.push(knot_bundled::BundledSource {
-        manifest: PROBE_MANIFEST,
-        assets: &[],
-        sources: &[("dist/main.js", PROBE)],
-    });
-    let product = TestProduct::launch(Box::leak(packages.into_boxed_slice()), cx);
-    let window = product.active_window(cx);
-    (product, window)
-}
 
 fn blame(
     window: &TestWindow,
@@ -34,14 +13,8 @@ fn blame(
     file: &str,
     cx: &mut TestAppContext,
 ) -> Value {
-    cx.write_to_clipboard(gpui::ClipboardItem::new_string(String::new()));
-    let arguments = json!({ "repository": uri(directory), "file": uri(&directory.join(file)) });
-    assert_eq!(
-        window.run_command_json("probe.blame", arguments, cx),
-        CommandOutcome::Completed
-    );
-    let text = cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap());
-    serde_json::from_str(&text).unwrap()
+    let argument = json!({ "repository": uri(directory), "file": uri(&directory.join(file)) });
+    probe::ask(window, "blame", argument, cx)
 }
 
 fn commit(directory: &std::path::Path, author: &str, date: &str, message: &str) -> String {
@@ -78,7 +51,7 @@ fn runs_name_the_commit_that_last_changed_their_lines(cx: &mut TestAppContext) {
         .to_owned();
     // A working-tree edit is not in HEAD's blame.
     std::fs::write(directory.path().join("file.txt"), "a\nB\nc\nd\n").unwrap();
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
 
     let answer = blame(&window, directory.path(), "file.txt", cx);
     assert_eq!(
@@ -115,7 +88,7 @@ fn a_file_without_a_head_version_has_no_blame(cx: &mut TestAppContext) {
     git(directory.path(), &["init", "-q", "-b", "main"]);
     std::fs::write(directory.path().join("file.txt"), "a\n").unwrap();
     git(directory.path(), &["add", "file.txt"]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     assert_eq!(
         blame(&window, directory.path(), "file.txt", cx),
         Value::Null
@@ -136,7 +109,7 @@ fn a_staged_rename_is_blamed_under_its_old_path(cx: &mut TestAppContext) {
         .trim()
         .to_owned();
     git(directory.path(), &["mv", "old.txt", "new.txt"]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     let answer = blame(&window, directory.path(), "new.txt", cx);
     assert_eq!(
         answer["runs"],
@@ -151,7 +124,7 @@ fn crlf_lines_and_a_missing_final_newline_count_as_lines(cx: &mut TestAppContext
     let first = git(directory.path(), &["rev-parse", "HEAD"])
         .trim()
         .to_owned();
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     let answer = blame(&window, directory.path(), "file.txt", cx);
     assert_eq!(
         answer["runs"],

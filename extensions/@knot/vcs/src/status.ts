@@ -4,7 +4,7 @@
 // takes the color of its most important change, up to the repository root.
 import { decorations, themes } from "knot";
 import type { DecorationSource, JsonValue, ResourceDecoration } from "knot";
-import { contains, directoryOf, isGone, type Repository } from "./repositories.js";
+import { contains, directoryOf, type Repository } from "./repositories.js";
 
 export type Status = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
 export type Entry = { readonly file: string; readonly status: Status };
@@ -129,8 +129,6 @@ export type StatusDeps = {
   known(): Promise<Repository[]>;
   /** The status of one repository. */
   fetch(repository: Repository): Promise<Report>;
-  /** A backend whose contract no longer binds. */
-  gone(backend: string): void;
   /**
    * A repository's snapshot was replaced, or null when the shown repositories
    * changed. Resolves once the views show it.
@@ -150,6 +148,8 @@ export type Statuses = {
   request(key?: string): Promise<void>;
   /** Whether a pull of the repository's status is in flight. */
   loading(repository: Repository): boolean;
+  /** Drops what a backend reported, so its repositories are pulled again if it comes back. */
+  forget(backend: string): void;
   /** What the backend last reported of a repository, if it has been pulled. */
   snapshot(repository: Repository): Snapshot | undefined;
   [Symbol.asyncDispose](): Promise<void>;
@@ -204,11 +204,8 @@ export function createStatuses(deps: StatusDeps): Statuses {
     try {
       const { files, groups, ref } = await deps.fetch(repository);
       snapshots.set(key, { repository, entries: files, groups, ref });
-    } catch (error) {
+    } catch {
       // A repository whose status failed keeps what it showed; one that never had any shows none.
-      if (!isGone(error)) return;
-      snapshots.delete(key);
-      deps.gone(repository.backend);
     }
   }
 
@@ -267,6 +264,9 @@ export function createStatuses(deps: StatusDeps): Statuses {
   return {
     loading: (repository) => loading.has(keyOf(repository)),
     snapshot: (repository) => snapshots.get(keyOf(repository)),
+    forget(backend) {
+      for (const [key, { repository }] of [...snapshots]) if (repository.backend === backend) snapshots.delete(key);
+    },
     async request(key) {
       const known = key === undefined ? undefined : current.find((repository) => keyOf(repository) === key);
       await (known === undefined ? discover() : pull(known)).catch(() => {});

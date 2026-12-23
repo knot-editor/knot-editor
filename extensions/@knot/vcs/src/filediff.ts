@@ -8,7 +8,7 @@
 import { documents, settings, windows } from "knot";
 import type { Disposable, DocumentId, ViewNodeInfo, ViewTarget, WindowTarget } from "knot";
 import { diffs } from "@knot/diff";
-import { backendContract } from "./contract.js";
+import type { Backend } from "./contract.js";
 import { isGone, type Repository } from "./repositories.js";
 import { OPEN_FILE } from "./rows.js";
 import type { Group, Snapshot, Status } from "./status.js";
@@ -34,8 +34,8 @@ export async function configuredBase(): Promise<Base> {
 export type FileDiffDeps = {
   /** What a repository's backend last reported. */
   snapshot(repository: Repository): Snapshot | undefined;
-  /** A backend whose contract no longer binds. */
-  gone(backend: string): void;
+  /** The registered backend `id`; throws `BackendGone` without one. */
+  backend(id: string): Backend;
   /** The set of open diffs changed. */
   changed(): void;
 };
@@ -133,14 +133,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
   /** The sides of the file's diff, or null when it has none. */
   async function sidesOf(repository: Repository, file: string, base: Base): Promise<Sides | null> {
     const status: Status | undefined = deps.snapshot(repository)?.entries.find((entry) => entry.file === file)?.status;
-    let answer;
-    try {
-      answer = await (await backendContract(repository.backend).client()).baseline({ repository: repository.root, file });
-    } catch (error) {
-      if (!isGone(error)) throw error;
-      deps.gone(repository.backend);
-      return null;
-    }
+    const answer = await deps.backend(repository.backend).baseline({ repository: repository.root, file });
     const deleted = status === "deleted";
     if (answer === null) {
       return status === "untracked" || status === "added" ? { original: { label: "Empty", text: "" }, staged: "", deleted } : null;
@@ -207,7 +200,10 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     const key = keyOf(repository, file);
     if (await reuse(key, preview, keepFocus, requested)) return true;
     const base = requested ?? (await configuredBase());
-    const sides = await sidesOf(repository, file, base);
+    const sides = await sidesOf(repository, file, base).catch((error) => {
+      if (!isGone(error)) throw error;
+      return null;
+    });
     if (sides === null) return false;
     // The file's language, so snapshot sides wrap and highlight like the document;
     // a file that no longer exists has none.
@@ -244,11 +240,13 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
   async function refreshNow(repository: Repository | null) {
     for (const [key, shown] of [...open]) {
       if (repository !== null && (shown.repository.backend !== repository.backend || shown.repository.root !== repository.root)) continue;
+      // A diff outlives its backend, which may be restarting: it is refreshed once the status is known again.
+      if (deps.snapshot(shown.repository) === undefined) continue;
       try {
         if (!(await update(shown, shown.base))) await close(key);
-      } catch {
-        // The tab was closed.
-        open.delete(key);
+      } catch (error) {
+        // Its backend stopped, or the tab was closed.
+        if (!isGone(error)) open.delete(key);
       }
     }
   }
@@ -267,9 +265,9 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
         if (shown === undefined) return;
         try {
           await switchTo(key, shown, shown.base === "index" ? "head" : "index");
-        } catch {
-          // The tab was closed.
-          open.delete(key);
+        } catch (error) {
+          // Its backend stopped, or the tab was closed.
+          if (!isGone(error)) open.delete(key);
         }
       }),
     // A change that arrives while a diff opens reaches it.

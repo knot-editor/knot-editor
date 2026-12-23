@@ -19,12 +19,12 @@ import type {
   ViewNodeInfo,
   ViewNodeTarget,
 } from "knot";
-import { backendContract, vcs } from "./contract.js";
+import { type Backend, vcs } from "./contract.js";
 import { colorOf, contributionsOf, SHOW_HUNK, stagedFlags } from "./gutter.js";
 import { baselineText, discardEdit, hunkAt, wordHighlights } from "./hunk.js";
 import { targetLine, type Direction } from "./navigation.js";
 import { TREE_ID } from "./rows.js";
-import { createDiscovery, isGone, type Repository } from "./repositories.js";
+import { BackendGone, createDiscovery, isGone, type Repository } from "./repositories.js";
 import { createRefs } from "./ref.js";
 import { registerChanges, TOGGLE_LAYOUT } from "./changes.js";
 import { configuredBase, createFileDiffs, type Base } from "./filediff.js";
@@ -135,23 +135,31 @@ export const PREVIOUS_HUNK = "vcs.previousHunk";
 
 /** Serves `vcs` to backends and marks changes; resolves with what stops both. */
 export async function start(): Promise<Disposable> {
-  const registered = new Set<string>();
+  const registered = new Map<string, Backend>();
   const follows = new Map<DocumentId, Follow>();
   const toolbars = new Map<ViewNodeTarget, DiffToolbar>();
   let syncing: Promise<unknown> = Promise.resolve();
 
-  const drop = (backend: string) => {
-    if (!registered.delete(backend)) return;
-    discovery.invalidate(backend);
-    for (const follow of follows.values()) {
-      if (follow.repository?.backend === backend) invalidate(follow, { resolve: true });
-    }
+  /** The registered backend `id`. */
+  const backendOf = (id: string): Backend => {
+    const backend = registered.get(id);
+    if (backend === undefined) throw new BackendGone(id);
+    return backend;
+  };
+  /** Withdraws a backend and what it reported. */
+  const drop = (id: string) => {
+    if (!registered.delete(id)) return;
+    discovery.invalidate(id);
+    statuses.forget(id);
+    for (const key of [...running.keys()]) if (key.startsWith(`${id}\0`)) running.delete(key);
+    // Its baselines are fetched again even when a backend with its ID takes over at once.
+    for (const follow of follows.values()) invalidate(follow, { resolve: true, fetch: follow.repository?.backend === id });
     statuses.request();
     refs.refresh();
   };
   /** The label of the operation each repository's backend is running. */
   const running = new Map<string, string>();
-  const discovery = createDiscovery(() => [...registered], drop);
+  const discovery = createDiscovery(() => [...registered.values()]);
   const statuses = createStatuses({
     // The repositories of every root, and those of followed documents outside any root.
     async known() {
@@ -162,8 +170,7 @@ export async function start(): Promise<Disposable> {
       }
       return known;
     },
-    fetch: async (repository) => (await backendContract(repository.backend).client()).status(repository.root),
-    gone: drop,
+    fetch: async (repository) => backendOf(repository.backend).status(repository.root),
     loadingChanged: () => changes.refreshStates(),
     changed: async (repository) => {
       await Promise.all([changes.refresh(repository).catch(() => {}), panel.render().catch(() => {}), refs.refresh()]);
@@ -183,10 +190,9 @@ export async function start(): Promise<Disposable> {
           if (repository === null || uri === null) return Promise.resolve(null);
           follow.blame ??= (async () => {
             try {
-              return await (await backendContract(repository.backend).client()).blame({ repository: repository.root, file: uri });
+              return await backendOf(repository.backend).blame({ repository: repository.root, file: uri });
             } catch (error) {
               if (!isGone(error)) throw error;
-              drop(repository.backend);
               return null;
             }
           })();
@@ -221,7 +227,7 @@ export async function start(): Promise<Disposable> {
   const output = await createOutput();
   const fileDiffs = createFileDiffs({
     snapshot: (repository) => statuses.snapshot(repository),
-    gone: drop,
+    backend: backendOf,
     changed: () => syncToolbars(),
   });
   const changes = await registerChanges({
@@ -236,7 +242,7 @@ export async function start(): Promise<Disposable> {
   const panel = await createPanel({
     tree: changes.tree,
     covering: (rootUris) => discovery.covering(rootUris),
-    gone: drop,
+    backend: backendOf,
     changed: (repository) => statuses.request(keyOf(repository)),
     toggleLayout: TOGGLE_LAYOUT,
     refLabel: async (repository) => statuses.snapshot(repository)?.ref?.label ?? null,
@@ -309,24 +315,20 @@ export async function start(): Promise<Disposable> {
       let staged: string | null = null;
       if (repository !== null && uri !== null) {
         try {
-          const answer = await (await backendContract(repository.backend).client()).baseline({
+          const answer = await backendOf(repository.backend).baseline({
             repository: repository.root,
             file: uri,
           });
           baseline = answer?.text ?? null;
           staged = answer?.staged ?? null;
         } catch (error) {
-          // A backend that stopped is dropped, and the file looked up again.
+          // A backend that stopped is dropped, which looks the file up again.
           if (!isGone(error)) {
             // Any other failure is asked again after the delay.
             follow.fetch = true;
             schedule(follow);
             throw error;
           }
-          drop(repository.backend);
-          follow.repository = null;
-          follow.resolve = true;
-          follow.pending = true;
         }
       }
       follow.baseline = baseline;
@@ -446,13 +448,19 @@ export async function start(): Promise<Disposable> {
   };
 
   const served = await vcs.serve({
-    register(id) {
-      registered.add(id);
-      discovery.invalidate(id);
+    register(backend) {
+      drop(backend.id);
+      // What a call to an earlier registration answered after its withdrawal.
+      discovery.invalidate(backend.id);
+      statuses.forget(backend.id);
+      registered.set(backend.id, backend);
       resolveAll();
-    },
-    unregister(id) {
-      drop(id);
+      return {
+        async [Symbol.asyncDispose]() {
+          // Another registration may have taken the ID over.
+          if (registered.get(backend.id) === backend) drop(backend.id);
+        },
+      };
     },
     async trace({ backend, repository, message }) {
       await output.trace(backend, repository, message);
@@ -487,17 +495,7 @@ export async function start(): Promise<Disposable> {
       void refs.refresh();
       void changes.refreshStates().catch(() => {});
     },
-    async backends() {
-      // A backend that stopped without unregistering has nothing to bind.
-      for (const id of [...registered]) {
-        try {
-          await backendContract(id).client();
-        } catch {
-          drop(id);
-        }
-      }
-      return [...registered];
-    },
+    backends: () => [...registered.keys()],
   });
 
   const tracker = await documents.track(async (document, tracked) => {
@@ -556,14 +554,13 @@ export async function start(): Promise<Disposable> {
     const { repository, uri } = follow;
     if (repository === null || uri === null) return [];
     try {
-      const actions = await (await backendContract(repository.backend).client()).hunkActions(repository.root);
+      const actions = await backendOf(repository.backend).hunkActions(repository.root);
       const arguments_ = { repository: repository.root, file: uri, line };
       return actions
         .filter(({ on }) => on.includes(staged ? "staged" : "unstaged"))
         .map(({ label, icon, command }) => ({ label, icon, command, arguments: arguments_ }));
     } catch (error) {
       if (!isGone(error)) throw error;
-      drop(repository.backend);
       return [];
     }
   }
@@ -913,10 +910,9 @@ export async function start(): Promise<Disposable> {
     });
     if (answer.kind !== "confirmed") return;
     try {
-      await (await backendContract(backend).client()).discard({ repository: root, path: follow.uri });
+      await backendOf(backend).discard({ repository: root, path: follow.uri });
     } catch (error) {
       if (!isGone(error)) throw error;
-      drop(backend);
       return;
     }
     await documents.reload(follow.id);
@@ -930,13 +926,12 @@ export async function start(): Promise<Disposable> {
     // The backend compares with the index itself: the staged text read here may predate a write it just made.
     let wrote: boolean;
     try {
-      const client = await backendContract(backend).client();
+      const client = backendOf(backend);
       wrote = staging
         ? await client.stage({ repository: root, path: follow.uri, text: (await buffer.snapshot()).text })
         : await client.unstage({ repository: root, path: follow.uri });
     } catch (error) {
       if (!isGone(error)) throw error;
-      drop(backend);
       throw new Error(`The version control backend ${backend} is gone; the file was not ${staging ? "staged" : "unstaged"}.`);
     }
     if (!wrote) await workbench.showMessage(staging ? "Nothing to stage." : "Nothing to unstage.");

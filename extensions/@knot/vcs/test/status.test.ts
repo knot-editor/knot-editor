@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import * as host from "knot/testing";
-import { backendContract, vcs } from "../src/contract.js";
+import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
+import { register } from "./backend.js";
 
 type Status = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
 type Entry = { file: string; status: Status };
@@ -30,24 +31,14 @@ type Answers = {
 
 async function backend(id: string, answers: Answers) {
   await running();
-  const serving = await backendContract(id).serve({
+  return register(id, {
     repositories: (root) => (answers.repositories ?? (() => []))(root),
-    repositoryOf: () => null,
-    baseline: () => null,
     status: async (repository) => ({
       files: await (answers.status ?? (() => []))(repository),
       groups: answers.groups ?? [],
       ref: (answers.ref ?? (() => null))(repository),
     }),
-   
-    discard: () => {}, stage: () => true, unstage: () => true,
-    commitOptions: () => [],
-    commitMessage: () => null,
-    commit: () => null,
-    blame: () => null, hunkActions: () => [],
   });
-  await (await vcs.client()).register(id);
-  return serving;
 }
 
 /** The one decoration of a URI, or null. */
@@ -237,25 +228,15 @@ test("a document outside every root decorates its own repository", async () => {
   const id = host.addDocument({ uri: `${OUTSIDE}/f.txt`, text: "x\n" });
   host.openWindow({ roots: [ROOT], documents: [id] });
   await running();
-  const serving = await backendContract("one").serve({
-    repositories: () => [],
+  await register("one", {
     repositoryOf: (directory) => (directory.startsWith(OUTSIDE) ? OUTSIDE : null),
-    baseline: () => null,
     status: () => ({ files: [{ file: `${OUTSIDE}/f.txt`, status: "modified" }], groups: [], ref: null }),
-   
-    discard: () => {}, stage: () => true, unstage: () => true,
-    commitOptions: () => [],
-    commitMessage: () => null,
-    commit: () => null,
-    blame: () => null, hunkActions: () => [],
   });
-  await (await vcs.client()).register("one");
   await settle();
   assert.equal(colorOf(`${OUTSIDE}/f.txt`), "vcs.modified");
-  await serving[Symbol.asyncDispose]();
 });
 
-test("a backend that stops serving loses its decorations", async () => {
+test("a withdrawn backend loses its decorations", async () => {
   openRoot();
   const first = await backend("first", {
     repositories: () => [ROOT],
@@ -265,20 +246,21 @@ test("a backend that stops serving loses its decorations", async () => {
   assert.equal(colorOf(`${ROOT}/a.txt`), "vcs.modified");
 
   await first[Symbol.asyncDispose]();
-  await (await vcs.client()).changed({ backend: "first", repository: ROOT });
   await settle();
   assert.equal(shown(`${ROOT}/a.txt`), null);
   assert.equal(shown(ROOT), null);
 });
 
-test("a backend that unregisters loses its decorations", async () => {
+test("a backend that registers an ID again has its status pulled", async () => {
   openRoot();
-  await backend("one", { repositories: () => [ROOT], status: () => [{ file: `${ROOT}/a.txt`, status: "added" }] });
+  const first = await backend("one", { repositories: () => [ROOT], status: () => [{ file: `${ROOT}/a.txt`, status: "added" }] });
   await settle();
   assert.equal(colorOf(`${ROOT}/a.txt`), "vcs.added");
-  await (await vcs.client()).unregister("one");
+  // A restart: the two follow each other before anything else runs.
+  await first[Symbol.asyncDispose]();
+  await backend("one", { repositories: () => [ROOT], status: () => [{ file: `${ROOT}/a.txt`, status: "modified" }] });
   await settle();
-  assert.equal(shown(`${ROOT}/a.txt`), null);
+  assert.equal(colorOf(`${ROOT}/a.txt`), "vcs.modified");
 });
 
 test("changed resolves once the new status is in the views, and not before", async () => {
@@ -356,7 +338,7 @@ test("statusChanged pulls status and leaves the baselines alone", async () => {
   let baselines = 0;
   let entries: Entry[] = [];
   await running();
-  const serving = await backendContract("one").serve({
+  await register("one", {
     repositories: () => [ROOT],
     repositoryOf: () => ROOT,
     baseline: () => {
@@ -364,14 +346,7 @@ test("statusChanged pulls status and leaves the baselines alone", async () => {
       return null;
     },
     status: () => ({ files: entries, groups: [], ref: null }),
-   
-    discard: () => {}, stage: () => true, unstage: () => true,
-    commitOptions: () => [],
-    commitMessage: () => null,
-    commit: () => null,
-    blame: () => null, hunkActions: () => [],
   });
-  await (await vcs.client()).register("one");
   await settle();
   const before = baselines;
   entries = [{ file: `${ROOT}/a.txt`, status: "untracked" }];
@@ -379,5 +354,4 @@ test("statusChanged pulls status and leaves the baselines alone", async () => {
   await settle();
   assert.equal(colorOf(`${ROOT}/a.txt`), "vcs.untracked");
   assert.equal(baselines, before);
-  await serving[Symbol.asyncDispose]();
 });

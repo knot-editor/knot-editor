@@ -1,11 +1,12 @@
-//! The Git backend's `status` through its contract, called by a test package
+//! The Git backend's `status` as it answers `@knot/vcs`,
 //! over temporary repositories made with the `git` program.
 use std::path::Path;
 
 use gpui::TestAppContext;
 
+use super::probe;
 use super::repo::{git, repository, run};
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow};
+use knot::test_support::TestWindow;
 use serde_json::Value;
 
 fn write(directory: &Path, name: &str, content: &str) {
@@ -18,39 +19,9 @@ fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
 }
 
-const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/vcs"] }"#;
-/// Calls the Git backend's `status` for the repository URI on the clipboard.
-const PROBE: &str = r#"
-import { backendContract } from "@knot/vcs";
-import { commands, workbench } from "knot";
-await commands.register("probe.status", async () => {
-  const repository = await workbench.readClipboardText();
-  const client = await backendContract("git").client();
-  await workbench.writeClipboardText(JSON.stringify(await client.status(repository)));
-});
-"#;
-
-fn launch(cx: &mut TestAppContext) -> (TestProduct, TestWindow) {
-    let mut packages = knot_ext_vcs::PACKAGES.to_vec();
-    packages.push(knot_bundled::BundledSource {
-        manifest: PROBE_MANIFEST,
-        assets: &[],
-        sources: &[("dist/main.js", PROBE)],
-    });
-    let product = TestProduct::launch(Box::leak(packages.into_boxed_slice()), cx);
-    let window = product.active_window(cx);
-    (product, window)
-}
-
 /// The answer of `status` for `directory`.
 fn answer(window: &TestWindow, directory: &Path, cx: &mut TestAppContext) -> Value {
-    cx.write_to_clipboard(gpui::ClipboardItem::new_string(uri(directory)));
-    assert_eq!(
-        window.run_command("probe.status", cx),
-        CommandOutcome::Completed
-    );
-    let text = cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap());
-    serde_json::from_str(&text).unwrap()
+    probe::ask(window, "status", uri(directory).into(), cx)
 }
 
 /// The groups of `directory` as `(id, sorted relative paths)`, in the backend's order.
@@ -88,17 +59,9 @@ fn groups(
 /// The changed files of `directory` as sorted `(path, status)` pairs.
 fn status(window: &TestWindow, directory: &Path, cx: &mut TestAppContext) -> Vec<(String, String)> {
     let root = uri(directory);
-    cx.write_to_clipboard(gpui::ClipboardItem::new_string(root.clone()));
-    assert_eq!(
-        window.run_command("probe.status", cx),
-        CommandOutcome::Completed
-    );
-    let text = cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap());
-    let entries: Vec<Value> = serde_json::from_str::<Value>(&text).unwrap()["files"]
+    let mut found: Vec<(String, String)> = answer(window, directory, cx)["files"]
         .as_array()
         .unwrap()
-        .clone();
-    let mut found: Vec<(String, String)> = entries
         .iter()
         .map(|entry| {
             let file = entry["file"].as_str().unwrap();
@@ -166,7 +129,7 @@ fn each_status_is_measured_against_head(cx: &mut TestAppContext) {
     write(root, "ignored.txt", "x\n");
     write(root, "build/out.txt", "x\n");
 
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     expect(
         status(&window, root, cx),
         &[
@@ -198,7 +161,7 @@ fn a_failed_merge_conflicts_its_files(cx: &mut TestAppContext) {
     git(root, &["commit", "-q", "-am", "main"]);
     assert!(!run(root, &["merge", "side"]).status.success());
 
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     expect(status(&window, root, cx), &[("both.txt", "conflicted")]);
 }
 
@@ -210,7 +173,7 @@ fn a_file_with_a_space_and_a_nested_repository_are_listed(cx: &mut TestAppContex
     write(root, "with space/é.txt", "new\n");
     repository(&root.join("nested"), &[("inner.txt", b"a\n")]);
 
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     // The nested repository is one untracked folder; its files are its own.
     expect(
         status(&window, root, cx),
@@ -227,7 +190,7 @@ fn a_repository_without_changes_or_commits_is_listed_as_it_is(cx: &mut TestAppCo
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     git(root, &["init", "-q", "-b", "main"]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     expect(status(&window, root, cx), &[]);
     write(root, "new.txt", "a\n");
     git(root, &["add", "new.txt"]);
@@ -249,7 +212,7 @@ fn a_huge_untracked_folder_is_one_entry_and_the_rest_is_still_listed(cx: &mut Te
     }
     write(root, "few/one.txt", "x\n");
 
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     // Past the limit each untracked folder is one entry, including the small one.
     expect(
         status(&window, root, cx),
@@ -288,7 +251,7 @@ fn files_are_grouped_by_where_their_change_is(cx: &mut TestAppContext) {
     git(root, &["mv", "moved.txt", "renamed.txt"]);
     write(root, "fresh.txt", "new\n");
 
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     assert_eq!(
         groups(&window, root, cx),
         vec![
@@ -307,7 +270,7 @@ fn a_conflict_has_its_own_group_and_a_clean_repository_has_empty_ones(cx: &mut T
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     repository(root, &[("both.txt", b"base\n")]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     assert_eq!(
         groups(&window, root, cx),
         vec![
@@ -334,7 +297,7 @@ fn each_group_declares_its_actions(cx: &mut TestAppContext) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     repository(root, &[("a.txt", b"a\n")]);
-    let (_product, window) = launch(cx);
+    let (_product, window) = probe::launch(cx);
     let answer = answer(&window, root, cx);
     let actions = |id: &str| -> Vec<(String, String, Vec<String>)> {
         answer["groups"]
