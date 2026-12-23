@@ -1844,6 +1844,78 @@ fn a_container_splits_moves_unsplits_and_walks_its_panes(cx: &mut TestAppContext
     );
 }
 
+/// Register a second container beside Terminal.
+fn register_tasks(
+    window: &Entity<KnotWindow>,
+    cx: &mut TestAppContext,
+) -> crate::app::workbench::Area {
+    let tool = window.update(cx, |window, cx| {
+        window.workbench.update(cx, |workbench, _| {
+            workbench.register_container(
+                "test.tasks",
+                "Tasks",
+                crate::app::workbench::Slot::BottomRight,
+            )
+        })
+    });
+    crate::app::workbench::Area::Tool(tool)
+}
+
+#[gpui::test]
+fn a_terminal_returns_to_the_container_it_was_opened_or_restored_in(cx: &mut TestAppContext) {
+    use crate::app::commands::dispatch::{
+        OPEN_AS_EDITOR_TAB_COMMAND, RETURN_TO_TOOL_WINDOW_COMMAND,
+    };
+    use crate::app::workbench::Area;
+    let documents = install_globals(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    let tasks = register_tasks(&window, cx);
+    let round_trip = |window: &Entity<KnotWindow>, native_window, area, cx: &mut TestAppContext| {
+        assert_eq!(terminal_panes(window, cx), [(area, 1)]);
+        assert_eq!(
+            run_command(window, native_window, OPEN_AS_EDITOR_TAB_COMMAND, cx),
+            CommandOutcome::Completed
+        );
+        assert_eq!(terminal_panes(window, cx), [(Area::Center, 1)]);
+        assert_eq!(
+            run_command(window, native_window, RETURN_TO_TOOL_WINDOW_COMMAND, cx),
+            CommandOutcome::Completed
+        );
+        assert_eq!(terminal_panes(window, cx), [(area, 1)]);
+    };
+    window.update(cx, |window, cx| {
+        window
+            .new_terminal_in_pane(
+                None,
+                &crate::app::product::operations::TerminalLocation::Container("test.tasks".into()),
+                None,
+                cx,
+            )
+            .unwrap();
+    });
+    round_trip(&window, native_window, tasks, cx);
+
+    let layout = cx
+        .update_window(native_window, |_, native_window, cx| {
+            window.read(cx).capture_layout(Some(native_window), cx)
+        })
+        .unwrap();
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (restored, restored_window) = product_window(document, model, cx);
+    let tasks = register_tasks(&restored, cx);
+    restored.update(cx, |window, cx| {
+        window.apply_layout(&layout, &[], &[], cx);
+        let pane = window.workbench.read(cx).area_panes(tasks)[0];
+        window
+            .workbench
+            .update(cx, |workbench, _| workbench.focus_pane(pane));
+    });
+    round_trip(&restored, restored_window, tasks, cx);
+}
+
 #[gpui::test]
 fn escape_in_a_terminal_stays_with_the_shell(cx: &mut TestAppContext) {
     use crate::app::workbench::Area;

@@ -304,6 +304,9 @@ pub struct WorkbenchTab {
     preview: bool,
     surface: TabSurfaceId,
     presentation: PresentationId,
+    /// The stable ID of a terminal's home container, the only tool window it
+    /// may live in; `None` for other kinds.
+    home: Option<String>,
 }
 
 impl WorkbenchTab {
@@ -325,6 +328,11 @@ impl WorkbenchTab {
 
     pub fn presentation(&self) -> PresentationId {
         self.presentation
+    }
+
+    /// The stable ID of a terminal's home container.
+    pub fn home(&self) -> Option<&str> {
+        self.home.as_deref()
     }
 
     pub fn document_id(&self) -> Option<DocumentId> {
@@ -470,7 +478,7 @@ impl Workbench {
     pub fn new_for_document(document_id: DocumentId) -> Self {
         let mut workbench = Self::empty();
         let pane_id = workbench.create_pane(Area::Center);
-        let tab = workbench.new_tab(TabSurfaceId::Document(document_id), false);
+        let tab = workbench.new_tab(TabSurfaceId::Document(document_id), Area::Center, false);
         let tab_id = tab.id;
         let pane = workbench.panes.last_mut().unwrap();
         pane.tabs.push(tab);
@@ -501,12 +509,24 @@ impl Workbench {
         }
     }
 
-    /// Whether tabs of `surface` may occupy `area`. Documents live in the
-    /// center, a fixed tool's tab only in its own window, and a terminal in the
-    /// center or a container tool window. Every placement, relocation, and
-    /// restore checks this declaration. A diff or a composite view lives only
-    /// in the center.
-    pub fn allows(&self, surface: TabSurfaceId, area: Area) -> bool {
+    /// Whether `tab` may occupy `area`: one its kind opens in and, for a
+    /// terminal in a tool window, its home container. Every relocation checks
+    /// this.
+    pub fn allows(&self, tab: &WorkbenchTab, area: Area) -> bool {
+        self.opens_in(tab.surface, area)
+            && match (tab.surface, area) {
+                (TabSurfaceId::Terminal(_), Area::Tool(id)) => {
+                    self.tool(id).map(|tool| tool.stable_id.as_str()) == tab.home()
+                }
+                _ => true,
+            }
+    }
+
+    /// Whether a fresh tab of `surface` may open in `area`. Documents and
+    /// composite views live in the center, a fixed tool's tab only in its own
+    /// window, and a terminal in the center or a container tool window, which
+    /// becomes its home. Every placement and restore checks this.
+    fn opens_in(&self, surface: TabSurfaceId, area: Area) -> bool {
         match (surface, area) {
             (TabSurfaceId::Document(_) | TabSurfaceId::Composite(_), area) => area == Area::Center,
             (TabSurfaceId::Terminal(_), Area::Center) => true,
@@ -963,10 +983,11 @@ impl Workbench {
     /// it.
     fn insert_tab(&mut self, pane_id: PaneId, surface: TabSurfaceId) -> Option<TabId> {
         let pane_index = self.panes.iter().position(|pane| pane.id == pane_id)?;
-        if !self.allows(surface, self.panes[pane_index].area) {
+        let area = self.panes[pane_index].area;
+        if !self.opens_in(surface, area) {
             return None;
         }
-        let tab = self.new_tab(surface, false);
+        let tab = self.new_tab(surface, area, false);
         let tab_id = tab.id;
         let pane = &mut self.panes[pane_index];
         pane.tabs.push(tab);
@@ -1078,7 +1099,8 @@ impl Workbench {
 
     /// Split a captured pane: a document tab splits like
     /// [`split_pane`](Self::split_pane), anything else opens the independent
-    /// terminal session `new_session_id` in the new pane.
+    /// terminal session `new_session_id` in the new pane, with the home of the
+    /// terminal it splits.
     pub fn split_pane_with_terminal(
         &mut self,
         pane_id: PaneId,
@@ -1111,11 +1133,15 @@ impl Workbench {
         surface: TabSurfaceId,
     ) -> Option<PaneId> {
         let area = self.pane_area(pane_id)?;
-        if !self.allows(surface, area) {
+        if !self.opens_in(surface, area) {
             return None;
         }
+        let inherited = self.pane(pane_id)?.active_tab().home.clone();
         let new_pane_id = self.allocate_pane_id();
-        let tab = self.new_tab(surface, false);
+        let mut tab = self.new_tab(surface, area, false);
+        if surface.kind() == TabKind::Terminal && inherited.is_some() {
+            tab.home = inherited;
+        }
         let tab_id = tab.id;
         let layout = self.tree_mut(area).layout.as_mut()?;
         assert!(
@@ -1226,8 +1252,13 @@ impl Workbench {
         id
     }
 
-    /// A fresh tab showing `surface`. A tool tab presents its tool.
-    fn new_tab(&mut self, surface: TabSurfaceId, pinned: bool) -> WorkbenchTab {
+    /// A fresh tab showing `surface` in `area`. A tool tab presents its tool,
+    /// and a terminal's home is the container it opens in, else Terminal.
+    fn new_tab(&mut self, surface: TabSurfaceId, area: Area, pinned: bool) -> WorkbenchTab {
+        let home = (surface.kind() == TabKind::Terminal).then(|| match area {
+            Area::Center => TERMINAL_CONTAINER.to_owned(),
+            Area::Tool(id) => self.tool(id).expect("registered tool").stable_id.clone(),
+        });
         let presentation = match surface {
             TabSurfaceId::Tool(id) => {
                 self.tool(id)
@@ -1244,6 +1275,7 @@ impl Workbench {
             preview: false,
             surface,
             presentation,
+            home,
         }
     }
 
@@ -1345,7 +1377,7 @@ impl Workbench {
                         .all(|tab| !tab.pinned)
                 );
                 for tab in &pane.tabs {
-                    debug_assert!(self.allows(tab.surface, pane.area));
+                    debug_assert!(self.allows(tab, pane.area));
                     debug_assert!(tab_ids.insert(tab.id));
                     debug_assert!(presentations.insert(tab.presentation));
                     if let TabSurfaceId::Tool(id) = tab.surface {
@@ -1369,7 +1401,7 @@ struct RemovedTab {
 mod stripes;
 pub use stripes::Stripes;
 mod terminals;
-pub use terminals::free_label;
+pub use terminals::{TERMINAL_CONTAINER, free_label};
 mod tools;
 pub use tools::{
     DockLocation, Slot, StoredTool, StripeClick, TOOL_LAYOUT_VERSION, ToolBadge, ToolFrame,
@@ -1565,8 +1597,8 @@ mod tests {
         );
         let composite = CompositeViewId(3);
 
-        assert!(!workbench.allows(TabSurfaceId::Composite(composite), Area::Tool(container)));
-        assert!(workbench.allows(TabSurfaceId::Composite(composite), Area::Center));
+        assert!(!workbench.opens_in(TabSurfaceId::Composite(composite), Area::Tool(container)));
+        assert!(workbench.opens_in(TabSurfaceId::Composite(composite), Area::Center));
         assert_eq!(
             TabSurfaceId::Composite(composite).kind(),
             TabKind::Composite

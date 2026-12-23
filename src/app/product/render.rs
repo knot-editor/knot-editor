@@ -404,6 +404,7 @@ impl KnotWindow {
         let in_dock = window_tool.is_some();
         let container = window_tool.is_some_and(|tool| tool.kind() == ToolKind::Container);
         let tool_id = window_tool.map(|tool| tool.id);
+        let tool_stable_id = window_tool.map(|tool| tool.stable_id.clone());
         // The window's header is its first pane's strip.
         let header_title = window_tool
             .filter(|_| workbench.area_panes(area).first() == Some(&pane_id))
@@ -750,7 +751,7 @@ impl KnotWindow {
             .id(("pane", pane_id.value()))
             .debug_selector(move || format!("pane-{}", pane_id.value()))
             .relative()
-            .child(self.pane_drag_geometry(pane_id, area, area == Area::Center || container))
+            .child(self.pane_drag_geometry(pane_id, area, tool_stable_id))
             .flex()
             .flex_col()
             .size_full()

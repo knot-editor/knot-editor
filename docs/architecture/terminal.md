@@ -3,8 +3,8 @@
 Part of the [architecture](../architecture.md). [Decisions](../decisions.md)
 records rationale; deferred work lives in the [roadmap](../roadmap.md).
 
-A terminal tab lives in the center or in the container tool window it was
-opened into. The Terminal container, New Terminal, New Terminal in Editor, New
+A terminal tab lives in the center or in its [home
+container](workbench-and-lifecycle.md#workbench-and-protected-closure). The Terminal container, New Terminal, New Terminal in Editor, New
 Terminal Here (a folder's `uri`, offered by the Explorer's folder rows), and
 `terminal.toggle` (ctrl-`) belong to the bundled `@knot/chrome` package;
 the engine, restore, and sessions stay native. A terminal is labelled after its

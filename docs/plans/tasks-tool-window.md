@@ -1,6 +1,6 @@
 # Tasks tool window
 
-Status: not started. Builds on [tasks](../extension-api/tasks.md) and
+Status: checkpoint 1 in review. Builds on [tasks](../extension-api/tasks.md) and
 [terminal sessions](../architecture/terminal.md).
 
 ## Outcome
@@ -31,7 +31,7 @@ task without focusing it, problem matchers (D301), and detected tasks (D302).
 
 ## Checkpoints
 
-### 1. Terminals return to their own container
+### 1. 🚧 Terminals return to their own container
 
 - Keep the home container's stable ID with the terminal's tab. A split's new
   shell inherits it, a restored tab takes the container it is restored in, and

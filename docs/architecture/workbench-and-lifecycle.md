@@ -272,13 +272,15 @@ command, which also runs when the window is shown empty. Closing or moving out
 a container's last tab hides it, and a pane whose last tab goes away.
 Split Right and Down open a new tab in a new pane beside the current one, Split
 and Move moves the current tab there, and Unsplit merges the panes back. Each
-tab kind declares where it may live (`TabKind::allows`), and placement,
+tab declares where it may live (`Workbench::allows`), and placement,
 relocation, directional moves, and restore check it: documents live in the
 center, a fixed tool's tab in its own window, a composite view only in the center, and a
-terminal in the center or in the container it was opened into, never in another
-tool window. Open as
+terminal in the center or in its home container, never in another
+tool window. The home is the container the terminal was opened or restored in,
+else Terminal; its tab keeps the container's stable ID, which moves between
+windows carry and a split's new shell inherits. Open as
 Editor Tab and Return to Tool Window, or a drag onto the center or any strip of
-the container, move a terminal between them.
+its home container, move a terminal between them.
 
 Toggling a tool window follows one pattern: a hidden one shows and takes
 focus, a shown but unfocused one takes focus, and a focused one hides,
@@ -755,7 +757,7 @@ Replacement or pane/window transfer invalidates old exact command targets.
 
 Fixed tool windows stay in their owning window. A drag
 offers targets only where its tab's kind allows: a terminal can drop on the
-center or any strip of its container, and panes of a disallowed area show no
+center or any strip of its home container, and panes of a disallowed area show no
 target and refuse the release. Releasing a tool outside all Knot frames cancels
 without creating a window. Dividers beside a tool window drag its size up to
 the window edge, keeping only the minimum; other dividers drag the split's

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::app::transient::InputSpec;
-use crate::app::workbench::{Slot, SplitEdge, TabMoveDestination, TabMovePlacement, ToolKind};
+use crate::app::workbench::{Slot, SplitEdge, TabMoveDestination, TabMovePlacement};
 use knot_protocol::CommandOutcome;
 
 impl KnotWindow {
@@ -186,7 +186,7 @@ impl KnotWindow {
         Ok(())
     }
 
-    /// Move an editor tab back to the container tool window that accepts it.
+    /// Move a terminal's editor tab back to its home container.
     pub(super) fn return_to_tool_window(
         &mut self,
         pane: PaneId,
@@ -194,19 +194,13 @@ impl KnotWindow {
         cx: &mut Context<Self>,
     ) -> Result<(), CommandOutcome> {
         let workbench = self.workbench.read(cx);
-        let surface = workbench
+        let home = workbench
             .tab(pane, tab)
-            .map(|tab| tab.surface_id())
-            .ok_or(CommandOutcome::InvalidTarget)?;
-        let container = workbench
-            .tools()
-            .iter()
-            .find(|tool| {
-                tool.kind() == ToolKind::Container && workbench.allows(surface, Area::Tool(tool.id))
-            })
-            .map(|tool| Area::Tool(tool.id))
+            .ok_or(CommandOutcome::InvalidTarget)?
+            .home()
+            .and_then(|home| workbench.tool_by_stable_id(home))
             .ok_or(CommandOutcome::Unavailable)?;
-        self.move_tab_to_area(pane, tab, container, cx)
+        self.move_tab_to_area(pane, tab, Area::Tool(home), cx)
     }
 
     /// Ask for a new label for a terminal session's tab.

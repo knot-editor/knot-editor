@@ -30,9 +30,8 @@ pub(super) struct TabDragState {
 struct PaneGeometry {
     pane: PaneId,
     area: Area,
-    /// Whether the pane's window takes terminal tabs: the center and
-    /// containers.
-    terminals: bool,
+    /// The stable ID of the pane's tool window, `None` in the center.
+    tool: Option<String>,
     bounds: Bounds<Pixels>,
     tabs: Vec<(TabMoveCapture, Bounds<Pixels>)>,
     bar: Option<Bounds<Pixels>>,
@@ -45,11 +44,16 @@ pub(super) struct DropTarget {
 }
 
 impl TabDragState {
-    /// The drop target under `position` for a tab showing `surface`: only
+    /// The drop target under `position` for the dragged `source`: only
     /// windows that take it offer one. Documents live in the center, a fixed
-    /// tool's tab in its own window, and terminals in the center or a
+    /// tool's tab in its own window, and terminals in the center or their home
     /// container.
-    fn target_at(&self, position: Point<Pixels>, surface: TabSurfaceId) -> Option<DropTarget> {
+    fn target_at(
+        &self,
+        position: Point<Pixels>,
+        source: &TabRelocationSource,
+    ) -> Option<DropTarget> {
+        let surface = source.tab.tab.surface;
         self.target_where(
             position,
             matches!(
@@ -58,7 +62,7 @@ impl TabDragState {
             ),
             |pane| match surface {
                 TabSurfaceId::Document(_) | TabSurfaceId::Composite(_) => pane.area == Area::Center,
-                TabSurfaceId::Terminal(_) => pane.terminals,
+                TabSurfaceId::Terminal(_) => pane.tool.is_none() || pane.tool == source.home,
                 TabSurfaceId::Tool(tool) => pane.area == Area::Tool(tool),
             },
         )
@@ -345,7 +349,7 @@ impl TabDragCoordinator {
         let Some(target) = entry
             .state
             .borrow()
-            .target_at(pointer - front.content.origin, source.tab.tab.surface)
+            .target_at(pointer - front.content.origin, source)
         else {
             return DropAction::Invalid;
         };
@@ -362,11 +366,7 @@ impl TabDragCoordinator {
             .iter()
             .find(|window| window.frame.contains(&pointer))
             .map(|window| window.window);
-        let Some(surface) = self
-            .active
-            .as_ref()
-            .map(|active| active.source.tab.tab.surface)
-        else {
+        let Some(active) = &self.active else {
             return;
         };
         for entry in &self.windows {
@@ -382,7 +382,7 @@ impl TabDragCoordinator {
                     entry
                         .state
                         .borrow()
-                        .target_at(pointer - window.content.origin, surface)
+                        .target_at(pointer - window.content.origin, &active.source)
                 });
             entry.state.borrow_mut().preview = target;
         }
@@ -566,7 +566,7 @@ impl KnotWindow {
         &self,
         pane: PaneId,
         area: Area,
-        terminals: bool,
+        tool: Option<String>,
     ) -> impl IntoElement + use<> {
         let state = self.tab_drag.clone();
         canvas(
@@ -574,7 +574,7 @@ impl KnotWindow {
                 state.borrow_mut().panes.push(PaneGeometry {
                     pane,
                     area,
-                    terminals,
+                    tool: tool.clone(),
                     bounds,
                     tabs: Vec::new(),
                     bar: None,

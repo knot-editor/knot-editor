@@ -8,6 +8,8 @@ use knot_protocol::CommandOutcome;
 pub(super) struct TabRelocationSource {
     pub(super) workbench: WeakEntity<Workbench>,
     pub(super) tab: TabMoveCapture,
+    /// The stable ID of a terminal's home container.
+    pub(super) home: Option<String>,
 }
 
 #[derive(Clone)]
@@ -24,9 +26,11 @@ impl KnotWindow {
         tab: TabId,
         cx: &App,
     ) -> Option<TabRelocationSource> {
+        let workbench = self.workbench.read(cx);
         Some(TabRelocationSource {
             workbench: self.workbench.downgrade(),
-            tab: self.workbench.read(cx).capture_tab_move(pane, tab)?,
+            tab: workbench.capture_tab_move(pane, tab)?,
+            home: workbench.tab(pane, tab)?.home().map(str::to_owned),
         })
     }
 

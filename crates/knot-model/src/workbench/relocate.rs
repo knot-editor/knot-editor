@@ -1,8 +1,8 @@
 //! Atomic relocation of one tab without document or session closure.
 
 use super::{
-    Area, Pane, PaneId, PresentationId, SplitDirection, SplitPlacement, TabId, TabSurfaceId,
-    Workbench, WorkbenchLayout, WorkbenchTab, WorkbenchTabSnapshot,
+    Area, Pane, PaneId, PresentationId, SplitDirection, SplitPlacement, TabId, Workbench,
+    WorkbenchLayout, WorkbenchTab, WorkbenchTabSnapshot,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -103,19 +103,19 @@ impl Workbench {
         }
     }
 
-    /// Whether a tab showing `surface` may move to `target`.
-    pub fn accepts_tab_move(&self, surface: TabSurfaceId, target: TabMoveDestination) -> bool {
+    /// Whether `tab`, of this or another workbench, may move to `target`.
+    pub fn accepts_tab_move(&self, tab: &WorkbenchTab, target: TabMoveDestination) -> bool {
         self.destination_area(target)
-            .is_some_and(|area| self.allows(surface, area))
+            .is_some_and(|area| self.allows(tab, area))
     }
 
     fn prepare_destination(
         &self,
-        surface: TabSurfaceId,
+        moved: &WorkbenchTab,
         target: TabMoveDestination,
         reused_tab: Option<TabId>,
     ) -> Option<PreparedDestination> {
-        if !self.accepts_tab_move(surface, target) {
+        if !self.accepts_tab_move(moved, target) {
             return None;
         }
         let area = self.destination_area(target)?;
@@ -218,8 +218,8 @@ impl Workbench {
         if !self.contains_tab_move(source) {
             return None;
         }
-        let mut prepared =
-            self.prepare_destination(source.tab.surface, target, Some(source.tab.tab_id))?;
+        let moved = self.tab(source.tab.pane_id, source.tab.tab_id)?;
+        let mut prepared = self.prepare_destination(moved, target, Some(moved.id))?;
         if prepared.pane == source.tab.pane_id {
             let pane = self
                 .panes
@@ -276,7 +276,8 @@ impl Workbench {
         {
             return None;
         }
-        let prepared = destination.prepare_destination(source.tab.surface, target, None)?;
+        let moved = self.tab(source.tab.pane_id, source.tab.tab_id)?;
+        let prepared = destination.prepare_destination(moved, target, None)?;
         let removed = self
             .remove_tab(source.tab.pane_id, source.tab.tab_id)
             .expect("validated source tab");

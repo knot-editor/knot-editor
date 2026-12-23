@@ -269,7 +269,7 @@ impl Workbench {
         });
         if kind == ToolKind::Fixed {
             let pane = self.create_pane(Area::Tool(id));
-            let tab = self.new_tab(TabSurfaceId::Tool(id), false);
+            let tab = self.new_tab(TabSurfaceId::Tool(id), Area::Tool(id), false);
             let tab_id = tab.id;
             let pane = self.panes.iter_mut().find(|item| item.id == pane).unwrap();
             pane.tabs.push(tab);

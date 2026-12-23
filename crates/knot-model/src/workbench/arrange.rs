@@ -115,13 +115,14 @@ impl Workbench {
     ) -> (PaneId, TabId) {
         let fits = self
             .pane_area(pane)
-            .is_some_and(|area| self.allows(surface, area));
+            .is_some_and(|area| self.opens_in(surface, area));
         let (pane, index) = if fits {
             (pane, index)
         } else {
             (self.ensure_center_pane(), usize::MAX)
         };
-        let tab = self.new_tab(surface, pinned);
+        let area = self.pane_area(pane).expect("destination pane is live");
+        let tab = self.new_tab(surface, area, pinned);
         let id = tab.id;
         let group = self
             .panes
@@ -214,7 +215,7 @@ impl Workbench {
                     .into_iter()
                     .enumerate()
                     .map(|(index, (surface, value))| {
-                        let tab = self.new_tab(surface, index < pinned);
+                        let tab = self.new_tab(surface, area, index < pinned);
                         installed.push((tab.presentation, value));
                         tab
                     })

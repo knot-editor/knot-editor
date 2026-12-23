@@ -395,7 +395,7 @@ impl KnotWindow {
     }
 
     /// Move a tab to the end of another area's last focused pane. Unavailable
-    /// when the tab is already there or its kind does not allow the area.
+    /// when the tab is already there or may not live in the area.
     /// Moving a tool rehomes it, publishing the fresh-window default as any
     /// explicit move does.
     pub(crate) fn move_tab_to_area(
@@ -411,7 +411,9 @@ impl KnotWindow {
         let destination = TabMoveDestination::Area(area);
         let workbench = self.workbench.read(cx);
         if workbench.pane_area(pane) == Some(area)
-            || !workbench.accepts_tab_move(source.tab.tab.surface, destination)
+            || !workbench
+                .tab(pane, tab)
+                .is_some_and(|tab| workbench.accepts_tab_move(tab, destination))
         {
             return Err(CommandOutcome::Unavailable);
         }

@@ -370,6 +370,45 @@ fn a_terminal_drags_between_the_center_and_its_window_and_a_tool_has_no_tab_to_d
     });
     assert!(visual.debug_bounds(tab_selector(tool_tab)).is_none());
 
+    // Another container offers the center terminal no target.
+    let other_pane = window.update(&mut visual, |window, cx| {
+        let tool = window.workbench.update(cx, |workbench, _| {
+            workbench.register_container(
+                "test.tasks",
+                "Tasks",
+                crate::app::workbench::Slot::BottomRight,
+            )
+        });
+        window
+            .new_terminal_in_pane(
+                None,
+                &crate::app::product::operations::TerminalLocation::Container("test.tasks".into()),
+                None,
+                cx,
+            )
+            .unwrap();
+        window.workbench.read(cx).area_panes(Area::Tool(tool))[0]
+    });
+    settle(&mut visual);
+    start_drag(&mut visual, center_tab);
+    let strip = visual
+        .debug_bounds(Box::leak(
+            format!("tab-bar-{}", other_pane.value()).into_boxed_str(),
+        ))
+        .unwrap();
+    let target = point(strip.right() - px(60.), strip.center().y);
+    visual.simulate_mouse_move(target, MouseButton::Left, Modifiers::default());
+    settle(&mut visual);
+    window.read_with(&visual, |window, _| {
+        assert!(window.tab_drag.borrow().preview.is_none());
+    });
+    visual.simulate_mouse_up(target, MouseButton::Left, Modifiers::default());
+    settle(&mut visual);
+    visual.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        assert_eq!(workbench.pane(other_pane).unwrap().tabs().len(), 1);
+    });
+
     // Dropping the center terminal on the Terminal window's strip moves it in.
     start_drag(&mut visual, center_tab);
     let strip = visual

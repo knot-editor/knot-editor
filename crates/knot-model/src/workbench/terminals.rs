@@ -4,6 +4,10 @@ use super::{
     Area, PaneId, TabId, TabSurfaceId, TerminalSessionId, ToolFrameId, ToolKind, Workbench,
 };
 
+/// The stable ID of the Terminal container, the home of a terminal opened in
+/// the center.
+pub const TERMINAL_CONTAINER: &str = "builtin.terminal";
+
 /// A terminal's label: `base`, or `base (N)` with the lowest `N` from 2 that
 /// `taken` does not hold.
 pub fn free_label(base: &str, taken: &[String]) -> String {
@@ -93,7 +97,9 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{DocumentId, Slot, StripeClick, TabMoveDestination};
+    use super::super::{
+        DocumentId, Slot, SplitDirection, SplitPlacement, StripeClick, TabMoveDestination,
+    };
     use super::*;
 
     fn session(id: u64) -> TerminalSessionId {
@@ -199,6 +205,105 @@ mod tests {
             .unwrap();
         assert!(!workbench.tool_visible(terminal));
         assert!(workbench.tool_is_empty(terminal));
+    }
+
+    /// A workbench with a document and two containers.
+    fn two_containers() -> (Workbench, ToolFrameId, ToolFrameId) {
+        let mut workbench = Workbench::new_for_document(DocumentId::new(1));
+        let terminal = workbench.register_tool(
+            TERMINAL_CONTAINER,
+            "Terminal",
+            Slot::BottomLeft,
+            ToolKind::Container,
+        );
+        let tasks =
+            workbench.register_tool("x.tasks", "Tasks", Slot::BottomRight, ToolKind::Container);
+        (workbench, terminal, tasks)
+    }
+
+    fn move_to(
+        workbench: &mut Workbench,
+        id: TerminalSessionId,
+        area: Area,
+    ) -> Option<(PaneId, TabId)> {
+        let (pane, tab) = workbench.terminal_tab(id).unwrap();
+        let source = workbench.capture_tab_move(pane, tab).unwrap();
+        workbench
+            .relocate_tab(source, TabMoveDestination::Area(area))
+            .map(|moved| (moved.destination.pane_id, moved.destination.tab_id))
+    }
+
+    fn home(workbench: &Workbench, id: TerminalSessionId) -> &str {
+        let (pane, tab) = workbench.terminal_tab(id).unwrap();
+        workbench.tab(pane, tab).unwrap().home().unwrap()
+    }
+
+    #[test]
+    fn a_terminal_moves_only_between_the_center_and_its_home_container() {
+        let (mut workbench, terminal, tasks) = two_containers();
+        let workbench = &mut workbench;
+        workbench.open_terminal_in_tool(tasks, session(1)).unwrap();
+        workbench.open_terminal_in_center(session(2)).unwrap();
+        assert_eq!(home(workbench, session(1)), "x.tasks");
+        assert_eq!(home(workbench, session(2)), TERMINAL_CONTAINER);
+
+        assert!(move_to(workbench, session(1), Area::Tool(terminal)).is_none());
+        assert!(move_to(workbench, session(2), Area::Tool(tasks)).is_none());
+        move_to(workbench, session(1), Area::Center).unwrap();
+        assert!(move_to(workbench, session(1), Area::Tool(terminal)).is_none());
+        move_to(workbench, session(1), Area::Tool(tasks)).unwrap();
+        move_to(workbench, session(2), Area::Tool(terminal)).unwrap();
+    }
+
+    #[test]
+    fn a_split_inherits_the_home_of_the_terminal_it_splits() {
+        let (mut workbench, terminal, tasks) = two_containers();
+        let workbench = &mut workbench;
+        workbench.open_terminal_in_tool(tasks, session(1)).unwrap();
+        let (pane, _) = move_to(workbench, session(1), Area::Center).unwrap();
+        workbench
+            .split_pane_with_terminal(
+                pane,
+                SplitDirection::Horizontal,
+                SplitPlacement::After,
+                session(2),
+            )
+            .unwrap();
+        assert_eq!(home(workbench, session(2)), "x.tasks");
+        assert!(move_to(workbench, session(2), Area::Tool(terminal)).is_none());
+        move_to(workbench, session(2), Area::Tool(tasks)).unwrap();
+    }
+
+    #[test]
+    fn a_terminal_keeps_its_home_across_windows() {
+        let (mut source, _, tasks) = two_containers();
+        // The same containers have other frame IDs in the destination.
+        let mut destination = Workbench::empty();
+        let other_tasks =
+            destination.register_tool("x.tasks", "Tasks", Slot::BottomRight, ToolKind::Container);
+        let other_terminal = destination.register_tool(
+            TERMINAL_CONTAINER,
+            "Terminal",
+            Slot::BottomLeft,
+            ToolKind::Container,
+        );
+        let (pane, tab) = source.open_terminal_in_tool(tasks, session(1)).unwrap();
+        let capture = source.capture_tab_move(pane, tab).unwrap();
+        assert!(
+            source
+                .transfer_tab_to(
+                    &mut destination,
+                    capture,
+                    TabMoveDestination::Area(Area::Tool(other_terminal)),
+                )
+                .is_none()
+        );
+        source
+            .transfer_tab_to(&mut destination, capture, TabMoveDestination::Empty)
+            .unwrap();
+        assert_eq!(home(&destination, session(1)), "x.tasks");
+        assert!(move_to(&mut destination, session(1), Area::Tool(other_terminal)).is_none());
+        move_to(&mut destination, session(1), Area::Tool(other_tasks)).unwrap();
     }
 
     #[test]

@@ -205,7 +205,7 @@ impl KnotWindow {
     }
 
     /// Move a tab into the pane beside its own toward `edge` whose area
-    /// allows the tab's kind, or split its pane on that side when no such
+    /// allows the tab, or split its pane on that side when no such
     /// pane lies there.
     pub(super) fn move_tab_toward(
         &mut self,
@@ -219,12 +219,14 @@ impl KnotWindow {
         let source = self
             .capture_tab_relocation(pane, tab, cx)
             .ok_or(CommandOutcome::InvalidTarget)?;
-        let surface = source.tab.tab.surface;
         let workbench = self.workbench.read(cx);
+        let moved = workbench
+            .tab(pane, tab)
+            .ok_or(CommandOutcome::InvalidTarget)?;
         let allowed = workbench
             .areas()
             .into_iter()
-            .filter(|area| workbench.allows(surface, *area))
+            .filter(|area| workbench.allows(moved, *area))
             .collect::<Vec<_>>();
         let target = match self.neighbor(pane, edge, |area| allowed.contains(&area), cx) {
             Some(neighbor) => TabMoveDestination::At {

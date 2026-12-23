@@ -1,9 +1,9 @@
 //! Native terminal sessions and their views over `knot-terminal`.
 
-/// The stable ID of the Terminal container tool window the test fixtures
-/// register as `@knot/chrome` does.
+/// The Terminal container tool window, which the test fixtures register as
+/// `@knot/chrome` does.
 #[cfg(test)]
-pub(crate) const TERMINAL_TOOL_ID: &str = "builtin.terminal";
+pub(crate) use knot_model::workbench::TERMINAL_CONTAINER as TERMINAL_TOOL_ID;
 /// The slot the test Terminal window docks in.
 #[cfg(test)]
 pub(crate) const TERMINAL_SLOT: crate::app::workbench::Slot =
