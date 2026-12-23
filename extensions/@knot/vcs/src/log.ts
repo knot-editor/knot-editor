@@ -222,7 +222,9 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     };
   }
 
-  /** The branch shown, and the repository when the window has several, each with a dropdown. */
+  /** "Commits in name on branch", as the Changes header: a click on the branch,
+   * or on the name when the window has several repositories, lists the others,
+   * as the dropdowns do. */
   function controlsOf(log: WindowLog, repository: Repository, repositories: readonly Repository[]) {
     const { refs, head } = log.refs;
     const branches = refs.filter((ref) => ref.kind !== "tag");
@@ -238,16 +240,28 @@ export async function createLog(deps: LogDeps): Promise<Log> {
           ...(ref.id === log.ref ? { selected: true } : {}),
         })),
     ];
-    const branch = options.find((option) => option.selected)?.label ?? "All branches";
+    const branch = refs.find((ref) => ref.id === log.ref)?.name ?? "all branches";
     const several = repositories.length > 1;
+    const repositoryOptions = repositories.map((one) => ({
+      id: keyOf(one),
+      label: repositoryName(one.root),
+      ...(keyOf(one) === keyOf(repository) ? { selected: true } : {}),
+    }));
+    const strong = { color: "text", fontWeight: 700 } as const;
     return {
       type: "controls",
       items: [
         {
           type: "label" as const,
           text: [
-            ...(several ? [{ text: repositoryName(repository.root), color: "text", fontWeight: 700 }, { text: " · " }] : []),
-            { text: branch, color: "text" },
+            { text: "Commits in " },
+            {
+              text: repositoryName(repository.root),
+              ...strong,
+              ...(several ? { command: CHOOSE_LOG_REPOSITORY, options: repositoryOptions } : {}),
+            },
+            { text: " on " },
+            { text: branch, ...strong, command: CHOOSE_BRANCH, options },
           ],
         },
         { type: "dropdown" as const, label: "Choose Branch", icon: "vcs.branch", command: CHOOSE_BRANCH, options },
@@ -258,11 +272,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
                 label: "Choose Repository",
                 icon: "vcs.commit.repository",
                 command: CHOOSE_LOG_REPOSITORY,
-                options: repositories.map((one) => ({
-                  id: keyOf(one),
-                  label: repositoryName(one.root),
-                  ...(keyOf(one) === keyOf(repository) ? { selected: true } : {}),
-                })),
+                options: repositoryOptions,
               },
             ]
           : []),

@@ -175,14 +175,17 @@ test("the branch dropdown lists all branches first, then the current one, and lo
   await backend({ [ROOT]: state });
   await show(window);
   await page(window);
-  assert.equal(shownText(), "All branches");
+  assert.equal(shownText(), "Commits in work on all branches");
   assert.equal(dropdown("Choose Repository"), undefined);
+  const [, name, , branch] = controls()[0].text;
+  assert.deepEqual([name.fontWeight, name.command], [700, undefined]);
+  assert.deepEqual([branch.fontWeight, branch.command, branch.options], [700, "vcs.log.chooseBranch", dropdown("Choose Branch").options]);
   assert.deepEqual(
     dropdown("Choose Branch").options.map((option: any) => [option.label, option.description]),
     [["All branches", undefined], ["topic", "current"], ["main", undefined]],
   );
   await choose("Choose Branch", "topic");
-  assert.equal(shownText(), "topic");
+  assert.equal(shownText(), "Commits in work on topic");
   assert.deepEqual(labels((await page(window, { count: 1000 })).items), ["Commit 2", "Commit 1"]);
   assert.equal(state.queries.at(-1)!.ref, "refs/heads/topic");
   assert.equal(state.queries.at(-1)!.count, PAGE);
@@ -191,7 +194,7 @@ test("the branch dropdown lists all branches first, then the current one, and lo
   state.head = "main";
   delete state.branches.topic;
   await changed();
-  assert.equal(shownText(), "All branches");
+  assert.equal(shownText(), "Commits in work on all branches");
 });
 
 test("the repository dropdown shows with several repositories and starts the other's log from all branches", async () => {
@@ -202,10 +205,12 @@ test("the repository dropdown shows with several repositories and starts the oth
   await backend({ [ROOT]: fake(), [OTHER]: other });
   await show(window);
   await choose("Choose Branch", "topic");
-  assert.equal(shownText(), "work · topic");
+  assert.equal(shownText(), "Commits in work on topic");
   assert.deepEqual(other.calls, []);
+  const name = controls()[0].text[1];
+  assert.deepEqual([name.command, name.options], ["vcs.log.chooseRepository", dropdown("Choose Repository").options]);
   await choose("Choose Repository", "other");
-  assert.equal(shownText(), "other · All branches");
+  assert.equal(shownText(), "Commits in other on all branches");
   assert.deepEqual(labels((await page(window)).items), ["Commit 1"]);
 });
 
@@ -218,7 +223,7 @@ test("the branch chosen survives a restart of the backend", async () => {
   await settle();
   assert.deepEqual(labels((await page(window)).items), ["No repository"]);
   await backend({ [ROOT]: fake() });
-  assert.equal(shownText(), "topic");
+  assert.equal(shownText(), "Commits in work on topic");
 });
 
 test("each window has its own log", async () => {

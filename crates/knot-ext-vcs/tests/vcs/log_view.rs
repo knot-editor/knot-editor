@@ -87,10 +87,13 @@ fn a_refresh_keeps_the_loaded_rows_and_the_selection(cx: &mut TestAppContext) {
 fn the_dropdowns_choose_the_branch_and_the_repository(cx: &mut TestAppContext) {
     let (repository, tree) = show(3, cx);
     let window = &repository.window;
-    assert_eq!(window.tool_labels(TOOL, cx), ["All branches"]);
+    let name = |path: &std::path::Path| path.file_name().unwrap().to_str().unwrap().to_owned();
+    let header = |path, branch: &str| [format!("Commits in {} on {branch}", name(path))];
+    let first = repository.root();
+    assert_eq!(window.tool_labels(TOOL, cx), header(first, "all branches"));
     choose(&repository, "vcs.log.chooseBranch", "ref:topic", cx);
     wait_until_eq(cx, |cx| tree.labels(cx), ["Commit 2", "Commit 1"]);
-    assert_eq!(window.tool_labels(TOOL, cx), ["topic"]);
+    assert_eq!(window.tool_labels(TOOL, cx), header(first, "topic"));
 
     let other = knot::test_support::resolved_tempdir();
     let root = uri(other.path());
@@ -98,14 +101,15 @@ fn the_dropdowns_choose_the_branch_and_the_repository(cx: &mut TestAppContext) {
     state["repository"] = json!(root);
     repository.set(state, cx);
     window.set_roots(&[&uri(repository.root()), &root], cx);
-    let name = |path: &std::path::Path| path.file_name().unwrap().to_str().unwrap().to_owned();
-    let shown = format!("{} · topic", name(repository.root()));
-    wait_until_eq(cx, |cx| window.tool_labels(TOOL, cx), [shown]);
+    settle(cx);
+    assert_eq!(window.tool_labels(TOOL, cx), header(first, "topic"));
     let choice = format!("fake\0{}", root.trim_end_matches('/'));
     choose(&repository, "vcs.log.chooseRepository", &choice, cx);
     wait_until(cx, |cx| tree.labels(cx) == summaries((1..=5).rev()));
-    let shown = format!("{} · All branches", name(other.path()));
-    assert_eq!(window.tool_labels(TOOL, cx), [shown]);
+    assert_eq!(
+        window.tool_labels(TOOL, cx),
+        header(other.path(), "all branches")
+    );
 }
 
 #[gpui::test]
