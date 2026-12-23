@@ -179,7 +179,45 @@ Review gate: `just check`, then hold Down through the log.
 
 **Model:** Sonnet.
 
-### 11. Diffs of a commit's files
+### 11. Polished commit details
+
+Deliverables:
+- `decoration` on a tree item: `{ color, badge, tooltip }`, as a resource
+  decoration has, painted by the same native code in place of the one of the
+  row's `resource`.
+- The log's file rows look identical to those of the Changes view: one function
+  in `status.ts` makes a status's decoration for both, and one in `rows.ts`
+  makes the rows. The log's pills go, and its rows carry their `resource`.
+- The message in interface text instead of an editor, under the files:
+  - the subject in bold;
+  - one muted line with the author, date, short hash, and a button that copies
+    the full hash;
+  - the body, selectable, with hard-wrapped lines joined. Blank lines, lists,
+    indented lines, and trailers keep their breaks.
+- The split between files and message stays where the user dragged it, whatever
+  the commit. A long message scrolls, from its top for each commit.
+
+Validation:
+- Tree tests: an item's `decoration` painted, and winning over its resource's.
+- Product tests: a commit's row and a Changes row of the same status have the
+  same decoration, and a file changed in the working tree shows what the commit
+  did to it.
+- Package tests: joining lines, a commit without a body, a failure to load.
+
+Review gate: `just check`, then compare the files with the Changes view, and hold
+Down through commits with short and long messages.
+
+**Implementation context:**
+- `row_decoration` in `src/app/tree_view.rs`; `TreeItem` in
+  `crates/knot-protocol/src/lib.rs`, `bootstrap.ts`, and `knot.d.ts`.
+- `render` and `showDetails` in `log.ts`; `decorate` in `status.ts`.
+- `controls` members with `selectable` labels, in a column sized in `pixels`
+  with a `resize` name. A column whose members all keep their size scrolls; a
+  key per commit starts it at the top.
+
+**Model:** Sonnet.
+
+### 12. Diffs of a commit's files
 
 Deliverables:
 - `textAt` in the backend's methods and in `@knot/git`.
@@ -208,7 +246,7 @@ keyboard.
 
 **Model:** Sonnet.
 
-### 12. Filters and file history
+### 13. Filters and file history
 
 Deliverables:
 - A Filter button that asks for text matching the message, or an author with
