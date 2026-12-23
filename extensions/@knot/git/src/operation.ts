@@ -60,6 +60,15 @@ export async function changed(repository: string) {
   }
 }
 
+/** Tells `@knot/vcs` that a repository appeared or went, so it finds them again. */
+export async function repositoriesChanged() {
+  try {
+    await (await vcs.client()).repositoriesChanged({ backend: "git" });
+  } catch {
+    // `@knot/vcs` stopped: it asks for the repositories when it starts.
+  }
+}
+
 /**
  * Runs `git args` in `repository` through the log. On failure it raises the
  * error notice and resolves null; `args[0]` names the operation otherwise.

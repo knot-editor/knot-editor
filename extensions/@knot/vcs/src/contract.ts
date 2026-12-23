@@ -207,13 +207,21 @@ export const vcs = defineContract("vcs", {
    * result withdraws it, which the host does when the backend's package stops.
    */
   register: s.fn(backend, s.disposable()),
-  /** The baselines of the repository, as a URI of its root, changed. */
+  /**
+   * The baselines and status of the repository, as a URI of its root, changed.
+   * The repositories themselves are not looked up again.
+   */
   changed: s.fn(s.object({ backend: s.string(), repository: s.string() }), s.void()),
   /**
    * Files in the repository's working tree changed, so its status may have;
    * its baselines did not.
    */
   statusChanged: s.fn(s.object({ backend: s.string(), repository: s.string() }), s.void()),
+  /**
+   * A repository of the backend may have appeared or gone, so the repositories
+   * are found again. Finding them can be slow: call it only when that happened.
+   */
+  repositoriesChanged: s.fn(s.object({ backend: s.string() }), s.void()),
   /**
    * Appends to the Version Control output a command the user started: its
    * `command` line, the `output` of both its streams, and whether it `failed`.

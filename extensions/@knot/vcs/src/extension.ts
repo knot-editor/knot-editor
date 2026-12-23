@@ -466,19 +466,17 @@ export async function start(): Promise<Disposable> {
       await output.trace(backend, repository, message);
     },
     async changed({ backend, repository }) {
-      discovery.invalidate(backend);
       void output.trace(backend, repository, "changed received");
       // The followed documents update on their own: a hunk action's popup is open while it waits on this call.
-      // Finding the repositories again is not part of the result either.
-      void statuses.request();
-      const done = [
-        statuses.request(keyOf({ backend, root: repository })).then(() => output.trace(backend, repository, "status landed")),
-      ];
       for (const follow of follows.values()) {
-        const mine = follow.repository?.backend === backend && follow.repository.root === repository;
-        if (mine || follow.repository === null) void invalidate(follow, { resolve: true, fetch: true });
+        if (follow.repository?.backend === backend && follow.repository.root === repository) void invalidate(follow, { fetch: true });
       }
-      await Promise.all(done);
+      await statuses.request(keyOf({ backend, root: repository }));
+      await output.trace(backend, repository, "status landed");
+    },
+    repositoriesChanged({ backend }) {
+      discovery.invalidate(backend);
+      resolveAll();
     },
     statusChanged({ backend, repository }) {
       void output.trace(backend, repository, "statusChanged received");

@@ -197,6 +197,48 @@ test("a file without a baseline shows nothing, and loses its marks when the base
   assert.deepEqual(marks(id), []);
 });
 
+test("a change fetches the baseline again without finding the repositories again", async () => {
+  const id = open("a\nb\n");
+  let searches = 0;
+  let baseline = "a\nb\n";
+  await backend("one", {
+    repositories: () => {
+      searches += 1;
+      return [ROOT];
+    },
+    baseline: () => baseline,
+  });
+  await settle();
+  const before = searches;
+  baseline = "a\n";
+  await (await vcs.client()).changed({ backend: "one", repository: ROOT });
+  await settle();
+  assert.deepEqual(marks(id), [[2, 3, "diff.added", "bar"]]);
+  assert.equal(searches, before);
+});
+
+test("a repository that appears takes over its files, and gives them back when it goes", async () => {
+  const inner = `${ROOT}/inner`;
+  const id = open("a\nb\n", `${inner}/c.txt`);
+  let found = [ROOT];
+  await backend("one", {
+    repositories: () => found,
+    baseline: (repository) => (repository === inner ? "a\n" : "b\n"),
+  });
+  await settle();
+  assert.deepEqual(marks(id), [[0, 1, "diff.added", "bar"]]);
+
+  found = [ROOT, inner];
+  await (await vcs.client()).repositoriesChanged({ backend: "one" });
+  await settle();
+  assert.deepEqual(marks(id), [[2, 3, "diff.added", "bar"]]);
+
+  found = [ROOT];
+  await (await vcs.client()).repositoriesChanged({ backend: "one" });
+  await settle();
+  assert.deepEqual(marks(id), [[0, 1, "diff.added", "bar"]]);
+});
+
 test("a document outside every root is looked up from its own directory", async () => {
   const outside = "file:///elsewhere/b.txt";
   const id = open("x\n", outside);

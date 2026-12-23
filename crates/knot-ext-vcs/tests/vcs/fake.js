@@ -66,12 +66,14 @@ const hidden = { palette: false };
 await commands.register(
   "test.vcs.set",
   async ({ arguments: { repository, files, blame, status } }) => {
-    const state = stateOf(repository) ?? { files: {}, blame: {}, status: { files: [], groups: [] } };
+    const known = stateOf(repository);
+    const state = known ?? { files: {}, blame: {}, status: { files: [], groups: [] } };
     // Command arguments are frozen; stage and unstage replace entries.
     if (files !== undefined) state.files = { ...files };
     if (blame !== undefined) state.blame = { ...blame };
     if (status !== undefined) state.status = status;
     repositories.set(trimmed(repository), state);
+    if (known === undefined) await (await client()).repositoriesChanged({ backend: ID });
     await changed(trimmed(repository));
   },
   hidden,

@@ -20,7 +20,8 @@ is looked up from its own directory, as if it were a root, and the answer is
 cached per directory. When several repositories contain a file, whichever
 backend serves them, the deepest root wins. Repositories are found again when a
 backend registers or is withdrawn, when a window opens or its roots change, and
-when a backend reports a change.
+when a backend reports `repositoriesChanged`. A backend's `changed` does not
+search again, since a search can take seconds in a large repository.
 
 A backend passes `vcs.register` its ID and its functions, and holds the
 disposable it gets back. Disposing that withdraws the backend, with its marks,
@@ -447,7 +448,10 @@ not register.
   directory non-recursively when it differs, and the common directory's `refs`
   recursively, and reports `changed` to `vcs`. The object store is not watched.
   A watch ends when the git directory is gone, and the next lookup of a file in
-  that repository watches again. The repository's working tree is watched
+  that repository watches again. `repositoriesChanged` is reported then, when
+  `.gitmodules` or a submodule's checkout changes, when `git status` lists a
+  nested repository it did not before or no longer does, and when a repository
+  appears below a root that is in none, which is watched for that. The repository's working tree is watched
   recursively too, and a batch with any file the ignore policy keeps reports
   `statusChanged`; a batch of only ignored files, such as a build's output, is
   skipped. The actions that change a repository (stage, unstage, discard,

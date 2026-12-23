@@ -73,7 +73,7 @@ Bundled packages publish contracts for each other:
 | `@knot/bookmarks` | `bookmarks` | Named bookmarks, which `@knot/vim` uses for letter marks in files: `set`, `get`, `remove`, `list` |
 | `@knot/tasks` | `tasks` | `define(task)`: a named command run from Run Task; see [tasks](tasks.md) |
 | `@knot/projects` | `projects` | `owners(uris)`: the project owning each file (deepest containing root, then most recently opened) as `{ id, name, badge }`, or null |
-| `@knot/vcs` | `vcs` | `register(backend)`: a version control backend, below; `changed(...)`, `statusChanged(...)`, `busy(...)`, `log(...)`, and `trace(...)`: what a backend reports; `backends()`: the registered IDs |
+| `@knot/vcs` | `vcs` | `register(backend)`: a version control backend, below; `changed(...)`, `statusChanged(...)`, `repositoriesChanged(...)`, `busy(...)`, `log(...)`, and `trace(...)`: what a backend reports; `backends()`: the registered IDs |
 
 A version control backend lists `@knot/vcs` in `requires` and passes `register`
 its ID and the functions that answer for its repositories, which `@knot/vcs`
@@ -83,7 +83,8 @@ is required; [`contract.ts`](../../extensions/@knot/vcs/src/contract.ts)
 describes each. Disposing the result withdraws the backend, and it is withdrawn
 by itself when its package stops. Registering an ID again replaces the backend
 that had it. Call `changed` when baselines may differ, such as after a checkout,
-and `statusChanged` when only the working tree did:
+`statusChanged` when only the working tree did, and `repositoriesChanged` when a
+repository appeared or went:
 
 ```js
 import { vcs } from "@knot/vcs";

@@ -11,7 +11,7 @@ import { registerMenu } from "./menu.js";
 import { hunkActions, registerStaging, stageFile } from "./staging.js";
 import { status } from "./status.js";
 import { repositories, repositoryOf } from "./repositories.js";
-import { watch } from "./watch.js";
+import { watch, watchRoot } from "./watch.js";
 
 /** Whether Git runs; without it there is nothing to serve, and the user is told once. */
 async function available(): Promise<boolean> {
@@ -43,7 +43,7 @@ if (await available()) {
     id: "git",
     repositories: async (root) => {
       const found = await repositories(root).catch(() => []);
-      await Promise.all(found.map(watch));
+      await Promise.all([...found.map(watch), watchRoot(root, found)]);
       return found;
     },
     repositoryOf: async (directory) => {

@@ -46,6 +46,7 @@ test("outgoing counts the commits not on the remote, both before and after the u
     register: () => ({ [Symbol.asyncDispose]: async () => {} }),
     changed: () => {},
     statusChanged: () => {},
+    repositoriesChanged: () => {},
     log: ({ command, output }) => void logged.push(`${command}\n${output}`),
     trace: () => {},
     busy: () => {},

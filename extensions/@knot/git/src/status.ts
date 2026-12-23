@@ -3,6 +3,7 @@
 // lists tracked entries with an index column X and a worktree column Y, and
 // untracked files one by one, up to a limit; ignored files are not listed.
 import { git, gitWhile } from "./git.js";
+import { repositoriesChanged } from "./operation.js";
 import { refIn } from "./ref.js";
 import { below } from "./uri.js";
 
@@ -157,19 +158,37 @@ function groupsOf(repository: string, found: Groups) {
 
 const EMPTY = { files: [], groups: groupsOf("file:///", { staged: [], unstaged: [], conflicts: [], untracked: [] }), ref: null };
 
+/** The untracked repositories each repository's status last listed. */
+const nested = new Map<string, string>();
+
+/**
+ * Reports untracked repositories that appeared or went since the last status.
+ * With untracked files listed one by one, only a repository is listed as a
+ * folder.
+ */
+function compareNested(repository: string, untracked: readonly string[]) {
+  const now = untracked.filter((path) => path.endsWith("/")).sort().join("\0");
+  const before = nested.get(repository);
+  nested.set(repository, now);
+  if (before !== undefined && before !== now) void repositoriesChanged();
+}
+
 /** The status of `repository`: its changed files against HEAD, the groups showing them, and its ref. */
 export async function status(repository: string) {
   const base = ["status", "--porcelain=v2", "-z", "--branch"];
   // Tracked changes come first and untracked files last, so a long listing is cut short.
   let result = await gitWhile(repository, [...base, "--untracked-files=all"], manyUntracked);
+  const oneByOne = result !== null;
   result ??= await git(repository, [...base, "--untracked-files=normal"]);
   if (result === null || result.exitCode !== 0) return EMPTY;
+  const groups = parseGroups(result.stdout);
+  if (oneByOne) compareNested(repository, groups.untracked);
   return {
     files: parse(result.stdout).map(({ path, status }) => ({
       file: below(repository, path.replace(/\/+$/, "")),
       status,
     })),
-    groups: groupsOf(repository, parseGroups(result.stdout)),
+    groups: groupsOf(repository, groups),
     ref: refIn(repository, result.stdout),
   };
 }

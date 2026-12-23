@@ -7,7 +7,7 @@ import { git } from "./git.js";
 import { ancestor, below, contains, trimmed } from "./uri.js";
 
 /** How deep below a root that is not in a repository the search for repositories goes. */
-const DEPTH = 2;
+export const DEPTH = 2;
 /** How many directories that search lists, in all. */
 const LISTED = 200;
 
@@ -21,20 +21,40 @@ export async function repositoryOf(directory: string): Promise<string | null> {
   return ancestor(directory, levels);
 }
 
-async function isRepository(directory: string): Promise<boolean> {
+/** Whether the directory is the root of a repository. */
+export async function isRepository(directory: string): Promise<boolean> {
   return (await files.stat(`${trimmed(directory)}/.git`).catch(() => null)) !== null;
+}
+
+/** The submodule directories of each searched repository, and whether each was checked out. */
+const submodules = new Map<string, Map<string, boolean>>();
+
+/** Whether a submodule at or above one of the changed URIs was checked out or removed since it was last looked at. */
+export async function submodulesMoved(repository: string, uris: readonly string[]): Promise<boolean> {
+  let moved = false;
+  for (const [submodule, present] of submodules.get(trimmed(repository)) ?? []) {
+    if (!uris.some((uri) => contains(submodule, uri))) continue;
+    const now = await isRepository(submodule);
+    if (now === present) continue;
+    submodules.get(trimmed(repository))?.set(submodule, now);
+    moved = true;
+  }
+  return moved;
 }
 
 /** The directories of the repository that hold a repository of their own: submodules and untracked clones. */
 async function nestedIn(repository: string): Promise<string[]> {
   const candidates = new Set<string>();
+  const declared = new Map<string, boolean>();
   const modules = await git(repository, [
     "config", "-z", "--file", ".gitmodules", "--get-regexp", "^submodule\\..*\\.path$",
   ]);
   if (modules !== null && modules.exitCode === 0) {
     for (const entry of modules.stdout.split("\0")) {
       const path = entry.slice(entry.indexOf("\n") + 1);
-      if (path !== "") candidates.add(path);
+      if (path === "") continue;
+      candidates.add(path);
+      declared.set(below(repository, path), false);
     }
   }
   const untracked = await git(repository, ["ls-files", "-z", "--others", "--exclude-standard", "--directory"]);
@@ -44,8 +64,11 @@ async function nestedIn(repository: string): Promise<string[]> {
   const found: string[] = [];
   for (const path of candidates) {
     const uri = below(repository, path);
-    if (await isRepository(uri)) found.push(uri);
+    if (!(await isRepository(uri))) continue;
+    found.push(uri);
+    if (declared.has(uri)) declared.set(uri, true);
   }
+  submodules.set(trimmed(repository), declared);
   return found;
 }
 

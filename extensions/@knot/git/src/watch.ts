@@ -5,12 +5,17 @@
 // is hidden, and the object store is left alone: it is large and busy, and
 // nothing the baselines depend on is found there. The working tree is watched
 // too, since an edit on disk changes the status; a batch of only ignored
-// files, such as a build's output, is skipped.
+// files, such as a build's output, is skipped. Finding repositories is slow in
+// a large one, so it is asked for again only when one appears or goes: when
+// `.gitmodules` or a submodule's checkout changes, when a git directory is
+// gone, and when one appears below a root that was searched for them.
 import { files } from "knot";
 import type { Disposable } from "knot";
 import { vcs } from "@knot/vcs";
 import { git } from "./git.js";
-import { below, trimmed } from "./uri.js";
+import { repositoriesChanged } from "./operation.js";
+import { DEPTH, isRepository, submodulesMoved } from "./repositories.js";
+import { ancestor, below, contains, relative, trimmed } from "./uri.js";
 
 /** What a repository's watches hold. */
 type Watched = { readonly disposables: Disposable[] };
@@ -75,7 +80,11 @@ async function start(repository: string): Promise<Watched | null> {
     if (relevant.length === 0) return;
     // A deleted repository ends its watches, and the files in it have no baseline.
     const gone = (await files.stat(own).catch(() => null)) === null;
-    if (gone) await stop();
+    if (gone) {
+      await stop();
+      await repositoriesChanged();
+      return;
+    }
     try {
       void trace("calling changed");
       await (await vcs.client()).changed({ backend: "git", repository });
@@ -85,6 +94,7 @@ async function start(repository: string): Promise<Watched | null> {
   };
   const tree = async (uris: readonly string[]) => {
     void trace(`working tree batch of ${uris.length}`);
+    if (uris.includes(below(repository, ".gitmodules")) || (await submodulesMoved(repository, uris))) await repositoriesChanged();
     if (!(await anyTracked(uris))) return;
     try {
       await (await vcs.client()).statusChanged({ backend: "git", repository });
@@ -110,4 +120,59 @@ export async function watch(repository: string): Promise<void> {
   const key = trimmed(repository);
   if (!watched.has(key)) watched.set(key, start(key).catch(() => null));
   await watched.get(key);
+}
+
+/** A root that is in no repository, watched for ones appearing below it. */
+type Searched = {
+  /** The repositories the last search found. */
+  found: readonly string[];
+  /** Those reported since, which a search may leave out, such as one in an ignored folder. */
+  readonly reported: Set<string>;
+  watch: Disposable | null;
+};
+
+const searched = new Map<string, Searched>();
+
+/** Whether a changed URI lies where the search looks, in a repository that has not been reported. */
+async function anyNew(root: string, entry: Searched, uris: readonly string[]): Promise<boolean> {
+  const candidates = new Set([root]);
+  for (const uri of uris) {
+    if (entry.found.some((repository) => contains(repository, uri))) continue;
+    const levels = relative(root, uri)?.split("/").length ?? 0;
+    for (let depth = 1; depth <= Math.min(levels, DEPTH); depth += 1) candidates.add(ancestor(uri, levels - depth));
+  }
+  let found = false;
+  for (const candidate of candidates) {
+    if (!(await isRepository(candidate))) entry.reported.delete(candidate);
+    else if (!entry.reported.has(candidate)) {
+      entry.reported.add(candidate);
+      found = true;
+    }
+  }
+  return found;
+}
+
+/** Watches `root` for new repositories when it is in none, given the ones `found` for it. */
+export async function watchRoot(root: string, found: readonly string[]): Promise<void> {
+  const key = trimmed(root);
+  const known = searched.get(key);
+  if (found.some((repository) => contains(repository, key))) {
+    searched.delete(key);
+    await known?.watch?.[Symbol.asyncDispose]().catch(() => {});
+    return;
+  }
+  if (known !== undefined) {
+    known.found = found;
+    return;
+  }
+  const entry: Searched = { found, reported: new Set(), watch: null };
+  searched.set(key, entry);
+  const listener = async (uris: readonly string[]) => {
+    if (await anyNew(key, entry, uris)) await repositoriesChanged();
+  };
+  try {
+    entry.watch = await files.watch(key, listener, { recursive: true, includeHidden: true });
+  } catch {
+    searched.delete(key);
+  }
 }

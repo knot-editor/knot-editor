@@ -283,3 +283,70 @@ fn a_commit_whose_hook_edits_files_shows_what_the_hook_left(cx: &mut TestAppCont
         ["Unstaged", "a.txt"],
     );
 }
+
+/// A watching window rooted at `root`, with its Changes tree.
+fn rooted(root: &Path, cx: &mut TestAppContext) -> (TestProduct, TestTree) {
+    let product = TestProduct::launch(knot_ext_vcs::PACKAGES, cx);
+    product.watch_files(cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&uri(root)], cx);
+    let tree = window.tree("vcs.changes.tree", cx);
+    (product, tree)
+}
+
+fn lists(tree: &TestTree, label: &str, cx: &mut TestAppContext) -> bool {
+    tree.labels(cx).iter().any(|row| row == label)
+}
+
+#[gpui::test]
+fn a_clone_made_inside_a_repository_is_found_and_forgotten_when_deleted(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let root = directory.path();
+    repository(root, &[("a.txt", b"a1\n")]);
+    std::fs::write(root.join("a.txt"), "a2\n").unwrap();
+    let (_product, tree) = rooted(root, cx);
+    wait_until(cx, |cx| lists(&tree, "a.txt", cx));
+
+    let clone = root.join("clone");
+    repository(&clone, &[("inner.txt", b"i1\n")]);
+    std::fs::write(clone.join("inner.txt"), "i2\n").unwrap();
+    wait_until(cx, |cx| lists(&tree, "inner.txt", cx));
+
+    std::fs::remove_dir_all(&clone).unwrap();
+    wait_until(cx, |cx| !lists(&tree, "inner.txt", cx));
+}
+
+#[gpui::test]
+fn a_submodule_is_found_when_it_is_checked_out(cx: &mut TestAppContext) {
+    let source = resolved_tempdir();
+    repository(source.path(), &[("inner.txt", b"i1\n")]);
+    let directory = resolved_tempdir();
+    let root = directory.path();
+    repository(root, &[("a.txt", b"a1\n")]);
+    let from = source.path().to_str().unwrap();
+    git(root, &["submodule", "add", "-q", from, "module"]);
+    git(root, &["commit", "-q", "-m", "module"]);
+    git(root, &["submodule", "deinit", "-q", "-f", "module"]);
+    std::fs::write(root.join("a.txt"), "a2\n").unwrap();
+    let (_product, tree) = rooted(root, cx);
+    wait_until(cx, |cx| lists(&tree, "a.txt", cx));
+
+    git(root, &["submodule", "update", "-q", "--init"]);
+    std::fs::write(root.join("module/inner.txt"), "i2\n").unwrap();
+    wait_until(cx, |cx| lists(&tree, "inner.txt", cx));
+}
+
+#[gpui::test]
+fn a_repository_made_below_a_root_that_is_in_none_is_found(cx: &mut TestAppContext) {
+    let directory = resolved_tempdir();
+    let root = directory.path();
+    repository(&root.join("one"), &[("a.txt", b"a1\n")]);
+    std::fs::write(root.join("one/a.txt"), "a2\n").unwrap();
+    let (_product, tree) = rooted(root, cx);
+    wait_until(cx, |cx| lists(&tree, "a.txt", cx));
+
+    let two = root.join("group/two");
+    repository(&two, &[("b.txt", b"b1\n")]);
+    std::fs::write(two.join("b.txt"), "b2\n").unwrap();
+    wait_until(cx, |cx| lists(&tree, "b.txt", cx));
+}
