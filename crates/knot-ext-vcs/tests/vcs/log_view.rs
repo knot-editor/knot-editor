@@ -455,6 +455,20 @@ fn a_files_history_opens_its_diffs_across_a_rename(cx: &mut TestAppContext) {
         assert_eq!(window.composite_previews(cx), [true]);
         assert!(tree.is_focused(cx), "a click keeps the list focused");
     }
+
+    // The diff follows the keys too, once the selection rests.
+    settle(cx);
+    advance(cx, REST);
+    for (key, title) in [
+        ("up", "Diff: new.txt (c2)"),
+        ("up", "Diff: new.txt (c3)"),
+        ("end", "Diff: old.txt (c1)"),
+    ] {
+        select(&repository, &tree, key, cx);
+        wait_until_eq(cx, |cx| window.composite_titles(cx), [title]);
+        assert_eq!(window.composite_previews(cx), [true]);
+        assert!(tree.is_focused(cx), "the keys keep the list focused");
+    }
 }
 
 #[gpui::test]

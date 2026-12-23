@@ -555,3 +555,17 @@ test("a commit of a file's history opens the file's diff, asking what the commit
   ]);
   assert.deepEqual(asks, ["c3"]);
 });
+
+test("the diff follows the selection in a file's history only, once it rests", async () => {
+  const { window } = await follow(() => ({ message: "", parent: "c0", files: [{ file: `${ROOT}/a.txt`, status: "modified" }] }));
+  await select(window, "c3");
+  assert.equal(asked.length, 0);
+  host.present(window, host.addDocument({ uri: `${ROOT}/a.txt` }));
+  await host.run("vcs.showFileHistory");
+  await settle();
+  await page(window);
+  await select(window, "c2", REST - 1);
+  assert.equal(asked.length, 0);
+  await select(window, "c2");
+  assert.deepEqual(asked.map(([call, title, , , preview, focus]) => [call, title, preview, focus]), [["open", "Diff: a.txt (c2)", true, false]]);
+});

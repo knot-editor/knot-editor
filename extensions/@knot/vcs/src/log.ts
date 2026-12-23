@@ -462,14 +462,32 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     await fileTree.invalidate(null, window);
   }
 
+  /** Opens the diff `request` asks for, or says why there is none. */
+  async function openDiff(request: CommitDiffRequest) {
+    if (!(await commitDiffs.show(request))) await workbench.showMessage("This file is binary, so its changes cannot be shown.");
+  }
+
+  /** Previews what the commit of the row `id` did to the file whose history is listed, if one is. */
+  async function previewFile({ list }: WindowLog, id: string | null) {
+    const commit = id === null ? null : commitOfRow(id);
+    const position = commit === null ? undefined : list?.positions.get(commit);
+    if (list == null || position === undefined) return;
+    const { id: listed, file } = list.rows[position]!.commit;
+    if (file !== undefined) await openDiff({ repository: list.repository, commit: listed, file, preview: true });
+  }
+
   /** Follows the selected row of a window's list once it rests. */
   function follow(window: WindowTarget, id: string | null) {
     const log = logs.get(window);
     if (log === undefined) return;
     clearTimeout(log.rest);
     if (id === log.followed) return;
-    // It fails only when the window is gone, or shows no details for want of a repository.
-    log.rest = setTimeout(() => void showDetails(window, log, id).catch(() => {}), REST);
+    log.rest = setTimeout(() => {
+      // It fails only when the window is gone, or shows no details for want of a repository.
+      void showDetails(window, log, id).catch(() => {});
+      // The details say why a commit cannot be read.
+      void previewFile(log, id).catch(() => {});
+    }, REST);
   }
 
   async function files(parent: string | null, { window }: TreeChildrenContext): Promise<TreeItem[]> {
@@ -627,7 +645,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       preview: opening.preview,
       ...(known === undefined ? {} : { known }),
     } as CommitDiffRequest;
-    if (!(await commitDiffs.show(request))) await workbench.showMessage("This file is binary, so its changes cannot be shown.");
+    await openDiff(request);
   }
 
   await icons.define(`tool.${LOG_VIEW}`, { lucide: "git-graph" });

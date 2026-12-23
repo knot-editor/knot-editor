@@ -112,7 +112,9 @@ file rows, shows the log filtered to a file across its renames, in the file's
 repository even when that covers no root. The branch stays a separate
 choice; choosing another repository ends a file's history. A filtered list has
 no graph. In a file's history each commit names the file as it was then, and a
-click on the commit opens that file's diff, as one in the details pane does.
+click on the commit opens that file's diff, as one in the details pane does. The
+diff also follows a selection moved with the keyboard, once it rests as the
+details do, and leaves the focus in the list.
 
 A backend's `changed` also fires on every index write, so the log asks for the
 refs again and loads its commits again only when they differ, as many as were
