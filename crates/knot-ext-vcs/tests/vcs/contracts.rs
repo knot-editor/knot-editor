@@ -29,6 +29,7 @@ const registration = await (await vcs.client()).register({{
   hunkActions: () => [],
   refs: () => ({{ head: null, refs: [] }}),
   log: () => ({{ commits: [], cursor: null }}),
+  commitDetails: () => ({{ message: "", parent: null, files: [] }}),
 }});
 await commands.register("{id}.withdraw", () => registration[Symbol.asyncDispose]());
 "#

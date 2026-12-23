@@ -282,3 +282,66 @@ fn a_file_is_followed_across_a_rename(cx: &mut TestAppContext) {
         );
     }
 }
+
+#[gpui::test]
+fn commit_details_compare_with_the_first_parent(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let directory = directory.path();
+    repository(
+        directory,
+        &[("old.txt", b"a\nb\nc\n"), ("gone.txt", b"x\n")],
+    );
+    git(directory, &["switch", "-q", "-c", "side"]);
+    git(directory, &["mv", "old.txt", "new [1].txt"]);
+    commit(directory, "Bob", 1, "rename");
+    git(directory, &["switch", "-q", "main"]);
+    std::fs::remove_file(directory.join("gone.txt")).unwrap();
+    commit(directory, "Ann", 2, "delete\n\nNo one read it.");
+    git(
+        directory,
+        &["merge", "-q", "--no-ff", "--no-commit", "side"],
+    );
+    commit(directory, "Ann", 3, "merge");
+    // A root commit has its files, and a merge those of its first parent.
+    git(directory, &["config", "log.showRoot", "false"]);
+    git(directory, &["config", "log.diffMerges", "off"]);
+
+    let (_product, window) = probe::launch(cx);
+    let id = |name: &str| git_trimmed(directory, &["rev-parse", name]);
+    let file = |name: &str| {
+        uri(&directory.join(name))
+            .replace('[', "%5B")
+            .replace(']', "%5D")
+    };
+    let renamed = json!([{
+        "file": file("new [1].txt"),
+        "status": "renamed",
+        "oldFile": file("old.txt"),
+    }]);
+    for (name, message, parent, files) in [
+        ("main", "merge", json!(id("main^1")), renamed.clone()),
+        ("side", "rename", json!(id("main~2")), renamed),
+        (
+            "main^1",
+            "delete\n\nNo one read it.",
+            json!(id("main~2")),
+            json!([{ "file": file("gone.txt"), "status": "deleted" }]),
+        ),
+        (
+            "main~2",
+            "base",
+            Value::Null,
+            json!([
+                { "file": file("gone.txt"), "status": "added" },
+                { "file": file("old.txt"), "status": "added" },
+            ]),
+        ),
+    ] {
+        let query = json!({ "repository": uri(directory), "commit": id(name) });
+        assert_eq!(
+            probe::ask(&window, "commitDetails", query, cx),
+            json!({ "message": message, "parent": parent, "files": files }),
+            "{name}"
+        );
+    }
+}

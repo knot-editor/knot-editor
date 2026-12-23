@@ -196,6 +196,26 @@ const backend = s.object({
       cursor: s.nullable(s.string()),
     }),
   ),
+  /**
+   * The full message of a commit, the `id` of its first parent, or null for a
+   * root commit, and the files that differ from that parent's, or from nothing,
+   * as file URIs. A renamed file has its new path as `file` and its old one as
+   * `oldFile`. A failure rejects.
+   */
+  commitDetails: s.callback(
+    s.object({ repository: s.string(), commit: s.string() }),
+    s.object({
+      message: s.string(),
+      parent: s.nullable(s.string()),
+      files: s.array(
+        s.object({
+          file: s.string(),
+          status: s.enum(["added", "modified", "deleted", "renamed"]),
+          oldFile: s.optional(s.string()),
+        }),
+      ),
+    }),
+  ),
 });
 
 export type Backend = Infer<typeof backend>;

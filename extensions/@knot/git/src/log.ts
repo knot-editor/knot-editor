@@ -6,7 +6,7 @@
 // it lists, so it skips the ones already listed instead.
 import { git } from "./git.js";
 import { reason } from "./operation.js";
-import { relative } from "./uri.js";
+import { below, relative } from "./uri.js";
 
 export type Ref = {
   /** The full name, such as `refs/heads/main`. */
@@ -164,4 +164,51 @@ export async function log(query: LogQuery): Promise<LogPage> {
     next = commits.length < count ? null : { from, skip: skip + commits.length };
   }
   return { commits, cursor: next === null ? null : JSON.stringify(next) };
+}
+
+export type ChangedFile = {
+  readonly file: string;
+  readonly status: "added" | "modified" | "deleted" | "renamed";
+  readonly oldFile?: string;
+};
+
+export type CommitDetails = { readonly message: string; readonly parent: string | null; readonly files: readonly ChangedFile[] };
+
+const STATUSES: Readonly<Record<string, ChangedFile["status"]>> = { A: "added", C: "added", D: "deleted", R: "renamed" };
+
+/** The details in `git log -1 -z --name-status` output, with the parents and the message each ended by a NUL. */
+export function parseDetails(repository: string, output: string): CommitDetails {
+  // Git ends the record with a NUL of its own, and starts the files with a newline.
+  const [parents = "", message = "", , ...fields] = output.split("\0");
+  const files: ChangedFile[] = [];
+  for (let at = 0; at < fields.length; at += 1) {
+    const letter = fields[at]!.trim()[0];
+    if (letter === undefined) continue;
+    const status = STATUSES[letter] ?? "modified";
+    const first = below(repository, fields[(at += 1)] ?? "");
+    // A rename or a copy has the old path before the new one.
+    if (letter !== "R" && letter !== "C") files.push({ file: first, status });
+    else {
+      const file = below(repository, fields[(at += 1)] ?? "");
+      files.push(status === "renamed" ? { file, status, oldFile: first } : { file, status });
+    }
+  }
+  return { message: message.trimEnd(), parent: parents === "" ? null : parents.split(" ")[0]!, files };
+}
+
+/** The message of `commit` and the files it changed against its first parent. */
+export async function commitDetails({ repository, commit }: { repository: string; commit: string }): Promise<CommitDetails> {
+  const args = [
+    "log",
+    "-1",
+    "-z",
+    "--format=%P%x00%B%x00",
+    "--no-show-signature",
+    "--name-status",
+    "--find-renames",
+    "--diff-merges=first-parent",
+    "--root",
+    commit,
+  ];
+  return parseDetails(repository, await run(repository, args));
 }

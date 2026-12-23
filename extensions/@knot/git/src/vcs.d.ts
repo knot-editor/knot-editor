@@ -98,6 +98,14 @@ declare module "@knot/vcs" {
         cursor: string | null;
       }
     >;
+    commitDetails: Callback<
+      { repository: string; commit: string },
+      {
+        message: string;
+        parent: string | null;
+        files: readonly { file: string; status: "added" | "modified" | "deleted" | "renamed"; oldFile?: string }[];
+      }
+    >;
   };
 
   export const vcs: Contract<{

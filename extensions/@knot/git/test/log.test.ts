@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseLog, parseRefs, pending } from "../src/log.js";
+import { parseDetails, parseLog, parseRefs, pending } from "../src/log.js";
 
 const commit = (id: string, ...parents: string[]) => ({ id, parents, author: "", email: "", date: 0, summary: "" });
 
@@ -40,4 +40,21 @@ test("commits are read with all their parents, and empty fields are kept", () =>
 test("a page leaves the tips and parents it did not list", () => {
   assert.deepEqual(pending(["d", "x"], [commit("d", "b", "c"), commit("c", "a")]), ["x", "b", "a"]);
   assert.deepEqual(pending(["b"], [commit("b", "a"), commit("a")]), []);
+});
+
+test("details name the first parent and each file, with the old path of a rename only", () => {
+  const files = ["\nM", "a b.txt", "A", "new", "D", "gone", "T", "link", "R090", "old", "dir/renamed", "C100", "from", "copy", ""];
+  assert.deepEqual(parseDetails("file:///work", ["p1 p2", "Subject\n\nBody\n", "", ...files].join("\0")), {
+    message: "Subject\n\nBody",
+    parent: "p1",
+    files: [
+      { file: "file:///work/a%20b.txt", status: "modified" },
+      { file: "file:///work/new", status: "added" },
+      { file: "file:///work/gone", status: "deleted" },
+      { file: "file:///work/link", status: "modified" },
+      { file: "file:///work/dir/renamed", status: "renamed", oldFile: "file:///work/old" },
+      { file: "file:///work/copy", status: "added" },
+    ],
+  });
+  assert.deepEqual(parseDetails("file:///work", "\0Empty\n\0\0"), { message: "Empty", parent: null, files: [] });
 });

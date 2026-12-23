@@ -8,7 +8,7 @@ import { commands, icons, workbench } from "knot";
 
 const ID = "fake";
 
-/** Per repository root URI: `files`, a file URI's `{ text, staged? }`, `blame`, a file URI's answer of `blame`, `status`, the answer of `status`, `refs`, the answer of `refs`, and `commits`, those of the log, newest first. */
+/** Per repository root URI: `files`, a file URI's `{ text, staged? }`, `blame`, a file URI's answer of `blame`, `status`, the answer of `status`, `refs`, the answer of `refs`, and `commits`, those of the log, newest first, each with the `message` and `files` of its details. */
 const repositories = new Map();
 const calls = [];
 const asked = [];
@@ -67,7 +67,12 @@ const backend = {
     const reached = new Set(ref === undefined ? commits.map(({ id }) => id) : [refs.refs.find(({ id }) => id === ref).commit]);
     const listed = commits.filter(({ id, parents }) => reached.has(id) && parents.every((parent) => reached.add(parent)));
     const start = Number(cursor ?? 0);
-    return { commits: listed.slice(start, start + count), cursor: start + count < listed.length ? String(start + count) : null };
+    const page = listed.slice(start, start + count).map(({ message, files, ...commit }) => commit);
+    return { commits: page, cursor: start + count < listed.length ? String(start + count) : null };
+  },
+  commitDetails: ({ repository, commit }) => {
+    const { parents, message, files } = stateOf(repository).commits.find(({ id }) => id === commit);
+    return { message, parent: parents[0] ?? null, files };
   },
 };
 await icons.define("test.vcs.stageHunk", { lucide: "plus" });
