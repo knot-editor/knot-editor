@@ -27,6 +27,8 @@ export type LogCommit = {
   /** Milliseconds since the epoch. */
   readonly date: number;
   readonly summary: string;
+  /** The followed file, as the commit names it. */
+  readonly file?: string;
 };
 
 export type LogQuery = {
@@ -95,12 +97,16 @@ export async function refs(repository: string): Promise<Refs> {
 
 const LOG_FIELDS = ["%H", "%P", "%aN", "%aE", "%at", "%s"];
 
-/** The commits of `git log -z` output with LOG_FIELDS, each ended by a NUL. */
-export function parseLog(output: string): LogCommit[] {
+/**
+ * The commits of `git log -z` output with LOG_FIELDS, each ended by a NUL.
+ * With `--name-only`, a commit's file follows it, after a newline.
+ */
+export function parseLog(repository: string, output: string): LogCommit[] {
   const fields = output.split("\0");
   const commits: LogCommit[] = [];
-  for (let at = 0; at + LOG_FIELDS.length <= fields.length; at += LOG_FIELDS.length) {
-    const [id = "", parents = "", author = "", email = "", time, summary = ""] = fields.slice(at, at + LOG_FIELDS.length);
+  for (let at = 0; at + LOG_FIELDS.length <= fields.length; ) {
+    const [id = "", parents = "", author = "", email = "", time, summary = ""] = fields.slice(at, (at += LOG_FIELDS.length));
+    const file = fields[at]?.startsWith("\n") ? fields[at++]!.slice(1) : null;
     commits.push({
       id,
       parents: parents === "" ? [] : parents.split(" "),
@@ -108,6 +114,7 @@ export function parseLog(output: string): LogCommit[] {
       email,
       date: Number(time) * 1000,
       summary,
+      ...(file === null ? {} : { file: below(repository, file) }),
     });
   }
   return commits;
@@ -153,8 +160,8 @@ export async function log(query: LogQuery): Promise<LogPage> {
   // `--skip` counts commits that did not change the followed file and misses
   // the renames in those it skips, so a file's log is read from its start.
   if (path === null) args.push(`--max-count=${count}`, `--skip=${skip}`);
-  else args.push(`--max-count=${skip + count}`, "--follow", "--", path);
-  const listed = parseLog(await run(repository, args, from.map((commit) => `${commit}\n`).join("")));
+  else args.push(`--max-count=${skip + count}`, "--follow", "--name-only", "--", path);
+  const listed = parseLog(repository, await run(repository, args, from.map((commit) => `${commit}\n`).join("")));
   const commits = path === null ? listed : listed.slice(skip);
   let next: Cursor | null;
   if (message === undefined && author === undefined && path === null) {

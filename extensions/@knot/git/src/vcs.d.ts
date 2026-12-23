@@ -94,6 +94,7 @@ declare module "@knot/vcs" {
           email: string;
           date: number;
           summary: string;
+          file?: string;
         }[];
         cursor: string | null;
       }

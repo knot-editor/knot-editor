@@ -30,11 +30,19 @@ test("refs are named by kind, and tags name the commit they lead to", () => {
 });
 
 test("commits are read with all their parents, and empty fields are kept", () => {
-  assert.deepEqual(parseLog(""), []);
-  assert.deepEqual(parseLog(["c3", "c1 c2", "Ann", "ann@example.com", "100", "Merge", "c1", "", "Bob", "", "50", "", ""].join("\0")), [
+  assert.deepEqual(parseLog("file:///work", ""), []);
+  assert.deepEqual(parseLog("file:///work", ["c3", "c1 c2", "Ann", "ann@example.com", "100", "Merge", "c1", "", "Bob", "", "50", "", ""].join("\0")), [
     { id: "c3", parents: ["c1", "c2"], author: "Ann", email: "ann@example.com", date: 100000, summary: "Merge" },
     { id: "c1", parents: [], author: "Bob", email: "", date: 50000, summary: "" },
   ]);
+});
+
+test("a commit of a followed file has the name it gave the file", () => {
+  const fields = (id: string) => [id, "", "Ann", "", "50", ""];
+  assert.deepEqual(
+    parseLog("file:///work", [...fields("c2"), "\nb c.txt", ...fields("c1"), "\na.txt", ""].join("\0")).map(({ id, file }) => [id, file]),
+    [["c2", "file:///work/b%20c.txt"], ["c1", "file:///work/a.txt"]],
+  );
 });
 
 test("a page leaves the tips and parents it did not list", () => {

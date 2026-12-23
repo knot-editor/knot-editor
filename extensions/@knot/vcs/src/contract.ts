@@ -165,7 +165,8 @@ const backend = s.object({
    * ref, or of a commit) or, without one, from HEAD and every ref. They can be
    * limited to those that changed `file`, a file URI, followed across renames,
    * and to those whose message or author contains a text in any case. `date` is
-   * in milliseconds since the epoch.
+   * in milliseconds since the epoch. With `file`, each commit has as its own
+   * `file` the one it changed, under the name that has in the commit.
    *
    * `cursor` is null at the end; else passing it with the same query gives the
    * next page, whatever was committed meanwhile. Wrong or equal commit dates
@@ -191,6 +192,7 @@ const backend = s.object({
           email: s.string(),
           date: s.number(),
           summary: s.string(),
+          file: s.optional(s.string()),
         }),
       ),
       cursor: s.nullable(s.string()),

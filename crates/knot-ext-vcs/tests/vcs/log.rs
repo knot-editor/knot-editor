@@ -281,6 +281,13 @@ fn a_file_is_followed_across_a_rename(cx: &mut TestAppContext) {
             ["edit", "rename", "base"]
         );
     }
+    let mut all = query;
+    all["count"] = json!(10);
+    let page = log(&window, directory, all, cx);
+    let names: Vec<&str> = (page["commits"].as_array().unwrap().iter())
+        .map(|commit| commit["file"].as_str().unwrap().rsplit('/').next().unwrap())
+        .collect();
+    assert_eq!(names, ["new%20%5B1%5D.txt", "new%20%5B1%5D.txt", "old.txt"]);
 }
 
 #[gpui::test]
