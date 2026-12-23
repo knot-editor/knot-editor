@@ -232,7 +232,7 @@ fn layout(ask: &TrustAsk) -> GroupSpec {
         arguments: CommandArgumentValue::Null,
         focused: primary,
     };
-    let row = |items| MemberSpec {
+    let row = |items, wrap| MemberSpec {
         key: None,
         size: LayoutSize::Auto,
         focused: false,
@@ -242,31 +242,39 @@ fn layout(ask: &TrustAsk) -> GroupSpec {
         content: ContentSpec::Controls {
             items,
             align: RowAlign::Start,
-            wrap: true,
+            wrap,
         },
     };
+    // The text wraps to the width of the prompt.
+    let text = |text| row(vec![label(text)], false);
     let mut members = vec![
-        row(vec![label(home_path(&ask.folder))]),
-        row(vec![label(
+        text(home_path(&ask.folder)),
+        text(
             "Packages may load remote images and run tasks in a trusted folder \
              and the folders inside it."
                 .to_owned(),
-        )]),
+        ),
     ];
     if let Some(parent) = &ask.parent {
-        members.push(row(vec![ControlItem::Checkbox {
-            label: format!("Also trust everything in “{}”", folder_label(parent)),
-            checked: ask.include_parent,
-            command: super::commands::TOGGLE_TRUST_PARENT_COMMAND.to_owned(),
-            arguments: CommandArgumentValue::Null,
-            tooltip: Some(home_path(parent)),
-            focused: false,
-        }]));
+        members.push(row(
+            vec![ControlItem::Checkbox {
+                label: format!("Also trust everything in “{}”", folder_label(parent)),
+                checked: ask.include_parent,
+                command: super::commands::TOGGLE_TRUST_PARENT_COMMAND.to_owned(),
+                arguments: CommandArgumentValue::Null,
+                tooltip: Some(home_path(parent)),
+                focused: false,
+            }],
+            true,
+        ));
     }
-    members.push(row(vec![
-        button("Don't Trust", false, super::commands::DENY_TRUST_COMMAND),
-        button("Trust", true, super::commands::ACCEPT_TRUST_COMMAND),
-    ]));
+    members.push(row(
+        vec![
+            button("Don't Trust", false, super::commands::DENY_TRUST_COMMAND),
+            button("Trust", true, super::commands::ACCEPT_TRUST_COMMAND),
+        ],
+        true,
+    ));
     GroupSpec {
         arrangement: Arrangement::Column,
         max_width: None,
