@@ -3,13 +3,13 @@
 //! probe package.
 use gpui::TestAppContext;
 use knot::test_support::{
-    CommandOutcome, FoldReveal, TestProduct, TestWindow, advance, wait_until, wait_until_eq,
+    CommandOutcome, FoldReveal, TestProduct, TestWindow, advance, settle, wait_until, wait_until_eq,
 };
 
 const PROBE_MANIFEST: &str = r#"{ "name": "@knot/test-probe", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/diff"] }"#;
 const PROBE: &str = r#"
 import { diffs } from "@knot/diff";
-import { commands, documents } from "knot";
+import { commands, documents, settings } from "knot";
 let open = null;
 const sides = {
   original: { label: "HEAD", text: "a\nb\nc\nd\ne\nf\ng\nh\n" },
@@ -67,6 +67,20 @@ await commands.register("probe.new-file", async () => {
 await commands.register("probe.staged-version", async () => {
   await (await diffs.client()).setText({ id: open, side: "original", label: "Staged", text: numbered(0, 100), refold: true });
   await (await diffs.client()).setText({ id: open, side: "staged", text: numbered(0, 100) });
+});
+const inserted = numbered(0, 10) + numbered(200, 210) + numbered(10, 100);
+const rebased = numbered(0, 10) + numbered(200, 210) + numbered(10, 60) + "changed\n" + numbered(61, 100);
+/** Lets `count` host requests pass, to reach a later point of a comparison. */
+const pass = async (count) => { for (let turn = 0; turn < count; turn++) await settings.get("diff.contextLines"); };
+let round = 0;
+await commands.register("probe.rebase-while-comparing", async () => {
+  const client = await diffs.client();
+  const even = round % 2 === 0;
+  // The staged text starts a comparison, and each round replaces the base a little later into it.
+  const comparing = client.setText({ id: open, side: "staged", text: even ? inserted : "" });
+  await pass(round++);
+  await client.setText({ id: open, side: "original", label: even ? "Staged" : "HEAD", text: even ? rebased : numbered(0, 100), refold: true });
+  await comparing;
 });
 await commands.register("probe.close", async () => {
   await (await diffs.client()).close(open);
@@ -680,6 +694,28 @@ fn a_comparison_expands_the_folds_a_new_change_touches_and_refolds_nothing(
     // The new change at line 40 of the original and 50 of the modified text lies in the hidden runs.
     wait_until_eq(cx, |cx| window.composite_links(cx).len(), 2);
     wait_until_eq(cx, |cx| hidden(&window, cx), [vec![0..7], vec![0..7]]);
+}
+
+#[gpui::test]
+fn replacing_the_base_during_a_comparison_refolds_for_the_new_text(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_long(&product, cx);
+    wait_until(cx, |cx| {
+        hidden(&window, cx) == [vec![0..7, 13..101], vec![0..7, 23..111]]
+    });
+    settle(cx);
+    for round in 0..40 {
+        run(&window, "probe.rebase-while-comparing", cx);
+        settle(cx);
+        // The base differs from the modified text at line 70 in one round, by the insertion in the next.
+        let expected = if round % 2 == 0 {
+            [vec![0..67, 74..111], vec![0..67, 74..111]]
+        } else {
+            [vec![0..7, 13..101], vec![0..7, 23..111]]
+        };
+        assert_eq!(hidden(&window, cx), expected, "round {round}");
+        advance(cx, super::DEBOUNCE);
+    }
 }
 
 #[gpui::test]

@@ -537,31 +537,32 @@ export async function start(): Promise<Disposable> {
     }
     diffView.running = true;
     try {
-      while (!diffView.closed) {
+      do {
         diffView.pending = false;
         try {
           await refresh(diffView);
+          if (diffView.pending) continue;
+          if (diffView.refold && !diffView.closed) {
+            diffView.refold = false;
+            await collapse(diffView);
+          }
+          // A fold change that arrives while this mirrors is noted again, so keep going until none is left
+          // or a request to compare again makes the hunks out of date.
+          while (diffView.dirty.size > 0 && diffView.timer === null && !diffView.pending && !diffView.closed) {
+            const [side] = diffView.dirty;
+            diffView.dirty.delete(side!);
+            await mirror(diffView, side!);
+          }
         } catch (error) {
-          if (!isGone(error)) throw error;
           // A side's buffer or editor was replaced while comparing; a request that raced it compares again.
-          if (!(await shown(diffView))) {
-            await release(diffView);
-            break;
+          if (isGone(error)) {
+            if (!(await shown(diffView))) await release(diffView);
+          } else if (!diffView.pending) {
+            // With a request waiting, a text changed under the comparison, whose lines no longer hold.
+            throw error;
           }
         }
-        if (diffView.pending) continue;
-        if (diffView.refold && !diffView.closed) {
-          diffView.refold = false;
-          await collapse(diffView);
-        }
-        if (!diffView.pending) break;
-      }
-      // A fold change that arrives while this mirrors is noted again, so keep going until none is left.
-      while (diffView.dirty.size > 0 && diffView.timer === null && !diffView.closed) {
-        const [side] = diffView.dirty;
-        diffView.dirty.delete(side!);
-        await mirror(diffView, side!);
-      }
+      } while (diffView.pending && !diffView.closed);
     } finally {
       diffView.running = false;
     }
@@ -675,10 +676,11 @@ export async function start(): Promise<Disposable> {
     },
     async setText({ id, side, text, label, refold }) {
       const diffView = openOf(id);
-      if (refold === true && diffView.collapsed) diffView.refold = true;
+      const again = refold === true && diffView.collapsed;
       if (side === "staged") {
         if (diffView.staged === text) return;
         diffView.staged = text;
+        if (again) diffView.refold = true;
         kick(diffView);
         return;
       }
@@ -690,6 +692,8 @@ export async function start(): Promise<Disposable> {
       }
       // One edit of what differs, so the editor keeps its caret, scroll, and folds.
       await part.owned.setText(text);
+      // Only now, or a comparison of the old text already running would take it.
+      if (again) diffView.refold = true;
       kick(diffView);
     },
     async setActions({ id, actions }) {
