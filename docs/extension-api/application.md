@@ -286,7 +286,9 @@ or use `files.watch`.
 saved, never an open document's buffer, so unsaved edits are invisible; use
 `documents` and `Buffer.snapshot` for live text. `list` returns one directory in
 no particular order, so sort and filter in JavaScript. `stat` resolves `null`
-for a missing resource instead of rejecting.
+for a missing resource instead of rejecting. A file's `version` is opaque text
+that changes when the file is written or replaced, so comparing two tells whether
+it changed in between without reading it; a directory's is `null`.
 
 ## Change files
 

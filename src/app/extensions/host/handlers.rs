@@ -3235,12 +3235,23 @@ async fn unwatch_files(
 async fn stat_file(
     context: HostContext,
     arguments: FileUriArguments,
-) -> Result<Option<knot_protocol::FileKind>, OpenError> {
+) -> Result<Option<knot_protocol::FileStat>, OpenError> {
+    use knot_model::filesystem::ResourceStat;
     let providers = context.foreground(|_, cx| KnotWindow::filesystems(cx))?;
-    knot_model::files::stat(providers, &arguments.uri)
+    let stat = knot_model::files::stat(providers, &arguments.uri)
         .await
-        .map(|kind| kind.map(file_kind))
-        .map_err(|error| product::operations::resource_error(error.into()))
+        .map_err(|error| product::operations::resource_error(error.into()))?;
+    Ok(match stat {
+        ResourceStat::Missing => None,
+        ResourceStat::File(version) => Some(knot_protocol::FileStat {
+            kind: knot_protocol::FileKind::File,
+            version: Some(version.to_string()),
+        }),
+        ResourceStat::Directory => Some(knot_protocol::FileStat {
+            kind: knot_protocol::FileKind::Directory,
+            version: None,
+        }),
+    })
 }
 
 #[host_operation("createFile")]

@@ -1413,6 +1413,9 @@ declare module "knot" {
   }
   export interface FileStat {
     readonly kind: FileKind;
+    /** Opaque text that changes when the file is written or replaced, to
+     * compare with an earlier `stat` of the same URI; null for a directory. */
+    readonly version: string | null;
   }
   export interface CompletionMatch {
     /** The candidate's index in the array passed to `match`. */
@@ -1499,8 +1502,8 @@ declare module "knot" {
       query: string,
       options?: TextSearchOptions,
     ): AsyncIterable<TextSearchResult>;
-    /** Resolves the kind of the resource, or null when it does not exist.
-     * Symlinks report their target's kind.
+    /** Resolves the kind of the resource and the version of a file, or null
+     * when it does not exist. Symlinks report their target's.
      * @throws HostError with InvalidUri or ProviderFailure. */
     stat(uri: string): Promise<FileStat | null>;
     /** Writes `text` to a file, replacing it or creating it and any missing

@@ -4508,8 +4508,8 @@ export async function spawnProcess(options: Opts) {
   });
 }
 export async function statFile(uri: unknown) {
-  const kind = await request("statFile", string(uri, "resource URI must be text"));
-  return kind === null ? null : Object.freeze({ kind });
+  const stat = await request("statFile", string(uri, "resource URI must be text"));
+  return stat === null ? null : Object.freeze({ kind: stat.kind, version: stat.version });
 }
 export function createFile(uri: unknown) {
   return request("createFile", string(uri, "resource URI must be text"));

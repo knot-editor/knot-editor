@@ -18,8 +18,21 @@ test("seeded files can be read, listed, and statted", async () => {
       { uri: "file:///p/src", name: "src", kind: "directory", ignored: false },
     ],
   );
-  assert.deepEqual(await files.stat("file:///p/src"), { kind: "directory" });
+  assert.deepEqual(await files.stat("file:///p/src"), { kind: "directory", version: null });
   assert.equal(await files.stat("file:///p/missing"), null);
+});
+
+test("a file's version changes when it is written and survives a rename", async () => {
+  host.seedFile("file:///p/a.txt", "alpha");
+  const version = async (uri: string) => (await files.stat(uri))!.version;
+  const before = await version("file:///p/a.txt");
+  assert.equal(typeof before, "string");
+  assert.equal(await version("file:///p/a.txt"), before);
+  await files.writeText("file:///p/a.txt", "alpha");
+  const after = await version("file:///p/a.txt");
+  assert.notEqual(after, before);
+  await files.rename("file:///p/a.txt", "file:///p/b.txt");
+  assert.equal(await version("file:///p/b.txt"), after);
 });
 
 test("wrong kinds and missing resources reject with host error codes", async () => {
@@ -109,9 +122,9 @@ test("watching reports changes under the directory until disposed", async () => 
 test("creating makes missing parents and refuses to overwrite", async () => {
   assert.equal(await files.createFile("file:///p/a/b/c.txt"), "file:///p/a/b/c.txt");
   assert.equal(await files.readText("file:///p/a/b/c.txt"), "");
-  assert.deepEqual(await files.stat("file:///p/a/b"), { kind: "directory" });
+  assert.deepEqual(await files.stat("file:///p/a/b"), { kind: "directory", version: null });
   assert.equal(await files.createDirectory("file:///p/empty/inner"), "file:///p/empty/inner");
-  assert.deepEqual(await files.stat("file:///p/empty"), { kind: "directory" });
+  assert.deepEqual(await files.stat("file:///p/empty"), { kind: "directory", version: null });
 
   await assert.rejects(files.createFile("file:///p/a/b/c.txt"), { code: "ResourceAlreadyExists" });
   await assert.rejects(files.createFile("file:///p/a"), { code: "ResourceAlreadyExists" });

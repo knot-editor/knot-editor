@@ -53,6 +53,15 @@ impl ResourceVersion {
     }
 }
 
+/// The version as opaque text, in hexadecimal.
+impl fmt::Display for ResourceVersion {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0
+            .iter()
+            .try_for_each(|byte| write!(formatter, "{byte:02x}"))
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ResourceFile {
     pub bytes: Vec<u8>,

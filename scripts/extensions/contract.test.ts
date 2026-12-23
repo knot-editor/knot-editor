@@ -416,6 +416,8 @@ const ignoredByPolicy: boolean = await files.isIgnored("file:///tmp/a.txt");
 void ignoredByPolicy;
 const fileStat: import("knot").FileStat | null = await files.stat("file:///tmp/a.txt");
 void fileStat;
+const fileVersion: string | null | undefined = fileStat?.version;
+void fileVersion;
 const createdFile: string = await files.createFile("file:///tmp/new/a.txt");
 const createdDirectory: string = await files.createDirectory("file:///tmp/new/dir");
 const renamedTo: string = await files.rename(createdFile, "file:///tmp/b.txt");

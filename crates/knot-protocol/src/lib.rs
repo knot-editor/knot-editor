@@ -1029,6 +1029,14 @@ pub enum FileKind {
     Directory,
 }
 
+/// The result of a `files.stat` of an existing resource.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct FileStat {
+    pub kind: FileKind,
+    /// Opaque text that changes when the file does; `None` for a directory.
+    pub version: Option<String>,
+}
+
 /// One entry of a `files.list` result.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 pub struct FileEntry {

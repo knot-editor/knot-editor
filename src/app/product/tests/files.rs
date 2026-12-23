@@ -40,7 +40,9 @@ await commands.register("files.api", async () => {
   if (!Object.isFrozen(entries[0])) throw new Error("mutable entry");
   const file = await files.stat("mem://product/notes.txt");
   if (file.kind !== "file" || !Object.isFrozen(file)) throw new Error("stat file");
-  if ((await files.stat("mem://product/src")).kind !== "directory") throw new Error("stat directory");
+  if (typeof file.version !== "string" || (await files.stat("mem://product/notes.txt")).version !== file.version) throw new Error("stat version");
+  const directory = await files.stat("mem://product/src");
+  if (directory.kind !== "directory" || directory.version !== null) throw new Error("stat directory");
   if (await files.stat("mem://product/missing") !== null) throw new Error("stat missing");
   await rejects(() => files.readText("mem://product/missing"), "ResourceNotFound");
   await rejects(() => files.readText("mem://product/src"), "ResourceWrongKind");

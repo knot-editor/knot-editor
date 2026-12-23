@@ -210,6 +210,8 @@ function emptyState() {
     openedExternal: [] as string[],
     revealed: [] as string[],
     files: new Map<string, string>(),
+    /** The `files.stat` version of each stored file. */
+    fileVersions: new Map<string, string>(),
     directories: new Set<string>(),
     textSearchGroups: [] as (string | undefined)[],
     /** The running `files.searchText` of each group. */
@@ -1669,7 +1671,7 @@ function barItems(
  * the fake does not coalesce.
  */
 export function seedFile(uri: string, text: string) {
-  state.files.set(uri, text);
+  storeFile(uri, text);
   notifyFileWatchers(uri);
 }
 
@@ -1799,9 +1801,15 @@ export function notifyWatchers(watched: string, uris: readonly string[]) {
   }
 }
 
+function storeFile(uri: string, text: string) {
+  state.files.set(uri, text);
+  state.fileVersions.set(uri, nextId("version"));
+}
+
 /** Removes a stored file and tells the watchers like `seedFile` does. */
 export function removeFile(uri: string) {
   state.files.delete(uri);
+  state.fileVersions.delete(uri);
   notifyFileWatchers(uri);
 }
 
@@ -3592,8 +3600,9 @@ export const api: KnotApi = {
     },
     stat: async (uri) => {
       maybeFail("files.stat");
-      const kind = fileKind(checkedFileUri(uri));
-      return kind === null ? null : { kind };
+      const checked = checkedFileUri(uri);
+      const kind = fileKind(checked);
+      return kind === null ? null : { kind, version: state.fileVersions.get(checked) ?? null };
     },
     writeText: async (uri, text) => {
       maybeFail("files.writeText");
@@ -3632,7 +3641,9 @@ export const api: KnotApi = {
         const moved = target + stored.slice(source.length);
         if (state.files.has(stored)) {
           state.files.set(moved, state.files.get(stored)!);
+          state.fileVersions.set(moved, state.fileVersions.get(stored)!);
           state.files.delete(stored);
+          state.fileVersions.delete(stored);
         } else {
           state.directories.delete(stored);
           state.directories.add(moved);
@@ -3658,7 +3669,7 @@ export const api: KnotApi = {
       makeParents(target);
       for (const stored of storedUnder(source)) {
         const copied = target + stored.slice(source.length);
-        if (state.files.has(stored)) state.files.set(copied, state.files.get(stored)!);
+        if (state.files.has(stored)) storeFile(copied, state.files.get(stored)!);
         else state.directories.add(copied);
         notifyFileWatchers(copied);
       }
@@ -3674,6 +3685,7 @@ export const api: KnotApi = {
       if (fileKind(checked) === null) throw hostError("ResourceNotFound");
       for (const stored of storedUnder(checked)) {
         state.files.delete(stored);
+        state.fileVersions.delete(stored);
         state.directories.delete(stored);
         notifyFileWatchers(stored);
       }

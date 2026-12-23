@@ -321,17 +321,13 @@ pub async fn is_ignored(
     Ok(own.max(inherited) != Visibility::Visible)
 }
 
-/// The kind of the resource, or `None` when it does not exist.
+/// What the resource is, with the version of a file.
 pub async fn stat(
     providers: Arc<FileSystemProviderRegistry>,
     uri: &str,
-) -> Result<Option<ResourceKind>, ResourceError> {
+) -> Result<ResourceStat, ResourceError> {
     let uri = providers.normalize(parse(uri)?).await?;
-    Ok(match providers.provider(&uri)?.stat(uri).await? {
-        ResourceStat::Missing => None,
-        ResourceStat::File(_) => Some(ResourceKind::File),
-        ResourceStat::Directory => Some(ResourceKind::Directory),
-    })
+    providers.provider(&uri)?.stat(uri).await
 }
 
 /// Creates an empty file, and any missing parent directories. Returns the
@@ -623,19 +619,23 @@ mod tests {
     }
 
     #[test]
-    fn stat_reports_kinds_and_none_for_missing() {
+    fn stat_reports_kinds_missing_resources_and_file_versions() {
         let providers = fixture();
-        assert_eq!(
-            run(stat(providers.clone(), "mem://f/notes.txt")).unwrap(),
-            Some(ResourceKind::File)
-        );
+        let version = || match run(stat(providers.clone(), "mem://f/notes.txt")).unwrap() {
+            ResourceStat::File(version) => version.to_string(),
+            other => panic!("not a file: {other:?}"),
+        };
+        let before = version();
+        assert_eq!(version(), before);
+        run(write_text(providers.clone(), "mem://f/notes.txt", "new")).unwrap();
+        assert_ne!(version(), before);
         assert_eq!(
             run(stat(providers.clone(), "mem://f/src")).unwrap(),
-            Some(ResourceKind::Directory)
+            ResourceStat::Directory
         );
         assert_eq!(
             run(stat(providers.clone(), "mem://f/missing")).unwrap(),
-            None
+            ResourceStat::Missing
         );
         assert!(matches!(
             run(stat(providers, "nonsense")),
@@ -663,7 +663,7 @@ mod tests {
         run(create_directory(providers.clone(), "mem://f/c/d")).unwrap();
         assert_eq!(
             run(stat(providers.clone(), "mem://f/c/d")).unwrap(),
-            Some(ResourceKind::Directory)
+            ResourceStat::Directory
         );
         assert!(matches!(
             run(create_directory(providers, "mem://f/c/d")),
@@ -684,7 +684,7 @@ mod tests {
         assert_eq!(to.to_string(), "mem://f/x/y/moved.txt");
         assert_eq!(
             run(stat(providers.clone(), "mem://f/notes.txt")).unwrap(),
-            None
+            ResourceStat::Missing
         );
         assert!(matches!(
             run(rename(
@@ -742,7 +742,10 @@ mod tests {
         let providers = fixture();
         run(delete(providers.clone(), "mem://f/notes.txt", false)).unwrap();
         run(delete(providers.clone(), "mem://f/src", true)).unwrap();
-        assert_eq!(run(stat(providers.clone(), "mem://f/src")).unwrap(), None);
+        assert_eq!(
+            run(stat(providers.clone(), "mem://f/src")).unwrap(),
+            ResourceStat::Missing
+        );
         assert!(matches!(
             run(delete(providers, "mem://f/src", true)),
             Err(ResourceError::NotFound { .. })
