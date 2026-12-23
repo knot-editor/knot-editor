@@ -85,35 +85,15 @@ OSC 9;4 never raises a notice: it describes a progress bar, not a result.
 ### 1. Engine reports and the status model ✅
 
 `TerminalEvent` in [events.rs](../../crates/knot-terminal/src/events.rs)
-carries program status, progress, and prompt start, which the session ignores
-for now. The records and their summary are in
+carries program status, progress, and prompt start. The records and their summary are in
 [program_status.rs](../../crates/knot-model/src/program_status.rs).
 
-### 2. Status on the tab 🚧
+### 2. Status on the tab ✅
 
-- The session keeps a `ProgramStatus`, updates it from events, and clears stale
-  states.
-- The tab's icon slot, percentage, and tooltip. Done and error stay until the
-  next report for now.
-
-**Implementation context:** `apply_events`, `start`, `finish_exit`, and
-`schedule_directory_check` in `src/app/terminal/session.rs`; the process group
-is `Pty::foreground_pid`. Clearing must run even when the directory is
-unchanged. Replace `terminal_run_icon` in `src/app/product.rs` and its use in
-`src/app/product/render.rs`; `Spinner` is in `src/app/icons.rs`. Add missing
-glyphs to `assets/icons` and `src/app/assets.rs`.
-
-**Tests:** `session_tests.rs` for restart, exit, prompt, and a killed program in
-a shell; `product/tests/terminal.rs` for the slot, next to
-`a_command_terminal_tab_icon_follows_the_run`.
-
-**Review gate:** run Claude Code in a terminal: working, a permission prompt,
-then `kill -9` it. Run `sh -c "printf '\033]9;4;1;42\a'; sleep 5"` for the
-percentage. `sh -c` keeps both in one process group: when the interactive shell
-itself reports and then runs a program, the group changes and the quiet check
-clears the progress.
-
-**Model:** Opus: stale clearing depends on process and event ordering.
+The session in [session.rs](../../src/app/terminal/session.rs) keeps a
+`ProgramStatus` and clears stale states. `terminal_tab_icon` and
+`terminal_tab_tooltip` in [product.rs](../../src/app/product.rs) present it.
+Done and error stay until the next report for now.
 
 ### 3. Unseen results and stripe dots
 
