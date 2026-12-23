@@ -500,12 +500,13 @@ impl KnotWindow {
         };
         self.close_list_dropdown(true, cx);
         let (pane, tab, preview) = if to_the_side {
-            if !self.split_pane(
+            let split = self.split_pane(
                 pane,
                 SplitDirection::Horizontal,
                 knot_model::workbench::SplitPlacement::After,
                 cx,
-            ) {
+            );
+            if split.is_err() {
                 return;
             }
             let workbench = self.workbench.read(cx);

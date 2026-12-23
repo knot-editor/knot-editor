@@ -38,8 +38,8 @@ corner: Restart for a shell, Rerun for a command, which runs again with the
 arguments, environment, and directory it was opened with. A command terminal with a `key` is reused by a later open with
 that key in the same window: the running process is killed, the tab shown, and
 the new run starts with cleared output, or with the old output above a divider
-when `append` is set. Layouts drop command terminals, and splitting one opens a
-plain shell.
+when `append` is set. Layouts drop command terminals. Splitting one in the
+center opens a plain shell; in a tool window, Split is unavailable.
 
 A new session's working directory is chosen when it is created, and Restart
 starts a new shell in the session's current directory. The opener chooses it: `@knot/chrome`'s New Terminal passes the focused

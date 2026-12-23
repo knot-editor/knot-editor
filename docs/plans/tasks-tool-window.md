@@ -36,7 +36,7 @@ container](../architecture/workbench-and-lifecycle.md#workbench-and-protected-cl
 Layouts and Reopen Closed Tab don't record it, so a terminal restored or
 reopened in the center gets Terminal as its home.
 
-### 2. No Split on a command terminal in a tool window
+### 2. 🚧 No Split on a command terminal in a tool window
 
 - The four Split commands report unavailable there and create no session.
   Drag splits and Split and Move keep working.

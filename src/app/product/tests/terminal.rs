@@ -1246,12 +1246,14 @@ async fn new_terminals_from_a_focused_terminal_start_in_its_directory(cx: &mut T
     cx.update_window(native_window, |_, _, cx| {
         window.update(cx, |window, cx| {
             let pane = window.workbench.read(cx).focused_pane_id().unwrap();
-            assert!(window.split_pane(
-                pane,
-                SplitDirection::Horizontal,
-                super::super::SplitPlacement::After,
-                cx
-            ));
+            window
+                .split_pane(
+                    pane,
+                    SplitDirection::Horizontal,
+                    super::super::SplitPlacement::After,
+                    cx,
+                )
+                .unwrap();
         });
     })
     .unwrap();
@@ -1537,12 +1539,14 @@ async fn new_terminal_follows_a_terminal_then_opens_in_the_terminal_window(
         window.update(cx, |window, cx| {
             let workbench = window.workbench.read(cx);
             let pane = workbench.area_panes(Area::Tool(terminal_tool))[0];
-            assert!(window.split_pane(
-                pane,
-                SplitDirection::Horizontal,
-                super::super::SplitPlacement::After,
-                cx
-            ));
+            window
+                .split_pane(
+                    pane,
+                    SplitDirection::Horizontal,
+                    super::super::SplitPlacement::After,
+                    cx,
+                )
+                .unwrap();
         });
     })
     .unwrap();
@@ -1914,6 +1918,76 @@ fn a_terminal_returns_to_the_container_it_was_opened_or_restored_in(cx: &mut Tes
             .update(cx, |workbench, _| workbench.focus_pane(pane));
     });
     round_trip(&restored, restored_window, tasks, cx);
+}
+
+/// Open a terminal running a command at `location`.
+fn open_command_terminal(
+    window: &Entity<KnotWindow>,
+    location: &crate::app::product::operations::TerminalLocation,
+    cx: &mut TestAppContext,
+) {
+    let spec = crate::app::terminal::session::CommandSpec {
+        program: "true".into(),
+        args: Vec::new(),
+        environment: Vec::new(),
+        name: None,
+        key: None,
+        append: false,
+    };
+    window.update(cx, |window, cx| {
+        window
+            .new_terminal_running_in_pane(None, location, None, Some(spec), cx)
+            .unwrap();
+    });
+}
+
+#[gpui::test]
+fn a_command_terminal_splits_in_the_center_but_not_in_a_tool_window(cx: &mut TestAppContext) {
+    use crate::app::commands::dispatch::{
+        SPLIT_AND_MOVE_RIGHT_COMMAND, SPLIT_LEFT_COMMAND, SPLIT_UP_COMMAND, SPLIT_VERTICAL_COMMAND,
+    };
+    use crate::app::product::operations::TerminalLocation;
+    use crate::app::workbench::Area;
+    let documents = install_globals(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    let tasks = register_tasks(&window, cx);
+    let container = TerminalLocation::Container("test.tasks".into());
+
+    open_command_terminal(&window, &container, cx);
+    open_command_terminal(&window, &container, cx);
+    for command in [
+        SPLIT_HORIZONTAL_COMMAND,
+        SPLIT_VERTICAL_COMMAND,
+        SPLIT_LEFT_COMMAND,
+        SPLIT_UP_COMMAND,
+    ] {
+        assert_eq!(
+            run_command(&window, native_window, command, cx),
+            CommandOutcome::Unavailable
+        );
+    }
+    assert_eq!(terminal_panes(&window, cx), [(tasks, 2)]);
+    assert_eq!(session_count(cx), 2);
+
+    assert_eq!(
+        run_command(&window, native_window, SPLIT_AND_MOVE_RIGHT_COMMAND, cx),
+        CommandOutcome::Completed
+    );
+    assert_eq!(terminal_panes(&window, cx), [(tasks, 1), (tasks, 1)]);
+
+    // In the center, a split opens a shell beside the command.
+    open_command_terminal(&window, &TerminalLocation::Center, cx);
+    assert_eq!(
+        run_command(&window, native_window, SPLIT_HORIZONTAL_COMMAND, cx),
+        CommandOutcome::Completed
+    );
+    assert_eq!(
+        terminal_panes(&window, cx),
+        [(Area::Center, 1), (tasks, 1), (tasks, 1), (Area::Center, 1)]
+    );
+    assert_eq!(session_count(cx), 4);
 }
 
 #[gpui::test]

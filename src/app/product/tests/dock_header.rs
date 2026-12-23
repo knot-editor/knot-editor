@@ -400,7 +400,9 @@ fn a_container_shows_its_tab_strip_title_and_new_tab_button(cx: &mut TestAppCont
 
     // A second pane has its strip and `+` but not the title.
     window.update(cx, |window, cx| {
-        window.split_pane(pane, SplitDirection::Horizontal, SplitPlacement::After, cx);
+        window
+            .split_pane(pane, SplitDirection::Horizontal, SplitPlacement::After, cx)
+            .unwrap();
     });
     settle(cx);
     let second = cx.read(|cx| {

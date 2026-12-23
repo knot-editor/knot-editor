@@ -3708,16 +3708,19 @@ impl KnotWindow {
         let Some(pane) = self.workbench.read(cx).focused_pane_id() else {
             return;
         };
-        self.split_pane(pane, direction, SplitPlacement::After, cx);
+        let _ = self.split_pane(pane, direction, SplitPlacement::After, cx);
     }
 
+    /// Open a new tab beside `pane`: a view of its document, or a plain shell
+    /// for a terminal. A command terminal in a tool window has no split, which
+    /// would open a shell among the commands.
     fn split_pane(
         &mut self,
         pane: PaneId,
         direction: SplitDirection,
         placement: SplitPlacement,
         cx: &mut Context<Self>,
-    ) -> bool {
+    ) -> Result<(), knot_protocol::CommandOutcome> {
         let active = self
             .workbench
             .read(cx)
@@ -3727,6 +3730,14 @@ impl KnotWindow {
             Some(TabSurfaceId::Terminal(id)) => Some(id),
             _ => None,
         };
+        let in_tool_window = matches!(self.workbench.read(cx).pane_area(pane), Some(Area::Tool(_)));
+        if in_tool_window
+            && terminal
+                .and_then(|id| Self::terminal_session(id, cx))
+                .is_some_and(|session| session.read(cx).runs_command())
+        {
+            return Err(knot_protocol::CommandOutcome::Unavailable);
+        }
         let new_session = terminal.map(|id| {
             let directory =
                 Self::terminal_session_directory(id, cx).or_else(|| self.default_directory());
@@ -3743,12 +3754,12 @@ impl KnotWindow {
         if split.is_some() {
             self.focus_active_surface(cx);
             cx.notify();
-            true
+            Ok(())
         } else {
             if let Some((id, _)) = new_session {
                 self.close_terminal(id, cx);
             }
-            false
+            Err(knot_protocol::CommandOutcome::InvalidTarget)
         }
     }
 

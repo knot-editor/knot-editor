@@ -229,12 +229,15 @@ async fn save_completion_rejects_a_closed_captured_tab(cx: &mut TestAppContext) 
     let (completion, receiver) = super::super::CommandCompletion::new();
     cx.update_window(window_handle, |_, native_window, cx| {
         window.update(cx, |window, cx| {
-            assert!(window.split_pane(
-                window.workbench.read(cx).focused_pane_id().unwrap(),
-                SplitDirection::Horizontal,
-                super::super::SplitPlacement::After,
-                cx,
-            ));
+            let pane = window.workbench.read(cx).focused_pane_id().unwrap();
+            window
+                .split_pane(
+                    pane,
+                    SplitDirection::Horizontal,
+                    super::super::SplitPlacement::After,
+                    cx,
+                )
+                .unwrap();
         });
         let target = window.update(cx, |window, cx| window.capture_command_target(cx));
         window.update(cx, |window, cx| {

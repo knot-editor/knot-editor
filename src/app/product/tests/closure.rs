@@ -1342,12 +1342,14 @@ async fn close_pane_collapses_its_split_and_keeps_the_other_pane(cx: &mut TestAp
         .update_window(native_window, |_, _, cx| {
             window.update(cx, |window, cx| {
                 let pane = window.workbench.read(cx).focused_pane_id().unwrap();
-                window.split_pane(
-                    pane,
-                    SplitDirection::Horizontal,
-                    super::super::SplitPlacement::After,
-                    cx,
-                );
+                window
+                    .split_pane(
+                        pane,
+                        SplitDirection::Horizontal,
+                        super::super::SplitPlacement::After,
+                        cx,
+                    )
+                    .unwrap();
                 window.workbench.read(cx).focused_pane_id().unwrap()
             })
         })
@@ -1382,12 +1384,14 @@ async fn close_other_panes_closes_every_other_pane_and_keeps_the_origin(cx: &mut
         .update_window(native_window, |_, _, cx| {
             window.update(cx, |window, cx| {
                 let origin = window.workbench.read(cx).focused_pane_id().unwrap();
-                window.split_pane(
-                    origin,
-                    SplitDirection::Horizontal,
-                    super::super::SplitPlacement::After,
-                    cx,
-                );
+                window
+                    .split_pane(
+                        origin,
+                        SplitDirection::Horizontal,
+                        super::super::SplitPlacement::After,
+                        cx,
+                    )
+                    .unwrap();
                 (origin, window.workbench.read(cx).focused_pane_id().unwrap())
             })
         })

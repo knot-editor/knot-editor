@@ -1369,11 +1369,7 @@ async fn split(
 ) -> Result<(), CommandOutcome> {
     context
         .window(move |window, target, cx| {
-            if window.split_pane(target.tab()?.pane, direction, placement, cx) {
-                Ok(())
-            } else {
-                Err(CommandOutcome::InvalidTarget)
-            }
+            window.split_pane(target.tab()?.pane, direction, placement, cx)
         })
         .await
 }
