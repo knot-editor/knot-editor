@@ -95,7 +95,7 @@ The selection at the time of the call is not reported. In the test host,
 A `pixels` member of a row with a `resize` name has a handle on its left edge;
 see the [UI guide](../extension-api/ui.md).
 
-### 5. Disposables end with their holder
+### 5. 🚧 Disposables end with their holder
 
 Deliverables:
 - When a package stops, the host calls each `s.disposable` it received through

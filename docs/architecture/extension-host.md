@@ -397,9 +397,9 @@ function, and the receiver holds a function that calls it back through the host
 with the same validation as a method. The registration belongs to the sender's
 lifecycle and is kept until that ends, or, for a disposable, until it has been
 disposed. The host disposes a disposable when the last lifecycle holding it
-ends, or when its caller stopped waiting before the result arrived. Only the lifecycle that received a handle, in an argument or result
-the host validated, may call it; once the sender stops, a call rejects
-`ContractNotFound`.
+ends, or when its caller stopped waiting before the result arrived. Only the
+lifecycle that received a handle, in an argument or result the host validated,
+may call it; once the sender stops, a call rejects `ContractNotFound`.
 
 A call is a host request of the caller that enqueues a task in the provider's
 package, like a semantic provider callback, with the method, a JSON argument,

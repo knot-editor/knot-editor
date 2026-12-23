@@ -584,3 +584,82 @@ await commands.register("consumer.start", async () => {
     assert_eq!(wait_for_command(released, cx), CommandOutcome::Completed);
     crate::test_support::wait_until(cx, |cx| json(&fixture, "consumer.run", cx) == "none");
 }
+
+/// The jobs provider, recording each disposal, which `provider.disposals`
+/// shows.
+fn records_disposals() -> String {
+    SERVES_JOBS.replace(
+        "defined.delete(id);",
+        "disposals.push(id); defined.delete(id);",
+    ) + r#"
+import { commands, workbench } from "knot";
+const disposals = [];
+await commands.register("provider.disposals", () =>
+  workbench.writeClipboardText(JSON.stringify(disposals)));
+"#
+}
+
+fn start_recording(consumer: &str, cx: &mut TestAppContext) -> Fixture {
+    start_with_contracts(
+        &[
+            (PROVIDER, &[], &records_disposals(), Some(JOBS)),
+            (CONSUMER, &[PROVIDER], consumer, None),
+        ],
+        cx,
+    )
+}
+
+#[gpui::test]
+fn unloading_a_package_disposes_what_it_holds(cx: &mut TestAppContext) {
+    let fixture = start_recording(DEFINES_JOBS, cx);
+    assert_eq!(json(&fixture, "consumer.define", cx), "ran make");
+    fixture
+        .host
+        .update(cx, |host, cx| host.unload_package_for_test(CONSUMER, cx));
+    assert_eq!(
+        json(&fixture, "provider.disposals", cx),
+        serde_json::json!(["build"])
+    );
+}
+
+#[gpui::test]
+fn a_failed_activation_disposes_what_it_received(cx: &mut TestAppContext) {
+    let fails = r#"
+import { jobs } from "@example/provider";
+await (await jobs.client()).define({ id: "build", command: (line) => line });
+throw new Error("consumer broke");
+"#;
+    let fixture = start_recording(fails, cx);
+    assert!(matches!(
+        fixture.report_entry(CONSUMER, cx),
+        crate::app::extensions::load::LoadResult::Failed(_)
+    ));
+    assert_eq!(
+        json(&fixture, "provider.disposals", cx),
+        serde_json::json!(["build"])
+    );
+}
+
+#[gpui::test]
+fn a_disposable_already_disposed_is_not_disposed_again(cx: &mut TestAppContext) {
+    let fixture = start_recording(DEFINES_JOBS, cx);
+    assert_eq!(json(&fixture, "consumer.define", cx), "ran make");
+    assert_eq!(json(&fixture, "consumer.remove", cx), "none");
+    fixture.restart(CONSUMER, cx);
+    assert_eq!(
+        json(&fixture, "provider.disposals", cx),
+        serde_json::json!(["build"])
+    );
+}
+
+#[gpui::test]
+fn a_restarted_provider_is_not_asked_to_dispose_for_its_predecessor(cx: &mut TestAppContext) {
+    let fixture = start_recording(DEFINES_JOBS, cx);
+    assert_eq!(json(&fixture, "consumer.define", cx), "ran make");
+    fixture.restart(PROVIDER, cx);
+    fixture.restart(CONSUMER, cx);
+    assert_eq!(
+        json(&fixture, "provider.disposals", cx),
+        serde_json::json!([])
+    );
+}
