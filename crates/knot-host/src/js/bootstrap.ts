@@ -649,6 +649,7 @@ function treeItem(value: unknown, columns: number) {
     draggable: value.draggable == null ? false : flag(value.draggable, "tree item draggable must be a boolean"),
     dropTarget: value.dropTarget == null ? false : flag(value.dropTarget, "tree item dropTarget must be a boolean"),
     resource: treeResource(value.resource),
+    decoration: value.decoration == null ? null : decorationFields(value.decoration, "tree item decoration", TREE_DECORATION_FIELDS),
     decorationColor: decorationColor === null ? "label" : decorationColor,
   };
 }
@@ -2210,12 +2211,13 @@ export async function registerStatusItem(id: unknown, options: unknown) {
   });
 }
 
-const DECORATION_FIELDS = ["color", "badge", "tooltip", "propagate"];
-function decorationValue(uri: string, value: unknown) {
-  if (value === null) return null;
-  const entry = record(value, `decoration of ${uri} must be an object or null`);
+const TREE_DECORATION_FIELDS = ["color", "badge", "tooltip"];
+const DECORATION_FIELDS = [...TREE_DECORATION_FIELDS, "propagate"];
+/** The color, badge, and tooltip of `value`, an object with only `fields`. */
+function decorationFields(value: unknown, name: string, fields: readonly string[]) {
+  const entry = record(value, `${name} must be an object`);
   for (const field of Object.keys(entry)) {
-    if (!DECORATION_FIELDS.includes(field)) throw new TypeError(`unknown decoration field: ${field}`);
+    if (!fields.includes(field)) throw new TypeError(`unknown decoration field: ${field}`);
   }
   let badge: Rec | null = null;
   if (entry.badge != null) {
@@ -2233,9 +2235,14 @@ function decorationValue(uri: string, value: unknown) {
     }
     badge = { [keys[0]]: name };
   }
-  const propagate = entry.propagate ?? false;
+  return { color: optionalText(entry.color), badge, tooltip: optionalText(entry.tooltip) };
+}
+function decorationValue(uri: string, value: unknown) {
+  if (value === null) return null;
+  const painted = decorationFields(value, `decoration of ${uri}`, DECORATION_FIELDS);
+  const propagate = (value as Rec).propagate ?? false;
   if (typeof propagate !== "boolean") throw new TypeError("decoration propagate must be a boolean");
-  return { color: optionalText(entry.color), badge, tooltip: optionalText(entry.tooltip), propagate };
+  return { ...painted, propagate };
 }
 function decorationChanges(decorations: unknown) {
   const entries = record(decorations, "decorations must be an object of URIs");

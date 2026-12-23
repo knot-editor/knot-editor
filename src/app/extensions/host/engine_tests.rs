@@ -1461,7 +1461,10 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
           const label = parent === "bad"
             ? [{ text: "x", fontWeight: 50 }]
             : [{ text: "Fix " }, { text: "é", fontWeight: 700, color: "text.accent" }, { text: "", underline: true }, { text: " tag", fontStyle: "italic", underline: true, strikethrough: true }];
-          return [{ id: "id", label, collapsibleState: "none", decorationColor: "badge", groupStyle: "bold", pills: [{ text: "AB", color: "project.color1" }] }];
+          const decoration = parent === "longBadge" ? { badge: { text: "ABC" } }
+            : parent === "unknownField" ? { propagate: true }
+            : { color: "project.color2", badge: { text: "D" }, tooltip: "Deleted" };
+          return [{ id: "id", label, collapsibleState: "none", decoration, decorationColor: "badge", groupStyle: "bold", pills: [{ text: "AB", color: "project.color1" }] }];
         },
       } } });
     "#).unwrap();
@@ -1496,6 +1499,16 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
     };
     let item = children("good").unwrap().items.remove(0);
     assert_eq!(item.label, "Fix é tag");
+    assert_eq!(
+        item.decoration,
+        Some(knot_protocol::ResolvedDecoration {
+            color: Some("project.color2".into()),
+            badge: Some(knot_protocol::Badge::Text("D".into())),
+            tooltip: Some("Deleted".into()),
+        })
+    );
+    assert!(children("longBadge").is_err());
+    assert!(children("unknownField").is_err());
     assert_eq!(
         item.decoration_color,
         knot_protocol::TreeDecorationColor::Badge

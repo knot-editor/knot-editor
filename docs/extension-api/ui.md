@@ -300,7 +300,8 @@ pane, splitting that pane when there is none; it overrides `preview`.
 tab shows; a field left out keeps its value. A member with a `key` that the new
 layout also has, with the same buffer, document, or view, keeps its view and so
 its handle, text position, history, and focus; members without a key are new
-views. The view that had focus keeps it, and the layout's `focused` member takes
+views. A column that scrolls keeps its position by its `key` too. The view that
+had focus keeps it, and the layout's `focused` member takes
 over when it is removed. An update that would drop the final view of a document
 with unsaved changes rejects `DocumentUnsaved`.
 
@@ -891,7 +892,9 @@ bar describes, observe `statusView` on each window, and locate it with
 A package can color and badge any resource URI. Trees paint a decoration on
 every row whose `resource` has that URI, and document tabs tint their title and
 show the tooltip. A tree row with `decorationColor: "badge"` keeps its label
-color and takes the color only on the badge. Create a source, then set the
+color and takes the color only on the badge. A row that shows something else than
+its resource's current state, such as what a past commit did to a file, sets its
+own `decoration`, painted in place of the resource's. Create a source, then set the
 URIs it decorates:
 
 ```js

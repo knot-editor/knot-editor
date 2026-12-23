@@ -1020,6 +1020,7 @@ mod tests {
                         pills: Vec::new(),
                         graph: None,
                         cells: Vec::new(),
+                        decoration: None,
                         decoration_color: Default::default(),
                         group_style: Default::default(),
                     }]

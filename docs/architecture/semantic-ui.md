@@ -340,6 +340,7 @@ Surfaces:
   tints the label, unless the row sets `decorationColor: "badge"`, and the
   badge sits after the row's `statusText`, before its own badge dot; the
   tooltip shows on hovering the row. A selected row keeps its own foreground.
+  A row with a `decoration` of its own paints that one instead, the same way.
 - **Document tabs**: the color tints the title and the tooltip shows on
   hovering the tab. Tabs paint no badge, and the dirty dot, the pin, preview
   italics, and the " (deleted)" suffix are unchanged. Untitled documents have no

@@ -172,6 +172,9 @@ await workbench.registerView({
     getChildren(parentId) {
       return parentId === null ? [
         { id: "src", label: "src", collapsibleState: "expanded", resource: { uri: "file:///repo/src", kind: "folder" } },
+        { id: "past", label: "main.rs", collapsibleState: "none",
+          resource: { uri: "file:///repo/src/main.rs", kind: "file" },
+          decoration: { color: "error", badge: { text: "D" }, tooltip: "Deleted" } },
         { id: "plain", label: "plain.rs", collapsibleState: "none",
           resource: { uri: "file:///repo/plain.rs", kind: "file" }, statusText: "own", badge: "info" },
       ] : parentId === "src" ? [
@@ -212,9 +215,16 @@ fn tree_rows_with_a_resource_show_decorations_and_repaint_on_change(cx: &mut Tes
     wait_for_api_condition(cx, |_| loaded.lock().unwrap().is_some());
     loaded.lock().unwrap().take().unwrap().unwrap();
     let tree = TestWindow::of(window.clone(), cx).tree("example.decorated", cx);
-    wait_until_eq(cx, |cx| tree.labels(cx).len(), 3);
+    wait_until_eq(cx, |cx| tree.labels(cx).len(), 4);
     assert_eq!(tree.decoration("main", cx), None);
     assert!(!tree.paints_decoration_badge(1, cx));
+    let past = Some((
+        Some("error".into()),
+        Some("text:D".into()),
+        Some("Deleted".into()),
+    ));
+    assert_eq!(tree.decoration("past", cx), past);
+    assert!(tree.paints_decoration_badge(2, cx));
 
     run(&window, native_window, "decorate", cx);
     assert_eq!(
@@ -225,6 +235,8 @@ fn tree_rows_with_a_resource_show_decorations_and_repaint_on_change(cx: &mut Tes
             Some("Modified".into())
         ))
     );
+    // A row's own decoration wins over the one of its resource.
+    assert_eq!(tree.decoration("past", cx), past);
     // The folder takes the propagated color alone.
     assert_eq!(
         tree.decoration("src", cx),

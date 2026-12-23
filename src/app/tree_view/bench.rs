@@ -98,6 +98,7 @@ fn row(index: usize) -> TreeItem {
         pills: Vec::new(),
         graph: None,
         cells: vec!["Ada Lovelace".into(), "yesterday".into()],
+        decoration: None,
         decoration_color: Default::default(),
         group_style: Default::default(),
     }

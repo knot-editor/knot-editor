@@ -3254,7 +3254,12 @@ declare module "knot" {
      * as `CommandContext.resource`, and a `draggable` row with one can be
      * dropped onto the editor area, which opens it as a tab. */
     readonly resource?: TreeResource;
-    /** What the resource's decoration colors: the label and the badge
+    /** Painted as the decoration of a resource is, in place of the one of
+     * the row's `resource`: for a row that shows something else than the
+     * current state, such as what a commit did to a file. An unknown field or
+     * a malformed badge rejects the children. */
+    readonly decoration?: Pick<ResourceDecoration, "color" | "badge" | "tooltip"> | null;
+    /** What the decoration colors: the label and the badge
      * (`label`, the default), or only the badge, the label keeping the row's
      * color. */
     readonly decorationColor?: "label" | "badge";

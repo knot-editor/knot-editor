@@ -704,9 +704,30 @@ pub struct TreeItem {
     /// area, which opens it.
     #[serde(default)]
     pub resource: Option<TreeResource>,
-    /// What the resource's decoration colors.
+    /// Painted in place of the decoration of the row's resource.
+    #[serde(default)]
+    pub decoration: Option<ResolvedDecoration>,
+    /// What the decoration colors.
     #[serde(default)]
     pub decoration_color: TreeDecorationColor,
+}
+
+/// What the badge of a resource's or a row's decoration shows.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Badge {
+    /// The name of an icon in the icon registry.
+    Icon(String),
+    /// One or two grapheme clusters.
+    Text(String),
+}
+
+/// What a surface paints for one resource or row.
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+pub struct ResolvedDecoration {
+    pub color: Option<String>,
+    pub badge: Option<Badge>,
+    pub tooltip: Option<String>,
 }
 
 /// One row's part of a graph that runs down the rows: its dot, and the lines

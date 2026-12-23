@@ -78,6 +78,7 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
         pills: Vec::new(),
         graph: None,
         cells: Vec::new(),
+        decoration: None,
         decoration_color: Default::default(),
         group_style: Default::default(),
     }
@@ -195,6 +196,7 @@ fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
                         pills: Vec::new(),
                         graph: None,
                         cells: Vec::new(),
+                        decoration: None,
                         decoration_color: Default::default(),
                         group_style: Default::default(),
                     }]

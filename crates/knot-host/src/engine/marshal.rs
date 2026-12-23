@@ -1291,6 +1291,35 @@ fn tree_resource_property<'s>(
     }))
 }
 
+/// A row's decoration, whose form the bootstrap has checked.
+fn tree_decoration_property<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    object: v8::Local<'s, v8::Object>,
+) -> Result<Option<knot_protocol::ResolvedDecoration>, BoundaryError> {
+    let value = property(scope, object, "decoration", "invalid tree item decoration")?;
+    if value.is_null_or_undefined() {
+        return Ok(None);
+    }
+    let decoration = v8::Local::<v8::Object>::try_from(value)
+        .map_err(|_| BoundaryError::Type("tree item decoration must be an object"))?;
+    let badge = property(scope, decoration, "badge", "invalid decoration badge")?;
+    let badge = if badge.is_null_or_undefined() {
+        None
+    } else {
+        let badge = v8::Local::<v8::Object>::try_from(badge)
+            .map_err(|_| BoundaryError::Type("decoration badge must be an object"))?;
+        Some(match optional_text_property(scope, badge, "icon")? {
+            Some(icon) => knot_protocol::Badge::Icon(icon),
+            None => knot_protocol::Badge::Text(string_property(scope, badge, "text")?),
+        })
+    };
+    Ok(Some(knot_protocol::ResolvedDecoration {
+        color: optional_text_property(scope, decoration, "color")?,
+        badge,
+        tooltip: optional_text_property(scope, decoration, "tooltip")?,
+    }))
+}
+
 pub(super) fn tree_item_from_v8<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     value: v8::Local<'s, v8::Value>,
@@ -1361,6 +1390,7 @@ pub(super) fn tree_item_from_v8<'s>(
         draggable: optional_flag_property(scope, object, "draggable")?,
         drop_target: optional_flag_property(scope, object, "dropTarget")?,
         resource: tree_resource_property(scope, object)?,
+        decoration: tree_decoration_property(scope, object)?,
         decoration_color,
     })
 }

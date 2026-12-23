@@ -13,22 +13,13 @@ use std::collections::HashMap;
 use serde::Deserialize;
 use unicode_segmentation::UnicodeSegmentation;
 
+pub use knot_protocol::{Badge, ResolvedDecoration};
 use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
 
 use crate::{buffer::decoration_precedence, folder_config::OwnerScope, resource::ResourceUri};
 
 /// The longest text badge, in grapheme clusters.
 pub const MAX_BADGE_GRAPHEMES: usize = 2;
-
-/// What a badge shows.
-#[derive(Clone, Debug, Eq, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Badge {
-    /// The name of an icon in the icon registry.
-    Icon(String),
-    /// One or two grapheme clusters.
-    Text(String),
-}
 
 /// One source's decoration of one resource.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Deserialize)]
@@ -71,14 +62,6 @@ impl DecorationOwner {
     fn key(self) -> ExtensionKey {
         ExtensionKey::new(self.extension, self.lifecycle)
     }
-}
-
-/// What a surface paints for one resource.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct ResolvedDecoration {
-    pub color: Option<String>,
-    pub badge: Option<Badge>,
-    pub tooltip: Option<String>,
 }
 
 struct Source {

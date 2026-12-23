@@ -2705,8 +2705,12 @@ impl Render for TreeView {
 #[cfg(test)]
 mod tests;
 
-/// The decoration the application paints on `item`'s resource, if any.
+/// The decoration `item` has itself, or else the one the application paints on
+/// its resource, if any.
 fn row_decoration(item: &TreeItem, cx: &App) -> Option<ResolvedDecoration> {
+    if item.decoration.is_some() {
+        return item.decoration.clone();
+    }
     let resource = knot_model::resource::ResourceUri::parse(&item.resource.as_ref()?.uri).ok()?;
     cx.try_global::<ApplicationResourceDecorations>()?
         .0
