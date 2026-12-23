@@ -93,7 +93,7 @@ export async function start() {
   await commands.register(
     RERUN,
     async (command) => {
-      if (last === null) commands.unavailable();
+      if (last === null || ("entry" in last && !entries.includes(last.entry))) commands.unavailable();
       const context = await contextOf(command);
       if ("line" in last) await runLine(last.line, context);
       else await run(last.entry, context);

@@ -72,6 +72,16 @@ test("disposing a definition removes the task", async () => {
   assert.equal(host.terminalOpens().length, 0);
 });
 
+test("Rerun Last Task is unavailable once the last task is removed", async () => {
+  const { client } = await setup();
+  const handle = await client.define({ label: "Build", command: "make" });
+  host.answer("showPicker", { kind: "selected", id: "0" });
+  await host.run(RUN);
+  await handle[Symbol.asyncDispose]();
+  assert.equal(await host.run(RERUN), "unavailable");
+  assert.equal(host.terminalOpens().length, 1);
+});
+
 test("a task restricted to another folder is not listed", async () => {
   const { client } = await setup();
   await client.define({ label: "Here", command: "a", folder: "file:///work/app" });
