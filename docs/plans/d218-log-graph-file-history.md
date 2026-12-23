@@ -81,27 +81,14 @@ at least `context.count` rows; see
 `treePage` asks for one page. The [`tree` bench](../reports/benchmarks.md#extension-trees-tree)
 draws 50,000 loaded rows.
 
-### 3. 🚧 Tree selection event
+### 3. ✅ Tree selection event
 
-Deliverables:
-- `ViewRegistration.onDidChangeSelection`, for tool-window and embedded trees.
-
-Validation:
-- Product tests: keyboard, click, speed search, and `reveal`; the selected row
-  disappearing; coalescing under a slow listener; two windows; no event after
-  disposal or unload.
-
-Review gate: `just check`.
-
-**Implementation context:**
-- `selected` is written in about a dozen places in `src/app/tree_view.rs`;
-  route them through one setter that emits a `TreeViewEvent`.
-- Mirror fold notifications: `editor_folds_observed` and
-  `acknowledge_editor_folds` in `src/app/extensions/host.rs`, `dispatchFolds`
-  in `bootstrap.ts`. Release with the view registration.
-- Test host: `setSelectedTreeItem` in `scripts/extensions/testing/host.ts`.
-
-**Model:** Opus. A new notification with ownership across lifecycles.
+`ViewRegistration.onDidChangeSelection` reports the selected row of each
+instance, and null while a refresh leaves that row out; see
+[extension trees](../architecture/semantic-ui.md#extension-trees) and the
+[UI guide](../extension-api/ui.md#activation-selection-and-editing-in-trees).
+The selection at the time of the call is not reported. In the test host,
+`selectTreeItem` selects a row and runs the listeners.
 
 ### 4. Resizable members in rows
 
