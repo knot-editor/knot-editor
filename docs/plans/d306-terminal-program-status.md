@@ -101,7 +101,7 @@ results of shown terminals as seen, also when `StatusReported` arrives.
 `Workbench::stripe_badge` in
 [terminals.rs](../../crates/knot-model/src/workbench/terminals.rs) picks the dot.
 
-### 4. Notices
+### 4. Notices 🚧
 
 - Notices for status changes and for command terminals that end.
 - Move the lasting behavior into `docs/architecture/terminal.md` and the

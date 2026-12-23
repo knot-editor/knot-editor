@@ -1941,7 +1941,11 @@ impl KnotWindow {
         App::subscribe(cx, &session, move |_, event, cx| match event {
             TerminalSessionEvent::Bell => Self::ring_terminal_bell(id, cx),
             TerminalSessionEvent::Notification { title, body } => {
-                Self::raise_terminal_notice(id, title.clone(), body.clone(), cx)
+                let title = Some(title.clone()).filter(|title| !title.is_empty());
+                Self::raise_terminal_notice(id, Severity::Info, title, body.clone(), cx)
+            }
+            TerminalSessionEvent::Attention { state, message } => {
+                Self::raise_terminal_attention(id, *state, message, cx)
             }
             TerminalSessionEvent::StatusReported => {
                 for window in windows_by_activation(cx) {
@@ -1969,39 +1973,64 @@ impl KnotWindow {
         }
     }
 
-    /// Record the layout of the window that holds terminal `id`, which
-    /// includes the terminal's directory.
-    fn terminal_directory_changed(id: TerminalSessionId, cx: &mut App) {
-        if let Some(window) = windows_by_activation(cx).into_iter().find(|window| {
+    /// The window that holds terminal `id`.
+    fn terminal_window(id: TerminalSessionId, cx: &App) -> Option<Entity<Self>> {
+        windows_by_activation(cx).into_iter().find(|window| {
             window
                 .read(cx)
                 .workbench
                 .read(cx)
                 .terminal_tab(id)
                 .is_some()
-        }) {
+        })
+    }
+
+    /// Record the layout of the window that holds terminal `id`, which
+    /// includes the terminal's directory.
+    fn terminal_directory_changed(id: TerminalSessionId, cx: &mut App) {
+        if let Some(window) = Self::terminal_window(id, cx) {
             window.update(cx, |window, cx| window.schedule_view_state(cx));
         }
     }
 
-    /// Raise a notice a terminal program asked for in the window that holds
-    /// it. Without a title of its own, the notice carries the tab's label.
-    fn raise_terminal_notice(id: TerminalSessionId, title: String, body: String, cx: &mut App) {
-        let Some(window) = windows_by_activation(cx).into_iter().find(|window| {
-            window
-                .read(cx)
-                .workbench
-                .read(cx)
-                .terminal_tab(id)
-                .is_some()
-        }) else {
+    /// Raise a notice that a terminal's program is blocked or has a result,
+    /// unless its tab is shown, where the user sees it.
+    fn raise_terminal_attention(
+        id: TerminalSessionId,
+        state: knot_model::program_status::State,
+        message: &str,
+        cx: &mut App,
+    ) {
+        use knot_model::program_status::State;
+
+        let (severity, default) = match state {
+            State::Done => (Severity::Info, "Finished"),
+            State::Blocked => (Severity::Warning, "Needs your input"),
+            State::Error => (Severity::Error, "Failed"),
+            State::Idle | State::Working | State::Paused => return,
+        };
+        let hidden = Self::terminal_window(id, cx)
+            .is_some_and(|window| !window.read(cx).workbench.read(cx).terminal_shown(id));
+        if hidden {
+            let message = if message.is_empty() { default } else { message };
+            Self::raise_terminal_notice(id, severity, None, message.to_owned(), cx);
+        }
+    }
+
+    /// Raise a notice about a terminal's program in the window that holds it.
+    /// Without a title, the notice carries the tab's label. It times out
+    /// whatever its severity.
+    fn raise_terminal_notice(
+        id: TerminalSessionId,
+        severity: Severity,
+        title: Option<String>,
+        message: String,
+        cx: &mut App,
+    ) {
+        let Some(window) = Self::terminal_window(id, cx) else {
             return;
         };
-        let title = if title.is_empty() {
-            Self::terminal_session_label(id, cx).unwrap_or_default()
-        } else {
-            title
-        };
+        let title = title.or_else(|| Self::terminal_session_label(id, cx));
         let action = NoticeAction {
             title: "Show Terminal".into(),
             command: knot_model::status_bar::StatusCommand {
@@ -2009,9 +2038,18 @@ impl KnotWindow {
                 arguments: commands::TerminalArgument::argument(id),
             },
         };
-        window.update(cx, |window, cx| {
-            window.raise_notice(Severity::Info, title, Some(body), vec![action], cx)
-        });
+        crate::app::notifications::raise(
+            NoticeSpec {
+                message,
+                title,
+                severity,
+                auto_dismiss: Some(true),
+                actions: vec![action],
+                target: Some(window_id(window.entity_id())),
+                source: "Knot".into(),
+            },
+            cx,
+        );
     }
 
     /// Show a terminal's tab, revealing its tool window, and focus it.

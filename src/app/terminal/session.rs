@@ -9,8 +9,8 @@ use std::{
 use gpui::{Context, EventEmitter, Task};
 use knot_model::program_status::{ProgramStatus, Record, State};
 use knot_terminal::{
-    Mode, ProgramReport, ProgramState, ProgressReport, ProgressState, Pty, PtyEvent, PtyOptions,
-    Shell, Terminal, TerminalEvent, TerminalSize,
+    ExitStatus, Mode, ProgramReport, ProgramState, ProgressReport, ProgressState, Pty, PtyEvent,
+    PtyOptions, Shell, Terminal, TerminalEvent, TerminalSize,
 };
 
 use super::colors::TerminalPalette;
@@ -69,6 +69,9 @@ pub(crate) enum TerminalSessionEvent {
     Notification { title: String, body: String },
     /// The program reported its status or progress.
     StatusReported,
+    /// The program became blocked or reported a result, or the command the
+    /// session runs ended. The message is empty when the program gave none.
+    Attention { state: State, message: String },
     /// The current directory changed.
     DirectoryChanged,
 }
@@ -452,7 +455,7 @@ impl TerminalSession {
                     }
                     session.last_output = None;
                     if session.reporter.is_some() && session.foreground() != session.reporter {
-                        session.clear_stale_status();
+                        session.clear_stale_status(cx);
                         cx.notify();
                     }
                     let directory = session.current_directory();
@@ -485,7 +488,8 @@ impl TerminalSession {
                         terminal.write(status_line(&line, success).as_bytes());
                     });
                     self.succeeded = Some(success);
-                    self.finish_exit(status.to_string());
+                    self.finish_exit(status.to_string(), cx);
+                    self.announce_end(&status, cx);
                 }
                 PtyEvent::Terminal(TerminalEvent::WorkingDirectory(reported)) => {
                     self.reported_directory = knot_terminal::local_directory(&reported);
@@ -498,19 +502,19 @@ impl TerminalSession {
                     cx.emit(TerminalSessionEvent::Notification { title, body });
                 }
                 PtyEvent::Terminal(TerminalEvent::ProgramStatus { id, report }) => {
-                    self.program_status.report(id, record(report));
+                    self.update_status(|status| status.report(id, record(report)), cx);
                     self.reporter = self.foreground();
                     cx.emit(TerminalSessionEvent::StatusReported);
                 }
                 PtyEvent::Terminal(TerminalEvent::ProgramStatusCleared(id)) => {
-                    self.program_status.clear(&id);
+                    self.update_status(|status| status.clear(&id), cx);
                 }
                 PtyEvent::Terminal(TerminalEvent::Progress(report)) => {
                     self.program_status.set_progress(report.map(progress));
                     self.reporter = self.foreground();
                     cx.emit(TerminalSessionEvent::StatusReported);
                 }
-                PtyEvent::Terminal(TerminalEvent::PromptStart) => self.clear_stale_status(),
+                PtyEvent::Terminal(TerminalEvent::PromptStart) => self.clear_stale_status(cx),
                 // The engine answers queries itself.
                 PtyEvent::Terminal(_) | PtyEvent::Output => {}
             }
@@ -526,9 +530,36 @@ impl TerminalSession {
     }
 
     /// Drop what a program that no longer runs was doing, keeping its results.
-    fn clear_stale_status(&mut self) {
-        self.program_status.clear_stale();
+    fn clear_stale_status(&mut self, cx: &mut Context<Self>) {
+        self.update_status(ProgramStatus::clear_stale, cx);
         self.reporter = None;
+    }
+
+    /// Change the program's records, announcing what the user should hear of.
+    fn update_status(&mut self, change: impl FnOnce(&mut ProgramStatus), cx: &mut Context<Self>) {
+        if let Some(record) = self.program_status.update(change) {
+            cx.emit(TerminalSessionEvent::Attention {
+                state: record.state,
+                message: record.message,
+            });
+        }
+    }
+
+    /// Announce how the command ended, unless its program reported that same
+    /// result.
+    fn announce_end(&self, status: &ExitStatus, cx: &mut Context<Self>) {
+        if !self.runs_command {
+            return;
+        }
+        let (state, message) = if self.succeeded == Some(true) {
+            (State::Done, String::new())
+        } else {
+            (State::Error, format!("Failed: {status}"))
+        };
+        let reported = self.program_status.summary_with_seen();
+        if reported.map(|record| record.state) != Some(state) {
+            cx.emit(TerminalSessionEvent::Attention { state, message });
+        }
     }
 
     /// What the program reports it is doing.
@@ -627,13 +658,13 @@ impl TerminalSession {
         }
     }
 
-    fn finish_exit(&mut self, status: String) {
+    fn finish_exit(&mut self, status: String, cx: &mut Context<Self>) {
         if let TerminalState::Running(pty) = &self.state {
             self.state = TerminalState::Stopped {
                 terminal: pty.terminal().clone(),
                 status: TerminalStatus::Exited(status),
             };
-            self.clear_stale_status();
+            self.clear_stale_status(cx);
         }
     }
 

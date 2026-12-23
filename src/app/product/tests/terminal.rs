@@ -2391,6 +2391,145 @@ fn a_terminal_notification_becomes_a_notice_that_shows_the_terminal(cx: &mut Tes
     assert_eq!(active(cx), first_tab);
 }
 
+#[cfg(unix)]
+#[gpui::test]
+fn a_hidden_terminals_results_and_end_raise_notices(cx: &mut TestAppContext) {
+    use crate::app::notifications::{ApplicationNotifications, Severity};
+    use crate::app::terminal::session::CommandSpec;
+
+    let documents = install_globals(cx);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    let run = |line: &str, cx: &mut TestAppContext| {
+        let spec = CommandSpec {
+            program: "/bin/sh".into(),
+            args: vec!["-c".into(), line.into()],
+            environment: Vec::new(),
+            name: Some("build".into()),
+            key: Some("task".into()),
+            append: false,
+        };
+        window.update(cx, |window, cx| {
+            window
+                .new_terminal_running_in_pane(
+                    None,
+                    &crate::app::product::operations::TerminalLocation::Center,
+                    None,
+                    Some(spec),
+                    cx,
+                )
+                .unwrap()
+        });
+        settle(cx);
+    };
+    run("read -r line; exit 3", cx);
+    let (pane, tab, id) = cx.read(|cx| {
+        let pane = window.read(cx).workbench.read(cx).focused_pane().unwrap();
+        let TabSurfaceId::Terminal(id) = pane.active_tab().surface_id() else {
+            panic!("a terminal")
+        };
+        (pane.id(), pane.active_tab_id(), id)
+    });
+    let other =
+        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
+    assert_eq!(wait_for_command(other, cx), CommandOutcome::Completed);
+    let other_tab = cx.read(|cx| {
+        let workbench = window.read(cx).workbench.read(cx);
+        workbench.pane(pane).unwrap().active_tab_id()
+    });
+    assert_ne!(other_tab, tab);
+    let session = cx.read(|cx| KnotWindow::terminal_session(id, cx).unwrap());
+    let show = |tab, cx: &mut TestAppContext| {
+        window.update(cx, |window, cx| window.activate_tab(pane, tab, cx));
+        settle(cx);
+    };
+    let report = |state: &str, cx: &mut TestAppContext| {
+        session.read_with(cx, |session, _| {
+            session.with_terminal(|terminal| {
+                terminal.write(format!("\x1b]7501;state={state}\x07").as_bytes())
+            });
+        });
+    };
+    let enter = |cx: &mut TestAppContext| {
+        session.update(cx, |session, _| session.send(b"\r".to_vec()));
+    };
+    let ended = |cx: &mut TestAppContext| {
+        wait_until_eq(
+            cx,
+            |cx| cx.read(|cx| session.read(cx).succeeded().is_some()),
+            true,
+        );
+        settle(cx);
+    };
+    let raised = |cx: &TestAppContext| {
+        cx.read(|cx| {
+            let store = &cx.global::<ApplicationNotifications>().0;
+            store
+                .notices()
+                .iter()
+                .filter(|notice| notice.target.is_some())
+                .map(|notice| {
+                    assert_eq!(notice.title.as_deref(), Some("build"));
+                    assert!(notice.auto_dismiss);
+                    assert_eq!(notice.actions.len(), 1);
+                    (notice.severity, notice.message.clone())
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    let mut expected = Vec::new();
+
+    // Each new state of a background tab raises one notice.
+    for (state, severity, message) in [
+        ("blocked:msg=QXBwbHk/", Severity::Warning, "Apply?"),
+        ("done", Severity::Info, "Finished"),
+        ("blocked", Severity::Warning, "Needs your input"),
+        ("error", Severity::Error, "Failed"),
+        ("done", Severity::Info, "Finished"),
+    ] {
+        report(state, cx);
+        expected.push((severity, message.to_owned()));
+        wait_until_eq(cx, |cx| raised(cx), expected.clone());
+    }
+
+    // So does a failure the program did not report.
+    enter(cx);
+    ended(cx);
+    expected.push((Severity::Error, "Failed: exit code 3".to_owned()));
+    assert_eq!(raised(cx), expected);
+
+    // Nothing is raised for the shown tab, nor for a run killed to be replaced.
+    run("read -r line; exit 3", cx);
+    report("blocked", cx);
+    wait_until_eq(
+        cx,
+        |cx| cx.read(|cx| KnotWindow::terminal_program_state(id, cx).is_some()),
+        true,
+    );
+    enter(cx);
+    ended(cx);
+    run("sleep 30", cx);
+    show(other_tab, cx);
+    run("read -r line; printf '\\033]7501;state=done\\007'", cx);
+    assert_eq!(raised(cx), expected);
+
+    // An end that matches what the program reported raises only its report.
+    show(other_tab, cx);
+    enter(cx);
+    ended(cx);
+    expected.push((Severity::Info, "Finished".to_owned()));
+    assert_eq!(raised(cx), expected);
+
+    // A program that reports nothing raises a notice when it succeeds.
+    run("read -r line", cx);
+    show(other_tab, cx);
+    enter(cx);
+    ended(cx);
+    expected.push((Severity::Info, "Finished".to_owned()));
+    assert_eq!(raised(cx), expected);
+}
+
 #[gpui::test]
 async fn a_terminal_tab_presents_one_terminal_view(cx: &mut TestAppContext) {
     let documents = install_globals(cx);

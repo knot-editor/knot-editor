@@ -74,6 +74,19 @@ pub struct ProgramStatus {
 }
 
 impl ProgramStatus {
+    /// Apply `change` to the records. Returns the record the user should hear
+    /// about: the one the terminal comes to show, when it is blocked or has a
+    /// result and what showed before was in another state.
+    pub fn update(&mut self, change: impl FnOnce(&mut Self)) -> Option<Record> {
+        let unseen = |entry: &Entry| !entry.seen_result();
+        let before = self.most_urgent_record(unseen).map(|record| record.state);
+        change(self);
+        self.most_urgent_record(unseen)
+            .filter(|record| record.state == State::Blocked || record.state.is_result())
+            .filter(|record| Some(record.state) != before)
+            .cloned()
+    }
+
     /// Replace the record `id`, dropping the least recently updated one when
     /// there are too many.
     pub fn report(&mut self, id: String, mut record: Record) {
@@ -166,22 +179,24 @@ impl ProgramStatus {
         )
     }
 
-    /// The most urgent record among those that `counts` accepts, the first by
-    /// ID among equals. Progress stands in when none is accepted.
+    /// The most urgent record among those that `counts` accepts. Progress
+    /// stands in when none is accepted.
     fn most_urgent(&self, counts: impl Fn(&Entry) -> bool) -> Option<&Record> {
-        let mut entries = self
-            .records
+        if self.records.values().any(&counts) {
+            return self.most_urgent_record(counts);
+        }
+        self.progress
+            .as_ref()
+            .filter(|entry| counts(entry))
+            .map(|entry| &entry.record)
+    }
+
+    /// The most urgent record among those that `counts` accepts, the first by
+    /// ID among equals, leaving out progress.
+    fn most_urgent_record(&self, counts: impl Fn(&Entry) -> bool) -> Option<&Record> {
+        self.records
             .values()
             .filter(|entry| counts(entry))
-            .peekable();
-        if entries.peek().is_none() {
-            return self
-                .progress
-                .as_ref()
-                .filter(|entry| counts(entry))
-                .map(|entry| &entry.record);
-        }
-        entries
             .map(|entry| &entry.record)
             .filter(|record| record.state.urgency().is_some())
             .min_by_key(|record| std::cmp::Reverse(record.state.urgency()))
@@ -387,6 +402,50 @@ mod tests {
         status.mark_seen();
         assert!(!status.mark_seen());
         assert_eq!(shown(&status), Some(State::Blocked));
+    }
+
+    #[test]
+    fn a_change_to_blocked_or_a_result_is_news() {
+        let mut status = ProgramStatus::default();
+        let report = |status: &mut ProgramStatus, id: &str, state| {
+            status
+                .update(|status| status.report(id.into(), record(state)))
+                .map(|record| record.state)
+        };
+        for (state, news) in [
+            (State::Working, None),
+            (State::Blocked, Some(State::Blocked)),
+            (State::Blocked, None),
+            (State::Working, None),
+            (State::Done, Some(State::Done)),
+            (State::Done, None),
+            (State::Error, Some(State::Error)),
+            (State::Error, None),
+            (State::Idle, None),
+        ] {
+            assert_eq!(report(&mut status, "", state), news, "{state:?}");
+        }
+
+        // A result beneath a more urgent record is news once it shows.
+        assert_eq!(report(&mut status, "", State::Working), None);
+        assert_eq!(report(&mut status, "a", State::Done), None);
+        let news = status.update(ProgramStatus::clear_stale);
+        assert_eq!(news.map(|record| record.state), Some(State::Done));
+
+        // A result reported again after the user saw it is a new one.
+        status.mark_seen();
+        assert_eq!(report(&mut status, "a", State::Done), Some(State::Done));
+    }
+
+    #[test]
+    fn progress_is_never_news() {
+        let mut status = ProgramStatus::default();
+        let failed = Some((State::Error, None));
+        assert_eq!(status.update(|status| status.set_progress(failed)), None);
+        assert_eq!(shown(&status), Some(State::Error));
+        // Nor does it hide the news of a record in the same state.
+        let news = status.update(|status| status.report(String::new(), record(State::Error)));
+        assert_eq!(news, Some(record(State::Error)));
     }
 
     #[test]
