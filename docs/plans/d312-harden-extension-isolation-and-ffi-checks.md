@@ -129,42 +129,18 @@ unset) to the start of
 `just check` on macOS; the Linux `cfg` blocks were not compiled or smoke-tested
 on X11/XWayland locally.
 
-### 🚧 2. Switch `knot-host` locks to `parking_lot` and harden panic cleanup
+### ✅ 2. Switch `knot-host` locks to `parking_lot` and harden panic cleanup
 
-Migrate `knot-host` from `std::sync::{Mutex, Condvar}` to
-`parking_lot::{Mutex, Condvar}` so a panic under any pool, scheduler, timer, or
-capsule lock cannot poison post-`catch_unwind` cleanup or neighbor lifecycles.
-
-- **Model:** Gemini Helium — mechanical lock migration within one crate plus focused panic-isolation tests.
-- **Implementation context:**
-  - Modify [`Cargo.toml`](../../Cargo.toml) (`[workspace.dependencies]`): add
-    `parking_lot = "0.12"` (matches `0.12.5` already in `Cargo.lock`, so
-    `--locked` stays valid), and add `parking_lot = { workspace = true }` to
-    [`crates/knot-host/Cargo.toml`](../../crates/knot-host/Cargo.toml).
-  - Modify [`crates/knot-host/src/scheduler.rs`](../../crates/knot-host/src/scheduler.rs),
-    [`crates/knot-host/src/timers.rs`](../../crates/knot-host/src/timers.rs),
-    [`crates/knot-host/src/engine/mod.rs`](../../crates/knot-host/src/engine/mod.rs),
-    [`crates/knot-host/src/engine/pool.rs`](../../crates/knot-host/src/engine/pool.rs),
-    [`crates/knot-host/src/engine/capsule.rs`](../../crates/knot-host/src/engine/capsule.rs),
-    [`crates/knot-host/src/engine/modules.rs`](../../crates/knot-host/src/engine/modules.rs),
-    and [`crates/knot-host/src/engine/execution.rs`](../../crates/knot-host/src/engine/execution.rs):
-    replace `std::sync::{Mutex, Condvar}` with `parking_lot::{Mutex, Condvar}`,
-    updating `Condvar::wait(&mut guard)` and `Condvar::wait_while_for(&mut guard, ...)`
-    call sites and removing `.unwrap()` / `PoisonError::into_inner` on lock
-    acquisitions.
-  - Check each lock critical section in `StateMachine`, `LifecycleFinalizer`,
-    and `RuntimeLocalState` to ensure state updates remain consistent if an
-    unwind happens.
-  - Add unit tests in
-    [`crates/knot-host/src/pool.rs`](../../crates/knot-host/src/pool.rs) or
-    [`crates/knot-host/src/engine/tests.rs`](../../crates/knot-host/src/engine/tests.rs)
-    exercising a panic while a capsule or scheduler-adjacent lock was held
-    during a turn and verifying `execute_engine_turn` / `finalize` disposes the
-    failed lifecycle cleanly while a neighbor extension keeps executing turns
-    and timers.
-- **Validation:** Run `just check`.
-- **Review gate:** Inspect the `knot-host` lock changes and new panic-cleanup
-  tests.
+Completed in `0343d03b`: added `parking_lot = "0.12"` (resolving to `0.12.5`)
+to [`Cargo.toml`](../../Cargo.toml) and
+[`crates/knot-host/Cargo.toml`](../../crates/knot-host/Cargo.toml), replaced
+`std::sync::{Mutex, Condvar}` across `knot-host` with
+`parking_lot::{Mutex, Condvar}` (dropping `PoisonError::into_inner` and
+`.lock().unwrap()`), updated external lock call sites in
+[`engine/tests.rs`](../../crates/knot-host/src/engine/tests.rs) and
+[`engine_tests.rs`](../../src/app/extensions/host/engine_tests.rs), and added
+`panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor`.
+Verified with `just check`.
 
 ### 3. Make V8 boundary allocations fallible in `knot-host`
 
