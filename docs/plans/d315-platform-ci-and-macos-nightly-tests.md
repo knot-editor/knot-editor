@@ -79,7 +79,7 @@ invocations for `knot-webview`, `knot-cli`, `knot-model` (`watch::`,
 `app::launcher::`), and update the CI section of
 [development.md](../development.md).
 
-- **Model:** Sonnet
+- **Model:** Gemini Helium
 - **Implementation context:**
   - Modify [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
     (`handler-platforms` job, lines 74–105): rename job ID to `platforms`,
@@ -106,7 +106,7 @@ Add the `skip_tests` dispatch input and `tests` job to
 [platform decisions](../decisions/platform.md), and remove this plan and D315
 from [roadmap.md](../roadmap.md).
 
-- **Model:** Sonnet
+- **Model:** Gemini Helium
 - **Implementation context:**
   - Modify [`.github/workflows/nightly.yml`](../../.github/workflows/nightly.yml):
     mirror [`nightly-windows.yml`](../../.github/workflows/nightly-windows.yml)
