@@ -74,7 +74,7 @@ jobs:
       - name: Test release notes
         run: scripts/test-release-notes.sh
 
-  handler-platforms:
+  platforms:
     strategy:
       matrix:
         os: [macos-latest, windows-latest]
@@ -92,7 +92,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.event_name != 'pull_request' }}
-      - name: Check handler declarations, linked discovery, and the terminal engine
+      - name: Platform tests
         run: |
           cargo test --locked -p knot-handler-macros
           cargo test --locked -p knot-process
@@ -101,5 +101,13 @@ jobs:
           cargo test --locked --lib extensions::host::declaration_tests
           cargo test --locked --lib app::command_declarations
           cargo test --locked --test handler_linking
+          cargo test --locked --lib extensions::host::declaration_tests
+          cargo test --locked --lib app::shell_command::tests
+          cargo test --locked --lib app::launcher::tests
+          cargo test --locked -p knot-webview
+          cargo test --locked -p knot-cli
+          cargo test --locked --lib knot-model watch:: tests
+          cargo test --locked --lib knot-model launch_socket:: tests
+          cargo test --locked --lib knot-model filesystem:: tests
       - name: Build product
         run: cargo build --locked -p knot-app

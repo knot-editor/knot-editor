@@ -66,7 +66,9 @@ to `main`:
 - The check-ci-setup job runs actionlint on every workflow file and tests the
   nightly cask rendering.
 - The handler-platforms job runs on macOS and Windows. It tests handler
-  declarations, linked inventory discovery, the `knot-terminal` crate, and doc
+  declarations, linked inventory discovery, the `knot-terminal` crate,
+  `knot-webview`, `knot-cli`, `knot-model` (`watch`, `launch_socket`,
+  `filesystem`), the `knot` library (`shell_command`, `launcher`), and doc
   tests, then builds the product binary. It does not run the full suite on
   those platforms; the Windows nightly workflow runs it on Windows.
 
