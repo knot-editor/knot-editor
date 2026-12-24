@@ -21,6 +21,7 @@ import type {
   ExtensionBuffer,
   Fold,
   FoldRange,
+  JsonValue,
   ViewNodeTarget,
 } from "knot";
 import { defineStagedColors } from "./colors.js";
@@ -30,6 +31,7 @@ import {
   collapsedRuns,
   connectorLinks,
   decorationsOf,
+  endLine,
   foldOverlapsHunk,
   mirroredFolds,
   hunkAtLine,
@@ -93,6 +95,13 @@ type Part = {
   folds: Disposable | null;
 };
 
+type Direction = "next" | "previous";
+type Start = "firstHunk" | "lastHunk";
+
+/** The diff Next or Previous Difference opens past the ends of this one. */
+type Step = { label: string; command: string; arguments?: JsonValue | undefined };
+type Steps = { previous?: Step | undefined; next?: Step | undefined };
+
 /** An open diff. */
 type Open = {
   id: string;
@@ -112,6 +121,10 @@ type Open = {
   flags: readonly boolean[];
   /** The buttons the opener supplied. */
   actions: readonly OpenerAction[];
+  /** Where the hunk commands go past the ends; null when they wrap. */
+  steps: Steps | null;
+  /** The press that announced a step, and the caret it left; the next one there takes the step. */
+  announced: { direction: Direction; side: Side; caret: number } | null;
   /** The tab's tooltip without the side labels, which follow `setText`. */
   path: string | undefined;
   /** The side and line the caret last rested on, which the toolbar's position follows. */
@@ -338,6 +351,8 @@ export async function start(): Promise<Disposable> {
         await quietly(part.selection?.[Symbol.asyncDispose]());
         const side = SIDES[diffView.parts.indexOf(part)]!;
         part.selection = await part.editor.onDidChangeSelection(async ({ caret }) => {
+          // The notice of the move that led to the end can arrive after the press there.
+          if (diffView.announced?.side === side && diffView.announced.caret !== caret) diffView.announced = null;
           diffView.caret = { side, line: await part.buffer.lineAt(caret) };
           await showToolbar(diffView);
         });
@@ -571,6 +586,7 @@ export async function start(): Promise<Disposable> {
   const kick = (diffView: Open) => void run(diffView).catch(() => {});
 
   function schedule(diffView: Open) {
+    diffView.announced = null;
     if (diffView.timer !== null) clearTimeout(diffView.timer);
     diffView.timer = setTimeout(() => {
       diffView.timer = null;
@@ -588,6 +604,15 @@ export async function start(): Promise<Disposable> {
   const tooltipOf = (path: string | undefined, parts: [Part, Part]) =>
     [path?.replace(/^file:\/\//, ""), titleOf(parts)].filter((line) => line !== undefined).join("\n");
 
+  const startLine = (hunks: readonly DiffHunk[], start: Start, side: Side = "modified") =>
+    endLine(hunks, side, start === "firstHunk" ? "first" : "last");
+
+  /** Puts the caret at the start of `line`, or of the last line when the text is shorter. */
+  async function placeCaret(editor: Pick<EditorHandle, "setSelection">, buffer: Buffer, line: number, jump = false) {
+    const { startByteOffset } = await buffer.lineRange(Math.min(line, (await buffer.lineCount()) - 1));
+    await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center", ...(jump ? { jump } : {}) });
+  }
+
   async function openDiff(options: {
     original: SideSpec;
     modified: SideSpec;
@@ -598,6 +623,8 @@ export async function start(): Promise<Disposable> {
     focus?: boolean | undefined;
     staged?: string | undefined;
     actions?: readonly OpenerAction[] | undefined;
+    steps?: Steps | undefined;
+    start?: Start | undefined;
   }) {
     const parts: [Part, Part] = [await makePart(options.original), await makePart(options.modified)];
     try {
@@ -607,7 +634,8 @@ export async function start(): Promise<Disposable> {
       const staged = options.staged ?? null;
       const flags = await flagsOf(hunks, staged, parts[1].buffer);
       const shape = { parts, hunks, flags, layout: style };
-      const state = { parts, hunks, layout: style, collapsed: false, ignoreWhitespace, scrollLinked: true, actions: options.actions ?? [], caret: { side: "modified" as Side, line: options.line ?? 0 } };
+      const line = (options.start === undefined ? null : startLine(hunks, options.start)) ?? options.line;
+      const state = { parts, hunks, layout: style, collapsed: false, ignoreWhitespace, scrollLinked: true, actions: options.actions ?? [], caret: { side: "modified" as Side, line: line ?? 0 } };
       const scroll = link(shape);
       const composite = await registration.open({
         title: options.title ?? titleOf(parts),
@@ -632,6 +660,8 @@ export async function start(): Promise<Disposable> {
         staged,
         flags,
         actions: state.actions,
+        steps: options.steps ?? null,
+        announced: null,
         path: options.path,
         caret: state.caret,
         collapsed: false,
@@ -648,13 +678,9 @@ export async function start(): Promise<Disposable> {
       await locate(diffView);
       for (const part of parts) await listen(diffView, part);
       const modified = parts[1];
-      const kept = options.line === undefined ? undefined : Math.min(options.line, (await modified.buffer.lineCount()) - 1);
+      const kept = line === undefined ? undefined : Math.min(line, (await modified.buffer.lineCount()) - 1);
       if ((await settings.get("diff.collapseUnchanged")) !== false) await collapse(diffView, kept);
-      if (options.line !== undefined && modified.editor !== null) {
-        const line = Math.min(options.line, (await modified.buffer.lineCount()) - 1);
-        const { startByteOffset } = await modified.buffer.lineRange(line);
-        await modified.editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center" });
-      }
+      if (line !== undefined && modified.editor !== null) await placeCaret(modified.editor, modified.buffer, line);
       shownToolbars.set(diffView, JSON.stringify(toolbar(diffView)));
       kick(diffView);
       return diffView;
@@ -701,11 +727,26 @@ export async function start(): Promise<Disposable> {
       diffView.actions = actions;
       await showToolbar(diffView);
     },
+    async setSteps({ id, steps }) {
+      const diffView = openOf(id);
+      // A step that changed is not the one announced.
+      if (!same([diffView.steps], [steps ?? null])) diffView.announced = null;
+      diffView.steps = steps ?? null;
+    },
     async keep(id) {
       await openOf(id).composite.keep();
     },
-    async activate({ id, focus }) {
-      await openOf(id).composite.activate(focus === false ? { focus } : {});
+    async activate({ id, focus, start }) {
+      const diffView = openOf(id);
+      await diffView.composite.activate(focus === false ? { focus } : {});
+      if (start === undefined) return;
+      // The hunks may be those of a text just replaced.
+      await refresh(diffView);
+      // Either side may have the focus, and the hunk commands start from its caret.
+      for (const [index, { editor, buffer }] of diffView.parts.entries()) {
+        const line = startLine(diffView.hunks, start, SIDES[index]!);
+        if (editor !== null && line !== null) await placeCaret(editor, buffer, line);
+      }
     },
     async close(id) {
       const diffView = open.get(id);
@@ -715,18 +756,44 @@ export async function start(): Promise<Disposable> {
     },
   });
 
-  /** Moves the caret of the focused side to the next or previous hunk. */
-  const go = (direction: "next" | "previous") => async ({ target, editor, buffer }: CommandContext) => {
+  /**
+   * Moves the caret of the focused side to the next or previous hunk. Past the
+   * ends it wraps, or in a diff with steps announces the step there and takes
+   * it on the second press.
+   */
+  const go = (direction: Direction) => async ({ target, editor, buffer }: CommandContext) => {
     if (editor === null || buffer === null) commands.unavailable();
     const diffView = await diffOf(target.viewTarget);
     if (diffView === undefined) commands.unavailable();
     const index = diffView.parts.findIndex((part) => part.view !== null && part.view === target.focusedView);
+    const side = SIDES[index < 0 ? 1 : index]!;
     const { caret } = await editor.selection();
-    const line = targetLine(diffView.hunks, SIDES[index < 0 ? 1 : index]!, await buffer.lineAt(caret), direction);
+    let line = targetLine(diffView.hunks, side, await buffer.lineAt(caret), direction);
+    if (line === null && diffView.steps !== null) {
+      await stepPast(diffView, diffView.steps, { direction, side, caret });
+      return;
+    }
+    line ??= endLine(diffView.hunks, side, direction === "next" ? "first" : "last");
     if (line === null) commands.unavailable();
-    const { startByteOffset } = await buffer.lineRange(Math.min(line, (await buffer.lineCount()) - 1));
-    await editor.setSelection({ anchor: startByteOffset, caret: startByteOffset }, { reveal: "center", jump: true });
+    diffView.announced = null;
+    await placeCaret(editor, buffer, line, true);
   };
+
+  /** Announces the step past the end that `press` reached, or takes it when the last press announced it. */
+  async function stepPast(diffView: Open, steps: Steps, press: NonNullable<Open["announced"]>) {
+    const step = steps[press.direction];
+    const end = press.direction === "next" ? "Last" : "First";
+    if (step === undefined) {
+      diffView.announced = null;
+      await workbench.showMessage(`${end} difference in the ${end.toLowerCase()} file`);
+    } else if (diffView.announced !== null && same([diffView.announced], [press])) {
+      diffView.announced = null;
+      await commands.invoke(step.command, step.arguments ?? null);
+    } else {
+      diffView.announced = press;
+      await workbench.showMessage(`${end} difference. Press again for ${step.label}`);
+    }
+  }
 
   /**
    * Copies one hunk's lines from the side the command's name gives to the
@@ -871,12 +938,12 @@ export async function start(): Promise<Disposable> {
     await commands.register(NEXT_HUNK, go("next"), {
       title: "Go to Next Difference",
       when: [DIFF_CONTEXT],
-      description: "Move the cursor to the next changed region of the diff, wrapping at the end.",
+      description: "Move the cursor to the next changed region of the diff. At the last one, wrap to the first, or press again to open the next file when reviewing a set of changes.",
     }),
     await commands.register(PREVIOUS_HUNK, go("previous"), {
       title: "Go to Previous Difference",
       when: [DIFF_CONTEXT],
-      description: "Move the cursor to the previous changed region of the diff, wrapping at the start.",
+      description: "Move the cursor to the previous changed region of the diff. At the first one, wrap to the last, or press again to open the previous file when reviewing a set of changes.",
     }),
     await commands.register(APPLY_TO_RIGHT, apply("modified"), {
       title: "Apply Hunk to Right",

@@ -28,6 +28,7 @@ beforeEach(async () => {
   await commands.register("file.save-all", () => saveAll());
   await diffs.serve({
     open: () => "diff",
+    setSteps: () => {},
     setActions: () => {},
     setText: () => {},
     keep: () => {},

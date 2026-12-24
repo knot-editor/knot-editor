@@ -1,6 +1,6 @@
 # Next hunk across files (D234)
 
-Status: 🚧 approved, not started. Source: D234 in the [roadmap](../roadmap.md).
+Status: 🚧 in progress. Source: D234 in the [roadmap](../roadmap.md).
 Current behavior: [version control](../architecture/version-control.md).
 
 ## Outcome
@@ -58,7 +58,7 @@ stays in the file.
 
 ## Checkpoints
 
-### 1. Steps in the diff package
+### 1. Steps in the diff package 🚧
 
 - `steps`, `setSteps`, and `start` in the `diff` contract.
 - The two-press behavior and its messages in Next and Previous Difference.

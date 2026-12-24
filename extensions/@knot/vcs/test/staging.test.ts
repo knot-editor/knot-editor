@@ -13,6 +13,7 @@ beforeEach(async () => {
   host.reset();
   await diffs.serve({
     open: () => "diff-1",
+    setSteps: () => {},
     setActions: () => {},
     setText: () => {},
     keep: () => {},

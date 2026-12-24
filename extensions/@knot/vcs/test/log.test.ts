@@ -40,6 +40,7 @@ beforeEach(async () => {
       tabs.add(id);
       return id;
     },
+    setSteps: () => {},
     setActions: () => {},
     setText: () => {},
     keep: () => void asked.push(["keep"]),

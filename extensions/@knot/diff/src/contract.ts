@@ -22,6 +22,15 @@ const action = s.object({
   placement: s.optional(s.enum(["start", "end"])),
 });
 
+/** Where Next or Previous Difference goes past the last or first hunk: `command` runs to open the diff `label` names. */
+const step = s.object({ label: s.string(), command: s.string(), arguments: s.optional(s.json()) });
+
+/** The diffs around this one. A missing one means this diff is the first or last. */
+const steps = s.object({ previous: s.optional(step), next: s.optional(step) });
+
+/** The hunk the caret is placed at. */
+const start = s.enum(["firstHunk", "lastHunk"]);
+
 /** Served by `@knot/diff`. */
 export const diffs = defineContract("diff", {
   /**
@@ -35,7 +44,9 @@ export const diffs = defineContract("diff", {
    * between the sides, such as a version control index: the hunks whose lines
    * the modified side already has as in `staged` are drawn dimmer.
    * `actions` are buttons the toolbar adds after its own, such as file-level
-   * actions of the opener.
+   * actions of the opener. With `steps`, Next and Previous Difference stop at
+   * the ends, and a second press runs the step; without, they wrap. `start`
+   * places the caret at a hunk instead of `line`.
    */
   open: s.fn(
     s.object({
@@ -48,11 +59,15 @@ export const diffs = defineContract("diff", {
       focus: s.optional(s.boolean()),
       staged: s.optional(s.string()),
       actions: s.optional(s.array(action)),
+      steps: s.optional(steps),
+      start: s.optional(start),
     }),
     s.string(),
   ),
   /** Replaces the toolbar buttons the opener supplied. */
   setActions: s.fn(s.object({ id: s.string(), actions: s.array(action) }), s.void()),
+  /** Replaces the steps the opener supplied; without `steps` the diff wraps. */
+  setSteps: s.fn(s.object({ id: s.string(), steps: s.optional(steps) }), s.void()),
   /**
    * Replaces the text of a snapshot side, for example with a new baseline, or
    * the `staged` text. A document side or a closed diff rejects it. `label`
@@ -71,8 +86,11 @@ export const diffs = defineContract("diff", {
   ),
   /** Makes a preview diff a regular tab; a regular one stays as it is. */
   keep: s.fn(s.string(), s.void()),
-  /** Shows the diff's tab and focuses it, unless `focus` is false. */
-  activate: s.fn(s.object({ id: s.string(), focus: s.optional(s.boolean()) }), s.void()),
+  /** Shows the diff's tab and focuses it, unless `focus` is false. `start` moves the caret of both sides to a hunk. */
+  activate: s.fn(
+    s.object({ id: s.string(), focus: s.optional(s.boolean()), start: s.optional(start) }),
+    s.void(),
+  ),
   /** Closes the diff's tab; one already closed is ignored. */
   close: s.fn(s.string(), s.void()),
 });

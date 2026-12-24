@@ -52,6 +52,7 @@ beforeEach(async () => {
       }
       if (side === "staged") diff.staged = text;
     },
+    setSteps: () => {},
     setActions: ({ id, actions }) => {
       shown[Number(id.slice(5)) - 1]!.actions = actions as Shown["actions"] & object;
     },

@@ -8,6 +8,7 @@ import {
   collapsedRuns,
   connectorLinks,
   decorationsOf,
+  endLine,
   foldOverlapsHunk,
   hunkAtLine,
   hunkEdit,
@@ -85,15 +86,22 @@ test("an added line leaves a wedge on the original side", async () => {
   ]);
 });
 
-test("next and previous follow the side's own lines and wrap", () => {
+test("next and previous follow the side's own lines and report the ends", () => {
   assert.equal(targetLine(hunks, "modified", 0, "next"), 1);
   assert.equal(targetLine(hunks, "modified", 1, "next"), 4);
-  assert.equal(targetLine(hunks, "modified", 6, "next"), 1);
+  assert.equal(targetLine(hunks, "modified", 6, "next"), null);
   assert.equal(targetLine(hunks, "modified", 4, "previous"), 1);
-  assert.equal(targetLine(hunks, "modified", 1, "previous"), 6);
+  assert.equal(targetLine(hunks, "modified", 1, "previous"), null);
   // The original's hunks start at other lines.
   assert.equal(targetLine(hunks, "original", 4, "next"), 7);
   assert.equal(targetLine([], "modified", 0, "next"), null);
+});
+
+test("the end lines are those of the first and last hunk on the side", () => {
+  assert.equal(endLine(hunks, "modified", "first"), 1);
+  assert.equal(endLine(hunks, "modified", "last"), 6);
+  assert.equal(endLine(hunks, "original", "last"), 7);
+  assert.equal(endLine([], "modified", "first"), null);
 });
 
 test("the inline rows put each hunk's original lines above the modified line, skipping additions", async () => {

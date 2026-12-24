@@ -82,6 +82,27 @@ await commands.register("probe.rebase-while-comparing", async () => {
   await client.setText({ id: open, side: "original", label: even ? "Staged" : "HEAD", text: even ? rebased : numbered(0, 100), refold: true });
   await comparing;
 });
+const step = (label, start) => ({ label, command: "probe.step", arguments: { label, start } });
+const around = { previous: step("before.rs", "lastHunk"), next: step("after.rs", "firstHunk") };
+/** Opens the diff the step names, at the hunk it asks for. */
+await commands.register("probe.step", async ({ arguments: { label, start } }) => {
+  await (await diffs.client()).open({ ...sides, title: label, start });
+});
+await commands.register("probe.stepping", async () => {
+  open = await (await diffs.client()).open({ ...sides, title: "middle.rs", start: "firstHunk", steps: around });
+});
+await commands.register("probe.stepping-equal", async () => {
+  open = await (await diffs.client()).open({ original: sides.original, modified: sides.original, steps: around });
+});
+await commands.register("probe.stepping-alone", async () => {
+  open = await (await diffs.client()).open({ ...sides, start: "lastHunk", steps: {} });
+});
+await commands.register("probe.set-steps", async ({ arguments: steps }) => {
+  await (await diffs.client()).setSteps({ id: open, ...(steps === null ? {} : { steps }) });
+});
+await commands.register("probe.activate", async ({ arguments: start }) => {
+  await (await diffs.client()).activate({ id: open, start });
+});
 await commands.register("probe.close", async () => {
   await (await diffs.client()).close(open);
 });
@@ -349,6 +370,171 @@ fn the_hunk_commands_move_the_caret_between_hunks_and_wrap(cx: &mut TestAppConte
     assert_eq!(caret(cx), 1);
     run(&window, "diff.previousHunk", cx);
     assert_eq!(caret(cx), 5);
+}
+
+const NEXT_ANNOUNCED: &str = "Last difference. Press again for after.rs";
+const PREVIOUS_ANNOUNCED: &str = "First difference. Press again for before.rs";
+
+/// Runs the probe command that opens a diff, and focuses its modified side.
+fn open_stepping(product: &TestProduct, command: &str, cx: &mut TestAppContext) -> TestWindow {
+    let window = product.active_window(cx);
+    run(&window, command, cx);
+    wait_until(cx, |cx| !window.composite_editors(cx).is_empty());
+    window.focus_composite_editor(1, cx);
+    settle(cx);
+    window
+}
+
+fn modified_caret(window: &TestWindow, cx: &mut TestAppContext) -> usize {
+    window.composite_editors(cx)[1].caret_line
+}
+
+/// Runs a hunk command and returns the message shown after it.
+fn press(window: &TestWindow, command: &str, cx: &mut TestAppContext) -> Option<String> {
+    run(window, command, cx);
+    settle(cx);
+    window.message(cx)
+}
+
+#[gpui::test]
+fn a_second_press_at_the_last_hunk_runs_the_next_step(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_stepping(&product, "probe.stepping", cx);
+    assert_eq!(modified_caret(&window, cx), 1);
+    for line in [4, 5] {
+        assert_eq!(press(&window, "diff.nextHunk", cx), None);
+        assert_eq!(modified_caret(&window, cx), line);
+    }
+
+    assert_eq!(
+        press(&window, "diff.nextHunk", cx).as_deref(),
+        Some(NEXT_ANNOUNCED)
+    );
+    assert_eq!(modified_caret(&window, cx), 5);
+    assert_eq!(window.composite_titles(cx), ["middle.rs"]);
+
+    press(&window, "diff.nextHunk", cx);
+    wait_until_eq(cx, |cx| window.composite_titles(cx).len(), 2);
+    assert!(window.composite_titles(cx).contains(&key("after.rs")));
+}
+
+#[gpui::test]
+fn a_second_press_at_the_first_hunk_runs_the_previous_step(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_stepping(&product, "probe.stepping", cx);
+    assert_eq!(
+        press(&window, "diff.previousHunk", cx).as_deref(),
+        Some(PREVIOUS_ANNOUNCED)
+    );
+    assert_eq!(modified_caret(&window, cx), 1);
+    press(&window, "diff.previousHunk", cx);
+    wait_until(cx, |cx| {
+        window.composite_titles(cx).contains(&key("before.rs"))
+    });
+}
+
+#[gpui::test]
+fn moving_the_caret_or_changing_the_steps_forgets_the_first_press(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_stepping(&product, "probe.stepping", cx);
+    run(&window, "diff.nextHunk", cx);
+    run(&window, "diff.nextHunk", cx);
+    press(&window, "diff.nextHunk", cx);
+
+    // Away from the hunk and back.
+    window.press("down", cx);
+    settle(cx);
+    window.press("up", cx);
+    settle(cx);
+    assert_eq!(modified_caret(&window, cx), 5);
+    press(&window, "diff.nextHunk", cx);
+    assert_eq!(window.composite_titles(cx), ["middle.rs"]);
+
+    // The other direction.
+    run(&window, "diff.previousHunk", cx);
+    run(&window, "diff.nextHunk", cx);
+    press(&window, "diff.nextHunk", cx);
+    assert_eq!(window.composite_titles(cx), ["middle.rs"]);
+
+    // Another file took the announced one's place.
+    let steps = serde_json::json!({ "next": { "label": "other.rs", "command": "probe.step", "arguments": { "label": "other.rs", "start": "firstHunk" } } });
+    assert_eq!(
+        window.run_command_json("probe.set-steps", steps, cx),
+        CommandOutcome::Completed
+    );
+    assert_eq!(
+        press(&window, "diff.nextHunk", cx).as_deref(),
+        Some("Last difference. Press again for other.rs")
+    );
+    assert_eq!(window.composite_titles(cx), ["middle.rs"]);
+}
+
+#[gpui::test]
+fn an_edit_forgets_the_first_press(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_stepping(&product, "probe.stepping", cx);
+    for _ in 0..3 {
+        press(&window, "diff.nextHunk", cx);
+    }
+    // The original's text changes, which leaves the caret of the modified side.
+    run(&window, "probe.replace", cx);
+    wait_until_eq(cx, |cx| window.composite_links(cx).len(), 4);
+    press(&window, "diff.nextHunk", cx);
+    press(&window, "diff.nextHunk", cx);
+    assert_eq!(window.composite_titles(cx), ["middle.rs"]);
+}
+
+#[gpui::test]
+fn the_last_file_says_so_and_a_diff_whose_steps_are_removed_wraps(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_stepping(&product, "probe.stepping-alone", cx);
+    assert_eq!(modified_caret(&window, cx), 5);
+    for _ in 0..2 {
+        assert_eq!(
+            press(&window, "diff.nextHunk", cx).as_deref(),
+            Some("Last difference in the last file")
+        );
+        assert_eq!(modified_caret(&window, cx), 5);
+    }
+    run(&window, "diff.previousHunk", cx);
+    run(&window, "diff.previousHunk", cx);
+    assert_eq!(
+        press(&window, "diff.previousHunk", cx).as_deref(),
+        Some("First difference in the first file")
+    );
+    assert_eq!(modified_caret(&window, cx), 1);
+
+    run(&window, "probe.set-steps", cx);
+    run(&window, "diff.previousHunk", cx);
+    assert_eq!(modified_caret(&window, cx), 5);
+}
+
+#[gpui::test]
+fn a_diff_without_hunks_steps_on_the_second_press(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_stepping(&product, "probe.stepping-equal", cx);
+    assert_eq!(
+        press(&window, "diff.nextHunk", cx).as_deref(),
+        Some(NEXT_ANNOUNCED)
+    );
+    press(&window, "diff.nextHunk", cx);
+    wait_until(cx, |cx| {
+        window.composite_titles(cx).contains(&key("after.rs"))
+    });
+}
+
+#[gpui::test]
+fn activating_a_diff_at_a_hunk_moves_the_caret_of_both_sides(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    let window = open_stepping(&product, "probe.stepping", cx);
+    for (start, lines) in [("lastHunk", [6, 5]), ("firstHunk", [1, 1])] {
+        assert_eq!(
+            window.run_command_json("probe.activate", start.into(), cx),
+            CommandOutcome::Completed
+        );
+        let editors = window.composite_editors(cx);
+        assert_eq!([editors[0].caret_line, editors[1].caret_line], lines);
+    }
 }
 
 #[gpui::test]

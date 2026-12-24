@@ -33,6 +33,7 @@ beforeEach(async () => {
       shown.push({ options, original: (options.original as { text: string }).text, staged: options.staged, closed: false });
       return `diff-${shown.length}`;
     },
+    setSteps: () => {},
     setActions: () => {},
     setText: ({ id, side, text }) => {
       const diff = shown[Number(id.slice(5)) - 1]!;
