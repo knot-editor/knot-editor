@@ -29,6 +29,7 @@ point.
 ## Next up
 
 - B006 — Quoted task command lines on Windows.
+- D315 — Platform-specific PR tests and full macOS nightly tests.
 - D312 — Harden extension isolation, FFI checks, and Linux webview env setup.
 - D313 — Faster bundled TS builds and workspace lint/dependency hygiene.
 - D310 — Modularize the extension API boundary and explore a single schema.
