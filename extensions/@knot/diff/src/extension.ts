@@ -768,7 +768,7 @@ export async function start(): Promise<Disposable> {
     const index = diffView.parts.findIndex((part) => part.view !== null && part.view === target.focusedView);
     const side = SIDES[index < 0 ? 1 : index]!;
     const { caret } = await editor.selection();
-    let line = targetLine(diffView.hunks, side, await buffer.lineAt(caret), direction);
+    let line = targetLine(diffView.hunks, side, await buffer.lineCount(), await buffer.lineAt(caret), direction);
     if (line === null && diffView.steps !== null) {
       await stepPast(diffView, diffView.steps, { direction, side, caret });
       return;

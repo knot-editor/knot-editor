@@ -87,14 +87,27 @@ test("an added line leaves a wedge on the original side", async () => {
 });
 
 test("next and previous follow the side's own lines and report the ends", () => {
-  assert.equal(targetLine(hunks, "modified", 0, "next"), 1);
-  assert.equal(targetLine(hunks, "modified", 1, "next"), 4);
-  assert.equal(targetLine(hunks, "modified", 6, "next"), null);
-  assert.equal(targetLine(hunks, "modified", 4, "previous"), 1);
-  assert.equal(targetLine(hunks, "modified", 1, "previous"), null);
+  assert.equal(targetLine(hunks, "modified", 9, 0, "next"), 1);
+  assert.equal(targetLine(hunks, "modified", 9, 1, "next"), 4);
+  assert.equal(targetLine(hunks, "modified", 9, 6, "next"), null);
+  assert.equal(targetLine(hunks, "modified", 9, 4, "previous"), 1);
+  assert.equal(targetLine(hunks, "modified", 9, 1, "previous"), null);
   // The original's hunks start at other lines.
-  assert.equal(targetLine(hunks, "original", 4, "next"), 7);
-  assert.equal(targetLine([], "modified", 0, "next"), null);
+  assert.equal(targetLine(hunks, "original", 9, 4, "next"), 7);
+  assert.equal(targetLine([], "modified", 9, 0, "next"), null);
+});
+
+test("a hunk past the last line of a side is reached at that line", () => {
+  // The hunk at the end has no lines on one side, whose text is two lines without a final newline.
+  const first = hunk([0, 1], [0, 1]);
+  const ends = { modified: hunk([2, 3], [2, 2]), original: hunk([2, 2], [2, 3]) };
+  for (const side of ["modified", "original"] as const) {
+    const found = [first, ends[side]];
+    assert.equal(targetLine(found, side, 2, 0, "next"), 1);
+    assert.equal(targetLine(found, side, 2, 1, "next"), null);
+    assert.equal(targetLine(found, side, 2, 1, "previous"), 0);
+    assert.equal(targetLine([ends[side]], side, 2, 1, "previous"), null);
+  }
 });
 
 test("the end lines are those of the first and last hunk on the side", () => {

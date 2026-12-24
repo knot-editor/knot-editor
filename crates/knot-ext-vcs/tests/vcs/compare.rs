@@ -97,6 +97,17 @@ await commands.register("probe.stepping-equal", async () => {
 await commands.register("probe.stepping-alone", async () => {
   open = await (await diffs.client()).open({ ...sides, start: "lastHunk", steps: {} });
 });
+// Ignoring whitespace, the last hunk starts past the modified text's last line.
+const shorter = {
+  original: { label: "HEAD", text: "a\nb\nc\n" },
+  modified: { label: "Now", text: "A\nb" },
+};
+await commands.register("probe.shorter", async () => {
+  open = await (await diffs.client()).open({ ...shorter, start: "firstHunk" });
+});
+await commands.register("probe.shorter-stepping", async () => {
+  open = await (await diffs.client()).open({ ...shorter, title: "middle.rs", start: "firstHunk", steps: around });
+});
 await commands.register("probe.set-steps", async ({ arguments: steps }) => {
   await (await diffs.client()).setSteps({ id: open, ...(steps === null ? {} : { steps }) });
 });
@@ -416,6 +427,38 @@ fn a_second_press_at_the_last_hunk_runs_the_next_step(cx: &mut TestAppContext) {
     press(&window, "diff.nextHunk", cx);
     wait_until_eq(cx, |cx| window.composite_titles(cx).len(), 2);
     assert!(window.composite_titles(cx).contains(&key("after.rs")));
+}
+
+#[gpui::test]
+fn next_wraps_at_a_hunk_past_the_last_line(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    product.set_setting("diff.ignoreWhitespace", true.into(), cx);
+    let window = open_stepping(&product, "probe.shorter", cx);
+    let links = window.composite_links(cx);
+    assert_eq!((&links[1].0, &links[1].1), (&(2..3), &(2..2)));
+    for line in [1, 0, 1] {
+        run(&window, "diff.nextHunk", cx);
+        assert_eq!(modified_caret(&window, cx), line);
+    }
+}
+
+#[gpui::test]
+fn a_second_press_at_a_hunk_past_the_last_line_runs_the_next_step(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    product.set_setting("diff.ignoreWhitespace", true.into(), cx);
+    let window = open_stepping(&product, "probe.shorter-stepping", cx);
+    assert_eq!(press(&window, "diff.nextHunk", cx), None);
+    assert_eq!(modified_caret(&window, cx), 1);
+    assert_eq!(
+        press(&window, "diff.nextHunk", cx).as_deref(),
+        Some(NEXT_ANNOUNCED)
+    );
+    assert_eq!(window.composite_titles(cx), ["middle.rs"]);
+
+    press(&window, "diff.nextHunk", cx);
+    wait_until(cx, |cx| {
+        window.composite_titles(cx).contains(&key("after.rs"))
+    });
 }
 
 #[gpui::test]

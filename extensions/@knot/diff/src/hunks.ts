@@ -162,15 +162,17 @@ export async function decorationsOf(
 /**
  * The line a move from `caretLine` lands on: the first line of the nearest
  * hunk after (or before) it on `side`, or null when there is none. A removal's
- * line is the one that followed the removed lines.
+ * line is the one that followed the removed lines, or the last of the side's
+ * `lineCount` lines when none did.
  */
 export function targetLine(
   hunks: readonly DiffHunk[],
   side: Side,
+  lineCount: number,
   caretLine: number,
   direction: "next" | "previous",
 ): number | null {
-  const starts = hunks.map((hunk) => linesOf(hunk, side).start);
+  const starts = hunks.map((hunk) => Math.min(linesOf(hunk, side).start, lineCount - 1));
   const beyond = starts.filter((start) => (direction === "next" ? start > caretLine : start < caretLine));
   return beyond.at(direction === "next" ? 0 : -1) ?? null;
 }
