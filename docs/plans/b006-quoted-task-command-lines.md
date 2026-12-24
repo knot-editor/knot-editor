@@ -66,13 +66,13 @@ No decisions remain deferred.
 
 ## Checkpoints
 
-### 1. Windows ConPTY and verbatim arguments in `knot-terminal`
+### 1. Windows ConPTY and verbatim arguments in `knot-terminal` 🚧
 
-- `portable-pty` restricted to Unix; Windows PTY lifecycle implemented directly
+- ✅ `portable-pty` restricted to Unix; Windows PTY lifecycle implemented directly
   over `windows-sys` in `knot-terminal`.
-- `Shell` carries `verbatim_args: bool`, honored by the Windows command-line
+- ✅ `Shell` carries `verbatim_args: bool`, honored by the Windows command-line
   builder and ignored on Unix.
-- Cross-platform and Windows PTY integration tests cover quoted and verbatim
+- ✅ Cross-platform and Windows PTY integration tests cover quoted and verbatim
   command lines, I/O, resize, directory, environment, and teardown.
 
 **Implementation context:** in `crates/knot-terminal/Cargo.toml`, move

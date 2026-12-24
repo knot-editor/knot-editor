@@ -1,7 +1,9 @@
 use crate::app::keys::{Keystroke, Modifiers};
 #[cfg(unix)]
 use crate::test_support::settle;
-use gpui::{AppContext, TestAppContext};
+#[cfg(unix)]
+use gpui::AppContext;
+use gpui::TestAppContext;
 
 use super::terminal_key_bytes;
 

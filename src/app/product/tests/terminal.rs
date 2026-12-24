@@ -1,6 +1,7 @@
 //! Terminal tabs, sessions, closure, and cross-window transfer.
 use super::*;
 use crate::app::documents::DocumentDirty;
+#[cfg(unix)]
 use crate::app::product::TerminalTabIcon;
 use crate::app::product::relocate::TabRelocationSource;
 use crate::test_support::{settle, wait_until, wait_until_eq};
