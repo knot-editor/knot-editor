@@ -791,7 +791,7 @@ export async function start(): Promise<Disposable> {
       await commands.invoke(step.command, step.arguments ?? null);
     } else {
       diffView.announced = press;
-      await workbench.showMessage(`${end} difference. Press again for ${step.label}`);
+      await workbench.showMessage(`${end} difference. Press again for the ${press.direction} file (${step.label})`);
     }
   }
 

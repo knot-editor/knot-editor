@@ -383,8 +383,8 @@ fn the_hunk_commands_move_the_caret_between_hunks_and_wrap(cx: &mut TestAppConte
     assert_eq!(caret(cx), 5);
 }
 
-const NEXT_ANNOUNCED: &str = "Last difference. Press again for after.rs";
-const PREVIOUS_ANNOUNCED: &str = "First difference. Press again for before.rs";
+const NEXT_ANNOUNCED: &str = "Last difference. Press again for the next file (after.rs)";
+const PREVIOUS_ANNOUNCED: &str = "First difference. Press again for the previous file (before.rs)";
 
 /// Runs the probe command that opens a diff, and focuses its modified side.
 fn open_stepping(product: &TestProduct, command: &str, cx: &mut TestAppContext) -> TestWindow {
@@ -507,7 +507,7 @@ fn moving_the_caret_or_changing_the_steps_forgets_the_first_press(cx: &mut TestA
     );
     assert_eq!(
         press(&window, "diff.nextHunk", cx).as_deref(),
-        Some("Last difference. Press again for other.rs")
+        Some("Last difference. Press again for the next file (other.rs)")
     );
     assert_eq!(window.composite_titles(cx), ["middle.rs"]);
 }

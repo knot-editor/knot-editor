@@ -320,7 +320,7 @@ fn the_difference_commands_walk_across_the_files_of_the_group(cx: &mut TestAppCo
     run("diff.nextHunk", cx);
     assert_eq!(
         window.message(cx).as_deref(),
-        Some("Last difference. Press again for b.txt")
+        Some("Last difference. Press again for the next file (b.txt)")
     );
     assert_eq!(window.composite_titles(cx), ["Diff: a.txt"]);
 
@@ -356,7 +356,7 @@ fn the_toolbars_hunk_buttons_step_to_the_next_file(cx: &mut TestAppContext) {
     window.click_composite_zone_button("Next Hunk", cx);
     assert_eq!(
         window.message(cx).as_deref(),
-        Some("Last difference. Press again for b.txt")
+        Some("Last difference. Press again for the next file (b.txt)")
     );
     window.click_composite_zone_button("Next Hunk", cx);
     wait_until_eq(cx, |cx| window.composite_titles(cx), ["Diff: b.txt"]);

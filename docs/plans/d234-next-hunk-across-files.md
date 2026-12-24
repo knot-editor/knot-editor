@@ -13,7 +13,7 @@ the last hunk. A whole set of changes can be reviewed with one key.
 ## Design
 
 **Two presses.** At the last hunk, the first press leaves the caret and shows
-"Last difference. Press again for foo.rs". The second press in the same
+"Last difference. Press again for the next file (foo.rs)". The second press in the same
 direction opens that file. Moving the caret, editing, or pressing the other
 direction forgets the first press. A diff left with no hunks does the same.
 Where no file follows, the message is "Last difference in the last file" and
