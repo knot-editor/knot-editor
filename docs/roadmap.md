@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D316**, and for bugs **B007**; take it for a new item and bump this line.
+The next unused ID is **D317**, and for bugs **B007**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -170,7 +170,7 @@ hold the analyses that support some items.
     and pure view state machines into `knot-model` behind plain executor/data
     boundaries so they run as fast headless unit tests.
 
-- **D312 — Harden extension isolation, FFI checks, and Linux webview env setup**
+- **D312 — Harden extension isolation, FFI checks, and Linux webview env setup** 🚧
   - Depends on: none
   - Description: `knot-host` catches isolate panics with `catch_unwind`, but
     `capsule.rs`, `marshal.rs`, and `pool.rs` unwrap shared mutexes and V8
@@ -178,12 +178,25 @@ hold the analyses that support some items.
     a shared lock can poison the pool and a V8 OOM at the boundary can panic
     the host instead of killing the isolate. Separately, `knot-terminal` holds
     most of the workspace's `unsafe` code over `libghostty-vt` with no
-    sanitizer or fuzz checks, and `knot-webview` calls `unsafe { std::env::set_var(...) }`
+    sanitizer checks, and `knot-webview` calls `unsafe { std::env::set_var(...) }`
     lazily on Linux after background threads may already be running. Make V8
-    allocations fallible at the boundary, use non-poisoning locks or recovery
-    for cross-extension pool/scheduler state, move `WEBKIT_DISABLE_DMABUF_RENDERER`
-    to single-threaded `knot-app::main()`, and add periodic ASan/UBSan and
-    fuzzing for `knot-terminal`, `knot-host`, and `knot-core`.
+    allocations fallible at the boundary, use non-poisoning locks in
+    `knot-host`, move `WEBKIT_DISABLE_DMABUF_RENDERER` to single-threaded
+    `knot-app::main()`, and add periodic ASan and `ReleaseSafe` `libghostty-vt`
+    checks for `knot-terminal` and `knot-host`
+    ([plan](plans/d312-harden-extension-isolation-and-ffi-checks.md)).
+
+- **D316 — Coverage-guided fuzzing for terminal, host, and core**
+  - Depends on: none
+  - Description: Randomized tests use `proptest`, which is not coverage-guided,
+    so multi-byte VT escape sequences in `knot-terminal`, module-graph and V8
+    marshal corner cases in `knot-host`, and deep edit/anchor sequences in
+    `knot-core` have no libFuzzer coverage. Add a standalone `fuzz/`
+    `cargo-fuzz` workspace (kept out of the stable Cargo workspace) with
+    targets for `knot-terminal` VT streams and `RenderState` reads, `knot-host`
+    module-graph validation and boundary marshaling in a reused isolate, and
+    `knot-core` buffer, transaction, and anchored-range operations, and run
+    bounded fuzz sessions in a scheduled workflow.
 
 - **D313 — Faster bundled TS builds and workspace lint/dependency hygiene**
   - Depends on: none
