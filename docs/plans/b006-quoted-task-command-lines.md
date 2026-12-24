@@ -66,39 +66,14 @@ No decisions remain deferred.
 
 ## Checkpoints
 
-### 1. Windows ConPTY and verbatim arguments in `knot-terminal` 🚧
+### 1. Windows ConPTY and verbatim arguments in `knot-terminal` ✅
 
-- ✅ `portable-pty` restricted to Unix; Windows PTY lifecycle implemented directly
-  over `windows-sys` in `knot-terminal`.
-- ✅ `Shell` carries `verbatim_args: bool`, honored by the Windows command-line
-  builder and ignored on Unix.
-- ✅ Cross-platform and Windows PTY integration tests cover quoted and verbatim
-  command lines, I/O, resize, directory, environment, and teardown.
-
-**Implementation context:** in `crates/knot-terminal/Cargo.toml`, move
-`portable-pty` under `[target.'cfg(unix)'.dependencies]` and add
-`[target.'cfg(windows)'.dependencies]` `windows-sys` (`Win32_Foundation`,
-`Win32_Security`, `Win32_Storage_FileSystem`, `Win32_System_Console`,
-`Win32_System_Pipes`, `Win32_System_Threading`). Split the platform primitives
-out of `crates/knot-terminal/src/pty.rs` (`pty/unix.rs` over `portable-pty` and
-`pty/windows.rs` over ConPTY) behind one internal child/master boundary while
-keeping the reader, writer, and waiter thread loop in `pty.rs` shared. Add
-`pub verbatim_args: bool` (default `false` in `Shell::new`, plus a builder or
-constructor) on `knot_terminal::Shell`.
-
-**Tests:** enable `crates/knot-terminal/tests/pty.rs` and `environment.rs` on
-Windows (or add Windows cases alongside the Unix shell helpers) covering
-`cmd.exe /d /s /c "\"...\""` with `verbatim_args: true` (inner quotes, quoted
-program plus quoted argument, `&` chaining, exit code), standard `ArgvQuote`
-with `verbatim_args: false`, input round-trip, resize, `working_directory`,
-case-insensitive environment overrides and `EDITOR`/`VISUAL` stripping, and
-`Drop` of a running command without hanging.
-
-**Review gate:** `just check`, then in the running app on Windows open a
-terminal (`New Terminal`), run commands, resize the pane, and close the tab.
-
-**Model:** Opus — Win32 ConPTY FFI (`ProcThreadAttributeList`, handle/pipe
-ownership, and deadlock-free `ClosePseudoConsole` teardown).
+[pty/windows.rs](../../crates/knot-terminal/src/pty/windows.rs) runs Windows
+PTYs directly on ConPTY over `windows-sys`,
+[pty/unix.rs](../../crates/knot-terminal/src/pty/unix.rs) keeps `portable-pty`
+on Unix, and `Shell::verbatim_args` in
+[pty.rs](../../crates/knot-terminal/src/pty.rs) joins Windows arguments
+verbatim when set.
 
 ### 2. `windowsVerbatimArguments` in the extension API and `@knot/tasks`
 
