@@ -29,12 +29,19 @@ beforeEach(async () => {
   });
 });
 
+const gitEnv = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_OPTIONAL_LOCKS: "0",
+};
+
 // Runs the real `git` for the package's calls, side by side as the host does.
 Object.assign(processes, {
   run: (options: { args: string[]; cwd: string }) => {
     forks.push(options.args.find((arg) => !arg.startsWith("-"))!);
     return new Promise((resolve) => {
-      execFile("git", options.args, { cwd: new URL(options.cwd) }, (error, stdout, stderr) =>
+      execFile("git", options.args, { cwd: new URL(options.cwd), env: gitEnv }, (error, stdout, stderr) =>
         resolve({ exitCode: error === null ? 0 : Number(error.code), stdout, stderr }),
       );
     });
@@ -44,7 +51,11 @@ Object.assign(processes, {
 /** A repository whose HEAD holds `old.txt`, and its root's URI. */
 function repository() {
   const work = mkdtempSync(join(tmpdir(), "knot-baseline-"));
-  const sh = (...args: string[]) => execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@example.com", ...args], { cwd: work });
+  const sh = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@example.com", ...args], {
+      cwd: work,
+      env: gitEnv,
+    });
   sh("init", "-q", "-b", "main");
   writeFileSync(join(work, "old.txt"), "a\nb\nc\n");
   sh("add", "old.txt");
