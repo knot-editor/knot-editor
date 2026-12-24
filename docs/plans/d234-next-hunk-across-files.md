@@ -72,7 +72,7 @@ each diff's steps, and `vcs.stepFileChanges` in
 [changes.ts](../../extensions/@knot/vcs/src/changes.ts) opens the neighbour. The
 Knot preset binds the hunk commands to F7 and Shift+F7.
 
-### 3. Stepping through a commit's files
+### 3. Stepping through a commit's files 🚧
 
 - Diffs opened from a commit's files get steps in the order the log shows them;
   ones opened from a file history do not.

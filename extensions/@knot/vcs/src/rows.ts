@@ -30,11 +30,10 @@ export type CommitFile = { readonly file: string; readonly status: "added" | "mo
 
 /**
  * The files a view lists together. Those of a commit, whose ID is the group's,
- * have its first `parent`, null for a root commit, and its `changes`, by file:
- * their rows show and open what the commit did in place of the status of the
- * working tree.
+ * have its `changes`, by file: their rows show and open what the commit did in
+ * place of the status of the working tree.
  */
-export type FileGroup = Group & { readonly parent?: string | null; readonly changes?: ReadonlyMap<string, CommitFile> };
+export type FileGroup = Group & { readonly changes?: ReadonlyMap<string, CommitFile> };
 
 /** What a row stands for; the row's ID is its JSON. */
 export type RowId =
@@ -211,7 +210,7 @@ function fileItem(repository: Repository, group: FileGroup, uri: string, folder:
       ...row,
       decoration: { ...decoration, tooltip: `${decoration.tooltip}${from}` },
       command: SHOW_COMMIT_CHANGES,
-      arguments: { backend: repository.backend, repository: repository.root, commit: group.id, file: uri, known: { parent: group.parent ?? null, change } },
+      arguments: { backend: repository.backend, repository: repository.root, commit: group.id, file: uri, steps: true },
     };
   }
   return {

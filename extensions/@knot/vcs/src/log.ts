@@ -16,6 +16,7 @@ import type {
   CompositeGroup,
   CompositeLayout,
   Disposable,
+  JsonValue,
   PickerBadge,
   TreeChildrenContext,
   TreeGraph,
@@ -27,13 +28,13 @@ import type {
 } from "knot";
 import { relativeDate } from "./blame.js";
 import { compact, COMPACT_FOLDERS, layout, LAYOUT, openingOf } from "./changes.js";
-import { createCommitDiffs, shortHash, type CommitDiffRequest } from "./commitdiff.js";
+import { createCommitDiffs, groupOf, shortHash, STEP_COMMIT_CHANGES, type CommitDiffRequest } from "./commitdiff.js";
 import type { Backend } from "./contract.js";
 import { layOut, NO_LANES, type Lanes } from "./lanes.js";
 import { splitMessage } from "./message.js";
 import { repositoryName } from "./ref.js";
 import { isGone, type Repository } from "./repositories.js";
-import { childrenOf, nameOf, parseId, relative, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
+import { childrenOf, filesBeyond, nameOf, parseId, pathToFile, relative, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
 import { keyOf } from "./status.js";
 
 export const LOG_VIEW = "vcs.log";
@@ -279,7 +280,7 @@ function messageOf(row: string, commit: Commit, message: string): Message {
 
 export async function createLog(deps: LogDeps): Promise<Log> {
   const logs = new Map<WindowTarget, WindowLog>();
-  const commitDiffs = createCommitDiffs(deps.backend);
+  const commitDiffs = createCommitDiffs(deps.backend, layout);
 
   function logOf(window: WindowTarget): WindowLog {
     let log = logs.get(window);
@@ -509,18 +510,11 @@ export async function createLog(deps: LogDeps): Promise<Log> {
       const { repository } = list;
       const { commit } = list.rows[position]!;
       try {
-        const { message, parent, files } = await deps.backend(repository.backend).commitDetails({ repository: repository.root, commit: commit.id });
+        const { message, files } = await deps.backend(repository.backend).commitDetails({ repository: repository.root, commit: commit.id });
         details = {
           row: id,
           repository,
-          group: {
-            id: commit.id,
-            label: "",
-            files: files.map(({ file }) => file),
-            actions: [],
-            parent,
-            changes: new Map(files.map((file) => [file.file, file])),
-          },
+          group: groupOf(commit.id, files),
           folders: new Set(),
         };
         shown = messageOf(id, commit, message);
@@ -547,7 +541,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     const position = commit === null ? undefined : list?.positions.get(commit);
     if (list == null || position === undefined) return;
     const { id: listed, file } = list.rows[position]!.commit;
-    if (file !== undefined) await openDiff({ repository: list.repository, commit: listed, file, preview: true });
+    if (file !== undefined) await openDiff({ repository: list.repository, commit: listed, file, preview: true, keepFocus: true });
   }
 
   /** Follows the selected row of a tab's list once it rests. */
@@ -578,7 +572,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     return (await childrenOf(id, group, await layout(), await compact(), deleted)) ?? [];
   }
 
-  /** Lists the files of every tab again, after a change of their layout. */
+  /** Lists the files of every tab again, and orders the steps of their diffs, after a change of their layout. */
   async function relist() {
     for (const [window, { tabs }] of logs) {
       for (const tab of [...tabs]) {
@@ -589,6 +583,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
         }
       }
     }
+    await commitDiffs.reorder();
   }
 
   /** Brings the shown tab of a window up to date with its repositories and their refs. */
@@ -758,20 +753,47 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     else await render(window, log);
   }
 
+  /** The file of a commit that a command's arguments name. */
+  function fileOf({ backend, repository, commit, file }: Record<string, JsonValue>) {
+    if (typeof backend !== "string" || typeof repository !== "string" || typeof commit !== "string" || typeof file !== "string") commands.unavailable();
+    return { repository: { backend, root: repository }, commit, file };
+  }
+
   /** Opens the diff of a file of a commit, or shows the one open for it. */
   async function showCommitChanges({ arguments: args }: CommandContext) {
     const opening = openingOf(args);
     if (opening === null) return;
-    const { backend, repository, commit, file, known } = opening.given;
-    if (typeof backend !== "string" || typeof repository !== "string" || typeof commit !== "string" || typeof file !== "string") commands.unavailable();
-    const request = {
-      repository: { backend, root: repository },
-      commit,
-      file,
-      preview: opening.preview,
-      ...(known === undefined ? {} : { known }),
-    } as CommitDiffRequest;
-    await openDiff(request);
+    const { given, preview } = opening;
+    // A click previews and leaves the focus in the list.
+    await openDiff({ ...fileOf(given), preview, keepFocus: preview, steps: given.steps === true });
+  }
+
+  /** Selects the row of a commit's file in the tabs of `window` whose details show the commit. */
+  async function selectFile(window: WindowTarget, repository: Repository, commit: string, file: string) {
+    for (const tab of logs.get(window)?.tabs ?? []) {
+      const { details } = tab;
+      if (details === null || details.group.id !== commit || keyOf(details.repository) !== keyOf(repository)) continue;
+      // The files are root rows, without one for their commit.
+      const [, ...path] = await pathToFile(repository, details.group, file, await layout(), await compact());
+      // A window that does not show the log has nothing to select in.
+      await fileTree.reveal(path, window, filesKey(tab)).catch(() => {});
+    }
+  }
+
+  /** Opens the next or previous file of the commit that has a diff, at its first or last hunk. */
+  async function stepCommitChanges({ target, arguments: args }: CommandContext) {
+    const given = (args ?? {}) as Record<string, JsonValue>;
+    const { repository, commit, file } = fileOf(given);
+    const { direction } = given;
+    if (direction !== "next" && direction !== "previous") commands.unavailable();
+    const { files } = await deps.backend(repository.backend).commitDetails({ repository: repository.root, commit });
+    const start = direction === "next" ? "firstHunk" : "lastHunk";
+    for (const beyond of filesBeyond(repository, groupOf(commit, files), file, await layout(), direction)) {
+      if (!(await commitDiffs.show({ repository, commit, file: beyond, preview: true, steps: true, start }))) continue;
+      await selectFile(target.windowTarget, repository, commit, beyond);
+      return;
+    }
+    await workbench.showMessage(direction === "next" ? "Last difference in the last file" : "First difference in the first file");
   }
 
   await icons.define(`tool.${LOG_VIEW}`, { lucide: "git-graph" });
@@ -829,6 +851,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     await menus.add("content", { command: SHOW_FILE_HISTORY, view: "editor", when: ["resource:file"], group: "5_vcs", order: 1 }),
     await menus.add("resource", { command: SHOW_FILE_HISTORY, when: ["resource:file"], group: "5_vcs" }),
     await commands.register(SHOW_COMMIT_CHANGES, showCommitChanges, { title: "Show File Changes", icon: "diff.tab", palette: false }),
+    await commands.register(STEP_COMMIT_CHANGES, stepCommitChanges, { palette: false }),
     await commands.register(
       COPY_HASH,
       async ({ arguments: args }) => {

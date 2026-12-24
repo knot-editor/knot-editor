@@ -11,17 +11,22 @@ import { register } from "./backend.js";
 const ROOT = "file:///work";
 const OTHER = "file:///other";
 
+type Step = { label: string; command: string; arguments: Record<string, string> };
+type Steps = { previous?: Step; next?: Step };
 type Query = Parameters<Backend["log"]>[0];
 type Details = Awaited<ReturnType<Backend["commitDetails"]>>;
 type Refs = Awaited<ReturnType<Backend["refs"]>>;
 
 /** A repository whose commits `c<n>` to `c1` are a line, with the branches given by name. */
-type Fake = { count: number; branches: Record<string, string>; head: string; /** The commit checked out without a branch. */ detached?: string; calls: string[]; queries: Query[]; details: (commit: string) => Details | Promise<Details> };
+type Fake = { count: number; branches: Record<string, string>; head: string; /** The commit checked out without a branch. */ detached?: string; calls: string[]; queries: Query[]; details: (commit: string) => Details | Promise<Details>; /** The files without a text. */ binary?: string[] };
 
 let started: Promise<unknown> | null = null;
 /** What `@knot/diff` was asked, and the diffs whose tabs are open. */
 let asked: unknown[][] = [];
 let tabs = new Set<string>();
+/** What each diff was last told to step to, null when it wraps, and the hunks diffs were shown at. */
+let steps = new Map<string, Steps | null>();
+let starts: (string | undefined)[] = [];
 const settle = async () => {
   for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 };
@@ -33,19 +38,27 @@ beforeEach(async () => {
   started = null;
   asked = [];
   tabs = new Set();
+  steps = new Map();
+  starts = [];
   shownTab = "log";
   await diffs.serve({
-    open: ({ title, original, modified, preview, focus }) => {
+    open: ({ title, original, modified, preview, focus, steps: given, start }) => {
       const id = `diff${asked.push(["open", title, original, modified, preview, focus])}`;
       tabs.add(id);
+      steps.set(id, (given as Steps | undefined) ?? null);
+      starts.push(start);
       return id;
     },
-    setSteps: () => {},
+    setSteps: ({ id, steps: given }) => {
+      if (!tabs.has(id)) throw new Error("closed");
+      steps.set(id, (given as Steps | undefined) ?? null);
+    },
     setActions: () => {},
     setText: () => {},
     keep: () => void asked.push(["keep"]),
-    activate: ({ id, focus }) => {
+    activate: ({ id, focus, start }) => {
       if (!tabs.has(id)) throw new Error("closed");
+      starts.push(start);
       asked.push(["activate", focus]);
     },
     close: (id) => void tabs.delete(id),
@@ -79,7 +92,7 @@ async function backend(states: Record<string, Fake>): Promise<Disposable> {
       return { commits, cursor: to === 0 ? null : String(to) };
     },
     commitDetails: ({ repository, commit }) => states[repository]!.details(commit),
-    textAt: ({ commit, file }) => `${file} at ${commit}`,
+    textAt: ({ repository, commit, file }) => (states[repository]!.binary?.includes(file) ? null : `${file} at ${commit}`),
   });
   await settle();
   return registered;
@@ -703,4 +716,96 @@ test("the diff follows the selection in a file's history only, once it rests", a
   assert.equal(asked.length, 0);
   await select(window, "c2");
   assert.deepEqual(asked.map(([call, title, , , preview, focus]) => [call, title, preview, focus]), [["open", "Diff: a.txt (c2)", true, false]]);
+});
+
+/** The files the diff `id` steps to, null when it wraps. */
+const around = (id: string) => {
+  const given = steps.get(id);
+  return given == null ? null : [given.previous?.label, given.next?.label];
+};
+const titles = () => asked.filter(([call]) => call === "open").map(([, title]) => title);
+const open = async (window: WindowTarget, name: string) => {
+  const row = (await files(window)).find(({ resource }) => resource?.uri === `${ROOT}/${name}`)!;
+  await host.run(row.command!, { view: "vcs.log.files", arguments: { gesture: "click", arguments: row.arguments! } });
+};
+/** Takes a step of the diff `id`. */
+const step = async (window: WindowTarget, id: string, direction: "previous" | "next") => {
+  const { command, arguments: args } = steps.get(id)![direction]!;
+  assert.equal(await host.run(command, { window, arguments: args }), "completed");
+};
+
+test("a diff opened from a commit's files steps through them in the order listed, renamed and deleted ones too, and selects the row", async () => {
+  const { window } = await follow(() => ({
+    message: "",
+    parent: "c1",
+    files: [
+      { file: `${ROOT}/z.txt`, status: "deleted" },
+      { file: `${ROOT}/m.txt`, status: "renamed", oldFile: `${ROOT}/0.txt` },
+      { file: `${ROOT}/a.txt`, status: "added" },
+    ],
+  }));
+  await select(window, "c2");
+  await open(window, "a.txt");
+  assert.deepEqual(around("diff1"), [undefined, "m.txt"]);
+  await step(window, "diff1", "next");
+  assert.deepEqual(asked[1], ["open", "Diff: m.txt (c2)", { label: "c1", text: `${ROOT}/0.txt at c1`, language: "plaintext" }, { label: "c2", text: `${ROOT}/m.txt at c2`, language: "plaintext" }, true, true]);
+  assert.deepEqual(around("diff2"), ["a.txt", "z.txt"]);
+  await step(window, "diff2", "next");
+  assert.deepEqual(asked[2]!.slice(1, 4), ["Diff: z.txt (c2)", { label: "c1", text: `${ROOT}/z.txt at c1`, language: "plaintext" }, { label: "Empty", text: "" }]);
+  assert.deepEqual(around("diff3"), ["m.txt", undefined]);
+  // The diff open for the file before is shown again.
+  await step(window, "diff3", "previous");
+  assert.deepEqual(asked.slice(3), [["activate", true]]);
+  assert.deepEqual(starts, [undefined, "firstHunk", "firstHunk", "lastHunk"]);
+  assert.deepEqual(host.view("vcs.log.files").reveals, ["m", "z", "m"].map((name) => [JSON.stringify(["file", "one", ROOT, "c2", `${ROOT}/${name}.txt`])]));
+});
+
+test("a step skips a commit's binary files, and says so where none is left", async () => {
+  const { window, state } = await follow(() => ({
+    message: "",
+    parent: "c1",
+    files: ["a.txt", "b.png", "c.txt", "d.png"].map((name) => ({ file: `${ROOT}/${name}`, status: "modified" as const })),
+  }));
+  state.binary = [`${ROOT}/b.png`, `${ROOT}/d.png`];
+  await select(window, "c2");
+  await open(window, "a.txt");
+  await step(window, "diff1", "next");
+  await step(window, "diff2", "next");
+  assert.deepEqual(titles(), ["Diff: a.txt (c2)", "Diff: c.txt (c2)"]);
+  assert.deepEqual(host.shownMessages().map(({ text }) => text), ["Last difference in the last file"]);
+});
+
+test("a step selects no row once another commit's files are shown", async () => {
+  const { window } = await follow(() => ({ message: "", parent: "c0", files: ["a.txt", "b.txt"].map((name) => ({ file: `${ROOT}/${name}`, status: "modified" as const })) }));
+  await select(window, "c2");
+  await open(window, "a.txt");
+  await select(window, "c3");
+  await step(window, "diff1", "next");
+  assert.deepEqual(titles(), ["Diff: a.txt (c2)", "Diff: b.txt (c2)"]);
+  assert.deepEqual(host.view("vcs.log.files").reveals, []);
+});
+
+test("a change of layout orders the steps of an open diff again", async () => {
+  const { window } = await follow(() => ({ message: "", parent: "c1", files: ["a.txt", "m.txt", "src/z.txt"].map((name) => ({ file: `${ROOT}/${name}`, status: "modified" as const })) }));
+  await select(window, "c2");
+  await open(window, "m.txt");
+  assert.deepEqual(around("diff1"), ["a.txt", "z.txt"]);
+  await settings.set("vcs.changes.layout", "tree");
+  await settle();
+  assert.deepEqual(around("diff1"), ["a.txt", undefined]);
+});
+
+test("a diff opened from a file's history does not step, and the latest way it was opened decides", async () => {
+  const { window } = await follow(() => ({ message: "", parent: "c0", files: ["a.txt", "b.txt"].map((name) => ({ file: `${ROOT}/${name}`, status: "modified" as const })) }));
+  await history(window, `${ROOT}/a.txt`);
+  const [row] = (await page(window)).items;
+  const fromHistory = () => host.run(row!.command!, { view: "vcs.log.tree", arguments: { gesture: "click", arguments: row!.arguments! } });
+  await fromHistory();
+  assert.equal(around("diff1"), null);
+  await select(window, "c3");
+  await open(window, "a.txt");
+  assert.deepEqual(around("diff1"), [undefined, "b.txt"]);
+  await fromHistory();
+  assert.equal(around("diff1"), null);
+  assert.equal(titles().length, 1);
 });
