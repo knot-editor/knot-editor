@@ -4,6 +4,7 @@
 /** The container tool window tasks run in. */
 export const TASKS_VIEW = "builtin.tasks";
 
+export type Platform = "macos" | "windows" | "linux";
 export type Context = {
   readonly uri: string | null;
   readonly line: number | null;
@@ -63,15 +64,23 @@ export function rootFor(uri: string | null, roots: readonly string[]): string | 
   return holding[0] ?? roots[0] ?? null;
 }
 
+/** The shell that runs a line on `os`. `/S` makes `cmd.exe` drop only the quotes around the whole line. */
+function shell(line: string, os: Platform): { command: string; args: string[] } {
+  return os === "windows"
+    ? { command: "cmd.exe", args: ["/S", "/C", line] }
+    : { command: "/bin/sh", args: ["-c", line] };
+}
+
 /** The terminal launch of a task in a context. */
-export async function launchOf(entry: Entry, context: Context): Promise<Launch> {
+export async function launchOf(entry: Entry, context: Context, os: Platform): Promise<Launch> {
   const { task } = entry;
   const command = await resolve(task.command, context);
   const cwd = task.cwd === undefined ? (context.root ?? undefined) : await resolve(task.cwd, context);
   const env = task.env === undefined ? undefined : await resolve(task.env, context);
   const launch: Launch = {
-    command: typeof command === "string" ? "/bin/sh" : command.program,
-    args: typeof command === "string" ? ["-c", command] : [...(command.args ?? [])],
+    ...(typeof command === "string"
+      ? shell(command, os)
+      : { command: command.program, args: [...(command.args ?? [])] }),
     name: task.label,
     key: `task:${entry.id}`,
     location: task.location ?? TASKS_VIEW,
@@ -100,10 +109,9 @@ export function adhocLine(id: string): string | null {
 }
 
 /** The terminal launch of an ad-hoc line, run at the root; the line names its terminal. */
-export function adhocLaunch(line: string, root: string | null): Launch {
+export function adhocLaunch(line: string, root: string | null, os: Platform): Launch {
   const launch: Launch = {
-    command: "/bin/sh",
-    args: ["-c", line],
+    ...shell(line, os),
     name: line,
     key: `${ADHOC}${root ?? ""}:${line}`,
     location: TASKS_VIEW,

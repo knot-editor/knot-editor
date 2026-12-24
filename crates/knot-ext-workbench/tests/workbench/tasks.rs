@@ -67,10 +67,10 @@ fn a_task_runs_in_the_tasks_window_and_running_it_again_shows_the_window(cx: &mu
     let config = format!(
         r#"import {{ commands }} from "knot";
 import {{ tasks }} from "@knot/tasks";
-await (await tasks.client()).define({{ label: "Count", command: "echo run >> '{}'" }});
+await (await tasks.client()).define({{ label: "Count", command: "echo run >> runs", cwd: "{}" }});
 await commands.register("test.defined", () => {{}});
 "#,
-        runs.display()
+        url::Url::from_directory_path(directory.path()).unwrap()
     );
     let count = || std::fs::read_to_string(&runs).map_or(0, |text| text.lines().count());
     let product = TestProduct::launch_with_post_init(only(&["@knot/tasks"]), &config, cx);

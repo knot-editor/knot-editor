@@ -55,13 +55,13 @@ export async function start() {
 
   const run = async (entry: Entry, context: Context) => {
     last = { entry };
-    await open(await launchOf(entry, context));
+    await open(await launchOf(entry, context, platform));
   };
 
   const runLine = async (line: string, context: Context) => {
     last = { line };
     await history.record(historyName(context.root), line);
-    await open(adhocLaunch(line, context.root));
+    await open(adhocLaunch(line, context.root, platform));
   };
 
   await icons.define(`tool.${TASKS_VIEW}`, { lucide: "hammer" });

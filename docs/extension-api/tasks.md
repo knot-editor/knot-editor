@@ -29,7 +29,8 @@ await client.define({
 });
 ```
 
-`command` is a shell line or `{ program, args }`; `cwd` is a directory URI,
+`command` is a shell line, run by `/bin/sh` or on Windows by `cmd.exe`, or
+`{ program, args }`; `cwd` is a directory URI,
 the context's root by default; `env` is merged over the login-shell
 environment and `null` unsets a variable. Each may be a function of the
 context: `uri` (the active document), `line` (its caret), `root` (the

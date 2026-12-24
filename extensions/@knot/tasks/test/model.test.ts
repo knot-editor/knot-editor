@@ -12,7 +12,7 @@ const context = (over: Partial<Context> = {}): Context => ({
 const entry = (id: string, task: Entry["task"]): Entry => ({ id, task });
 
 test("a shell line runs under sh with the root as its directory", async () => {
-  const launch = await launchOf(entry("1", { label: "Build", command: "make -j4" }), context());
+  const launch = await launchOf(entry("1", { label: "Build", command: "make -j4" }), context(), "linux");
   assert.deepEqual(launch, {
     command: "/bin/sh",
     args: ["-c", "make -j4"],
@@ -21,6 +21,15 @@ test("a shell line runs under sh with the root as its directory", async () => {
     key: "task:1",
     location: "builtin.tasks",
   });
+});
+
+test("shell lines run under cmd.exe on Windows", async () => {
+  const task = await launchOf(entry("1", { label: "Build", command: "make -j4" }), context(), "windows");
+  const adhoc = adhocLaunch("make -j4", null, "windows");
+  for (const { command, args } of [task, adhoc]) {
+    assert.equal(command, "cmd.exe");
+    assert.deepEqual(args, ["/S", "/C", "make -j4"]);
+  }
 });
 
 test("a program keeps its arguments, and cwd and env win over the defaults", async () => {
@@ -32,6 +41,7 @@ test("a program keeps its arguments, and cwd and env win over the defaults", asy
       env: { RUST_LOG: "debug", NO: null },
     }),
     context(),
+    "linux",
   );
   assert.equal(launch.command, "cargo");
   assert.deepEqual(launch.args, ["test"]);
@@ -48,6 +58,7 @@ test("functions of the context give the command, cwd and env", async () => {
       env: (c) => ({ WINDOW: c.window }),
     }),
     context(),
+    "linux",
   );
   assert.deepEqual(launch.args, ["-c", "run file:///work/app/src/a.rs 3"]);
   assert.equal(launch.cwd, "file:///work/app/src");
@@ -55,7 +66,7 @@ test("functions of the context give the command, cwd and env", async () => {
 });
 
 test("without a root the directory is left to the terminal", async () => {
-  const launch = await launchOf(entry("4", { label: "x", command: "ls" }), context({ root: null }));
+  const launch = await launchOf(entry("4", { label: "x", command: "ls" }), context({ root: null }), "linux");
   assert.equal("cwd" in launch, false);
 });
 
@@ -87,7 +98,7 @@ test("the root of a document is the deepest holding it, else the first", () => {
 });
 
 test("ad-hoc lines run under sh at the root, in a terminal named by root and line", () => {
-  assert.deepEqual(adhocLaunch("ls -l", "file:///a"), {
+  assert.deepEqual(adhocLaunch("ls -l", "file:///a", "linux"), {
     command: "/bin/sh",
     args: ["-c", "ls -l"],
     name: "ls -l",
@@ -95,7 +106,7 @@ test("ad-hoc lines run under sh at the root, in a terminal named by root and lin
     location: "builtin.tasks",
     cwd: "file:///a",
   });
-  assert.equal("cwd" in adhocLaunch("ls", null), false);
+  assert.equal("cwd" in adhocLaunch("ls", null, "linux"), false);
 });
 
 test("history is named per root, and picker ids tell lines from tasks", () => {
