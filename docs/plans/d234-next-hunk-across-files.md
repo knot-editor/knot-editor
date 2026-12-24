@@ -64,13 +64,14 @@ stays in the file.
 `setSteps`, and `start`; `go` and `stepPast` in
 [extension.ts](../../extensions/@knot/diff/src/extension.ts) hold the two presses.
 
-### 2. Stepping through the Changes view
+### 2. Stepping through the Changes view 🚧
 
 - The order of a group's files, and the neighbour of a file that may have left it.
 - Diffs opened from a Changes row get steps, refreshed with each snapshot and
   when the view's layout changes; Show Diff removes them.
 - A command that opens the neighbour, skipping files with no diff, and selects
-  its row.
+  its row. An untracked file that is not text counts as having none, and a
+  click on it says so instead of showing an empty diff.
 - The hunk toolbar's buttons in a diff.
 
 **Implementation context:** in `extensions/@knot/vcs/src/rows.ts`, a pure

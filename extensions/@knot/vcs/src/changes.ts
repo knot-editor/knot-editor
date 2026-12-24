@@ -4,18 +4,21 @@
 // opens its diff (filediff.ts), the one tab per file whichever group lists it.
 import { commands, documents, settings, workbench, workspaces } from "knot";
 import type { CommandContext, CommandHandler, Disposable, JsonValue, TreeItem, ViewRegistration, WindowTarget } from "knot";
-import { DIFF_BASE, TOGGLE_DIFF_BASE, type Base, type FileDiffs } from "./filediff.js";
+import { DIFF_BASE, STEP_FILE_CHANGES, TOGGLE_DIFF_BASE, type Base, type FileDiffs } from "./filediff.js";
 import type { Repository } from "./repositories.js";
 import {
   OPEN_FILE,
   SHOW_FILE_CHANGES,
   TREE_ID,
   childrenOf,
+  filesBeyond,
   groupItem,
+  idOf,
   loadingItem,
   noChangesItem,
   noRepositoryItem,
   parseId,
+  pathToFile,
   repositoryItem,
   type Layout,
 } from "./rows.js";
@@ -68,7 +71,7 @@ export type Changes = Disposable & {
   refreshRefs(): Promise<void>;
 };
 
-type Request = { readonly repository: Repository; readonly file: string; readonly base?: Base };
+type Request = { readonly repository: Repository; readonly file: string; readonly base?: Base; readonly group?: string };
 
 function object(value: JsonValue | undefined): Record<string, JsonValue> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, JsonValue>) : null;
@@ -92,11 +95,17 @@ function requestOf(args: JsonValue): (Request & { readonly preview: boolean }) |
   const opening = openingOf(args);
   if (opening === null) return null;
   const { given, preview } = opening;
-  const { backend, repository, file, base } = given;
+  const { backend, repository, file, base, group } = given;
   if (typeof backend !== "string" || typeof repository !== "string" || typeof file !== "string") {
     commands.unavailable();
   }
-  return { repository: { backend, root: repository }, file, preview, ...(base === "head" || base === "index" ? { base } : {}) };
+  return {
+    repository: { backend, root: repository },
+    file,
+    preview,
+    ...(base === "head" || base === "index" ? { base } : {}),
+    ...(typeof group === "string" ? { group } : {}),
+  };
 }
 
 export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
@@ -120,10 +129,13 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
       : groups.map((group) => groupItem(repository, group));
   };
 
-  async function children(parentId: string | null, window: Parameters<typeof workspaces.get>[0]): Promise<TreeItem[]> {
+  /** The repositories the view lists in `window`. */
+  const repositoriesOf = async (window: WindowTarget) =>
+    deps.covering(((await workspaces.get(window))?.roots ?? []).map((root) => root.uri));
+
+  async function children(parentId: string | null, window: WindowTarget): Promise<TreeItem[]> {
     if (parentId === null) {
-      const roots = ((await workspaces.get(window))?.roots ?? []).map((root) => root.uri);
-      const repositories = await deps.covering(roots);
+      const repositories = await repositoriesOf(window);
       if (repositories.length === 0) return [noRepositoryItem()];
       labelsShown.clear();
       const labels = await Promise.all(
@@ -167,6 +179,33 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     if (!(await deps.fileDiffs.show({ ...request, keepFocus: request.preview, target: target.windowTarget }))) {
       await workbench.showMessage("No changes to show for this file.");
     }
+  }
+
+  /** Selects the row of the file in the tree of `window`. */
+  async function select(window: WindowTarget, repository: Repository, group: Group, file: string) {
+    const path = await pathToFile(repository, group, file, await layout(), await compact());
+    // A lone repository's groups are root rows.
+    const above = (await repositoriesOf(window)).length > 1 ? [idOf(["repository", repository.backend, repository.root])] : [];
+    // A window that does not show the view has nothing to select in.
+    await view?.reveal([...above, ...path], window).catch(() => {});
+  }
+
+  /** Opens the next or previous file of the group that has a diff, at its first or last hunk. */
+  async function stepFileChanges({ target, arguments: args }: CommandContext) {
+    const request = requestOf(args);
+    const direction = object(args)?.direction;
+    if (request?.group === undefined || (direction !== "next" && direction !== "previous")) commands.unavailable();
+    const { repository, file, group: groupId } = request;
+    const window = target.windowTarget;
+    const group = find({ ...repository, group: groupId });
+    const start = direction === "next" ? "firstHunk" : "lastHunk";
+    for (const beyond of group === undefined ? [] : filesBeyond(repository, group, file, await layout(), direction)) {
+      if (!(await deps.fileDiffs.show({ repository, file: beyond, group: groupId, preview: true, start, target: window }))) continue;
+      deps.selected(window, repository);
+      await select(window, repository, group!, beyond);
+      return;
+    }
+    await workbench.showMessage(direction === "next" ? "Last difference in the last file" : "First difference in the first file");
   }
 
   /** Runs the backend's stage or unstage action on the file row selected in the tree. */
@@ -219,7 +258,12 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
   });
   registrations.push(view);
 
-  registrations.push(await settings.observe(LAYOUT, invalidate), await settings.observe(COMPACT_FOLDERS, invalidate));
+  const layoutChanged = async () => {
+    await invalidate();
+    // The diffs step in the order the view shows.
+    await deps.fileDiffs.refresh(null);
+  };
+  registrations.push(await settings.observe(LAYOUT, layoutChanged), await settings.observe(COMPACT_FOLDERS, invalidate));
   registrations.push(
     await commands.register(SHOW_FILE_CHANGES, showFileChanges, {
       title: "Show File Changes",
@@ -229,6 +273,7 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     }),
     await commands.registerForView(TREE_ID, SHOW_FILE_CHANGES, showFileChanges),
     await commands.register(TOGGLE_DIFF_BASE, toggleDiffBase, { title: "Compare with Staged", icon: "diff.tab", palette: false }),
+    await commands.register(STEP_FILE_CHANGES, stepFileChanges, { palette: false }),
     await commands.register(
       OPEN_FILE,
       async ({ target, arguments: args }) => {

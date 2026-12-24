@@ -4,13 +4,15 @@
 // Show Diff, which each new snapshot of its repository refreshes in place, so
 // staging never moves or closes it. A request for the other base switches the
 // tab. A deleted file has an empty modified side and an untracked one an empty
-// original.
+// original. A diff opened from a group of the Changes view steps to the group's
+// other files past its last hunk; the latest request decides.
 import { documents, settings, windows } from "knot";
 import type { Disposable, DocumentId, ViewNodeInfo, ViewTarget, WindowTarget } from "knot";
 import { diffs } from "@knot/diff";
 import type { Backend } from "./contract.js";
 import { isGone, type Repository } from "./repositories.js";
-import { OPEN_FILE } from "./rows.js";
+import type { Direction } from "./navigation.js";
+import { changesArguments, filesBeyond, nameOf, OPEN_FILE, type Layout } from "./rows.js";
 import type { Group, Snapshot, Status } from "./status.js";
 
 /** What a file's diff compares the working copy with: the baseline (`head`) or the staged text (`index`). */
@@ -25,6 +27,8 @@ declare module "knot" {
 
 export const DIFF_BASE = "vcs.diff.base";
 export const TOGGLE_DIFF_BASE = "vcs.toggleDiffBase";
+/** Opens the next or previous file of the group a diff was opened from. */
+export const STEP_FILE_CHANGES = "vcs.stepFileChanges";
 
 /** The base the setting names. */
 export async function configuredBase(): Promise<Base> {
@@ -36,6 +40,8 @@ export type FileDiffDeps = {
   snapshot(repository: Repository): Snapshot | undefined;
   /** The registered backend `id`; throws `BackendGone` without one. */
   backend(id: string): Backend;
+  /** How the Changes view lists a group's files, which orders the steps. */
+  layout(): Promise<Layout>;
   /** The set of open diffs changed. */
   changed(): void;
 };
@@ -52,6 +58,10 @@ export type ShowRequest = {
   readonly line?: number;
   /** What to compare with; absent, the open diff keeps its base and a new one takes the `vcs.diff.base` setting. */
   readonly base?: Base;
+  /** The group of the Changes view whose files the diff steps to; absent, it stays in its file. */
+  readonly group?: string;
+  /** The hunk to place the caret at, in place of `line`. */
+  readonly start?: "firstHunk" | "lastHunk";
 };
 
 export type FileDiffs = Disposable & {
@@ -81,6 +91,8 @@ type Open = {
   /** The working document and the tab showing it, null when the file has no working copy. */
   readonly view: { readonly document: DocumentId; readonly tab: ViewTarget } | null;
   base: Base;
+  /** The group whose files the diff steps to, null when it stays in its file. */
+  group: string | null;
   /** The tab was kept, not a preview. */
   kept: boolean;
 };
@@ -148,6 +160,19 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
   const buttonsOf = (repository: Repository, file: string, base: Base) =>
     actionsOf(repository, file, deps.snapshot(repository)?.groups ?? [], base);
 
+  /** What the diff of `file` opens past its last and first hunk; none when it was opened from no group. */
+  async function stepsOf(repository: Repository, file: string, groupId: string | null) {
+    if (groupId === null) return {};
+    const group = deps.snapshot(repository)?.groups.find(({ id }) => id === groupId);
+    const layout = await deps.layout();
+    const step = (direction: Direction) => {
+      const beyond = group === undefined ? undefined : filesBeyond(repository, group, file, layout, direction)[0];
+      if (beyond === undefined) return {};
+      return { [direction]: { label: nameOf(beyond), command: STEP_FILE_CHANGES, arguments: { ...changesArguments(repository, groupId, file), direction } } };
+    };
+    return { steps: { ...step("previous"), ...step("next") } };
+  }
+
   async function close(key: string) {
     const shown = open.get(key);
     open.delete(key);
@@ -155,8 +180,8 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     deps.changed();
   }
 
-  /** Shows the diff open for `key`, keeping it unless `preview` and focusing it unless `keepFocus`, on `base` when given; false when it is gone. */
-  async function reuse(key: string, preview: boolean, keepFocus: boolean, base: Base | undefined) {
+  /** Shows the diff open for `key` as `request` asks; false when it is gone. */
+  async function reuse(key: string, { preview, keepFocus = false, base, group, start }: ShowRequest) {
     const shown = open.get(key);
     if (shown === undefined) return false;
     try {
@@ -166,7 +191,9 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
         await client.keep(shown.id);
         shown.kept = true;
       }
-      await client.activate({ id: shown.id, ...(keepFocus ? { focus: false } : {}) });
+      shown.group = group ?? null;
+      await client.setSteps({ id: shown.id, ...(await stepsOf(shown.repository, shown.file, shown.group)) });
+      await client.activate({ id: shown.id, ...(keepFocus ? { focus: false } : {}), ...(start === undefined ? {} : { start }) });
       return true;
     } catch {
       // A later preview replaced it.
@@ -187,6 +214,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     await client.setText({ id: shown.id, side: "staged", text: sides.staged });
     shown.base = base;
     await client.setActions({ id: shown.id, actions: buttonsOf(shown.repository, shown.file, base) });
+    await client.setSteps({ id: shown.id, ...(await stepsOf(shown.repository, shown.file, shown.group)) });
     return true;
   }
 
@@ -196,9 +224,11 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     else await close(key);
   }
 
-  async function run({ repository, file, preview, keepFocus = false, target, line, base: requested }: ShowRequest) {
+  async function run(request: ShowRequest) {
+    const { repository, file, preview, keepFocus = false, target, line, base: requested, start } = request;
+    const group = request.group ?? null;
     const key = keyOf(repository, file);
-    if (await reuse(key, preview, keepFocus, requested)) return true;
+    if (await reuse(key, request)) return true;
     const base = requested ?? (await configuredBase());
     const sides = await sidesOf(repository, file, base).catch((error) => {
       if (!isGone(error)) throw error;
@@ -208,6 +238,8 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     // The file's language, so snapshot sides wrap and highlight like the document;
     // a file that no longer exists has none.
     const loaded = sides.deleted ? null : await documents.load(file, { target }).catch(() => null);
+    // A binary file has no text to compare.
+    if (loaded === null && !sides.deleted) return false;
     const language = loaded === null ? {} : { language: loaded.language };
     const modified = loaded === null ? { label: "Working Copy", text: "", ...language } : { label: "Working Copy", document: loaded.id };
     const before = new Set((await compositeTabs()).map((tab) => tab.target));
@@ -221,11 +253,13 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
       ...(keepFocus ? { focus: false } : {}),
       ...(sides.staged === sides.original.text ? {} : { staged: sides.staged }),
       actions: buttonsOf(repository, file, base),
+      ...(start === undefined ? {} : { start }),
+      ...(await stepsOf(repository, file, group)),
     });
     // The tab the diff opened is the new one that shows the working document.
     const tab = loaded === null ? undefined : (await compositeTabs()).find((candidate) => !before.has(candidate.target) && showsDocument(candidate.root, loaded.id));
     const view = loaded === null || tab === undefined ? null : { document: loaded.id, tab: tab.target };
-    open.set(key, { id, repository, file, deleted: sides.deleted, view, base, kept: !preview });
+    open.set(key, { id, repository, file, deleted: sides.deleted, view, base, group, kept: !preview });
     deps.changed();
     return true;
   }

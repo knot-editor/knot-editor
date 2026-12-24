@@ -278,3 +278,95 @@ fn switching_the_base_hides_the_unchanged_runs_of_the_new_comparison(cx: &mut Te
     settle(cx);
     assert!(modified_hidden(window, cx).is_empty());
 }
+
+/// The Changes view over `a.txt` and `b.txt`, with the preview diff of the
+/// first focused at its last hunk.
+fn show_pair(cx: &mut TestAppContext) -> Repository {
+    let repository = Repository::launch(&[("a.txt", CHANGED), ("b.txt", CHANGED)], true, &[], cx);
+    repository.set_baselines(&[("a.txt", BASE, None), ("b.txt", BASE, None)], cx);
+    repository.set_status(
+        &[("Unstaged", &[("a.txt", "modified"), ("b.txt", "modified")])],
+        cx,
+    );
+    let window = &repository.window;
+    let tree = window.tree("vcs.changes.tree", cx);
+    wait_until(cx, |cx| tree.labels(cx).contains(&"a.txt".to_owned()));
+    tree.gesture("a.txt", "click", cx);
+    wait_until_eq(cx, |cx| window.composite_titles(cx), ["Diff: a.txt"]);
+    window.focus_composite_editor(1, cx);
+    window.set_composite_caret(1, CHANGED.find("EIGHT").unwrap(), cx);
+    wait_until(cx, |cx| !zones(window, cx).is_empty());
+    repository
+}
+
+#[gpui::test]
+fn the_difference_commands_walk_across_the_files_of_the_group(cx: &mut TestAppContext) {
+    let shown = show_pair(cx);
+    let window = &shown.window;
+    let tree = window.tree("vcs.changes.tree", cx);
+    let run = |command: &str, cx: &mut TestAppContext| {
+        assert_eq!(window.run_command(command, cx), CommandOutcome::Completed);
+        settle(cx);
+    };
+    // The step replaces the preview tab the command ran in.
+    let step = |command: &str, cx: &mut TestAppContext| {
+        assert_eq!(
+            window.run_command(command, cx),
+            CommandOutcome::InvalidTarget
+        );
+    };
+    let caret = |cx: &mut TestAppContext| window.composite_editors(cx)[1].caret_line;
+
+    run("diff.nextHunk", cx);
+    assert_eq!(
+        window.message(cx).as_deref(),
+        Some("Last difference. Press again for b.txt")
+    );
+    assert_eq!(window.composite_titles(cx), ["Diff: a.txt"]);
+
+    // The next file replaces the preview, focused at its first hunk.
+    step("diff.nextHunk", cx);
+    wait_until_eq(cx, |cx| window.composite_titles(cx), ["Diff: b.txt"]);
+    assert_eq!(window.composite_previews(cx), [true]);
+    wait_until_eq(cx, caret, 1);
+    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("b.txt"));
+
+    // The commands go on in it without a click, to the end of the group.
+    run("diff.nextHunk", cx);
+    assert_eq!(caret(cx), 7);
+    run("diff.nextHunk", cx);
+    assert_eq!(
+        window.message(cx).as_deref(),
+        Some("Last difference in the last file")
+    );
+
+    // And back, landing on the last hunk.
+    run("diff.previousHunk", cx);
+    run("diff.previousHunk", cx);
+    step("diff.previousHunk", cx);
+    wait_until_eq(cx, |cx| window.composite_titles(cx), ["Diff: a.txt"]);
+    wait_until_eq(cx, caret, 7);
+    wait_until(cx, |cx| tree.selected(cx).as_deref() == Some("a.txt"));
+}
+
+#[gpui::test]
+fn the_toolbars_hunk_buttons_step_to_the_next_file(cx: &mut TestAppContext) {
+    let shown = show_pair(cx);
+    let window = &shown.window;
+    window.click_composite_zone_button("Next Hunk", cx);
+    assert_eq!(
+        window.message(cx).as_deref(),
+        Some("Last difference. Press again for b.txt")
+    );
+    window.click_composite_zone_button("Next Hunk", cx);
+    wait_until_eq(cx, |cx| window.composite_titles(cx), ["Diff: b.txt"]);
+    // Its first hunk has the caret, and with it the toolbar.
+    wait_until_eq(
+        cx,
+        |cx| zones(window, cx).first().map(|zone| zone.0),
+        Some(1),
+    );
+    window.click_composite_zone_button("Previous Hunk", cx);
+    window.click_composite_zone_button("Previous Hunk", cx);
+    wait_until_eq(cx, |cx| window.composite_titles(cx), ["Diff: a.txt"]);
+}

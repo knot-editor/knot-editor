@@ -7,7 +7,7 @@ import * as host from "knot/testing";
 import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
 import { register } from "./backend.js";
-import { folderChildren, idOf, listChildren, parseId } from "../src/rows.js";
+import { fileOrder, folderChildren, idOf, listChildren, parseId } from "../src/rows.js";
 import type { Group, GroupAction } from "../src/status.js";
 
 const ROOT = "file:///work";
@@ -17,8 +17,10 @@ const VIEW = "vcs.changes.tree";
 type Side = { label: string; text: string };
 type Baseline = { text: string; staged?: string } | null;
 type Entry = { file: string; status: "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted" };
+type Step = { label: string; command: string; arguments: { file: string } };
+type Steps = { previous?: Step; next?: Step };
 type Shown = {
-  options: { original: Side; modified: { label: string; document?: string; text?: string }; preview?: boolean; focus?: boolean; actions?: { label: string; icon: string; command: string; arguments?: unknown }[] };
+  options: { start?: string; original: Side; modified: { label: string; document?: string; text?: string }; preview?: boolean; focus?: boolean; actions?: { label: string; icon: string; command: string; arguments?: unknown }[] };
   actions?: { label: string; icon: string; command: string; arguments?: unknown }[];
   original: string;
   /** The label the original side was last given with `setText`. */
@@ -26,6 +28,10 @@ type Shown = {
   staged?: string;
   closed: boolean;
   kept: boolean;
+  /** The labels of the files it steps to, null when it wraps. */
+  steps: Steps | null;
+  /** The hunk each `activate` with a `start` asked for. */
+  starts: string[];
   /** The `focus` option of each `activate`. */
   activations: (boolean | undefined)[];
 };
@@ -40,7 +46,7 @@ beforeEach(async () => {
   shown = [];
   await diffs.serve({
     open: (options) => {
-      shown.push({ options: options as Shown["options"], original: (options.original as Side).text, closed: false, kept: false, activations: [] });
+      shown.push({ options: options as Shown["options"], original: (options.original as Side).text, closed: false, kept: false, activations: [], starts: [], steps: (options.steps as Steps | undefined) ?? null });
       return `diff-${shown.length}`;
     },
     setText: ({ id, side, text, label }) => {
@@ -52,17 +58,22 @@ beforeEach(async () => {
       }
       if (side === "staged") diff.staged = text;
     },
-    setSteps: () => {},
+    setSteps: ({ id, steps }) => {
+      const diff = shown[Number(id.slice(5)) - 1]!;
+      if (diff.closed) throw new Error("closed");
+      diff.steps = (steps as Steps | undefined) ?? null;
+    },
     setActions: ({ id, actions }) => {
       shown[Number(id.slice(5)) - 1]!.actions = actions as Shown["actions"] & object;
     },
     keep: (id) => {
       shown[Number(id.slice(5)) - 1]!.kept = true;
     },
-    activate: ({ id, focus }) => {
+    activate: ({ id, focus, start }) => {
       const diff = shown[Number(id.slice(5)) - 1]!;
       if (diff.closed) throw new Error("closed");
       diff.activations.push(focus);
+      if (start !== undefined) diff.starts.push(start);
     },
     close: (id) => {
       shown[Number(id.slice(5)) - 1]!.closed = true;
@@ -474,6 +485,15 @@ test("a file without a diff says so and opens nothing", async () => {
   assert.equal(shown.length, 0);
 });
 
+test("an untracked file that is not text has no diff", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  await backend("one", { groups: [group("untracked", "Untracked", [FILE])], files: [{ file: FILE, status: "untracked" }] });
+  host.failNext("documents.load", "ProviderFailure");
+  await host.run("vcs.showFileChanges", { window, arguments: showArguments("untracked", FILE) });
+  assert.equal(shown.length, 0);
+  assert.deepEqual(host.shownMessages().map(({ text }) => text), ["No changes to show for this file."]);
+});
+
 test("the diff's toolbar actions are the backend's hover file actions, then open, and follow the file's group", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   host.addDocument({ uri: FILE, text: "new\n" });
@@ -570,4 +590,142 @@ test("Compare with Staged switches the open tab between the bases without writin
   await host.run("vcs.toggleDiffBase", { window, arguments: toggle });
   assert.deepEqual([shown[0]!.original, shown[0]!.label, shown[0]!.staged], ["old\n", "main", "mid\n"]);
   assert.equal(await settings.get("vcs.diff.base"), "head");
+});
+
+const TREE_FILES = ["z.txt", "src/b/deep.rs", "src/a.rs", "src/b2/x10.rs", "src/b2/x9.rs", "Alpha.txt"].map((name) => `${ROOT}/${name}`);
+
+test("the order of a group's files is the one its rows show in either layout, without folders listed as one entry", async () => {
+  const unstaged = group("unstaged", "Unstaged", [...TREE_FILES, `${ROOT}/vendor/`]);
+  const names = (layout: "list" | "tree") => fileOrder(REPOSITORY, unstaged, layout).map((uri) => uri.slice(ROOT.length + 1));
+  const walk = async (base: string): Promise<string[]> => {
+    const files: string[] = [];
+    for (const row of await folderChildren(REPOSITORY, unstaged, base, true)) {
+      if (row.resource!.kind === "folder") files.push(...(await walk(row.resource!.uri)));
+      else files.push(row.resource!.uri);
+    }
+    return files;
+  };
+  assert.deepEqual(names("tree"), ["src/b/deep.rs", "src/b2/x9.rs", "src/b2/x10.rs", "src/a.rs", "Alpha.txt", "z.txt"]);
+  assert.deepEqual(names("tree"), (await walk(ROOT)).map((uri) => uri.slice(ROOT.length + 1)));
+  assert.deepEqual(names("list"), ["Alpha.txt", "src/a.rs", "src/b/deep.rs", "src/b2/x9.rs", "src/b2/x10.rs", "z.txt"]);
+  assert.deepEqual(
+    fileOrder(REPOSITORY, unstaged, "list"),
+    listChildren(REPOSITORY, unstaged).map((row) => row.resource!.uri).filter((uri) => !uri.endsWith("/")),
+  );
+});
+
+/** A repository whose Unstaged group has `names`, all modified with a baseline unless `binary`. */
+async function reviewing(names: string[], binary: string[] = []) {
+  const window = host.openWindow({ roots: [ROOT] });
+  const files = names.map((name) => `${ROOT}/${name}`);
+  const documents = files.map((uri) => host.addDocument({ uri, text: "new\n" }));
+  const answers: Answers = {
+    groups: [group("staged", "Staged", []), group("unstaged", "Unstaged", files)],
+    files: files.map((file) => ({ file, status: "modified" })),
+    baseline: (file) => (binary.some((name) => file === `${ROOT}/${name}`) ? null : { text: "old\n" }),
+  };
+  await backend("one", answers);
+  const show = (name: string) => host.run("vcs.showFileChanges", { window, arguments: showArguments("unstaged", `${ROOT}/${name}`) });
+  /** Runs a step the last opened diff was given, or one from the file `name`. */
+  const step = (direction: "previous" | "next", name: string) =>
+    host.run("vcs.stepFileChanges", { window, arguments: { ...showArguments("unstaged", `${ROOT}/${name}`), direction } });
+  const change = async () => {
+    await (await vcs.client()).changed({ backend: "one", repository: ROOT });
+    await settle();
+  };
+  return { window, documents, answers, show, step, change };
+}
+
+/** The files a diff steps to. */
+const around = ({ steps }: Shown) => (steps === null ? null : [steps.previous?.label, steps.next?.label]);
+
+test("a diff opened from a row steps to the files around it, and stops at the ends of its group", async () => {
+  const { show, answers } = await reviewing(["a.txt", "b.txt", "c.txt"]);
+  answers.groups = [group("staged", "Staged", [`${ROOT}/d.txt`]), answers.groups[1]!];
+  await show("b.txt");
+  await show("a.txt");
+  await show("c.txt");
+  assert.deepEqual(shown.map(around), [["a.txt", "c.txt"], [undefined, "b.txt"], ["b.txt", undefined]]);
+  assert.equal(shown[0]!.steps!.next!.command, "vcs.stepFileChanges");
+  assert.deepEqual(shown[0]!.steps!.next!.arguments, { ...showArguments("unstaged", `${ROOT}/b.txt`), direction: "next" });
+});
+
+test("a step opens a focused preview at the first or last hunk and selects its row", async () => {
+  const { step, show } = await reviewing(["a.txt", "b.txt", "c.txt"]);
+  await show("a.txt");
+  await step("next", "a.txt");
+  assert.deepEqual([shown[1]!.options.preview, shown[1]!.options.focus, shown[1]!.options.start], [true, undefined, "firstHunk"]);
+  assert.deepEqual(around(shown[1]!), ["a.txt", "c.txt"]);
+  const row = (name: string) => [idOf(["group", "one", ROOT, "unstaged"]), idOf(["file", "one", ROOT, "unstaged", `${ROOT}/${name}`])];
+  assert.deepEqual(host.view(VIEW).reveals, [row("b.txt")]);
+  // The first file's own tab is shown again, still a regular one.
+  await step("previous", "b.txt");
+  assert.equal(shown.length, 2);
+  assert.deepEqual([shown[0]!.activations, shown[0]!.starts], [[undefined], ["lastHunk"]]);
+  assert.deepEqual(host.view(VIEW).reveals.at(-1), row("a.txt"));
+});
+
+test("the row is selected through its joined folders, and through its repository when there are several", async () => {
+  const { step } = await reviewing(["a.txt", "src/main/b.txt"]);
+  await treeLayout();
+  await settle();
+  await step("previous", "a.txt");
+  const path = [
+    idOf(["group", "one", ROOT, "unstaged"]),
+    idOf(["folder", "one", ROOT, "unstaged", `${ROOT}/src/main`]),
+    idOf(["file", "one", ROOT, "unstaged", `${ROOT}/src/main/b.txt`]),
+  ];
+  assert.deepEqual(host.view(VIEW).reveals, [path]);
+
+  const window = host.openWindow({ roots: [ROOT, "file:///other"] });
+  await backend("two", { groups: [] }, "file:///other");
+  await host.run("vcs.stepFileChanges", { window, arguments: { ...showArguments("unstaged", `${ROOT}/a.txt`), direction: "previous" } });
+  assert.deepEqual(host.view(VIEW).reveals.at(-1), [HEADER, ...path]);
+});
+
+test("a file staged out of its group keeps its place in it", async () => {
+  const { answers, show, step, change } = await reviewing(["a.txt", "b.txt", "c.txt"]);
+  await show("b.txt");
+  answers.groups = [group("staged", "Staged", [`${ROOT}/b.txt`]), group("unstaged", "Unstaged", [`${ROOT}/a.txt`, `${ROOT}/c.txt`])];
+  await change();
+  assert.deepEqual(around(shown[0]!), ["a.txt", "c.txt"]);
+  await step("next", "b.txt");
+  assert.equal(shown[1]!.options.modified.document !== undefined, true);
+  assert.deepEqual(around(shown[1]!), ["a.txt", undefined]);
+  // The rest of the group is staged too.
+  answers.groups = [group("staged", "Staged", ["a.txt", "b.txt", "c.txt"].map((name) => `${ROOT}/${name}`))];
+  await change();
+  assert.deepEqual(around(shown[1]!), [undefined, undefined]);
+});
+
+test("a step skips files without a text diff, and says so where none is left", async () => {
+  const { window, step } = await reviewing(["a.txt", "b.png", "c.txt", "d.png"], ["b.png", "d.png"]);
+  await step("next", "a.txt");
+  assert.deepEqual(shown.map(({ options }) => (options as { title?: string }).title), ["Diff: c.txt"]);
+  await step("next", "c.txt");
+  assert.equal(shown.length, 1);
+  await step("previous", "a.txt");
+  assert.deepEqual(host.shownMessages().map(({ text }) => text), ["Last difference in the last file", "First difference in the first file"]);
+  assert.equal(await host.run("vcs.stepFileChanges", { window, arguments: showArguments("unstaged", FILE) }), "unavailable");
+});
+
+test("the latest way a diff was opened decides whether it steps", async () => {
+  const { documents: [document], show } = await reviewing(["a.txt", "b.txt"]);
+  await show("a.txt");
+  assert.deepEqual(around(shown[0]!), [undefined, "b.txt"]);
+  // Show Diff, in an editor of the file.
+  const editor = host.openWindow({ roots: [ROOT], documents: [document!] });
+  await host.run("vcs.showChanges", { window: editor });
+  assert.equal(around(shown[0]!), null);
+  await show("a.txt");
+  assert.deepEqual([shown.length, around(shown[0]!)], [1, [undefined, "b.txt"]]);
+});
+
+test("a layout change reorders the steps of the open diffs", async () => {
+  const { show } = await reviewing(["a.txt", "m.txt", "src/z.txt"]);
+  await show("m.txt");
+  assert.deepEqual(around(shown[0]!), ["a.txt", "z.txt"]);
+  await treeLayout();
+  await settle();
+  assert.deepEqual(around(shown[0]!), ["a.txt", undefined]);
 });

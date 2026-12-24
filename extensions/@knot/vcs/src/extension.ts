@@ -26,7 +26,7 @@ import { targetLine, type Direction } from "./navigation.js";
 import { TREE_ID } from "./rows.js";
 import { BackendGone, createDiscovery, isGone, type Repository } from "./repositories.js";
 import { createRefs } from "./ref.js";
-import { registerChanges, TOGGLE_LAYOUT } from "./changes.js";
+import { layout, registerChanges, TOGGLE_LAYOUT } from "./changes.js";
 import { configuredBase, createFileDiffs, type Base } from "./filediff.js";
 import { createPanel } from "./commit.js";
 import { createLog } from "./log.js";
@@ -134,6 +134,10 @@ export const TOGGLE_BLAME = "vcs.toggleBlame";
 export const NEXT_HUNK = "vcs.nextHunk";
 export const PREVIOUS_HUNK = "vcs.previousHunk";
 
+/** The commands that move between hunks: an editor's own, and those of `@knot/diff`, which also step to the next file. */
+const EDITOR_NAVIGATION = { previous: PREVIOUS_HUNK, next: NEXT_HUNK };
+const DIFF_NAVIGATION = { previous: "diff.previousHunk", next: "diff.nextHunk" };
+
 /** Serves `vcs` to backends and marks changes; resolves with what stops both. */
 export async function start(): Promise<Disposable> {
   const registered = new Map<string, Backend>();
@@ -230,6 +234,7 @@ export async function start(): Promise<Disposable> {
   const fileDiffs = createFileDiffs({
     snapshot: (repository) => statuses.snapshot(repository),
     backend: backendOf,
+    layout,
     changed: () => syncToolbars(),
   });
   const changes = await registerChanges({
@@ -582,7 +587,7 @@ export async function start(): Promise<Disposable> {
     follow: Follow,
     hunk: DiffHunk,
     staged: boolean,
-    { copy, compare, badge = true }: { copy: boolean; compare: boolean; badge?: boolean },
+    { copy, compare, badge = true, navigation }: { copy: boolean; compare: boolean; badge?: boolean; navigation: Record<Direction, string> },
   ) {
     const line = Math.min(hunk.new.start, (await follow.buffer.lineCount()) - 1);
     const at = (await follow.buffer.lineRange(line)).startByteOffset;
@@ -593,8 +598,8 @@ export async function start(): Promise<Disposable> {
       ...(!badge || backendActions.length === 0
         ? []
         : [{ badge: staged ? { text: "Staged", color: "success" } : { text: "Unstaged", color: "text.muted" } }]),
-      { label: "Previous Hunk", icon: "vcs.previousHunk", command: PREVIOUS_HUNK },
-      { label: "Next Hunk", icon: "vcs.nextHunk", command: NEXT_HUNK },
+      { label: "Previous Hunk", icon: "vcs.previousHunk", command: navigation.previous },
+      { label: "Next Hunk", icon: "vcs.nextHunk", command: navigation.next },
       ...backendActions,
       { label: "Discard Hunk", icon: "vcs.discardHunk", command: DISCARD_HUNK, arguments: here },
       ...(compare ? [{ label: "Show Diff", icon: "vcs.compare", command: SHOW_CHANGES, arguments: here }] : []),
@@ -657,7 +662,7 @@ export async function start(): Promise<Disposable> {
         line: Math.min(hunk.new.start, count),
         // An insertion has its own bar beside the lines.
         ...(text === "" ? {} : { gutter: colorOf(hunk, staged) }),
-        toolbar: await toolbarOf(follow, hunk, staged, { copy: text !== "", compare: true }),
+        toolbar: await toolbarOf(follow, hunk, staged, { copy: text !== "", compare: true, navigation: EDITOR_NAVIGATION }),
         layout: {
           type: "column",
           children: text === "" ? [] : [{ type: "editor", buffer: baseline, key: "baseline" }],
@@ -704,7 +709,7 @@ export async function start(): Promise<Disposable> {
     }
     // Against the staged text nothing is staged: the hunk is the buffer's change from it.
     const [staged = false] = base === "index" ? [false] : await stagedOf(follow, [hunk]);
-    const items = await toolbarOf(follow, hunk, staged, { copy: false, compare: false, badge: base === "head" });
+    const items = await toolbarOf(follow, hunk, staged, { copy: false, compare: false, badge: base === "head", navigation: DIFF_NAVIGATION });
     const shown = JSON.stringify([hunk, items]);
     if (toolbar.shown === shown) return;
     await editor.openZone(POPUP, { line: Math.min(hunk.new.start, await follow.buffer.lineCount()), toolbar: items, layout: { type: "column", children: [] } });

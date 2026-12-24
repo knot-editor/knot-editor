@@ -4,6 +4,7 @@
 import type { JsonValue, TreeAction, TreeItem } from "knot";
 import { followChain, type ChainEntry } from "../../../lib/tree/src/compact.js";
 import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
+import type { Direction } from "./navigation.js";
 import { contains, type Repository } from "./repositories.js";
 import { fileDecoration, folderDecoration, type Group, type GroupAction } from "./status.js";
 
@@ -66,6 +67,33 @@ export function relative(root: string, uri: string): string {
 
 const compare = (left: string, right: string) => left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
 
+/** Orders files by their path below `root`, as the list layout shows them. */
+const byPath = (root: string) => (left: string, right: string) => compare(relative(root, left), relative(root, right));
+
+/** Orders files as the tree layout shows them from top to bottom: in each folder, its folders first. */
+const byFolder = (root: string) => (left: string, right: string) => {
+  const [one, other] = [relative(root, left).split("/"), relative(root, right).split("/")];
+  const at = one.findIndex((name, index) => name !== other[index]);
+  if (at < 0 || other[at] === undefined) return 0;
+  const [folder, otherFolder] = [at < one.length - 1, at < other.length - 1];
+  if (folder !== otherFolder) return folder ? -1 : 1;
+  return compare(one[at]!, other[at]!);
+};
+
+/** The files of `group` in the order a layout shows them, without the folders the backend lists as one entry. */
+export function fileOrder(repository: Repository, group: Group, layout: Layout): string[] {
+  const order = layout === "list" ? byPath(repository.root) : byFolder(repository.root);
+  return group.files.filter((uri) => !uri.endsWith("/")).sort(order);
+}
+
+/** The files after or before `file` in `group`, nearest first. A file that left the group keeps its place in the order. */
+export function filesBeyond(repository: Repository, group: Group, file: string, layout: Layout, direction: Direction): string[] {
+  const files = group.files.includes(file) ? group.files : [...group.files, file];
+  const order = fileOrder(repository, { ...group, files }, layout);
+  const at = order.indexOf(file);
+  return direction === "next" ? order.slice(at + 1) : order.slice(0, at).reverse();
+}
+
 /** The backend's actions that appear on a row of `on`, run with the repository, group, and path. */
 function backendActions(
   actions: readonly GroupAction[],
@@ -89,7 +117,7 @@ function backendActions(
 }
 
 /** The arguments of the command that opens a file's changes. */
-export const changesArguments = (repository: Repository, group: string, file: string): JsonValue => ({
+export const changesArguments = (repository: Repository, group: string, file: string) => ({
   backend: repository.backend,
   repository: repository.root,
   group,
@@ -265,7 +293,7 @@ export async function folderChildren(
 /** Every file of `group` as a flat list ordered by path, each with its directory as description. */
 export function listChildren(repository: Repository, group: FileGroup, deleted: ReadonlySet<string> = new Set()): TreeItem[] {
   return [...group.files]
-    .sort((left, right) => compare(relative(repository.root, left), relative(repository.root, right)))
+    .sort(byPath(repository.root))
     .map((uri) => {
       const path = relative(repository.root, uri);
       const cut = path.lastIndexOf("/");
@@ -291,4 +319,18 @@ export async function childrenOf(
     return folderChildren({ backend: id[1], root: id[2] }, group, id[4], compact, deleted);
   }
   return null;
+}
+
+/** The IDs of the rows from the one of `group` down to the one of its file `uri`. */
+export async function pathToFile(repository: Repository, group: FileGroup, uri: string, layout: Layout, compact: boolean): Promise<string[]> {
+  let parent: RowId = ["group", repository.backend, repository.root, group.id];
+  const path = [idOf(parent)];
+  while (parent[0] !== "file") {
+    const rows: TreeItem[] = (await childrenOf(parent, group, layout, compact, new Set())) ?? [];
+    const row = rows.find(({ resource }) => resource != null && (resource.uri === uri || (resource.kind === "folder" && contains(resource.uri, uri))));
+    if (row === undefined) break;
+    path.push(row.id);
+    parent = parseId(row.id)!;
+  }
+  return path;
 }
