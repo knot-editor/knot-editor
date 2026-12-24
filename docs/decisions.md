@@ -240,7 +240,8 @@ touches.
   one up to a limit.
 - [Version control changes view](decisions/bundled-packages.md#version-control-changes-view):
   groups in the status answer, backend actions as command references run on a
-  file, folder, or group, native file commands rather than explorer-owned ones.
+  file, folder, or group, native file commands rather than explorer-owned ones;
+  the hunk keys step to the next file of the group on a second press.
 - [Version control commit](decisions/bundled-packages.md#version-control-commit):
   one `commit` method that asks its own questions, options and suggested
   messages as data, and the panel following the last chosen file.

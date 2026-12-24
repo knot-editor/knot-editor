@@ -341,7 +341,16 @@ commands.
 Stage and Unstage are hover buttons, as in VS Code; Zed-style row checkboxes
 would need a tree row checkbox and may replace them after use.
 
-References: [version control](../architecture/version-control.md#changes-view)
+Next and Previous Difference go on into the next file, as in IntelliJ, so a set
+of changes is reviewed with one key. It takes two presses, the first naming the
+file: a jump on the first would leave the file unnoticed. How the diff was
+opened decides, since only a row of a list of files says which one follows; Show
+Diff and a file's history are about one file. Steps stay in one group, because a
+file with staged and unstaged changes is in two and has one diff, so going on
+into the next group would visit it twice.
+
+References: [version control](../architecture/version-control.md#changes-view),
+[stepping](../architecture/version-control.md#stepping-across-files),
 and [file commands](../architecture/commands.md#file-commands).
 
 ## Version control commit

@@ -144,6 +144,8 @@ text for a root commit, through [`@knot/diff`](#the-diff-package)
 double-click or Enter keeps the tab and focuses it. Each commit and file has at
 most one tab. Both sides are read-only snapshots, in the languages
 `languages.forFile` gives their names. A binary file shows a message instead.
+A diff opened from a commit's files [steps](#stepping-across-files) through
+them; one opened from a file's history stays in its file.
 
 ## Hunk popup
 
@@ -274,6 +276,22 @@ keeping it for double-click or Enter. When the repository's status is pulled aga
 the original and staged texts are replaced in place, so staging never closes or moves
 the tab; it closes only when the file has no diff left.
 
+### Stepping across files
+
+A diff opened from a row of the Changes view or of a commit's files gets
+[steps](#the-diff-package) to the files around it, and one opened any other way
+gets none and wraps. A file, or a commit and file, has one diff tab, so the
+latest way it was opened decides.
+
+The steps stay in the row's group, or in the commit, in the order the layout
+shows its files (`filesBeyond` in `rows.ts`), and follow a change of layout. A
+file that left its group, as by staging, keeps its place in that order. A step
+runs `vcs.stepFileChanges` or `vcs.log.stepFileChanges`, which opens the nearest
+file that has a text diff as a focused preview tab, or shows its open tab, and
+selects its row where the view still lists it. An untracked folder listed as
+one entry is left out. A file without a text diff is found only by opening it,
+so the diff's message can name one that the step then skips.
+
 `vcs.discardFile` (Discard File) works from the palette on the focused editor's
 file. It confirms, saying that unsaved edits will be lost when the document is
 dirty, calls the backend's `discard({ repository, path })`, which restores the
@@ -335,7 +353,8 @@ A file's diff tab (the [Changes view](#changes-view)'s) shows the same toolbar
 for the hunk at the caret of its modified editor, which is a view of the
 working document the gutter already follows. `@knot/vcs` records the tab each
 of its diffs opens in, and keeps a zone `vcs.hunk` open in that editor with
-only the toolbar: the badge, Previous and Next Hunk, the backend's buttons, and
+only the toolbar: the badge, Previous and Next Hunk (the diff's own commands, so they
+[step](#stepping-across-files) too), the backend's buttons, and
 Discard Hunk, without Compare (it is a diff already) and Copy (the original
 lines are on screen). The zone moves as the caret moves between hunks, closes
 on a line outside any hunk, and follows staging and edits. Inline, it sits
@@ -433,7 +452,14 @@ when the original is a document with unsaved changes.
 
 `diff.nextHunk` and `diff.previousHunk` (F7 and Shift+F7 in the Knot preset in a diff's
 editors, `]c` and `[c` in Vim mode, and the tab's toolbar) move the caret of the
-focused side (the modified one inline) to the first line of the nearest hunk, wrapping at the ends. Both
+focused side (the modified one inline) to the first line of the nearest hunk, wrapping at the ends. In a
+diff given `steps`, the first press past the last or first hunk leaves the caret
+and names the file that follows, and a second in the same direction runs its
+step; moving the caret, an edit, or the other direction forgets the first press.
+A diff without hunks does the same, and where no file follows a message says so.
+`setSteps` replaces or removes the steps, and `start` on `open` and `activate`
+places the caret at the first or last hunk. The package knows only a step's
+label and command, not the list of files. Both
 editors hold the `diff` key context while the tab is open, and the package
 releases its snapshots when the tab closes.
 
