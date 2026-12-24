@@ -142,7 +142,7 @@ to [`Cargo.toml`](../../Cargo.toml) and
 `panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor`.
 Verified with `just check`.
 
-### 3. Make V8 boundary allocations fallible in `knot-host`
+### 🚧 3. Make V8 boundary allocations fallible in `knot-host`
 
 Replace panicking V8 boundary `.unwrap()` / `.expect()` calls with two-tier
 fallible handling so heap-limit OOMs and terminations preserve their cause and

@@ -28,20 +28,62 @@ pub(super) fn boundary_exception<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     error: BoundaryError,
 ) -> v8::Local<'s, v8::Value> {
-    let message = v8::String::new(scope, &error.to_string()).expect("V8 error message");
+    let text = match error {
+        BoundaryError::Type(message) | BoundaryError::Range(message) => message,
+        BoundaryError::Host(code) => code.code(),
+    };
+    let message = v8::String::new(scope, text).unwrap_or_else(|| v8::String::empty(scope));
     match error {
         BoundaryError::Type(_) => v8::Exception::type_error(scope, message),
         BoundaryError::Range(_) => v8::Exception::range_error(scope, message),
         BoundaryError::Host(code) => {
             let exception = v8::Exception::error(scope, message);
-            let object = v8::Local::<v8::Object>::try_from(exception).expect("V8 Error object");
-            let name = v8::String::new(scope, "KnotHostError").unwrap();
-            let code = v8::String::new(scope, code.code()).unwrap();
-            set_property(scope, object, "name", name.into()).expect("V8 error name");
-            set_property(scope, object, "code", code.into()).expect("V8 error code");
+            if let Ok(object) = v8::Local::<v8::Object>::try_from(exception) {
+                for (key, value) in [("name", "KnotHostError"), ("code", code.code())] {
+                    if let (Some(key), Some(value)) =
+                        (v8::String::new(scope, key), v8::String::new(scope, value))
+                    {
+                        let _ = object.set(scope, key.into(), value.into());
+                    }
+                }
+            }
             exception
         }
     }
+}
+
+/// Allocates a dynamic V8 string, clearing any non-termination exception V8
+/// raises when the text exceeds its string limit.
+fn dynamic_v8_string<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    text: &str,
+) -> Option<v8::Local<'s, v8::String>> {
+    v8::tc_scope!(let try_catch, scope);
+    let value = v8::String::new(try_catch, text);
+    if value.is_none() && !try_catch.has_terminated() {
+        try_catch.reset();
+    }
+    value
+}
+
+fn parse_v8_json_string<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    json: v8::Local<'s, v8::String>,
+) -> Option<v8::Local<'s, v8::Value>> {
+    v8::tc_scope!(let try_catch, scope);
+    let value = v8::json::parse(try_catch, json);
+    if value.is_none() && !try_catch.has_terminated() {
+        try_catch.reset();
+    }
+    value
+}
+
+fn parse_v8_json<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    json: &str,
+) -> Option<v8::Local<'s, v8::Value>> {
+    let json = dynamic_v8_string(scope, json)?;
+    parse_v8_json_string(scope, json)
 }
 
 pub fn host_request_callback<'s, 'i>(
@@ -55,11 +97,31 @@ pub fn host_request_callback<'s, 'i>(
         .and_then(|state| state.host_error.lock().take());
     #[cfg(not(any(test, feature = "test-support")))]
     let configured_error: Option<HostFailure> = None;
-    let resolver = v8::PromiseResolver::new(scope).unwrap();
-    if let Some(error) = configured_error {
-        let exception = host_failure_exception(scope, &error);
-        resolver.reject(scope, exception);
+    let Some(resolver) = v8::PromiseResolver::new(scope) else {
+        if !scope.is_execution_terminating() {
+            scope.terminate_execution();
+        }
+        return;
+    };
+    let reject = |scope: &mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
+                  active: bool,
+                  exception: v8::Local<'s, v8::Value>,
+                  mut result: v8::ReturnValue| {
+        if resolver.reject(scope, exception) != Some(true)
+            && active
+            && !scope.is_execution_terminating()
+        {
+            scope.terminate_execution();
+            return;
+        }
         result.set(resolver.get_promise(scope).into());
+    };
+    if let Some(error) = configured_error {
+        let active = scope
+            .get_slot::<Arc<RuntimeLocalState>>()
+            .is_none_or(|state| state.status.load(Ordering::Acquire) == ACTIVE);
+        let exception = host_failure_exception(scope, &error);
+        reject(scope, active, exception, result);
         return;
     }
     let Some(state) = scope.get_slot::<Arc<RuntimeLocalState>>().cloned() else {
@@ -67,22 +129,20 @@ pub fn host_request_callback<'s, 'i>(
             scope,
             BoundaryError::Host(TransportError::UnsupportedOperation),
         );
-        resolver.reject(scope, exception);
-        result.set(resolver.get_promise(scope).into());
+        reject(scope, true, exception, result);
         return;
     };
     if state.status.load(Ordering::Acquire) != ACTIVE {
         let exception = boundary_exception(scope, BoundaryError::Host(TransportError::Cancelled));
-        resolver.reject(scope, exception);
-        result.set(resolver.get_promise(scope).into());
+        reject(scope, false, exception, result);
         return;
     }
     let invocation = match optional_u64(scope, arguments.get(0), "UnsupportedOperation") {
         Ok(value) => value.map(CommandInvocationId::new),
         Err(error) => {
+            let active = state.status.load(Ordering::Acquire) == ACTIVE;
             let exception = boundary_exception(scope, error);
-            resolver.reject(scope, exception);
-            result.set(resolver.get_promise(scope).into());
+            reject(scope, active, exception, result);
             return;
         }
     };
@@ -92,19 +152,23 @@ pub fn host_request_callback<'s, 'i>(
     let (operation, kind) = match parsed {
         Ok(parsed) => parsed,
         Err(error) => {
+            let active = state.status.load(Ordering::Acquire) == ACTIVE;
             let exception = boundary_exception(scope, error);
-            resolver.reject(scope, exception);
-            result.set(resolver.get_promise(scope).into());
+            reject(scope, active, exception, result);
             return;
         }
     };
+    if state.status.load(Ordering::Acquire) != ACTIVE || scope.is_execution_terminating() {
+        let exception = boundary_exception(scope, BoundaryError::Host(TransportError::Cancelled));
+        reject(scope, false, exception, result);
+        return;
+    }
     let Some(sender) = sender else {
         let exception = boundary_exception(
             scope,
             BoundaryError::Host(TransportError::UnsupportedOperation),
         );
-        resolver.reject(scope, exception);
-        result.set(resolver.get_promise(scope).into());
+        reject(scope, true, exception, result);
         return;
     };
     let Ok(request_value) =
@@ -118,8 +182,7 @@ pub fn host_request_callback<'s, 'i>(
             scope,
             BoundaryError::Host(TransportError::UnsupportedOperation),
         );
-        resolver.reject(scope, exception);
-        result.set(resolver.get_promise(scope).into());
+        reject(scope, true, exception, result);
         return;
     };
     let id = RequestId::new(request_value);
@@ -145,8 +208,10 @@ pub fn host_request_callback<'s, 'i>(
         .is_err()
     {
         state.pending.lock().remove(&id);
+        let active = state.status.load(Ordering::Acquire) == ACTIVE;
         let exception = boundary_exception(scope, BoundaryError::Host(TransportError::Cancelled));
-        resolver.reject(scope, exception);
+        reject(scope, active, exception, result);
+        return;
     }
     result.set(resolver.get_promise(scope).into());
 }
@@ -1709,17 +1774,25 @@ pub(super) fn host_failure_exception<'s>(
         return boundary_exception(scope, error.into());
     }
 
-    let message = v8::String::new(scope, &error.message).unwrap();
+    let message = dynamic_v8_string(scope, &error.message)
+        .or_else(|| v8::String::new(scope, error.code))
+        .unwrap_or_else(|| v8::String::empty(scope));
     let exception = v8::Exception::error(scope, message);
-    let object = v8::Local::<v8::Object>::try_from(exception).unwrap();
-    let name = v8::String::new(scope, "KnotHostError").unwrap();
-    let code = v8::String::new(scope, error.code).unwrap();
-    set_property(scope, object, "name", name.into()).expect("error name");
-    set_property(scope, object, "code", code.into()).expect("error code");
-    let json = serde_json::to_string(&error.details).unwrap();
-    let json = v8::String::new(scope, &json).unwrap();
-    let details = v8::json::parse(scope, json).unwrap();
-    set_property(scope, object, "details", details).expect("error details");
+    if let Ok(object) = v8::Local::<v8::Object>::try_from(exception) {
+        for (key, value) in [("name", "KnotHostError"), ("code", error.code)] {
+            if let (Some(key), Some(value)) =
+                (v8::String::new(scope, key), v8::String::new(scope, value))
+            {
+                let _ = object.set(scope, key.into(), value.into());
+            }
+        }
+        if let Ok(json) = serde_json::to_string(&error.details)
+            && let Some(details) = parse_v8_json(scope, &json)
+            && let Some(key) = v8::String::new(scope, "details")
+        {
+            let _ = object.set(scope, key.into(), details);
+        }
+    }
     exception
 }
 
@@ -1730,9 +1803,19 @@ pub(super) fn declared_response_to_v8<'s>(
     use knot_protocol::declarations::{EncodedValue, encode_json};
     let json_value = |scope: &mut v8::PinScope<'s, '_>, value: &serde_json::Value| {
         encode_json(value).map_err(|error| boundary_exception(scope, error.into()))?;
-        let json = serde_json::to_string(value).expect("encoded host data");
-        let json = v8::String::new(scope, &json).expect("host data string");
-        v8::json::parse(scope, json).ok_or_else(|| {
+        let json = serde_json::to_string(value).map_err(|_| {
+            boundary_exception(
+                scope,
+                BoundaryError::Host(TransportError::UnsupportedOperation),
+            )
+        })?;
+        let json = dynamic_v8_string(scope, &json).ok_or_else(|| {
+            boundary_exception(
+                scope,
+                BoundaryError::Range("host response exceeds JavaScript string limit"),
+            )
+        })?;
+        parse_v8_json_string(scope, json).ok_or_else(|| {
             boundary_exception(
                 scope,
                 BoundaryError::Host(TransportError::UnsupportedOperation),
@@ -1845,9 +1928,22 @@ pub(super) fn snapshot_text_to_v8<'s>(
             // SAFETY: `raw` transfers one Arc strong reference to V8. The
             // callback reconstructs that exact slice using V8's retained
             // length. If V8 rejects externalization, we reclaim it below.
-            match unsafe {
-                v8::String::new_external_twobyte_raw(scope, buffer, length, drop_external_utf16)
-            } {
+            let external = {
+                v8::tc_scope!(let try_catch, scope);
+                let value = unsafe {
+                    v8::String::new_external_twobyte_raw(
+                        try_catch,
+                        buffer,
+                        length,
+                        drop_external_utf16,
+                    )
+                };
+                if value.is_none() && !try_catch.has_terminated() {
+                    try_catch.reset();
+                }
+                value
+            };
+            match external {
                 Some(value) => Ok(value),
                 None => {
                     // SAFETY: V8 did not accept ownership, so `raw` is still

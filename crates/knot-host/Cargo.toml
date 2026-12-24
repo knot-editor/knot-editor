@@ -17,6 +17,7 @@ url = { workspace = true }
 v8 = { workspace = true }
 
 [dev-dependencies]
+inventory = { workspace = true }
 pollster = { workspace = true }
 tracing-subscriber = { workspace = true }
 

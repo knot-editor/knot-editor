@@ -3882,6 +3882,7 @@ name = "knot-host"
 version = "0.1.0"
 dependencies = [
  "directories",
+ "inventory",
  "knot-bundled",
  "knot-protocol",
  "libc",

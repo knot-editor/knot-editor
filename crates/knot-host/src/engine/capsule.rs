@@ -11,7 +11,6 @@ pub struct RuntimeCapsule {
     pub data: Mutex<Option<IsolateData>>,
     pub local_state: Arc<RuntimeLocalState>,
     pub(super) heap_state: Box<HeapLimitState>,
-    heap_limit_bytes: usize,
     pub status: Arc<AtomicU8>,
     /// The root evaluating the package or config entry, until it settles.
     startup_root: Mutex<Option<RootId>>,
@@ -90,7 +89,6 @@ impl RuntimeCapsule {
             data: Mutex::new(Some(IsolateData { isolate, context })),
             local_state,
             heap_state,
-            heap_limit_bytes: config.heap_limit_bytes,
             status,
             startup_root: Mutex::new(None),
         })
@@ -153,8 +151,10 @@ impl RuntimeCapsule {
         let scope = &mut v8::ContextScope::new(&mut scope, context);
         v8::tc_scope!(let try_catch, scope);
 
-        let name = v8::String::new(try_catch, source_name).ok_or_else(RuntimeError::disposed)?;
-        let source_text = v8::String::new(try_catch, source).ok_or_else(RuntimeError::disposed)?;
+        let name = v8::String::new(try_catch, source_name)
+            .ok_or_else(|| self.script_input_error(try_catch, source_name))?;
+        let source_text = v8::String::new(try_catch, source)
+            .ok_or_else(|| self.script_input_error(try_catch, source_name))?;
         let origin = v8::ScriptOrigin::new(
             try_catch,
             name.into(),
@@ -432,22 +432,20 @@ impl RuntimeCapsule {
                 &[subscription.into(), change],
             )
         })();
-        let Some(value) = evaluation else {
-            let error = self.execution_error(try_catch, source);
-            leave_frame(try_catch);
-            if !error.is_fatal() {
-                self.report_failure(label, &error);
-                try_catch.reset();
-                self.reject_pending_for_root(try_catch, root);
+        let promise = match evaluation
+            .ok_or_else(|| self.execution_error(try_catch, source))
+            .and_then(|value| self.wrap_turn_promise(try_catch, value))
+        {
+            Ok(promise) => promise,
+            Err(error) => {
+                leave_frame(try_catch);
+                if !error.is_fatal() {
+                    self.report_failure(label, &error);
+                    try_catch.reset();
+                    self.reject_pending_for_root(try_catch, root);
+                }
+                return fatal_or_completed(&error);
             }
-            return fatal_or_completed(&error);
-        };
-        let promise = if let Ok(promise) = v8::Local::<v8::Promise>::try_from(value) {
-            promise
-        } else {
-            let resolver = v8::PromiseResolver::new(try_catch).expect("V8 resolver allocation");
-            resolver.resolve(try_catch, value);
-            resolver.get_promise(try_catch)
         };
         promise.mark_as_handled();
         self.local_state.active.lock().insert(
@@ -543,22 +541,20 @@ impl RuntimeCapsule {
                 ],
             )
         })();
-        let Some(value) = evaluated else {
-            let error = self.execution_error(try_catch, "knot:command");
-            leave_frame(try_catch);
-            let _ = result.send(Err(error.clone()));
-            if !error.is_fatal() {
-                try_catch.reset();
-                self.reject_pending_for_root(try_catch, root);
+        let promise = match evaluated
+            .ok_or_else(|| self.execution_error(try_catch, "knot:command"))
+            .and_then(|value| self.wrap_turn_promise(try_catch, value))
+        {
+            Ok(promise) => promise,
+            Err(error) => {
+                leave_frame(try_catch);
+                let _ = result.send(Err(error.clone()));
+                if !error.is_fatal() {
+                    try_catch.reset();
+                    self.reject_pending_for_root(try_catch, root);
+                }
+                return fatal_or_completed(&error);
             }
-            return fatal_or_completed(&error);
-        };
-        let promise = if let Ok(promise) = v8::Local::<v8::Promise>::try_from(value) {
-            promise
-        } else {
-            let resolver = v8::PromiseResolver::new(try_catch).expect("V8 resolver allocation");
-            resolver.resolve(try_catch, value);
-            resolver.get_promise(try_catch)
         };
         promise.mark_as_handled();
         #[cfg(any(test, feature = "test-support"))]
@@ -712,22 +708,20 @@ impl RuntimeCapsule {
                 (source, value)
             }
         };
-        let Some(value) = evaluated else {
-            let error = self.execution_error(try_catch, source);
-            leave_frame(try_catch);
-            call.complete_with_error(error.clone());
-            if !error.is_fatal() {
-                try_catch.reset();
-                self.reject_pending_for_root(try_catch, root);
+        let promise = match evaluated
+            .ok_or_else(|| self.execution_error(try_catch, source))
+            .and_then(|value| self.wrap_turn_promise(try_catch, value))
+        {
+            Ok(promise) => promise,
+            Err(error) => {
+                leave_frame(try_catch);
+                call.complete_with_error(error.clone());
+                if !error.is_fatal() {
+                    try_catch.reset();
+                    self.reject_pending_for_root(try_catch, root);
+                }
+                return fatal_or_completed(&error);
             }
-            return fatal_or_completed(&error);
-        };
-        let promise = if let Ok(promise) = v8::Local::<v8::Promise>::try_from(value) {
-            promise
-        } else {
-            let resolver = v8::PromiseResolver::new(try_catch).expect("V8 resolver allocation");
-            resolver.resolve(try_catch, value);
-            resolver.get_promise(try_catch)
         };
         promise.mark_as_handled();
         self.local_state.active.lock().insert(
@@ -901,39 +895,42 @@ impl RuntimeCapsule {
             #[cfg(any(test, feature = "test-support"))]
             RootEvaluation::Script {
                 source: script_source,
-            } => {
-                let name = v8::String::new(try_catch, &source).ok_or_else(RuntimeError::disposed);
-                let source_text =
-                    v8::String::new(try_catch, &script_source).ok_or_else(RuntimeError::disposed);
-                name.and_then(|name| {
-                    source_text.and_then(|source_text| {
-                        let origin = v8::ScriptOrigin::new(
-                            try_catch,
-                            name.into(),
-                            0,
-                            0,
-                            false,
-                            0,
-                            None,
-                            false,
-                            false,
-                            false,
-                            None,
-                        );
-                        let script = v8::Script::compile(try_catch, source_text, Some(&origin))
-                            .ok_or_else(|| {
-                                runtime_error_from_try_catch(
-                                    try_catch,
-                                    RuntimeErrorKind::Compilation,
-                                    &source,
-                                )
-                            })?;
-                        script
-                            .run(try_catch)
-                            .ok_or_else(|| self.execution_error(try_catch, &source))
-                    })
-                })
-            }
+            } => (|| {
+                let name = v8::String::new(try_catch, &source)
+                    .ok_or_else(|| self.script_input_error(try_catch, &source))?;
+                let source_text = v8::String::new(try_catch, &script_source)
+                    .ok_or_else(|| self.script_input_error(try_catch, &source))?;
+                let origin = v8::ScriptOrigin::new(
+                    try_catch,
+                    name.into(),
+                    0,
+                    0,
+                    false,
+                    0,
+                    None,
+                    false,
+                    false,
+                    false,
+                    None,
+                );
+                let script = v8::Script::compile(try_catch, source_text, Some(&origin))
+                    .ok_or_else(|| {
+                        if try_catch.has_terminated()
+                            || self.status.load(Ordering::Acquire) != ACTIVE
+                        {
+                            self.status_error()
+                        } else {
+                            runtime_error_from_try_catch(
+                                try_catch,
+                                RuntimeErrorKind::Compilation,
+                                &source,
+                            )
+                        }
+                    })?;
+                script
+                    .run(try_catch)
+                    .ok_or_else(|| self.execution_error(try_catch, &source))
+            })(),
             RootEvaluation::Module {
                 source: module_source,
             } => (|| {
@@ -976,41 +973,49 @@ impl RuntimeCapsule {
                 let compiled = match compiled {
                     Ok(compiled) => compiled,
                     Err(failure) => {
-                        let error = failure.report(try_catch, &source);
+                        let error = if try_catch.has_terminated()
+                            || self.status.load(Ordering::Acquire) != ACTIVE
+                        {
+                            self.status_error()
+                        } else {
+                            failure.report(try_catch, &source)
+                        };
                         rollback_module_graph(&self.local_state, module_count, resolution_count);
                         return Err(error);
                     }
                 };
                 let module = v8::Local::new(try_catch, &compiled);
                 if module.instantiate_module(try_catch, resolve_module_callback) != Some(true) {
-                    let error = runtime_error_from_try_catch(
-                        try_catch,
-                        RuntimeErrorKind::ModuleResolution,
-                        &source,
-                    );
+                    let error = if try_catch.has_terminated()
+                        || self.status.load(Ordering::Acquire) != ACTIVE
+                    {
+                        self.status_error()
+                    } else {
+                        runtime_error_from_try_catch(
+                            try_catch,
+                            RuntimeErrorKind::ModuleResolution,
+                            &source,
+                        )
+                    };
                     rollback_module_graph(&self.local_state, module_count, resolution_count);
                     return Err(error);
                 }
-                module.evaluate(try_catch).ok_or_else(|| {
-                    runtime_error_from_try_catch(try_catch, RuntimeErrorKind::Exception, &source)
-                })
+                module
+                    .evaluate(try_catch)
+                    .ok_or_else(|| self.execution_error(try_catch, &source))
             })(),
         };
-        let value = match evaluated {
-            Ok(value) => value,
+        let promise = match evaluated.and_then(|value| self.wrap_turn_promise(try_catch, value)) {
+            Ok(promise) => promise,
             Err(error) => {
                 leave_frame(try_catch);
                 let _ = result.send(Err(error.clone()));
-                self.reject_pending_for_root(try_catch, root);
+                if !error.is_fatal() {
+                    try_catch.reset();
+                    self.reject_pending_for_root(try_catch, root);
+                }
                 return fatal_or_completed(&error);
             }
-        };
-        let promise = if let Ok(promise) = v8::Local::<v8::Promise>::try_from(value) {
-            promise
-        } else {
-            let resolver = v8::PromiseResolver::new(try_catch).expect("V8 resolver allocation");
-            resolver.resolve(try_catch, value);
-            resolver.get_promise(try_catch)
         };
         promise.mark_as_handled();
         self.local_state.active.lock().insert(
@@ -1109,16 +1114,17 @@ impl RuntimeCapsule {
                     self.fail_all_active(error.clone());
                     return fatal_or_completed(&error);
                 };
-                Self::settle_host_response(scope, pending, response);
+                self.settle_host_response(scope, pending, response);
             }
         } else {
-            Self::settle_host_response(scope, pending, response);
+            self.settle_host_response(scope, pending, response);
         }
         scope.perform_microtask_checkpoint();
         self.settle_turn(scope, root)
     }
 
     fn settle_host_response(
+        &self,
         scope: &mut v8::PinScope<'_, '_>,
         pending: PendingRequest,
         response: HostResponse,
@@ -1137,13 +1143,15 @@ impl RuntimeCapsule {
             )),
             Err(error) => Err(host_failure_exception(scope, &error)),
         };
-        match value {
-            Ok(value) => {
-                resolver.resolve(scope, value);
-            }
-            Err(error) => {
-                resolver.reject(scope, error);
-            }
+        let settled = match value {
+            Ok(value) => resolver.resolve(scope, value),
+            Err(error) => resolver.reject(scope, error),
+        };
+        if settled != Some(true)
+            && self.status.load(Ordering::Acquire) == ACTIVE
+            && !scope.is_execution_terminating()
+        {
+            scope.terminate_execution();
         }
     }
 
@@ -1165,7 +1173,7 @@ impl RuntimeCapsule {
     /// invocation completes when its promise does; requests it left in flight
     /// do not keep it alive.
     fn settle_turn(&self, scope: &mut v8::PinScope<'_, '_>, root: Option<RootId>) -> TurnOutcome {
-        if self.status.load(Ordering::Acquire) != ACTIVE {
+        if self.status.load(Ordering::Acquire) != ACTIVE || scope.is_execution_terminating() {
             let error = self.status_error();
             if let Some(root) = root {
                 self.reject_pending_for_root(scope, root);
@@ -1558,15 +1566,21 @@ impl RuntimeCapsule {
         let mut scope = scope.init();
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
-        let name = v8::String::new(scope, global_name).ok_or_else(RuntimeError::disposed)?;
+        let name = v8::String::new(scope, global_name).ok_or_else(|| self.status_error())?;
         let length = text.len();
         let buffer = Arc::into_raw(text).cast::<u16>() as *mut u16;
         // SAFETY: one Arc strong reference was converted into `buffer`; the
         // destructor rebuilds the same slice pointer using V8's retained length.
-        let value = unsafe {
+        let Some(value) = (unsafe {
             v8::String::new_external_twobyte_raw(scope, buffer, length, drop_external_utf16)
-        }
-        .ok_or_else(RuntimeError::disposed)?;
+        }) else {
+            // SAFETY: V8 rejected externalization, so `buffer` still holds the
+            // transferred Arc reference.
+            drop(unsafe {
+                Arc::<[u16]>::from_raw(ptr::slice_from_raw_parts(buffer.cast_const(), length))
+            });
+            return Err(self.status_error());
+        };
         if context.global(scope).set(scope, name.into(), value.into()) != Some(true) {
             return Err(RuntimeError::fatal(
                 RuntimeErrorKind::Exception,
@@ -1628,6 +1642,53 @@ impl RuntimeCapsule {
         drop(data.isolate);
     }
 
+    fn wrap_turn_promise<'s>(
+        &self,
+        try_catch: &mut v8::PinnedRef<'_, v8::TryCatch<'_, 's, v8::HandleScope<'_>>>,
+        value: v8::Local<'s, v8::Value>,
+    ) -> Result<v8::Local<'s, v8::Promise>, RuntimeError> {
+        if let Ok(promise) = v8::Local::<v8::Promise>::try_from(value) {
+            if try_catch.has_terminated() || self.status.load(Ordering::Acquire) != ACTIVE {
+                return Err(self.status_error());
+            }
+            return Ok(promise);
+        }
+        let resolved = v8::PromiseResolver::new(try_catch).and_then(|resolver| {
+            (resolver.resolve(try_catch, value) == Some(true))
+                .then(|| resolver.get_promise(try_catch))
+        });
+        if try_catch.has_terminated() || self.status.load(Ordering::Acquire) != ACTIVE {
+            return Err(self.status_error());
+        }
+        match resolved {
+            Some(promise) => Ok(promise),
+            None => {
+                if !try_catch.is_execution_terminating() {
+                    try_catch.terminate_execution();
+                }
+                Err(RuntimeError::fatal(
+                    RuntimeErrorKind::Engine,
+                    "V8 promise resolver allocation failed",
+                ))
+            }
+        }
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    fn script_input_error(
+        &self,
+        try_catch: &mut v8::PinnedRef<'_, v8::TryCatch<v8::HandleScope>>,
+        source_name: &str,
+    ) -> RuntimeError {
+        if try_catch.has_terminated() || self.status.load(Ordering::Acquire) != ACTIVE {
+            self.status_error()
+        } else if try_catch.has_caught() {
+            runtime_error_from_try_catch(try_catch, RuntimeErrorKind::Compilation, source_name)
+        } else {
+            self.status_error()
+        }
+    }
+
     fn execution_error(
         &self,
         try_catch: &mut v8::PinnedRef<'_, v8::TryCatch<v8::HandleScope>>,
@@ -1640,21 +1701,8 @@ impl RuntimeCapsule {
         }
     }
 
-    fn status_error(&self) -> RuntimeError {
-        match self.status.load(Ordering::Acquire) {
-            HEAP_LIMIT_EXCEEDED => RuntimeError::fatal(
-                RuntimeErrorKind::HeapLimitExceeded,
-                format!(
-                    "extension exceeded its JavaScript heap limit of {} MiB",
-                    self.heap_limit_bytes / (1024 * 1024)
-                ),
-            ),
-            TERMINATED => RuntimeError::fatal(
-                RuntimeErrorKind::Terminated,
-                "extension JavaScript execution was terminated",
-            ),
-            _ => RuntimeError::disposed(),
-        }
+    pub(super) fn status_error(&self) -> RuntimeError {
+        self.local_state.status_error()
     }
 
     #[cfg(any(test, feature = "test-support"))]

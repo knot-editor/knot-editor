@@ -156,7 +156,7 @@ impl RuntimePool {
                 capsule
             }
             Err(error) => {
-                let _ = handle.finish_loading(key, Err(Failure::new(error.to_string())));
+                let _ = handle.finish_loading(key, Err(error.failure()));
                 self.finalizer.startup_failed(key);
                 return Err(error.into());
             }
@@ -885,18 +885,18 @@ pub(super) fn initialize_extension_context(
     state: &Arc<RuntimeLocalState>,
 ) -> Result<(), RuntimeError> {
     let bindings_name =
-        v8::String::new(scope, NATIVE_BINDINGS_GLOBAL).ok_or_else(RuntimeError::disposed)?;
+        v8::String::new(scope, NATIVE_BINDINGS_GLOBAL).ok_or_else(|| state.status_error())?;
     let bindings = v8::Object::new(scope);
-    let request_name = v8::String::new(scope, "request").ok_or_else(RuntimeError::disposed)?;
+    let request_name = v8::String::new(scope, "request").ok_or_else(|| state.status_error())?;
     let request =
-        v8::Function::new(scope, host_request_callback).ok_or_else(RuntimeError::disposed)?;
+        v8::Function::new(scope, host_request_callback).ok_or_else(|| state.status_error())?;
     let keybinding_name =
-        v8::String::new(scope, "keybinding").ok_or_else(RuntimeError::disposed)?;
+        v8::String::new(scope, "keybinding").ok_or_else(|| state.status_error())?;
     let keybinding =
-        v8::Function::new(scope, keybinding_callback).ok_or_else(RuntimeError::disposed)?;
-    let log_name = v8::String::new(scope, "log").ok_or_else(RuntimeError::disposed)?;
-    let log = v8::Function::new(scope, log_callback).ok_or_else(RuntimeError::disposed)?;
-    let platform_name = v8::String::new(scope, "platform").ok_or_else(RuntimeError::disposed)?;
+        v8::Function::new(scope, keybinding_callback).ok_or_else(|| state.status_error())?;
+    let log_name = v8::String::new(scope, "log").ok_or_else(|| state.status_error())?;
+    let log = v8::Function::new(scope, log_callback).ok_or_else(|| state.status_error())?;
+    let platform_name = v8::String::new(scope, "platform").ok_or_else(|| state.status_error())?;
     let platform = v8::String::new(
         scope,
         if cfg!(target_os = "macos") {
@@ -907,21 +907,21 @@ pub(super) fn initialize_extension_context(
             "linux"
         },
     )
-    .ok_or_else(RuntimeError::disposed)?;
-    let home_uri_name = v8::String::new(scope, "homeUri").ok_or_else(RuntimeError::disposed)?;
+    .ok_or_else(|| state.status_error())?;
+    let home_uri_name = v8::String::new(scope, "homeUri").ok_or_else(|| state.status_error())?;
     let home_uri: v8::Local<'_, v8::Value> = directories::BaseDirs::new()
         .and_then(|base| Url::from_directory_path(base.home_dir()).ok())
         .and_then(|url| v8::String::new(scope, url.as_str()))
         .map(|uri| uri.into())
         .unwrap_or_else(|| v8::null(scope).into());
-    let frame_name = v8::String::new(scope, "frame").ok_or_else(RuntimeError::disposed)?;
-    let frame = v8::Function::new(scope, frame_callback).ok_or_else(RuntimeError::disposed)?;
-    let timer_name = v8::String::new(scope, "timer").ok_or_else(RuntimeError::disposed)?;
-    let timer = v8::Function::new(scope, timer_callback).ok_or_else(RuntimeError::disposed)?;
+    let frame_name = v8::String::new(scope, "frame").ok_or_else(|| state.status_error())?;
+    let frame = v8::Function::new(scope, frame_callback).ok_or_else(|| state.status_error())?;
+    let timer_name = v8::String::new(scope, "timer").ok_or_else(|| state.status_error())?;
+    let timer = v8::Function::new(scope, timer_callback).ok_or_else(|| state.status_error())?;
     let listener_failure_name = v8::String::new(scope, "reportCancellationListenerFailure")
-        .ok_or_else(RuntimeError::disposed)?;
+        .ok_or_else(|| state.status_error())?;
     let listener_failure = v8::Function::new(scope, cancellation_listener_failure_callback)
-        .ok_or_else(RuntimeError::disposed)?;
+        .ok_or_else(|| state.status_error())?;
     if bindings.set(scope, request_name.into(), request.into()) != Some(true)
         || bindings.set(scope, keybinding_name.into(), keybinding.into()) != Some(true)
         || bindings.set(scope, log_name.into(), log.into()) != Some(true)
@@ -936,6 +936,9 @@ pub(super) fn initialize_extension_context(
             bindings.into(),
         ) != Some(true)
     {
+        if state.status.load(Ordering::Acquire) != ACTIVE {
+            return Err(state.status_error());
+        }
         return Err(RuntimeError::fatal(
             RuntimeErrorKind::Engine,
             "could not install private native bindings",
@@ -969,18 +972,25 @@ pub(super) fn initialize_extension_context(
         (RuntimeCallback::CancelProvider, "__knotCancelProvider"),
         (RuntimeCallback::SurfaceCallback, "__knotSurfaceCallback"),
     ] {
-        let name = v8::String::new(scope, name).ok_or_else(RuntimeError::disposed)?;
+        let name = v8::String::new(scope, name).ok_or_else(|| state.status_error())?;
         let function = global
             .get(scope, name.into())
-            .ok_or_else(RuntimeError::disposed)?;
+            .ok_or_else(|| state.status_error())?;
         let function = v8::Local::<v8::Function>::try_from(function).map_err(|_| {
-            RuntimeError::fatal(
-                RuntimeErrorKind::Engine,
-                "private runtime callback is missing",
-            )
+            if state.status.load(Ordering::Acquire) != ACTIVE {
+                state.status_error()
+            } else {
+                RuntimeError::fatal(
+                    RuntimeErrorKind::Engine,
+                    "private runtime callback is missing",
+                )
+            }
         })?;
         callbacks.insert(kind, v8::Global::new(scope, function));
         if global.delete(scope, name.into()) != Some(true) {
+            if state.status.load(Ordering::Acquire) != ACTIVE {
+                return Err(state.status_error());
+            }
             return Err(RuntimeError::fatal(
                 RuntimeErrorKind::Engine,
                 "private runtime callback could not be hidden",

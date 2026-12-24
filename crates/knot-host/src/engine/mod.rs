@@ -19,7 +19,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use parking_lot::{Condvar, Mutex};
+#[cfg(any(test, feature = "test-support"))]
+use parking_lot::Condvar;
+use parking_lot::Mutex;
 
 use url::Url;
 
@@ -297,6 +299,7 @@ enum RuntimeCallback {
 
 pub struct RuntimeLocalState {
     key: ExtensionKey,
+    heap_limit_bytes: usize,
     name: Option<Arc<str>>,
     display_name: Option<Arc<str>>,
     pub status: Arc<AtomicU8>,
@@ -346,6 +349,7 @@ impl RuntimeLocalState {
     ) -> Self {
         Self {
             key,
+            heap_limit_bytes: config.heap_limit_bytes,
             name: config.name.clone(),
             display_name: config.display_name.clone(),
             status,
@@ -377,6 +381,26 @@ impl RuntimeLocalState {
     /// Record that the current turn serves the task `label`.
     fn run_task(&self, label: impl Into<Arc<str>>) {
         *self.running_task.lock() = Some(label.into());
+    }
+
+    pub(super) fn status_error(&self) -> RuntimeError {
+        match self.status.load(Ordering::Acquire) {
+            HEAP_LIMIT_EXCEEDED => RuntimeError::fatal(
+                RuntimeErrorKind::HeapLimitExceeded,
+                format!(
+                    "extension exceeded its JavaScript heap limit of {} MiB",
+                    self.heap_limit_bytes / (1024 * 1024)
+                ),
+            ),
+            TERMINATED => RuntimeError::fatal(
+                RuntimeErrorKind::Terminated,
+                "extension JavaScript execution was terminated",
+            ),
+            ACTIVE => {
+                RuntimeError::fatal(RuntimeErrorKind::Engine, "V8 boundary allocation failed")
+            }
+            _ => RuntimeError::disposed(),
+        }
     }
 
     fn callback<'s>(

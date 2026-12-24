@@ -71,7 +71,12 @@ pub(super) fn evaluate_fixture_module(
     let compiled = match compiled {
         Ok(compiled) => compiled,
         Err(failure) => {
-            let error = failure.report(try_catch, specifier);
+            let error =
+                if try_catch.has_terminated() || state.status.load(Ordering::Acquire) != ACTIVE {
+                    state.status_error()
+                } else {
+                    failure.report(try_catch, specifier)
+                };
             rollback_module_graph(state, module_count, resolution_count);
             return Err(error);
         }
@@ -80,16 +85,24 @@ pub(super) fn evaluate_fixture_module(
     match module.instantiate_module(try_catch, resolve_module_callback) {
         Some(true) => {}
         Some(false) | None => {
-            let error = runtime_error_from_try_catch(
-                try_catch,
-                RuntimeErrorKind::ModuleResolution,
-                specifier,
-            );
+            let error =
+                if try_catch.has_terminated() || state.status.load(Ordering::Acquire) != ACTIVE {
+                    state.status_error()
+                } else {
+                    runtime_error_from_try_catch(
+                        try_catch,
+                        RuntimeErrorKind::ModuleResolution,
+                        specifier,
+                    )
+                };
             rollback_module_graph(state, module_count, resolution_count);
             return Err(error);
         }
     }
     let Some(value) = module.evaluate(try_catch) else {
+        if try_catch.has_terminated() || state.status.load(Ordering::Acquire) != ACTIVE {
+            return Err(state.status_error());
+        }
         return Err(runtime_error_from_try_catch(
             try_catch,
             RuntimeErrorKind::Exception,
@@ -104,6 +117,9 @@ pub(super) fn evaluate_fixture_module(
     };
     promise.mark_as_handled();
     try_catch.perform_microtask_checkpoint();
+    if try_catch.has_terminated() || state.status.load(Ordering::Acquire) != ACTIVE {
+        return Err(state.status_error());
+    }
     match promise.state() {
         v8::PromiseState::Fulfilled => {
             let value = promise.result(try_catch).to_rust_string_lossy(try_catch);
