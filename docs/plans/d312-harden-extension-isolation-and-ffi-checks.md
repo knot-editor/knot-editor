@@ -142,64 +142,20 @@ to [`Cargo.toml`](../../Cargo.toml) and
 `panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor`.
 Verified with `just check`.
 
-### 🚧 3. Make V8 boundary allocations fallible in `knot-host`
+### ✅ 3. Make V8 boundary allocations fallible in `knot-host`
 
-Replace panicking V8 boundary `.unwrap()` / `.expect()` calls with two-tier
-fallible handling so heap-limit OOMs and terminations preserve their cause and
-oversized payloads in an active isolate reject only the offending call.
-
-- **Model:** Gemini Carbon — subtle V8 `TryCatch`, termination, and heap-limit unwinding behavior at the Rust/V8 boundary.
-- **Implementation context:**
-  - Modify [`crates/knot-host/src/engine/marshal.rs`](../../crates/knot-host/src/engine/marshal.rs):
-    - `boundary_exception` (lines 27–44) and `host_failure_exception` (lines
-      1705–1725): mirror `coded_error` in
-      [`modules.rs`](../../crates/knot-host/src/engine/modules.rs) (lines
-      651–668). When `v8::String::new` on a dynamic error message or `details`
-      JSON returns `None`, fall back to a short static string (or
-      `v8::String::empty(scope)`) and omit unallocatable `details`; avoid
-      unwrapping `try_from`, `v8::String::new`, `v8::json::parse`, or
-      `set_property`.
-    - `host_request_callback` (line 58): handle `v8::PromiseResolver::new(scope)`
-      returning `None` by calling `scope.terminate_execution()` (if not already
-      terminating) and returning without panicking so the turn exits through
-      `execution_error` / `settle_turn`.
-    - `declared_response_to_v8` (lines 1727–1756): replace `.expect(...)` on
-      `serde_json::to_string` and `v8::String::new(scope, &json)` with a
-      `BoundaryError::Range` / `TransportError` exception via
-      `boundary_exception`, rejecting only that request when the isolate is
-      still `ACTIVE` while letting `settle_turn` finalize the isolate if
-      `status != ACTIVE`.
-  - Modify [`crates/knot-host/src/engine/capsule.rs`](../../crates/knot-host/src/engine/capsule.rs)
-    and [`crates/knot-host/src/engine/pool.rs`](../../crates/knot-host/src/engine/pool.rs):
-    - Extract a small helper on `RuntimeCapsule` for wrapping non-`Promise`
-      return values at the four `v8::PromiseResolver::new(try_catch).expect(...)`
-      sites (`start_notification_turn`, `start_command_turn`,
-      `start_provider_turn`, `run_root_turn`): on `None` or failed `resolve`,
-      return `self.status_error()` when `try_catch.has_terminated()` or
-      `self.status != ACTIVE`, else call `try_catch.terminate_execution()` and
-      return a fatal `RuntimeErrorKind::Engine` error, routing through each
-      turn's existing error branch.
-    - Check `settle_host_response` (lines 1150–1174): if `resolver.resolve` or
-      `resolver.reject` returns `None` while `status == ACTIVE`, call
-      `scope.terminate_execution()` so `settle_turn` fails the lifecycle
-      cleanly.
-    - In `initialize_extension_context` (`engine/pool.rs`, lines 894–1002) and
-      script/module entry helpers, map `None` from V8 allocations through
-      `state.status` (`HeapLimitExceeded` / `Terminated`) rather than hardcoded
-      `RuntimeError::disposed()`.
-  - Add unit tests in
-    [`crates/knot-host/src/engine/tests.rs`](../../crates/knot-host/src/engine/tests.rs):
-    - An isolate with a tight `ExtensionConfig::with_heap_limit(...)` exhausting
-      its heap right at a host call / response / non-promise return reports
-      `RuntimeErrorKind::HeapLimitExceeded` (`FailureCause::OutOfMemory`) and
-      does not affect a neighbor isolate.
-    - A host response whose serialized JSON exceeds V8's string limit (or a
-      boundary string allocation failure in an `ACTIVE` isolate) rejects that
-      request with an error and leaves the isolate alive for subsequent turns.
-- **Validation:** Run `just check`.
-- **Review gate:** Inspect the `marshal.rs` / `capsule.rs` / `pool.rs` diff and
-  test cases; optionally smoke-check **Developer: Show Extension Memory** and
-  **Developer: Restart Extension…** in `just run`.
+Completed in `404913d3`: replaced panicking V8 boundary allocations across
+[`marshal.rs`](../../crates/knot-host/src/engine/marshal.rs),
+[`capsule.rs`](../../crates/knot-host/src/engine/capsule.rs),
+[`pool.rs`](../../crates/knot-host/src/engine/pool.rs),
+[`modules.rs`](../../crates/knot-host/src/engine/modules.rs), and
+[`engine/mod.rs`](../../crates/knot-host/src/engine/mod.rs) with two-tier
+fallible handling (preserving `HeapLimitExceeded` / `FailureCause::OutOfMemory`
+and `Terminated` causes when terminating, while rejecting only the offending
+call with short static fallbacks when an oversized payload fails in an active
+isolate), and added boundary heap-exhaustion and oversized-payload unit tests in
+[`engine/tests.rs`](../../crates/knot-host/src/engine/tests.rs). Verified with
+`just check`.
 
 ### 4. Add periodic ASan + `ReleaseSafe` `libghostty-vt` workflow and update docs
 
