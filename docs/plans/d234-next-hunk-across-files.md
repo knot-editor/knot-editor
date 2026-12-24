@@ -58,29 +58,11 @@ stays in the file.
 
 ## Checkpoints
 
-### 1. Steps in the diff package 🚧
+### 1. Steps in the diff package ✅
 
-- `steps`, `setSteps`, and `start` in the `diff` contract.
-- The two-press behavior and its messages in Next and Previous Difference.
-
-**Implementation context:** `extensions/@knot/diff/src/contract.ts` for the
-schema, mirroring `actions` and `setActions`. In `hunks.ts`, `targetLine` needs
-a way to report the end instead of wrapping. In `extension.ts`, `go` holds the
-behavior, the `Open` record gets the steps and the pending direction, the
-parts' `selection` listeners and `schedule` clear it, and `openDiff` and the
-served `activate` place the caret, sharing the code that handles `line`. The
-messages use `workbench.showMessage`. Update the commands' descriptions, which
-say they wrap.
-
-**Tests:** `extensions/@knot/diff/test/hunks.test.ts` for the ends;
-`crates/knot-ext-vcs/tests/vcs/compare.rs` for wrapping without steps, the
-first and second press, forgetting the first, no next file, no hunks, and
-`start` on open and activate.
-
-**Review gate:** `just check`, and a read of the contract. Nothing visible
-changes yet.
-
-**Model:** Sonnet.
+[contract.ts](../../extensions/@knot/diff/src/contract.ts) defines `steps`,
+`setSteps`, and `start`; `go` and `stepPast` in
+[extension.ts](../../extensions/@knot/diff/src/extension.ts) hold the two presses.
 
 ### 2. Stepping through the Changes view
 
