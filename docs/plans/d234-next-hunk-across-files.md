@@ -64,40 +64,13 @@ stays in the file.
 `setSteps`, and `start`; `go` and `stepPast` in
 [extension.ts](../../extensions/@knot/diff/src/extension.ts) hold the two presses.
 
-### 2. Stepping through the Changes view 🚧
+### 2. Stepping through the Changes view ✅
 
-- The order of a group's files, and the neighbour of a file that may have left it.
-- Diffs opened from a Changes row get steps, refreshed with each snapshot and
-  when the view's layout changes; Show Diff removes them.
-- A command that opens the neighbour, skipping files with no diff, and selects
-  its row. An untracked file that is not text counts as having none, and a
-  click on it says so instead of showing an empty diff.
-- The hunk toolbar's buttons in a diff.
-
-**Implementation context:** in `extensions/@knot/vcs/src/rows.ts`, a pure
-`fileOrder(repository, group, layout)` sharing the comparisons of
-`listChildren` and `folderChildren`; the neighbour is found by ordering the
-group with the current file added. In `filediff.ts`, `ShowRequest` and `Open`
-get the group and `start`; `update` sends steps beside `setActions`. In
-`changes.ts`, `requestOf` reads the `group` that rows already pass in
-`changesArguments`; register `vcs.stepFileChanges` (`palette: false`) beside
-`TOGGLE_DIFF_BASE`, computing the neighbour when it runs. Select the row with
-`view.reveal(idPath, window)`; the path starts at the group for one repository,
-at the repository for several, and in the tree layout names folders as compacted
-by `folderItem`. In `extension.ts`, `toolbarOf` takes the diff's commands for
-the toolbars of `fileDiffs.views()`; `stageHunk` keeps `go("next")`.
-
-**Tests:** `extensions/@knot/vcs/test/changes.test.ts` for both layouts' order,
-a file staged out of its group, the ends of a group, a skipped file, a preview
-tab, the selected row, Show Diff removing steps, and a layout change;
-`crates/knot-ext-vcs/tests/vcs/diffhunks.rs` for one walk across two files and
-for the toolbar buttons.
-
-**Review gate:** `just check`, then in the running app, with three changed
-files: walk forward and back with F7 and Shift+F7, stage a file midway
-and go on, and check that Show Diff from an editor wraps.
-
-**Model:** Sonnet.
+`fileOrder` and `filesBeyond` in [rows.ts](../../extensions/@knot/vcs/src/rows.ts)
+give the order, [filediff.ts](../../extensions/@knot/vcs/src/filediff.ts) keeps
+each diff's steps, and `vcs.stepFileChanges` in
+[changes.ts](../../extensions/@knot/vcs/src/changes.ts) opens the neighbour. The
+Knot preset binds the hunk commands to F7 and Shift+F7.
 
 ### 3. Stepping through a commit's files
 
