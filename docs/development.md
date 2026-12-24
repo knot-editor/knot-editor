@@ -125,8 +125,8 @@ Silicon `Knot.app` as a GitHub prerelease and serves it through a Homebrew
 cask. It runs daily at 03:00 UTC and on manual dispatch. A scheduled run
 builds only when `main` has commits since the last nightly tag and CI is
 green on the head commit, waiting for it; a manual run always builds, with an
-input to skip the CI wait. Every build gets a distinct version,
-`nightly.YYYYMMDD.HHMM` in UTC, released under the tag
+input to skip the CI wait or the test suite. Every build gets a distinct
+version, `nightly.YYYYMMDD.HHMM` in UTC, released under the tag
 `nightly-YYYYMMDD-HHMM`, so `brew upgrade` picks up each run. The last seven
 prereleases are kept; older ones are deleted with their tags. To cut a
 nightly by hand, dispatch the workflow from the Actions tab.
