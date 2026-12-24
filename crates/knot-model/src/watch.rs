@@ -616,6 +616,48 @@ mod tests {
         assert!(wait_for(&note));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn writing_inside_a_subdirectory_does_not_report_the_directory_as_changed() {
+        let temporary = tempfile::tempdir().unwrap();
+        let nested = temporary.path().join("nested");
+        fs::create_dir(&nested).unwrap();
+        let file = nested.join("note.txt");
+        fs::write(&file, "one").unwrap();
+
+        let provider = LocalFileSystemProvider::new(temporary.path()).unwrap();
+        let root = provider.root().clone();
+        let mut providers = FileSystemProviderRegistry::default();
+        providers.register("file", Arc::new(provider)).unwrap();
+
+        let registry = WatchRegistry::new(WINDOW);
+        let (on_batch, batches) = listener();
+        let mut watch = registry.watch(&providers, root, true, on_batch).unwrap();
+        pollster::block_on(watch.live());
+
+        let nested_uri = ResourceUri::from_url(url::Url::from_file_path(&nested).unwrap());
+        let file_uri = ResourceUri::from_url(url::Url::from_file_path(&file).unwrap());
+        let replacement = nested.join("note.tmp");
+        fs::write(&replacement, "two").unwrap();
+        fs::rename(&replacement, &file).unwrap();
+
+        let deadline = Instant::now() + WAIT;
+        let mut saw_file = false;
+        while Instant::now() < deadline {
+            if let Ok(batch) = batches.recv_timeout(Duration::from_millis(200)) {
+                assert!(
+                    !batch.contains(&nested_uri),
+                    "subdirectory was reported: {batch:?}"
+                );
+                if batch.contains(&file_uri) {
+                    saw_file = true;
+                    break;
+                }
+            }
+        }
+        assert!(saw_file, "file change was never reported");
+    }
+
     #[test]
     fn a_dropped_local_watch_releases_its_platform_watch() {
         let temporary = tempfile::tempdir().unwrap();

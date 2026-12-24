@@ -657,6 +657,7 @@ fn start_os_watch(
                 let uris: Vec<ResourceUri> = event
                     .paths
                     .iter()
+                    .filter(|path| !is_directory_modify(event.kind, path))
                     .filter_map(|path| {
                         let path = match path.strip_prefix(&resolved) {
                             Ok(relative) => requested.join(relative),
@@ -681,6 +682,21 @@ fn start_os_watch(
     };
     watcher.watch(&path, mode)?;
     Ok(watcher)
+}
+
+/// On Windows, `ReadDirectoryChangesW` reports `Modify(Any)` on a parent
+/// directory whenever an entry inside it changes. The entry's own event is
+/// reported separately; creates, renames, removes, and rescans on directories
+/// are still delivered.
+#[cfg(windows)]
+fn is_directory_modify(kind: notify::EventKind, path: &Path) -> bool {
+    kind == notify::EventKind::Modify(notify::event::ModifyKind::Any)
+        && std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
+}
+
+#[cfg(not(windows))]
+fn is_directory_modify(_kind: notify::EventKind, _path: &Path) -> bool {
+    false
 }
 
 /// Copies a file, keeping its permissions, or a directory tree. A symlink is
