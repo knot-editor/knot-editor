@@ -30,7 +30,6 @@ point.
 
 - B006 — Quoted task command lines on Windows.
 - D307 — System notifications.
-- D234 — Next hunk across files.
 - D232 — Multi-file diff view.
 - D293 — Push approval dialog.
 
@@ -404,13 +403,6 @@ These build on [version control](architecture/version-control.md).
   - Description: Conflicted files show only their markers. List conflicted files, accept ours,
     theirs, or both per conflict from the editor, and a three-way merge view
     built on composite views.
-
-- **D234 — Next hunk across files** 🚧
-  - Depends on: none
-  - Description: Next and previous difference wrap within the open diff. From
-    a diff opened out of the Changes view, continue into the next or previous
-    changed file after the last or first hunk, as IntelliJ does. See the
-    [plan](plans/d234-next-hunk-across-files.md).
 
 - **D232 — Multi-file diff view**
   - Depends on: none
