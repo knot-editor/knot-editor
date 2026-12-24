@@ -244,12 +244,18 @@ const byteLength = (text: string) =>
 
 /**
  * The hunk containing `line` of `side`, else the empty range at that line (a
- * pure insertion or removal), else null.
+ * pure insertion or removal), else null. An empty range past the last of the
+ * side's `lineCount` lines is also at that last line, where a caret reaches it.
  */
-export function hunkAtLine(hunks: readonly DiffHunk[], side: Side, line: number): DiffHunk | null {
+export function hunkAtLine(hunks: readonly DiffHunk[], side: Side, lineCount: number, line: number): DiffHunk | null {
   const inside = hunks.find((hunk) => linesOf(hunk, side).start <= line && line < linesOf(hunk, side).end);
   if (inside !== undefined) return inside;
-  return hunks.find((hunk) => linesOf(hunk, side).start === linesOf(hunk, side).end && linesOf(hunk, side).start === line) ?? null;
+  const empty = hunks.filter((hunk) => linesOf(hunk, side).start === linesOf(hunk, side).end);
+  return (
+    empty.find((hunk) => linesOf(hunk, side).start === line) ??
+    empty.find((hunk) => Math.min(linesOf(hunk, side).start, lineCount - 1) === line) ??
+    null
+  );
 }
 
 /**

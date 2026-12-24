@@ -821,7 +821,7 @@ export async function start(): Promise<Disposable> {
       side = SIDES[focusedIndex < 0 ? 1 : focusedIndex]!;
       line = await buffer.lineAt((await editor.selection()).caret);
     }
-    const hunk = hunkAtLine(diffView.hunks, side, line);
+    const hunk = hunkAtLine(diffView.hunks, side, await diffView.parts[SIDES.indexOf(side)]!.buffer.lineCount(), line);
     if (hunk === null) commands.unavailable();
     const [source, destination] = [diffView.parts[from]!.buffer, diffView.parts[into]!.buffer];
     const [sourceText, destinationText] = await Promise.all([source.snapshot(), destination.snapshot()]);

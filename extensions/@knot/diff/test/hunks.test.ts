@@ -278,8 +278,22 @@ test("a missing final newline moves with the lines, and an insertion after one a
 });
 
 test("a hunk is found by a line it holds, else the empty range at the line", () => {
-  assert.equal(hunkAtLine(hunks, "modified", 1), hunks[0]);
-  assert.equal(hunkAtLine(hunks, "modified", 4), hunks[1]);
-  assert.equal(hunkAtLine(hunks, "original", 7), hunks[2]);
-  assert.equal(hunkAtLine(hunks, "modified", 3), null);
+  assert.equal(hunkAtLine(hunks, "modified", 9, 1), hunks[0]);
+  assert.equal(hunkAtLine(hunks, "modified", 9, 4), hunks[1]);
+  assert.equal(hunkAtLine(hunks, "original", 9, 7), hunks[2]);
+  assert.equal(hunkAtLine(hunks, "modified", 9, 3), null);
+});
+
+test("a hunk past the last line of a side is found at that line and at its own start", () => {
+  // The side's text is two lines without a final newline.
+  const ends = { modified: hunk([2, 3], [2, 2]), original: hunk([2, 2], [2, 3]) };
+  for (const side of ["modified", "original"] as const) {
+    assert.equal(hunkAtLine([ends[side]], side, 2, 1), ends[side]);
+    assert.equal(hunkAtLine([ends[side]], side, 2, 2), ends[side]);
+    assert.equal(hunkAtLine([ends[side]], side, 2, 0), null);
+  }
+  // Another removal starts at the last line itself.
+  const both = [hunk([1, 2], [1, 1]), hunk([3, 4], [2, 2])];
+  assert.equal(hunkAtLine(both, "modified", 2, 1), both[0]);
+  assert.equal(hunkAtLine(both, "modified", 2, 2), both[1]);
 });

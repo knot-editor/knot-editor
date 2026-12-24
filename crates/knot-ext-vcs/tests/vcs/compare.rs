@@ -1042,6 +1042,27 @@ fn apply_to_right_takes_the_hunk_a_side_and_line_name(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn apply_to_right_takes_a_hunk_past_the_last_line(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(packages(), cx);
+    product.set_setting("diff.ignoreWhitespace", true.into(), cx);
+    let window = product.active_window(cx);
+    window.new_document(cx);
+    window.append("one", cx);
+    run(&window, "probe.document", cx);
+    wait_until(cx, |cx| !window.composite_links(cx).is_empty());
+    let links = window.composite_links(cx);
+    assert_eq!((&links[0].0, &links[0].1), (&(1..2), &(1..1)));
+
+    window.focus_composite_editor(1, cx);
+    run(&window, "diff.applyToRight", cx);
+    wait_until_eq(
+        cx,
+        |cx| window.composite_editors(cx)[1].text.clone(),
+        "one\ntwo\n".to_owned(),
+    );
+}
+
+#[gpui::test]
 fn apply_to_left_is_unavailable_on_a_snapshot(cx: &mut TestAppContext) {
     let (_product, window, _directory) = compare_dirty(cx);
     window.focus_composite_editor(1, cx);
