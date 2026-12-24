@@ -18,6 +18,12 @@ pub(crate) const GO_TO_LINE_COMMAND: &str = "editor.go-to-line";
 pub(crate) const GO_TO_SYMBOL_COMMAND: &str = "editor.go-to-symbol";
 pub(crate) const GO_TO_FILE_COMMAND: &str = "workspace.go-to-file";
 pub(crate) const SHOW_DIFF_COMMAND: &str = "vcs.showChanges";
+pub(crate) const NEXT_HUNK_COMMAND: &str = "vcs.nextHunk";
+pub(crate) const PREVIOUS_HUNK_COMMAND: &str = "vcs.previousHunk";
+pub(crate) const NEXT_DIFFERENCE_COMMAND: &str = "diff.nextHunk";
+pub(crate) const PREVIOUS_DIFFERENCE_COMMAND: &str = "diff.previousHunk";
+/// The key context `@knot/diff` sets on a diff's editors.
+const DIFF_KEY_CONTEXT: &str = "diff";
 pub(crate) const COMPARE_WITH_SAVED_COMMAND: &str = "diff.compareWithSaved";
 pub(crate) const GO_TO_BUFFER_COMMAND: &str = "workspace.go-to-buffer";
 pub(crate) const OPEN_RECENT_COMMAND: &str = "workspace.open-recent";
@@ -118,6 +124,16 @@ pub(crate) fn knot_preset(platform: Platform) -> Vec<PresetBinding> {
         PresetBinding::new(key.into(), Some(command), Some("editor"))
             .in_context(knot_model::editor::COMPLETION_KEY_CONTEXT)
     }));
+    preset.extend(
+        [
+            ("f7", NEXT_DIFFERENCE_COMMAND),
+            ("shift-f7", PREVIOUS_DIFFERENCE_COMMAND),
+        ]
+        .map(|(key, command)| {
+            PresetBinding::new(key.into(), Some(command), Some("editor"))
+                .in_context(DIFF_KEY_CONTEXT)
+        }),
+    );
     // Tab moves between the text fields and controls of a layout.
     preset.extend(
         [
@@ -240,6 +256,8 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("secondary-p", GO_TO_FILE_COMMAND, None),
     ("secondary-alt-p", GO_TO_BUFFER_COMMAND, None),
     ("secondary-d", SHOW_DIFF_COMMAND, Some("editor")),
+    ("f7", NEXT_HUNK_COMMAND, Some("editor")),
+    ("shift-f7", PREVIOUS_HUNK_COMMAND, Some("editor")),
     ("secondary-e", OPEN_RECENT_COMMAND, None),
     ("secondary-shift-e", OPEN_RECENT_ALL_COMMAND, None),
     ("secondary-s", SAVE_COMMAND, None),

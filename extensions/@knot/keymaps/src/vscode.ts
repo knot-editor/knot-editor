@@ -47,6 +47,15 @@ function entries(platform: Platform): Entry[] {
     // Knot follows IntelliJ for Move Lines and Expand and Shrink Selection.
     ["alt-up", MOVE_LINES_UP, "editor"],
     ["alt-down", MOVE_LINES_DOWN, "editor"],
+    // Knot follows IntelliJ for the hunk keys too.
+    ["f7", null, "editor"],
+    ["shift-f7", null, "editor"],
+    ["f7", null, "editor", "diff"],
+    ["shift-f7", null, "editor", "diff"],
+    ["alt-f5", "vcs.nextHunk", "editor"],
+    ["shift-alt-f5", "vcs.previousHunk", "editor"],
+    ["alt-f5", "diff.nextHunk", "editor", "diff"],
+    ["shift-alt-f5", "diff.previousHunk", "editor", "diff"],
   ];
   // Copy Lines takes Knot's Move Lines keys, except on Linux.
   const copyLines: Entry[] = [

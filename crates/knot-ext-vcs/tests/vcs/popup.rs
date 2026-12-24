@@ -160,7 +160,7 @@ fn next_and_previous_move_the_caret_and_the_popup_and_wrap(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn alt_f5_moves_an_open_popup_and_does_not_open_one(cx: &mut TestAppContext) {
+fn f7_moves_an_open_popup_and_does_not_open_one(cx: &mut TestAppContext) {
     let shown = changed(cx);
     let window = &shown.window;
     window.set_view(0, 0, 0, cx);

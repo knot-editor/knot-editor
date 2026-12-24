@@ -54,7 +54,25 @@ test("the preset unbinds Knot-only keys and keeps the rest", () => {
   assert.equal(commandOf(bindings, "cmd-alt-right"), "workbench.next-tab");
 });
 
-test("a binding with a key context is never replaced", () => {
+test("VS Code's hunk keys replace IntelliJ's in editors and in diffs", () => {
+  const knot: Bindings = [
+    binding("f7", "vcs.nextHunk", "editor"),
+    binding("shift-f7", "vcs.previousHunk", "editor"),
+    binding("f7", "diff.nextHunk", "editor", "diff"),
+    binding("shift-f7", "diff.previousHunk", "editor", "diff"),
+  ];
+  for (const platform of ["macos", "windows", "linux"] as const) {
+    const hunks = vscodePreset(knot, platform).bindings.filter(({ key }) => /f[57]$/.test(key));
+    assert.deepEqual(hunks.map(({ key, command, context }) => [key, command, context]), [
+      ["alt-f5", "vcs.nextHunk", null],
+      ["shift-alt-f5", "vcs.previousHunk", null],
+      ["alt-f5", "diff.nextHunk", "diff"],
+      ["shift-alt-f5", "diff.previousHunk", "diff"],
+    ]);
+  }
+});
+
+test("a binding with a key context stays when an entry replaces its key elsewhere", () => {
   const { bindings } = vscodePreset(base, "linux");
   assert.equal(
     bindings.find((candidate) => candidate.context === "completion")?.command,
