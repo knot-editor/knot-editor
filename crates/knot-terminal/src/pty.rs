@@ -7,6 +7,10 @@
 //! stops reading. The waiter reaps the child and reports its exit once the
 //! reader has drained the remaining output.
 
+#[cfg_attr(unix, path = "pty/unix.rs")]
+#[cfg_attr(windows, path = "pty/windows.rs")]
+mod sys;
+
 use std::{
     fmt,
     io::{self, Read, Write},
@@ -19,8 +23,6 @@ use std::{
     thread,
     time::Duration,
 };
-
-use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 use crate::{Terminal, TerminalEvent, TerminalSize};
 
@@ -35,6 +37,9 @@ const READ_BUFFER: usize = 64 * 1024;
 pub struct Shell {
     pub program: String,
     pub args: Vec<String>,
+    /// Whether `args` are joined verbatim on Windows instead of quoted for
+    /// the C runtime; ignored on Unix.
+    pub verbatim_args: bool,
 }
 
 impl Shell {
@@ -42,7 +47,13 @@ impl Shell {
         Self {
             program: program.into(),
             args,
+            verbatim_args: false,
         }
+    }
+
+    pub fn with_verbatim_args(mut self, verbatim_args: bool) -> Self {
+        self.verbatim_args = verbatim_args;
+        self
     }
 }
 
@@ -92,25 +103,16 @@ impl fmt::Display for ExitStatus {
     }
 }
 
-impl From<portable_pty::ExitStatus> for ExitStatus {
-    fn from(status: portable_pty::ExitStatus) -> Self {
-        Self {
-            code: status.exit_code(),
-            signal: status.signal().map(str::to_owned),
-        }
-    }
-}
-
 type Input = Arc<Mutex<Option<mpsc::Sender<Vec<u8>>>>>;
 
 /// A running program on a PTY, feeding a terminal. Dropping it shuts the
 /// program down without waiting for it; the terminal keeps its screen.
 pub struct Pty {
     terminal: Arc<Mutex<Terminal>>,
-    master: Box<dyn MasterPty + Send>,
+    master: sys::Master,
     /// The writer thread's queue; taken on shutdown, which ends the thread.
     input: Input,
-    killer: Box<dyn ChildKiller + Send + Sync>,
+    killer: sys::Killer,
     pid: Option<u32>,
     /// Cleared on shutdown; no event is reported afterwards.
     running: Arc<AtomicBool>,
@@ -129,21 +131,14 @@ impl Pty {
         listener: impl Fn(PtyEvent) + Send + Sync + 'static,
     ) -> io::Result<Self> {
         let size = lock(&terminal).size();
-        let pair = native_pty_system()
-            .openpty(pty_size(size))
-            .map_err(io::Error::other)?;
-        #[cfg(unix)]
-        enable_utf8_input(&*pair.master);
-        let mut reader = pair.master.try_clone_reader().map_err(io::Error::other)?;
-        let mut writer = writer(&*pair.master)?;
-        let mut child = pair
-            .slave
-            .spawn_command(command(options))
-            .map_err(io::Error::other)?;
-        // The child holds the only other end, so output ends when it exits.
-        drop(pair.slave);
-        let killer = child.clone_killer();
-        let pid = child.process_id();
+        let sys::Spawned {
+            master,
+            mut reader,
+            mut writer,
+            mut child,
+            killer,
+            pid,
+        } = sys::spawn(size, options)?;
 
         let running = Arc::new(AtomicBool::new(true));
         let exited = Arc::new(AtomicBool::new(false));
@@ -189,7 +184,7 @@ impl Pty {
                 let emit = emit.clone();
                 move || {
                     let mut buffer = vec![0; READ_BUFFER];
-                    loop {
+                    while running.load(Ordering::Acquire) {
                         let count = match reader.read(&mut buffer) {
                             Ok(0) => break,
                             Ok(count) => count,
@@ -202,6 +197,7 @@ impl Pty {
                         lock(&terminal).write(&buffer[..count]);
                         emit(PtyEvent::Output);
                     }
+                    drop(reader);
                     drop(drained_tx);
                 }
             })?;
@@ -214,20 +210,17 @@ impl Pty {
                     let status = child.wait();
                     exited.store(true, Ordering::Release);
                     let _ = drained_rx.recv_timeout(DRAIN_TIMEOUT);
-                    let status = status.map_or(
-                        ExitStatus {
-                            code: 1,
-                            signal: None,
-                        },
-                        ExitStatus::from,
-                    );
+                    let status = status.unwrap_or(ExitStatus {
+                        code: 1,
+                        signal: None,
+                    });
                     emit(PtyEvent::Exited(status));
                 }
             })?;
 
         Ok(Self {
             terminal,
-            master: pair.master,
+            master,
             input,
             killer,
             pid,
@@ -250,11 +243,7 @@ impl Pty {
     /// shell at its prompt or the program it runs, where the platform can
     /// tell; otherwise the child.
     pub fn foreground_pid(&self) -> Option<u32> {
-        #[cfg(unix)]
-        if let Some(leader) = self.master.process_group_leader() {
-            return u32::try_from(leader).ok();
-        }
-        self.pid
+        self.master.foreground_pid().or(self.pid)
     }
 
     /// Sends `bytes` to the program's input.
@@ -272,7 +261,7 @@ impl Pty {
             terminal.resize(size);
             terminal.size()
         };
-        let _ = self.master.resize(pty_size(size));
+        let _ = self.master.resize(size);
     }
 }
 
@@ -282,19 +271,6 @@ impl Drop for Pty {
         self.input.lock().expect("terminal input poisoned").take();
         if self.exited.load(Ordering::Acquire) {
             return;
-        }
-        // Closing the PTY on exit ends a running shell but not one still
-        // starting: on macOS its open of the terminal then blocks forever.
-        // The child is `login`, which survives a hangup and may not have
-        // started the shell yet, so kill its process group now. A shell that
-        // started has its own process group by then and hangs up when the
-        // PTY closes.
-        #[cfg(target_os = "macos")]
-        if let Some(pid) = self.pid {
-            // SAFETY: signalling a process group has no memory effects.
-            unsafe {
-                libc::killpg(pid as libc::pid_t, libc::SIGKILL);
-            }
         }
         // A hangup on Unix; termination on Windows. The waiter reaps the
         // child, and the PTY closes when `master` drops.
@@ -310,132 +286,4 @@ fn send(input: &Input, bytes: Vec<u8>) {
     if let Some(input) = input.lock().expect("terminal input poisoned").as_ref() {
         let _ = input.send(bytes);
     }
-}
-
-fn pty_size(size: TerminalSize) -> PtySize {
-    let pixels = |cells: u16, cell: u32| (u32::from(cells) * cell).min(u16::MAX.into()) as u16;
-    PtySize {
-        rows: size.rows,
-        cols: size.columns,
-        pixel_width: pixels(size.columns, size.cell_width),
-        pixel_height: pixels(size.rows, size.cell_height),
-    }
-}
-
-fn command(options: &PtyOptions) -> CommandBuilder {
-    let mut command = match &options.shell {
-        Some(shell) => {
-            let mut command = CommandBuilder::new(&shell.program);
-            command.args(&shell.args);
-            command
-        }
-        None => default_shell(),
-    };
-    if let Some(directory) = &options.working_directory {
-        command.cwd(directory);
-    }
-    if options.clean_env {
-        command.env_clear();
-    }
-    // Startup notification belongs to the editor, not to programs it runs.
-    command.env_remove("XDG_ACTIVATION_TOKEN");
-    command.env_remove("DESKTOP_STARTUP_ID");
-    // The editor's own environment may come from a shell that exported
-    // these. zsh picks its vi keymap from them before reading any startup
-    // file, so a shell here would edit differently than in a terminal
-    // started from the desktop; its startup files set them again.
-    command.env_remove("EDITOR");
-    command.env_remove("VISUAL");
-    for (name, value) in &options.env {
-        command.env(name, value);
-    }
-    command
-}
-
-/// The user's shell as a login shell under `login`, so that it is a login
-/// session on the terminal.
-#[cfg(target_os = "macos")]
-fn default_shell() -> CommandBuilder {
-    let shell = CommandBuilder::new_default_prog().get_shell();
-    let name = shell.rsplit('/').next().unwrap_or(&shell);
-    // `login` looks for `.hushlogin` only in the working directory, so
-    // check the home directory here and pass `-q` for it.
-    let hushlogin = std::env::var_os("HOME")
-        .is_some_and(|home| PathBuf::from(home).join(".hushlogin").exists());
-    let mut command = CommandBuilder::new("/usr/bin/login");
-    // -f skips authentication for the logged-in user, -l keeps the
-    // directory and argv[0], -p keeps the environment, and -q acts as if
-    // `.hushlogin` exists. Since -l keeps argv[0], zsh's `exec -a` gives
-    // the shell the leading `-` of a login shell.
-    command.args([
-        if hushlogin { "-qflp" } else { "-flp" },
-        &user_name(),
-        "/bin/zsh",
-        "-fc",
-        &format!("exec -a -{name} {shell}"),
-    ]);
-    command
-}
-
-#[cfg(target_os = "macos")]
-fn user_name() -> String {
-    std::env::var("USER").unwrap_or_else(|_| {
-        // SAFETY: the entry is read before any other passwd call.
-        unsafe {
-            let entry = libc::getpwuid(libc::getuid());
-            if entry.is_null() {
-                return String::new();
-            }
-            std::ffi::CStr::from_ptr((*entry).pw_name)
-                .to_string_lossy()
-                .into_owned()
-        }
-    })
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-fn default_shell() -> CommandBuilder {
-    CommandBuilder::new(CommandBuilder::new_default_prog().get_shell())
-}
-
-#[cfg(windows)]
-fn default_shell() -> CommandBuilder {
-    CommandBuilder::new("powershell")
-}
-
-/// Marks the PTY's input as UTF-8, so the line discipline erases whole
-/// characters.
-#[cfg(unix)]
-fn enable_utf8_input(master: &dyn MasterPty) {
-    let Some(fd) = master.as_raw_fd() else {
-        return;
-    };
-    // SAFETY: `fd` is the open master and `termios` a valid buffer.
-    unsafe {
-        let mut termios = std::mem::zeroed::<libc::termios>();
-        if libc::tcgetattr(fd, &mut termios) == 0 {
-            termios.c_iflag |= libc::IUTF8;
-            libc::tcsetattr(fd, libc::TCSANOW, &termios);
-        }
-    }
-}
-
-/// Writes to the PTY through a duplicate of its descriptor: portable-pty's
-/// own writer sends a newline and EOF when dropped, which would run a
-/// half-typed command as the shell shuts down.
-#[cfg(unix)]
-fn writer(master: &dyn MasterPty) -> io::Result<Box<dyn Write + Send>> {
-    use std::os::fd::BorrowedFd;
-
-    let fd = master
-        .as_raw_fd()
-        .ok_or_else(|| io::Error::other("the PTY has no descriptor"))?;
-    // SAFETY: `master` keeps the descriptor open for this call.
-    let fd = unsafe { BorrowedFd::borrow_raw(fd) }.try_clone_to_owned()?;
-    Ok(Box::new(std::fs::File::from(fd)))
-}
-
-#[cfg(windows)]
-fn writer(master: &dyn MasterPty) -> io::Result<Box<dyn Write + Send>> {
-    master.take_writer().map_err(io::Error::other)
 }
