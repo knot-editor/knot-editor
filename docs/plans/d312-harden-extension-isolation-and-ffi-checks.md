@@ -119,29 +119,15 @@ Status: 🚧 in progress. Roadmap item [D312](../roadmap.md). Updates
 
 ## Checkpoints
 
-### 🚧 1. Move Linux `WEBKIT_DISABLE_DMABUF_RENDERER` setup to `knot-app::main()`
+### ✅ 1. Move Linux `WEBKIT_DISABLE_DMABUF_RENDERER` setup to `knot-app::main()`
 
-Set `WEBKIT_DISABLE_DMABUF_RENDERER=1` (when unset) at the start of
-`knot-app::main()` on Linux before `knot::run` spawns any threads, and remove
-the lazy `std::env::set_var` from `knot-webview`.
-
-- **Model:** Gemini Helium — small, self-contained startup and `cfg(target_os = "linux")` move.
-- **Implementation context:**
-  - Modify [`crates/knot-app/src/main.rs`](../../crates/knot-app/src/main.rs):
-    before calling `knot::run(...)`, under `#[cfg(target_os = "linux")]`, check
-    `std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none()` and call
-    `unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") }` with a
-    `// SAFETY:` comment noting `main` has not spawned any threads yet.
-  - Modify
-    [`crates/knot-webview/src/native.rs`](../../crates/knot-webview/src/native.rs)
-    (`linux::parent`, lines 66–79): remove the `WEBKIT_DISABLE_DMABUF_RENDERER`
-    `set_var` block, keeping `gdk::set_allowed_backends("x11")` and
-    `gtk::init()`, and note in a comment that the application binary sets
-    `WEBKIT_DISABLE_DMABUF_RENDERER` at process start before threads exist.
-- **Validation:** Run `just check`.
-- **Review gate:** Inspect the `knot-app` and `knot-webview` diff (and, if on
-  an X11/XWayland Linux machine, run **Markdown: Open Preview** to confirm the
-  page still paints).
+Completed in `d8c9fba2`: moved the `WEBKIT_DISABLE_DMABUF_RENDERER=1` setup (when
+unset) to the start of
+[`knot-app::main()`](../../crates/knot-app/src/main.rs) under
+`#[cfg(target_os = "linux")]` and removed the lazy `set_var` from
+[`knot-webview`](../../crates/knot-webview/src/native.rs). Verified with
+`just check` on macOS; the Linux `cfg` blocks were not compiled or smoke-tested
+on X11/XWayland locally.
 
 ### 2. Switch `knot-host` locks to `parking_lot` and harden panic cleanup
 
