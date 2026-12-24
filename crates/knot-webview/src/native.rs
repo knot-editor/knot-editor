@@ -68,13 +68,8 @@ mod linux {
         if !gtk::is_initialized() {
             // gpui may run on XWayland, where GTK would pick Wayland.
             gdk::set_allowed_backends("x11");
-            // WebKit's DMA-BUF renderer cannot allocate buffers for a child
-            // window under XWayland and leaves it unpainted.
-            if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-                // SAFETY: this runs on the foreground thread before GTK and
-                // WebKit start, which are the only readers.
-                unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
-            }
+            // The application binary sets WEBKIT_DISABLE_DMABUF_RENDERER at
+            // process start before threads exist.
             gtk::init().map_err(|error| Error::Engine(error.to_string()))?;
         }
         Ok(window)

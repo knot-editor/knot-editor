@@ -1,6 +1,6 @@
 # Harden extension isolation, FFI checks, and Linux webview env setup
 
-Status: 🚧 approved, not started. Roadmap item [D312](../roadmap.md). Updates
+Status: 🚧 in progress. Roadmap item [D312](../roadmap.md). Updates
 [`knot-app`](../../crates/knot-app/src/main.rs),
 [`knot-webview`](../../crates/knot-webview/src/native.rs),
 [`knot-host`](../../crates/knot-host/src/lib.rs), and a new
@@ -119,7 +119,7 @@ Status: 🚧 approved, not started. Roadmap item [D312](../roadmap.md). Updates
 
 ## Checkpoints
 
-### 1. Move Linux `WEBKIT_DISABLE_DMABUF_RENDERER` setup to `knot-app::main()`
+### 🚧 1. Move Linux `WEBKIT_DISABLE_DMABUF_RENDERER` setup to `knot-app::main()`
 
 Set `WEBKIT_DISABLE_DMABUF_RENDERER=1` (when unset) at the start of
 `knot-app::main()` on Linux before `knot::run` spawns any threads, and remove
