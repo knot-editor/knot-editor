@@ -581,13 +581,13 @@ fn activating_a_diff_at_a_hunk_moves_the_caret_of_both_sides(cx: &mut TestAppCon
 }
 
 #[gpui::test]
-fn alt_f5_moves_between_hunks_in_a_diff(cx: &mut TestAppContext) {
+fn f7_moves_between_hunks_in_a_diff(cx: &mut TestAppContext) {
     let product = TestProduct::launch(packages(), cx);
     let window = product.active_window(cx);
     run(&window, "probe.snapshots", cx);
     wait_until(cx, |cx| !window.composite_links(cx).is_empty());
     window.focus_composite_editor(1, cx);
-    for (key, line) in [("alt-f5", 4), ("alt-f5", 5), ("alt-shift-f5", 4)] {
+    for (key, line) in [("f7", 4), ("f7", 5), ("shift-f7", 4)] {
         window.press(key, cx);
         wait_until_eq(cx, |cx| window.composite_editors(cx)[1].caret_line, line);
     }

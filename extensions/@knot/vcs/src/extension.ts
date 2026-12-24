@@ -1029,8 +1029,8 @@ export async function start(): Promise<Disposable> {
   ];
   // Escape from the text closes the popup, which a zone does not do on its own.
   keymaps.bind("escape", CLOSE_HUNK, { view: "editor", context: `zone:${POPUP}` });
-  keymaps.bind("alt-f5", NEXT_HUNK, { view: "editor" });
-  keymaps.bind("alt-shift-f5", PREVIOUS_HUNK, { view: "editor" });
+  keymaps.bind("f7", NEXT_HUNK, { view: "editor" });
+  keymaps.bind("shift-f7", PREVIOUS_HUNK, { view: "editor" });
   const mod = platform === "macos" ? "cmd" : "ctrl";
   const editor = { view: "editor" } as const;
   keymaps.bind(`${mod}-alt-a`, STAGE_FILE, editor);

@@ -94,7 +94,7 @@ tab, the selected row, Show Diff removing steps, and a layout change;
 for the toolbar buttons.
 
 **Review gate:** `just check`, then in the running app, with three changed
-files: walk forward and back with Alt+F5 and Alt+Shift+F5, stage a file midway
+files: walk forward and back with F7 and Shift+F7, stage a file midway
 and go on, and check that Show Diff from an editor wraps.
 
 **Model:** Sonnet.

@@ -164,13 +164,13 @@ fn alt_f5_moves_an_open_popup_and_does_not_open_one(cx: &mut TestAppContext) {
     let shown = changed(cx);
     let window = &shown.window;
     window.set_view(0, 0, 0, cx);
-    window.press("alt-f5", cx);
+    window.press("f7", cx);
     wait_until_eq(cx, |cx| caret_line(window, cx), 2);
     assert!(window.zones(cx).is_empty());
 
     window.click_gutter_bar(0, cx);
     wait_until(cx, |cx| !window.zones(cx).is_empty());
-    window.press("alt-f5", cx);
+    window.press("f7", cx);
     // The caret was already on the removal.
     wait_until_eq(
         cx,

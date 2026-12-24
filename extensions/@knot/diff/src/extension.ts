@@ -956,8 +956,8 @@ export async function start(): Promise<Disposable> {
       description: "Replace the original side's lines of the hunk at the cursor with the modified's.",
     }),
   ];
-  keymaps.bind("alt-f5", NEXT_HUNK, { view: "editor", context: DIFF_CONTEXT });
-  keymaps.bind("alt-shift-f5", PREVIOUS_HUNK, { view: "editor", context: DIFF_CONTEXT });
+  keymaps.bind("f7", NEXT_HUNK, { view: "editor", context: DIFF_CONTEXT });
+  keymaps.bind("shift-f7", PREVIOUS_HUNK, { view: "editor", context: DIFF_CONTEXT });
   keymaps.bind("ctrl-alt-shift-right", APPLY_TO_RIGHT, { view: "editor", context: DIFF_CONTEXT });
   keymaps.bind("ctrl-alt-shift-left", APPLY_TO_LEFT, { view: "editor", context: DIFF_CONTEXT });
 

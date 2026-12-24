@@ -127,7 +127,7 @@ fn caret_line(window: &TestWindow, cx: &mut TestAppContext) -> usize {
 }
 
 #[gpui::test]
-fn alt_f5_moves_between_changes_and_wraps(cx: &mut TestAppContext) {
+fn f7_moves_between_changes_and_wraps(cx: &mut TestAppContext) {
     // Against a, b, c, d: line 0 modified, c removed before line 2, line 3 added.
     let shown = show("A\nb\nd\ne\n", cx);
     let window = &shown.window;
@@ -137,12 +137,12 @@ fn alt_f5_moves_between_changes_and_wraps(cx: &mut TestAppContext) {
 
     // A key runs the extension's command, which finishes after the key.
     for (key, expected) in [
-        ("alt-f5", 2),
-        ("alt-f5", 3),
-        ("alt-f5", 0),
-        ("alt-shift-f5", 3),
-        ("alt-shift-f5", 2),
-        ("alt-shift-f5", 0),
+        ("f7", 2),
+        ("f7", 3),
+        ("f7", 0),
+        ("shift-f7", 3),
+        ("shift-f7", 2),
+        ("shift-f7", 0),
     ] {
         window.press(key, cx);
         wait_until_eq(cx, |cx| caret_line(window, cx), expected);
@@ -155,7 +155,7 @@ fn navigation_does_nothing_without_changes(cx: &mut TestAppContext) {
     let window = &shown.window;
     window.focus_document(cx);
     window.set_view(2, 2, 0, cx);
-    window.press("alt-f5", cx);
+    window.press("f7", cx);
     assert_eq!(window.editors(cx)[0].caret, 2);
 }
 

@@ -345,7 +345,7 @@ the popup of a plain editor alone.
 
 ## Navigation
 
-`vcs.nextHunk` and `vcs.previousHunk` (Alt+F5 and Alt+Shift+F5 in editors,
+`vcs.nextHunk` and `vcs.previousHunk` (F7 and Shift+F7 in editors,
 `]c` and `[c` in Vim mode) diff the focused editor against its cached baseline
 and move the caret to the first line of the nearest hunk, wrapping at the ends.
 A removal's line is the one that followed the removed lines. While the
@@ -431,7 +431,7 @@ changed words as `diff.removed.inline` block `highlights`. Switching keeps the
 modified editor, its caret, and its focus, and fails with `DocumentUnsaved`
 when the original is a document with unsaved changes.
 
-`diff.nextHunk` and `diff.previousHunk` (Alt+F5 and Alt+Shift+F5 in a diff's
+`diff.nextHunk` and `diff.previousHunk` (F7 and Shift+F7 in a diff's
 editors, `]c` and `[c` in Vim mode, and the tab's toolbar) move the caret of the
 focused side (the modified one inline) to the first line of the nearest hunk, wrapping at the ends. Both
 editors hold the `diff` key context while the tab is open, and the package
