@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D310**, and for bugs **B007**; take it for a new item and bump this line.
+The next unused ID is **D316**, and for bugs **B007**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -29,6 +29,12 @@ point.
 ## Next up
 
 - B006 — Quoted task command lines on Windows.
+- D315 — Platform-specific PR tests and full macOS nightly tests.
+- D312 — Harden extension isolation, FFI checks, and Linux webview env setup.
+- D313 — Faster bundled TS builds and workspace lint/dependency hygiene.
+- D310 — Modularize the extension API boundary and explore a single schema.
+- D314 — Lazy package activation and declarative manifest contributions.
+- D311 — Move non-UI persistence and state machines from `src/app` into `knot-model`.
 - D307 — System notifications.
 - D232 — Multi-file diff view.
 - D293 — Push approval dialog.
@@ -137,6 +143,80 @@ hold the analyses that support some items.
     112 MiB behind. Do it once download size matters: strip the shipped
     binary and archive its dSYM with the nightly release so user backtraces
     stay symbolizable.
+
+- **D310 — Modularize the extension API boundary and explore a single schema**
+  - Depends on: none
+  - Description: The extension API passes through five growing single-file
+    monoliths changed in lockstep (`src/app/extensions/host/handlers.rs` with
+    222 `#[host_operation]`s, `src/app/extensions/host.rs`,
+    `crates/knot-host/src/js/bootstrap.ts`, `crates/knot-host/src/js/knot.d.ts`,
+    and `scripts/extensions/testing/host.ts`). Handlers decode raw positional
+    V8 argument indices and untyped JSON escapes while `bootstrap.ts`
+    hand-validates the same shapes in JS, and the fake test host re-implements
+    a growing slice of the editor. Split these five files by domain, explore a
+    single schema that generates both Rust codecs/types and TypeScript
+    declarations/facade validators, and keep pure extension tests off the fake
+    host so it stops growing 1:1 with the API.
+
+- **D311 — Move non-UI persistence and state machines from `src/app` into `knot-model`**
+  - Depends on: none
+  - Description: `src/` has grown to more than twice `knot-model`'s production
+    size because non-UI persistence (`src/app/recovery.rs`,
+    `src/app/extensions/storage.rs`), layout planning
+    (`src/app/window_layout.rs`), and large UI state machines (`product.rs`,
+    `tree_view.rs`, `picker.rs`, `view_layout.rs`) live in the gpui shell.
+    That keeps `rusqlite` in root `knot` and pushes tests into slow gpui
+    harnesses. Move recovery, extension record storage, window-layout planning,
+    and pure view state machines into `knot-model` behind plain executor/data
+    boundaries so they run as fast headless unit tests.
+
+- **D312 — Harden extension isolation, FFI checks, and Linux webview env setup**
+  - Depends on: none
+  - Description: `knot-host` catches isolate panics with `catch_unwind`, but
+    `capsule.rs`, `marshal.rs`, and `pool.rs` unwrap shared mutexes and V8
+    allocations (`v8::String::new`, `PromiseResolver::new`), so a panic under
+    a shared lock can poison the pool and a V8 OOM at the boundary can panic
+    the host instead of killing the isolate. Separately, `knot-terminal` holds
+    most of the workspace's `unsafe` code over `libghostty-vt` with no
+    sanitizer or fuzz checks, and `knot-webview` calls `unsafe { std::env::set_var(...) }`
+    lazily on Linux after background threads may already be running. Make V8
+    allocations fallible at the boundary, use non-poisoning locks or recovery
+    for cross-extension pool/scheduler state, move `WEBKIT_DISABLE_DMABUF_RENDERER`
+    to single-threaded `knot-app::main()`, and add periodic ASan/UBSan and
+    fuzzing for `knot-terminal`, `knot-host`, and `knot-core`.
+
+- **D313 — Faster bundled TS builds and workspace lint/dependency hygiene**
+  - Depends on: none
+  - Description: Every change to `knot.d.ts` invalidates all 44 bundled
+    packages and sequentially spawns 44 `tsc` processes in `knot-bundled`'s
+    build script, which also runs `npm ci` inside the checkout; `knot-terminal`'s
+    `build.rs` invokes `curl` at build time. The workspace also has no
+    `[workspace.lints]` in `Cargo.toml`, no `cargo-deny` or `npm audit` in CI,
+    76 multi-version crate duplicates in `Cargo.lock`, and `knot-ext-vim`
+    dev-depends on all other `knot-ext-*` crates. Switch bundled compilation to
+    batched `tsc -b` with split `.d.ts` files so `language-*` crates don't
+    rebuild on unrelated API edits, keep `build.rs` hermetic where possible,
+    add `[workspace.lints]` and `cargo-deny`, and trim duplicate deps and
+    cross-crate test coupling.
+
+- **D314 — Lazy package activation and declarative manifest contributions**
+  - Depends on: none
+  - Description: Every bundled package boots a V8 isolate eagerly at launch
+    (580–710 ms of cold start), including 24 `language-*` packages that only
+    register static language definitions and queries. Let `knot.jsonc` declare
+    static contributions (languages, themes, keymap presets, command metadata)
+    and activation events (`onLanguage`, `onCommand`, `onView`) so Knot
+    registers metadata natively and boots a package's isolate only on first
+    use.
+
+- **D315 — Platform-specific PR tests and full macOS nightly tests**
+  - Depends on: none
+  - Description: PR CI runs full `cargo nextest` only on Ubuntu, and
+    `nightly.yml` publishes macOS nightlies without running the test suite
+    (unlike `nightly-windows.yml`). Expand the `handler-platforms` job in
+    `ci.yml` to run fast OS-specific unit tests (`knot-webview`, plus
+    `knot-model` `watch`, `launch_socket`, and `filesystem` tests) on macOS
+    and Windows, and gate `nightly.yml` on a full macOS `cargo nextest` run.
 
 ## Features
 
