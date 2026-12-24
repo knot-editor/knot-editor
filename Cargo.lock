@@ -3885,6 +3885,7 @@ dependencies = [
  "knot-bundled",
  "knot-protocol",
  "libc",
+ "parking_lot",
  "pollster 1.0.3",
  "serde",
  "serde_json",

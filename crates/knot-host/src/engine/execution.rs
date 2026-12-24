@@ -30,7 +30,7 @@ impl TerminationHandle {
         let terminated = self.isolate.terminate_execution();
         if terminated
             && let Some(wake) = &self.wake
-            && !wake.capsule.local_state.active.lock().unwrap().is_empty()
+            && !wake.capsule.local_state.active.lock().is_empty()
         {
             let _ = wake.scheduler.enqueue_task(
                 wake.key,
@@ -362,7 +362,6 @@ impl<T> Drop for RuntimeProviderExecution<T> {
             .local_state
             .pending
             .lock()
-            .unwrap()
             .values()
             .any(|pending| {
                 pending.root == Some(cancellation.root)

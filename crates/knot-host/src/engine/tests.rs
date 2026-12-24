@@ -1001,7 +1001,7 @@ fn wait_for_state(pool: &RuntimePool, key: ExtensionKey, expected: ExtensionStat
 #[test]
 fn native_numeric_decoder_rejects_coercion_and_precision_loss() {
     let capsule = RuntimeCapsule::new(key(200), IsolateConfig::default()).unwrap();
-    let data = capsule.data.lock().unwrap();
+    let data = capsule.data.lock();
     let data = data.as_ref().unwrap();
     let mut locker = data.isolate.lock();
     let scope = pin!(v8::HandleScope::new(&mut *locker));
@@ -2219,4 +2219,54 @@ fn executions_keep_waiting_for_completion_after_their_result_closes() {
         panic!("a cancelled provider request fails");
     };
     assert_eq!(error.kind, RuntimeErrorKind::Cancelled);
+}
+
+#[test]
+fn panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor() {
+    let timers = crate::timers::ManualTimers::new();
+    let pool = RuntimePool::new(PoolConfig::new(
+        NonZeroUsize::new(2).unwrap(),
+        Arc::new(timers.clone()),
+    ));
+    let mut inbox = pool.take_event_inbox().unwrap();
+    let failed = key(310);
+    let neighbor = key(311);
+    pool.load(failed, IsolateConfig::default()).unwrap();
+    pool.load(neighbor, IsolateConfig::default()).unwrap();
+
+    run(
+        &pool,
+        neighbor,
+        "globalThis.ticked = false; setTimeout(() => { globalThis.ticked = true; }, 10);",
+    );
+
+    let capsule = pool.capsule(failed).unwrap();
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _data = capsule.data.lock();
+        let _active = capsule.local_state.active.lock();
+        let _pending = capsule.local_state.pending.lock();
+        let _timers = capsule.local_state.timers.lock();
+        let _rejections = capsule.local_state.rejections.lock();
+        let _callbacks = capsule.local_state.callbacks.lock();
+        let _running_task = capsule.local_state.running_task.lock();
+        panic!("simulated panic while holding capsule locks");
+    }));
+    assert!(panicked.is_err());
+
+    let execution = pool.panic_worker_turn(failed).unwrap();
+    assert!(execution.wait().is_err());
+    assert!(matches!(
+        inbox.receive_timeout(Duration::from_secs(1)),
+        Some(EngineEvent::LifecycleEnded {
+            key,
+            reason: LifecycleEnd::Failed(_),
+        }) if key == failed
+    ));
+    assert!(pool.capsule(failed).is_err());
+    assert_eq!(capsule.status.load(Ordering::Acquire), DISPOSED);
+
+    assert_eq!(run(&pool, neighbor, "6 * 7"), "42");
+    timers.advance(Duration::from_millis(10));
+    assert_eq!(run(&pool, neighbor, "String(globalThis.ticked)"), "true");
+    pool.shutdown();
 }

@@ -9,6 +9,7 @@ publish = false
 directories = { workspace = true }
 tracing = { workspace = true }
 knot-protocol = { path = "../knot-protocol" }
+parking_lot = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }

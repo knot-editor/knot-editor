@@ -114,7 +114,7 @@ impl TimerTable {
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Clone, Default)]
 pub struct ManualTimers {
-    state: Arc<std::sync::Mutex<ManualState>>,
+    state: Arc<parking_lot::Mutex<ManualState>>,
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -137,7 +137,7 @@ impl ManualTimers {
     /// cannot race this advance.
     pub fn advance(&self, by: Duration) {
         let due = {
-            let mut state = self.state.lock().unwrap();
+            let mut state = self.state.lock();
             state.now += by;
             let now = state.now;
             let later = state.waits.split_off(&(now, u64::MAX));
@@ -150,13 +150,13 @@ impl ManualTimers {
 
     /// How many waits are in progress.
     pub fn pending(&self) -> usize {
-        self.state.lock().unwrap().waits.len()
+        self.state.lock().waits.len()
     }
 }
 
 #[cfg(any(test, feature = "test-support"))]
 struct ManualWait {
-    state: std::sync::Weak<std::sync::Mutex<ManualState>>,
+    state: std::sync::Weak<parking_lot::Mutex<ManualState>>,
     key: (Duration, u64),
 }
 
@@ -164,7 +164,7 @@ struct ManualWait {
 impl Drop for ManualWait {
     fn drop(&mut self) {
         if let Some(state) = self.state.upgrade() {
-            let removed = state.lock().unwrap().waits.remove(&self.key);
+            let removed = state.lock().waits.remove(&self.key);
             drop(removed);
         }
     }
@@ -173,7 +173,7 @@ impl Drop for ManualWait {
 #[cfg(any(test, feature = "test-support"))]
 impl TimerDriver for ManualTimers {
     fn start(&self, delay: Duration, expire: Box<dyn FnOnce() + Send>) -> TimerGuard {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock();
         let key = (state.now + delay, state.next);
         state.next += 1;
         state.waits.insert(key, expire);
@@ -186,7 +186,7 @@ impl TimerDriver for ManualTimers {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
+    use parking_lot::Mutex;
 
     use super::*;
 
@@ -195,7 +195,7 @@ mod tests {
         let fired = Arc::new(Mutex::new(Vec::new()));
         let sink = Arc::clone(&fired);
         let table = TimerTable::new(Arc::new(driver.clone()), move |expiry| {
-            sink.lock().unwrap().push(expiry)
+            sink.lock().push(expiry)
         });
         (driver, table, fired)
     }
@@ -211,14 +211,9 @@ mod tests {
         let first = table.start(Some(ms(10)));
         let second = table.start(Some(ms(10)));
         driver.advance(ms(9));
-        assert!(fired.lock().unwrap().is_empty());
+        assert!(fired.lock().is_empty());
         driver.advance(ms(11));
-        let ids = fired
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|e| e.id)
-            .collect::<Vec<_>>();
+        let ids = fired.lock().iter().map(|e| e.id).collect::<Vec<_>>();
         assert_eq!(ids, [first, second, late]);
     }
 
@@ -227,11 +222,11 @@ mod tests {
         let (driver, mut table, fired) = table();
         let id = table.start(Some(ms(10)));
         driver.advance(ms(10));
-        let stale = fired.lock().unwrap()[0];
+        let stale = fired.lock()[0];
         table.restart(id, Some(ms(10)));
         assert!(!table.take(stale));
         driver.advance(ms(10));
-        let current = fired.lock().unwrap()[1];
+        let current = fired.lock()[1];
         assert!(table.take(current));
         assert!(!table.take(current));
     }
@@ -247,7 +242,7 @@ mod tests {
         table.clear();
         assert_eq!(driver.pending(), 0);
         driver.advance(ms(20));
-        assert!(fired.lock().unwrap().is_empty());
+        assert!(fired.lock().is_empty());
     }
 
     #[test]
@@ -255,7 +250,7 @@ mod tests {
         let (driver, mut table, fired) = table();
         let id = table.start(None);
         assert_eq!(driver.pending(), 0);
-        let expiry = fired.lock().unwrap()[0];
+        let expiry = fired.lock()[0];
         assert_eq!(expiry.id, id);
         assert!(table.take(expiry));
     }
@@ -266,6 +261,6 @@ mod tests {
         table.restart(7, Some(ms(1)));
         table.restart(0, None);
         driver.advance(ms(1));
-        assert!(fired.lock().unwrap().is_empty());
+        assert!(fired.lock().is_empty());
     }
 }

@@ -1181,7 +1181,6 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
             .local_state
             .pending
             .lock()
-            .unwrap()
             .is_empty()
     );
     pool.shutdown();
@@ -2016,7 +2015,6 @@ fn buffer_listener_self_disposal_rejects_queued_deliveries_without_deadlock() {
             .local_state
             .pending
             .lock()
-            .unwrap()
             .is_empty()
     );
     pool.shutdown();
@@ -2220,7 +2218,7 @@ fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_reque
 
     let capsule = RuntimeCapsule::new(key(203), IsolateConfig::default()).unwrap();
     {
-        let data = capsule.data.lock().unwrap();
+        let data = capsule.data.lock();
         let data = data.as_ref().unwrap();
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
@@ -2243,7 +2241,7 @@ fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_reque
         assert_eq!(promise.state(), v8::PromiseState::Rejected);
         let error = v8::Local::<v8::Object>::try_from(promise.result(scope)).unwrap();
         assert_eq!(string_property(scope, error, "code").unwrap(), "Cancelled");
-        assert!(capsule.local_state.pending.lock().unwrap().is_empty());
+        assert!(capsule.local_state.pending.lock().is_empty());
     }
     capsule.dispose();
 }
@@ -4217,8 +4215,7 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
             .unwrap()
             .local_state
             .command_start_gate
-            .lock()
-            .unwrap() = Some(gate.clone());
+            .lock() = Some(gate.clone());
     }
     let invocation = CommandInvocationId::new(905);
     let execution = pool
@@ -4562,11 +4559,12 @@ await commands.register("cancel-response", async () => {
         .execute(blocker, "block-worker.js", "__knotTestBarrier()")
         .unwrap();
     {
-        let entered = gate.entered.lock().unwrap();
-        let (_entered, timeout) = gate
-            .ready
-            .wait_timeout_while(entered, Duration::from_secs(1), |entered| *entered == 0)
-            .unwrap();
+        let mut entered = gate.entered.lock();
+        let timeout = gate.ready.wait_while_for(
+            &mut entered,
+            |entered| *entered == 0,
+            Duration::from_secs(1),
+        );
         assert!(!timeout.timed_out());
     }
     pool.cancel_command(runtime, invocation).unwrap();
@@ -4950,11 +4948,12 @@ fn block_the_worker(
         .execute(blocker, "block-worker.js", "__knotTestBarrier()")
         .unwrap();
     {
-        let entered = gate.entered.lock().unwrap();
-        let (_entered, timeout) = gate
-            .ready
-            .wait_timeout_while(entered, Duration::from_secs(1), |entered| *entered == 0)
-            .unwrap();
+        let mut entered = gate.entered.lock();
+        let timeout = gate.ready.wait_while_for(
+            &mut entered,
+            |entered| *entered == 0,
+            Duration::from_secs(1),
+        );
         assert!(!timeout.timed_out());
     }
     (gate, blocked)

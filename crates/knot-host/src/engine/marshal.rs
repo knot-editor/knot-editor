@@ -52,7 +52,7 @@ pub fn host_request_callback<'s, 'i>(
     #[cfg(any(test, feature = "test-support"))]
     let configured_error = scope
         .get_slot::<Arc<RuntimeLocalState>>()
-        .and_then(|state| state.host_error.lock().ok()?.take());
+        .and_then(|state| state.host_error.lock().take());
     #[cfg(not(any(test, feature = "test-support")))]
     let configured_error: Option<HostFailure> = None;
     let resolver = v8::PromiseResolver::new(scope).unwrap();
@@ -87,7 +87,7 @@ pub fn host_request_callback<'s, 'i>(
         }
     };
     let parsed = parse_host_operation(scope, &arguments);
-    let sender = state.event_sender.lock().unwrap().clone();
+    let sender = state.event_sender.lock().clone();
     let root = frame_root(scope);
     let (operation, kind) = match parsed {
         Ok(parsed) => parsed,
@@ -123,7 +123,7 @@ pub fn host_request_callback<'s, 'i>(
         return;
     };
     let id = RequestId::new(request_value);
-    state.pending.lock().unwrap().insert(
+    state.pending.lock().insert(
         id,
         PendingRequest {
             root,
@@ -144,7 +144,7 @@ pub fn host_request_callback<'s, 'i>(
         }))
         .is_err()
     {
-        state.pending.lock().unwrap().remove(&id);
+        state.pending.lock().remove(&id);
         let exception = boundary_exception(scope, BoundaryError::Host(TransportError::Cancelled));
         resolver.reject(scope, exception);
     }
@@ -228,7 +228,7 @@ pub(super) fn timer_callback<'s, 'i>(
         .then(|| arguments.get(1).integer_value(scope))
         .flatten()
         .and_then(|id| u64::try_from(id).ok());
-    let mut timers = state.timers.lock().unwrap();
+    let mut timers = state.timers.lock();
     let Some(timers) = timers.as_mut() else {
         return;
     };
@@ -322,7 +322,7 @@ pub(super) fn keybinding_callback<'s, 'i>(
     };
     let mutation = parse_keybinding_mutation(scope, &arguments)
         .unwrap_or_else(|message| KeybindingMutation::Invalid(message.to_string()));
-    state.keybinding_mutations.lock().unwrap().push(mutation);
+    state.keybinding_mutations.lock().push(mutation);
 }
 
 pub(super) fn parse_keybinding_mutation<'s, 'i>(

@@ -33,7 +33,7 @@ impl LifecycleFinalizer {
         terminate: bool,
     ) -> bool {
         let capsule = {
-            let mut runtimes = self.runtimes.lock().unwrap();
+            let mut runtimes = self.runtimes.lock();
             if !runtimes
                 .get(&key.extension)
                 .is_some_and(|current| current.key() == key)
@@ -55,7 +55,7 @@ impl LifecycleFinalizer {
     }
 
     fn capsules(&self) -> Vec<Arc<RuntimeCapsule>> {
-        self.runtimes.lock().unwrap().values().cloned().collect()
+        self.runtimes.lock().values().cloned().collect()
     }
 }
 
@@ -130,7 +130,6 @@ impl RuntimePool {
     pub fn take_event_inbox(&self) -> Option<EngineEventInbox> {
         self.events
             .lock()
-            .unwrap()
             .take()
             .map(|receiver| EngineEventInbox { receiver })
     }
@@ -151,10 +150,9 @@ impl RuntimePool {
         handle.admit(key)?;
         let capsule = match RuntimeCapsule::new_with_graph(key, config, graph) {
             Ok(capsule) => {
-                *capsule.local_state.event_sender.lock().unwrap() =
-                    Some(self.finalizer.events.clone());
+                *capsule.local_state.event_sender.lock() = Some(self.finalizer.events.clone());
                 let capsule = Arc::new(capsule);
-                *capsule.local_state.timers.lock().unwrap() = Some(self.timer_table(key, &capsule));
+                *capsule.local_state.timers.lock() = Some(self.timer_table(key, &capsule));
                 capsule
             }
             Err(error) => {
@@ -166,7 +164,6 @@ impl RuntimePool {
         self.finalizer
             .runtimes
             .lock()
-            .unwrap()
             .insert(key.extension, Arc::clone(&capsule));
         let finish = handle.finish_loading(key, Ok(()));
         if let Err(error) = finish {
@@ -257,7 +254,7 @@ impl RuntimePool {
         packages: Vec<crate::module_graph::PackageDependency>,
     ) -> Result<(), RuntimePoolError> {
         let capsule = self.capsule(key)?;
-        let mut modules = capsule.local_state.modules.lock().unwrap();
+        let mut modules = capsule.local_state.modules.lock();
         for (package, sources) in packages {
             modules.add_dependency(package, sources);
         }
@@ -271,7 +268,7 @@ impl RuntimePool {
     ) -> Result<RuntimeExecution, RuntimePoolError> {
         let capsule = self.capsule(key)?;
         let entry = {
-            let modules = capsule.local_state.modules.lock().unwrap();
+            let modules = capsule.local_state.modules.lock();
             modules.entries.get(phase.entry()).cloned().ok_or_else(|| {
                 RuntimeError::fatal(
                     RuntimeErrorKind::InvalidModuleSpecifier,
@@ -546,7 +543,6 @@ impl RuntimePool {
             .local_state
             .cancelled_commands
             .lock()
-            .unwrap()
             .insert(invocation);
         self.scheduler_handle.enqueue_task(
             key,
@@ -589,7 +585,7 @@ impl RuntimePool {
     pub fn receive_request_timeout(&self, timeout: std::time::Duration) -> Option<HostRequest> {
         let deadline = Instant::now() + timeout;
         loop {
-            let event = self.events.lock().unwrap().as_mut()?.try_recv();
+            let event = self.events.lock().as_mut()?.try_recv();
             match event {
                 Ok(EngineEvent::Request(request)) => return Some(request),
                 Ok(EngineEvent::LifecycleEnded { reason, .. }) => {
@@ -609,7 +605,7 @@ impl RuntimePool {
     pub fn respond(&self, response: HostResponse) -> Result<(), RuntimeResponseError> {
         let request_id = response.id;
         let capsule = {
-            let runtimes = self.finalizer.runtimes.lock().unwrap();
+            let runtimes = self.finalizer.runtimes.lock();
             let Some(capsule) = runtimes.get(&response.extension) else {
                 return Err(RuntimeResponseError::WrongExtension);
             };
@@ -619,7 +615,7 @@ impl RuntimePool {
             Arc::clone(capsule)
         };
         let root = {
-            let mut pending = capsule.local_state.pending.lock().unwrap();
+            let mut pending = capsule.local_state.pending.lock();
             let Some(pending) = pending.get_mut(&request_id) else {
                 return Err(RuntimeResponseError::UnknownRequest);
             };
@@ -637,13 +633,7 @@ impl RuntimePool {
                 work: EngineWork::HostResponse(response),
             },
         ) {
-            if let Some(pending) = capsule
-                .local_state
-                .pending
-                .lock()
-                .unwrap()
-                .get_mut(&request_id)
-            {
+            if let Some(pending) = capsule.local_state.pending.lock().get_mut(&request_id) {
                 pending.response_queued = false;
             }
             return Err(error.into());
@@ -822,7 +812,7 @@ impl RuntimePool {
 
     pub fn unload(&self, key: ExtensionKey) -> Result<(), RuntimePoolError> {
         {
-            let runtimes = self.finalizer.runtimes.lock().unwrap();
+            let runtimes = self.finalizer.runtimes.lock();
             let Some(capsule) = runtimes.get(&key.extension) else {
                 return Err(SchedulerError::UnknownExtension(key.extension).into());
             };
@@ -850,7 +840,7 @@ impl RuntimePool {
     }
 
     pub fn capsule(&self, key: ExtensionKey) -> Result<Arc<RuntimeCapsule>, RuntimePoolError> {
-        let runtimes = self.finalizer.runtimes.lock().unwrap();
+        let runtimes = self.finalizer.runtimes.lock();
         let Some(capsule) = runtimes.get(&key.extension) else {
             return Err(SchedulerError::UnknownExtension(key.extension).into());
         };
@@ -997,6 +987,6 @@ pub(super) fn initialize_extension_context(
             ));
         }
     }
-    *state.callbacks.lock().unwrap() = callbacks;
+    *state.callbacks.lock() = callbacks;
     Ok(())
 }

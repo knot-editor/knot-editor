@@ -46,7 +46,7 @@ pub(super) fn evaluate_fixture_module(
         ));
     }
     if let Some(source) = source {
-        let mut modules = state.modules.lock().unwrap();
+        let mut modules = state.modules.lock();
         if let Some(existing) = modules.sources.get(specifier) {
             if existing.as_ref() != source.as_ref() {
                 return Err(module_resolution_error(
@@ -61,11 +61,11 @@ pub(super) fn evaluate_fixture_module(
 
     v8::tc_scope!(let try_catch, scope);
     let (module_count, resolution_count) = {
-        let modules = state.modules.lock().unwrap();
+        let modules = state.modules.lock();
         (modules.modules.len(), modules.resolutions.len())
     };
     let compiled = {
-        let mut modules = state.modules.lock().unwrap();
+        let mut modules = state.modules.lock();
         compile_module_graph(try_catch, &mut modules, specifier, None, false)
     };
     let compiled = match compiled {
@@ -107,7 +107,7 @@ pub(super) fn evaluate_fixture_module(
     match promise.state() {
         v8::PromiseState::Fulfilled => {
             let value = promise.result(try_catch).to_rust_string_lossy(try_catch);
-            let mut rejections = state.rejections.lock().unwrap();
+            let mut rejections = state.rejections.lock();
             if let Some(rejection) = rejections.first() {
                 let error = RuntimeError {
                     kind: RuntimeErrorKind::Rejection,
@@ -143,7 +143,7 @@ pub(super) fn evaluate_fixture_module(
                 column: one_based_coordinate(message.get_start_column()),
                 stack: None,
             };
-            state.rejections.lock().unwrap().clear();
+            state.rejections.lock().clear();
             Err(error)
         }
         v8::PromiseState::Pending => Err(RuntimeError {
@@ -158,16 +158,13 @@ pub(super) fn evaluate_fixture_module(
 }
 
 pub(super) fn rollback_module_graph(state: &RuntimeLocalState, modules: usize, resolutions: usize) {
-    let mut registry = state.modules.lock().unwrap();
+    let mut registry = state.modules.lock();
     registry.resolutions.truncate(resolutions);
     registry.modules.truncate(modules);
 }
 
 pub(super) fn clear_module_registry(state: &RuntimeLocalState) {
-    let mut registry = state
-        .modules
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut registry = state.modules.lock();
     registry.resolutions.clear();
     registry.modules.clear();
     registry.sources.clear();
@@ -542,20 +539,21 @@ fn import_optional_contract(
     request: &str,
     referrer: &str,
 ) -> Result<v8::Global<v8::Value>, v8::Global<v8::Value>> {
-    let contract = optional_contract_url(&state.modules.lock().unwrap(), request, referrer)
-        .map_err(|error| match error {
+    let contract = optional_contract_url(&state.modules.lock(), request, referrer).map_err(
+        |error| match error {
             OptionalImportError::NotInstalled(message) => {
                 coded_error(scope, "PackageNotInstalled", &message)
             }
             OptionalImportError::Unavailable(message) => type_error(scope, &message),
-        })?;
+        },
+    )?;
     v8::tc_scope!(let try_catch, scope);
     let (module_count, resolution_count) = {
-        let modules = state.modules.lock().unwrap();
+        let modules = state.modules.lock();
         (modules.modules.len(), modules.resolutions.len())
     };
     let compiled = {
-        let mut modules = state.modules.lock().unwrap();
+        let mut modules = state.modules.lock();
         compile_module_graph(try_catch, &mut modules, &contract, None, true)
     };
     let thrown = |try_catch: &mut v8::PinnedRef<'_, v8::TryCatch<v8::HandleScope>>,
@@ -682,7 +680,7 @@ pub(super) fn resolve_module_callback<'s>(
     v8::callback_scope!(unsafe scope, context);
     let state = scope.get_slot::<Arc<RuntimeLocalState>>()?.clone();
     let request = specifier.to_rust_string_lossy(scope);
-    let registry = state.modules.lock().ok()?;
+    let registry = state.modules.lock();
     let resolution = registry.resolutions.iter().find(|resolution| {
         resolution.request == request && v8::Local::new(scope, &resolution.referrer) == referrer
     });

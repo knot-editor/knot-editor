@@ -129,7 +129,7 @@ unset) to the start of
 `just check` on macOS; the Linux `cfg` blocks were not compiled or smoke-tested
 on X11/XWayland locally.
 
-### 2. Switch `knot-host` locks to `parking_lot` and harden panic cleanup
+### 🚧 2. Switch `knot-host` locks to `parking_lot` and harden panic cleanup
 
 Migrate `knot-host` from `std::sync::{Mutex, Condvar}` to
 `parking_lot::{Mutex, Condvar}` so a panic under any pool, scheduler, timer, or

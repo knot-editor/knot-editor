@@ -4,11 +4,13 @@ use std::{
     collections::{HashMap, VecDeque},
     num::NonZeroUsize,
     pin::Pin,
-    sync::{Arc, Condvar, Mutex},
+    sync::Arc,
     task::{Context, Poll},
     thread::JoinHandle,
     time::{Duration, Instant},
 };
+
+use parking_lot::{Condvar, Mutex};
 
 #[cfg(any(test, feature = "test-support"))]
 use std::sync::mpsc;
@@ -743,7 +745,7 @@ impl<W> Clone for SchedulerHandle<W> {
 
 impl<W> SchedulerHandle<W> {
     pub fn admit(&self, key: ExtensionKey) -> Result<(), SchedulerError> {
-        self.shared.state.lock().unwrap().admit(key)
+        self.shared.state.lock().admit(key)
     }
 
     pub fn finish_loading(
@@ -751,12 +753,7 @@ impl<W> SchedulerHandle<W> {
         key: ExtensionKey,
         result: Result<(), Failure>,
     ) -> Result<(), SchedulerError> {
-        let result = self
-            .shared
-            .state
-            .lock()
-            .unwrap()
-            .finish_loading(key, result);
+        let result = self.shared.state.lock().finish_loading(key, result);
         self.shared.ready.notify_all();
         result
     }
@@ -766,7 +763,7 @@ impl<W> SchedulerHandle<W> {
         key: ExtensionKey,
         work: W,
     ) -> Result<(RootId, CompletionReceiver), SchedulerError> {
-        let result = self.shared.state.lock().unwrap().enqueue_root(key, work);
+        let result = self.shared.state.lock().enqueue_root(key, work);
         self.shared.ready.notify_one();
         result
     }
@@ -777,45 +774,40 @@ impl<W> SchedulerHandle<W> {
         root: Option<RootId>,
         work: W,
     ) -> Result<(), SchedulerError> {
-        let result = self
-            .shared
-            .state
-            .lock()
-            .unwrap()
-            .enqueue_task(key, root, work);
+        let result = self.shared.state.lock().enqueue_task(key, root, work);
         self.shared.ready.notify_one();
         result
     }
 
     pub fn stop(&self, key: ExtensionKey) -> Result<(), SchedulerError> {
-        self.shared.state.lock().unwrap().stop(key)
+        self.shared.state.lock().stop(key)
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn state(&self, key: ExtensionKey) -> Result<ExtensionState, SchedulerError> {
-        self.shared.state.lock().unwrap().state(key).cloned()
+        self.shared.state.lock().state(key).cloned()
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn is_released(&self, key: ExtensionKey) -> bool {
-        self.shared.state.lock().unwrap().is_released(key)
+        self.shared.state.lock().is_released(key)
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn activity(&self) -> Activity {
-        self.shared.state.lock().unwrap().activity()
+        self.shared.state.lock().activity()
     }
 
     /// Block until more than `finished` turns have finished, or `timeout`
     /// passes; false on timeout.
     #[cfg(any(test, feature = "test-support"))]
     pub fn wait_for_turn(&self, finished: u64, timeout: Duration) -> bool {
-        let state = self.shared.state.lock().unwrap();
-        let (_state, result) = self
-            .shared
-            .turn_finished
-            .wait_timeout_while(state, timeout, |state| state.finished_turns <= finished)
-            .unwrap();
+        let mut state = self.shared.state.lock();
+        let result = self.shared.turn_finished.wait_while_for(
+            &mut state,
+            |state| state.finished_turns <= finished,
+            timeout,
+        );
         !result.timed_out()
     }
 
@@ -824,7 +816,6 @@ impl<W> SchedulerHandle<W> {
         self.shared
             .state
             .lock()
-            .unwrap()
             .diagnostics(self.shared.worker_count)
     }
 }
@@ -888,9 +879,9 @@ impl<W: Send + 'static> SchedulerPool<W> {
     }
 
     fn shutdown_workers(&self) {
-        self.handle.shared.state.lock().unwrap().shutdown();
+        self.handle.shared.state.lock().shutdown();
         self.handle.shared.ready.notify_all();
-        for worker in self.workers.lock().unwrap().drain(..) {
+        for worker in self.workers.lock().drain(..) {
             if worker.thread().id() == std::thread::current().id() {
                 continue;
             }
@@ -901,9 +892,9 @@ impl<W: Send + 'static> SchedulerPool<W> {
 
 impl<W> Drop for SchedulerPool<W> {
     fn drop(&mut self) {
-        self.handle.shared.state.lock().unwrap().shutdown();
+        self.handle.shared.state.lock().shutdown();
         self.handle.shared.ready.notify_all();
-        for worker in self.workers.get_mut().unwrap().drain(..) {
+        for worker in self.workers.get_mut().drain(..) {
             if worker.thread().id() != std::thread::current().id() {
                 let _ = worker.join();
             }
@@ -918,7 +909,7 @@ fn worker_loop<W: Send + 'static>(
 ) {
     loop {
         let turn = {
-            let mut state = shared.state.lock().unwrap();
+            let mut state = shared.state.lock();
             loop {
                 if let Some(turn) = state.next_turn_on_worker(worker) {
                     break turn;
@@ -926,14 +917,14 @@ fn worker_loop<W: Send + 'static>(
                 if state.is_shutting_down() {
                     return;
                 }
-                state = shared.ready.wait(state).unwrap();
+                shared.ready.wait(&mut state);
             }
         };
         let key = turn.key;
         let id = turn.id;
         let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| executor(turn)))
             .unwrap_or_else(|_| TurnOutcome::Fatal(Failure::new("turn executor panicked")));
-        let mut state = shared.state.lock().unwrap();
+        let mut state = shared.state.lock();
         if let Err(error) = state.finish_turn(key, id, outcome) {
             let failure = Failure::new(format!("scheduler invariant violated: {error}"));
             let _ = state.fail(key, failure);

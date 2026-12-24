@@ -12,12 +12,14 @@ use std::{
     pin::pin,
     ptr,
     sync::{
-        Arc, Mutex, Once,
+        Arc, Once,
         atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
     },
     thread::ThreadId,
     time::{Duration, Instant},
 };
+
+use parking_lot::{Condvar, Mutex};
 
 use url::Url;
 
@@ -374,7 +376,7 @@ impl RuntimeLocalState {
 
     /// Record that the current turn serves the task `label`.
     fn run_task(&self, label: impl Into<Arc<str>>) {
-        *self.running_task.lock().unwrap() = Some(label.into());
+        *self.running_task.lock() = Some(label.into());
     }
 
     fn callback<'s>(
@@ -384,24 +386,23 @@ impl RuntimeLocalState {
     ) -> Option<v8::Local<'s, v8::Function>> {
         self.callbacks
             .lock()
-            .unwrap()
             .get(&callback)
             .map(|function| v8::Local::new(scope, function))
     }
 
     fn buffer_change_enqueued(&self) {
-        let mut state = self.buffer_changes.lock().unwrap();
+        let mut state = self.buffer_changes.lock();
         state.queued += 1;
         state.metrics.max_depth = state.metrics.max_depth.max(state.queued);
     }
 
     fn buffer_change_discarded(&self) {
-        let mut state = self.buffer_changes.lock().unwrap();
+        let mut state = self.buffer_changes.lock();
         state.queued = state.queued.saturating_sub(1);
     }
 
     fn buffer_change_started(&self, enqueued_at: Instant) {
-        let mut state = self.buffer_changes.lock().unwrap();
+        let mut state = self.buffer_changes.lock();
         state.queued = state.queued.saturating_sub(1);
         state.metrics.max_enqueue_to_start_lag = state
             .metrics
@@ -411,7 +412,7 @@ impl RuntimeLocalState {
 
     #[cfg(any(test, feature = "test-support"))]
     fn buffer_change_queue_metrics(&self) -> BufferChangeQueueMetrics {
-        self.buffer_changes.lock().unwrap().metrics
+        self.buffer_changes.lock().metrics
     }
 }
 
@@ -724,25 +725,21 @@ impl ModuleCompileFailure {
 #[derive(Default)]
 pub struct TestGate {
     pub entered: Mutex<usize>,
-    pub ready: std::sync::Condvar,
+    pub ready: Condvar,
     pub timed_out: AtomicBool,
 }
 
 #[cfg(any(test, feature = "test-support"))]
 impl TestGate {
     pub fn wait(&self) {
-        let mut entered = self
-            .entered
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut entered = self.entered.lock();
         *entered += 1;
         self.ready.notify_all();
-        let (_entered, timeout) = self
-            .ready
-            .wait_timeout_while(entered, std::time::Duration::from_secs(2), |entered| {
-                *entered < 2
-            })
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let timeout = self.ready.wait_while_for(
+            &mut entered,
+            |entered| *entered < 2,
+            std::time::Duration::from_secs(2),
+        );
         if timeout.timed_out() {
             self.timed_out.store(true, Ordering::Release);
         }

@@ -104,7 +104,7 @@ impl RuntimeCapsule {
     /// isolate data for its whole duration, so a running or disposed isolate
     /// reports `None` instead of waiting.
     pub fn heap_usage(&self) -> Option<HeapUsage> {
-        let data = self.data.try_lock().ok()?;
+        let data = self.data.try_lock()?;
         let data = data.as_ref()?;
         let statistics = data.isolate.lock().get_heap_statistics();
         Some(HeapUsage {
@@ -120,7 +120,7 @@ impl RuntimeCapsule {
         if self.status.load(Ordering::Acquire) != ACTIVE {
             return;
         }
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         if let Some(data) = data.as_ref() {
             data.isolate.lock().low_memory_notification();
         }
@@ -143,9 +143,9 @@ impl RuntimeCapsule {
         if self.status.load(Ordering::Acquire) != ACTIVE {
             return Err(self.status_error());
         }
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let data = data.as_ref().ok_or_else(RuntimeError::disposed)?;
-        self.local_state.rejections.lock().unwrap().clear();
+        self.local_state.rejections.lock().clear();
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
         let mut scope = scope.init();
@@ -200,7 +200,7 @@ impl RuntimeCapsule {
             return Err(self.status_error());
         }
         let mut rejections = {
-            let mut queued = self.local_state.rejections.lock().unwrap();
+            let mut queued = self.local_state.rejections.lock();
             std::mem::take(&mut *queued)
         };
         if !rejections.is_empty() {
@@ -239,9 +239,9 @@ impl RuntimeCapsule {
         if self.status.load(Ordering::Acquire) != ACTIVE {
             return Err(self.status_error());
         }
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let data = data.as_ref().ok_or_else(RuntimeError::disposed)?;
-        self.local_state.rejections.lock().unwrap().clear();
+        self.local_state.rejections.lock().clear();
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
         let mut scope = scope.init();
@@ -385,11 +385,11 @@ impl RuntimeCapsule {
         if self.status.load(Ordering::Acquire) != ACTIVE {
             return fatal_or_completed(&self.status_error());
         }
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let Some(data) = data.as_ref() else {
             return TurnOutcome::Fatal(Failure::new("extension isolate is disposed"));
         };
-        self.local_state.rejections.lock().unwrap().clear();
+        self.local_state.rejections.lock().clear();
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
         let mut scope = scope.init();
@@ -450,7 +450,7 @@ impl RuntimeCapsule {
             resolver.get_promise(try_catch)
         };
         promise.mark_as_handled();
-        self.local_state.active.lock().unwrap().insert(
+        self.local_state.active.lock().insert(
             root,
             ActiveExecution::new(
                 v8::Global::new(try_catch, promise),
@@ -488,7 +488,6 @@ impl RuntimeCapsule {
             .local_state
             .cancelled_commands
             .lock()
-            .unwrap()
             .remove(&invocation.id)
         {
             let _ = result.send(Ok(CommandOutcome::Cancelled));
@@ -499,13 +498,13 @@ impl RuntimeCapsule {
             let _ = result.send(Err(error.clone()));
             return fatal_or_completed(&error);
         }
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let Some(data) = data.as_ref() else {
             let error = RuntimeError::disposed();
             let _ = result.send(Err(error.clone()));
             return TurnOutcome::Fatal(Failure::new(error.to_string()));
         };
-        self.local_state.rejections.lock().unwrap().clear();
+        self.local_state.rejections.lock().clear();
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
         let mut scope = scope.init();
@@ -563,13 +562,13 @@ impl RuntimeCapsule {
         };
         promise.mark_as_handled();
         #[cfg(any(test, feature = "test-support"))]
-        if let Some(gate) = self.local_state.command_start_gate.lock().unwrap().take() {
+        if let Some(gate) = self.local_state.command_start_gate.lock().take() {
             gate.wait();
             gate.wait();
         }
         let cancelled = {
             // Cancellation either sees the published command or is consumed here.
-            let mut cancelled = self.local_state.cancelled_commands.lock().unwrap();
+            let mut cancelled = self.local_state.cancelled_commands.lock();
             let mut execution = ActiveExecution::new(
                 v8::Global::new(try_catch, promise),
                 "knot:command".into(),
@@ -577,11 +576,7 @@ impl RuntimeCapsule {
                 ActiveCompletion::Command(result),
             );
             execution.command = Some(invocation.id);
-            self.local_state
-                .active
-                .lock()
-                .unwrap()
-                .insert(root, execution);
+            self.local_state.active.lock().insert(root, execution);
             cancelled.remove(&invocation.id)
         };
         if cancelled {
@@ -620,13 +615,13 @@ impl RuntimeCapsule {
             call.complete_with_error(error.clone());
             return fatal_or_completed(&error);
         }
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let Some(data) = data.as_ref() else {
             let error = RuntimeError::disposed();
             call.complete_with_error(error.clone());
             return TurnOutcome::Fatal(Failure::new(error.to_string()));
         };
-        self.local_state.rejections.lock().unwrap().clear();
+        self.local_state.rejections.lock().clear();
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
         let mut scope = scope.init();
@@ -735,7 +730,7 @@ impl RuntimeCapsule {
             resolver.get_promise(try_catch)
         };
         promise.mark_as_handled();
-        self.local_state.active.lock().unwrap().insert(
+        self.local_state.active.lock().insert(
             root,
             ActiveExecution::new(
                 v8::Global::new(try_catch, promise),
@@ -750,7 +745,7 @@ impl RuntimeCapsule {
     }
 
     fn cancel_provider_turn(&self, root: RootId) -> TurnOutcome {
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let Some(data) = data.as_ref() else {
             return TurnOutcome::Fatal(Failure::new("extension isolate is disposed"));
         };
@@ -763,7 +758,6 @@ impl RuntimeCapsule {
             .local_state
             .active
             .lock()
-            .unwrap()
             .get(&root)
             .map(|active| Arc::clone(&active.label));
         if let Some(label) = &label {
@@ -783,7 +777,7 @@ impl RuntimeCapsule {
             });
         leave_frame(scope);
         self.reject_pending_for_root(scope, root);
-        let active = self.local_state.active.lock().unwrap().remove(&root);
+        let active = self.local_state.active.lock().remove(&root);
         let Some(active) = active else {
             return TurnOutcome::idle();
         };
@@ -803,7 +797,7 @@ impl RuntimeCapsule {
                 let _ = result.send(Err(error));
             }
             completion => {
-                self.local_state.active.lock().unwrap().insert(
+                self.local_state.active.lock().insert(
                     root,
                     ActiveExecution {
                         completion,
@@ -821,7 +815,7 @@ impl RuntimeCapsule {
     }
 
     fn cancel_command_turn(&self, invocation: CommandInvocationId) -> TurnOutcome {
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let Some(data) = data.as_ref() else {
             return TurnOutcome::Fatal(Failure::new("extension isolate is disposed"));
         };
@@ -834,7 +828,6 @@ impl RuntimeCapsule {
             .local_state
             .active
             .lock()
-            .unwrap()
             .values()
             .find(|active| active.command == Some(invocation))
             .map(|active| Arc::clone(&active.label));
@@ -848,7 +841,6 @@ impl RuntimeCapsule {
             self.local_state
                 .cancelled_commands
                 .lock()
-                .unwrap()
                 .remove(&invocation);
         }
         self.settle_turn(scope, None)
@@ -889,13 +881,13 @@ impl RuntimeCapsule {
             let _ = result.send(Err(error.clone()));
             return fatal_or_completed(&error);
         }
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let Some(data) = data.as_ref() else {
             let error = RuntimeError::disposed();
             let _ = result.send(Err(error.clone()));
             return TurnOutcome::Fatal(Failure::new(error.to_string()));
         };
-        self.local_state.rejections.lock().unwrap().clear();
+        self.local_state.rejections.lock().clear();
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
         let mut scope = scope.init();
@@ -946,7 +938,7 @@ impl RuntimeCapsule {
                 source: module_source,
             } => (|| {
                 if let Some(module_source) = module_source {
-                    let mut modules = self.local_state.modules.lock().unwrap();
+                    let mut modules = self.local_state.modules.lock();
                     if modules.package_root.is_some() {
                         return Err(module_resolution_error(
                             &source,
@@ -965,11 +957,11 @@ impl RuntimeCapsule {
                     }
                 }
                 let (module_count, resolution_count) = {
-                    let modules = self.local_state.modules.lock().unwrap();
+                    let modules = self.local_state.modules.lock();
                     (modules.modules.len(), modules.resolutions.len())
                 };
                 let compiled = {
-                    let mut modules = self.local_state.modules.lock().unwrap();
+                    let mut modules = self.local_state.modules.lock();
                     let blocked = blocked_post_init_import(&modules, &source);
                     compile_package_contract(try_catch, &mut modules).and_then(|()| {
                         compile_module_graph(
@@ -1021,7 +1013,7 @@ impl RuntimeCapsule {
             resolver.get_promise(try_catch)
         };
         promise.mark_as_handled();
-        self.local_state.active.lock().unwrap().insert(
+        self.local_state.active.lock().insert(
             root,
             ActiveExecution::new(
                 v8::Global::new(try_catch, promise),
@@ -1036,7 +1028,7 @@ impl RuntimeCapsule {
     }
 
     fn resume_response_turn(&self, root: Option<RootId>, response: HostResponse) -> TurnOutcome {
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let Some(data) = data.as_ref() else {
             return TurnOutcome::Fatal(Failure::new("extension isolate is disposed"));
         };
@@ -1045,36 +1037,26 @@ impl RuntimeCapsule {
         let mut scope = scope.init();
         let context = v8::Local::new(&scope, &data.context);
         let scope = &mut v8::ContextScope::new(&mut scope, context);
-        let batch_id = *self.local_state.keybinding_batch_pending.lock().unwrap();
+        let batch_id = *self.local_state.keybinding_batch_pending.lock();
         if batch_id.is_some() && batch_id != Some(response.id) {
-            self.local_state
-                .deferred_responses
-                .lock()
-                .unwrap()
-                .push(response);
+            self.local_state.deferred_responses.lock().push(response);
             return TurnOutcome::idle();
         }
         if let Some(label) = root.and_then(|root| {
             self.local_state
                 .active
                 .lock()
-                .unwrap()
                 .get(&root)
                 .map(|active| Arc::clone(&active.label))
         }) {
             self.local_state.run_task(label);
         }
-        let pending = self
-            .local_state
-            .pending
-            .lock()
-            .unwrap()
-            .remove(&response.id);
+        let pending = self.local_state.pending.lock().remove(&response.id);
         let Some(pending) = pending else {
             return TurnOutcome::Fatal(Failure::new("host response lost its pending request"));
         };
         if batch_id == Some(response.id) {
-            *self.local_state.keybinding_batch_pending.lock().unwrap() = None;
+            *self.local_state.keybinding_batch_pending.lock() = None;
             let error = match response.result {
                 Ok(reply) if reply.operation == pending.operation => match reply.result {
                     Ok(Ok(knot_protocol::declarations::EncodedValue::Undefined)) => None,
@@ -1089,7 +1071,6 @@ impl RuntimeCapsule {
                     self.local_state
                         .active
                         .lock()
-                        .unwrap()
                         .get(&root)
                         .map(|active| active.source.clone())
                 });
@@ -1101,15 +1082,11 @@ impl RuntimeCapsule {
                     column: None,
                     stack: None,
                 };
-                self.local_state.deferred_responses.lock().unwrap().clear();
-                self.local_state
-                    .keybinding_mutations
-                    .lock()
-                    .unwrap()
-                    .clear();
+                self.local_state.deferred_responses.lock().clear();
+                self.local_state.keybinding_mutations.lock().clear();
                 // The invocation whose turn queued the batch fails with it.
                 let failed = pending.root.filter(|root| {
-                    let execution = self.local_state.active.lock().unwrap().remove(root);
+                    let execution = self.local_state.active.lock().remove(root);
                     execution.is_some_and(|execution| {
                         self.fail_execution(execution, error.clone(), true);
                         true
@@ -1122,16 +1099,9 @@ impl RuntimeCapsule {
                     settled: failed.into_iter().collect(),
                 };
             }
-            let deferred =
-                std::mem::take(&mut *self.local_state.deferred_responses.lock().unwrap());
+            let deferred = std::mem::take(&mut *self.local_state.deferred_responses.lock());
             for response in deferred {
-                let Some(pending) = self
-                    .local_state
-                    .pending
-                    .lock()
-                    .unwrap()
-                    .remove(&response.id)
-                else {
+                let Some(pending) = self.local_state.pending.lock().remove(&response.id) else {
                     let error = RuntimeError::fatal(
                         RuntimeErrorKind::Engine,
                         "deferred host response lost its pending request",
@@ -1178,7 +1148,7 @@ impl RuntimeCapsule {
     }
 
     fn finish_termination_turn(&self) -> TurnOutcome {
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let Some(data) = data.as_ref() else {
             return TurnOutcome::Fatal(Failure::new("extension isolate is disposed"));
         };
@@ -1208,13 +1178,12 @@ impl RuntimeCapsule {
                 self.local_state
                     .active
                     .lock()
-                    .unwrap()
                     .get(&root)
                     .map(|active| active.source.clone())
             })
             .unwrap_or_else(|| "knot:turn".into());
         if let Some(rejection) = self.take_unhandled_rejection(&source) {
-            let mut active = self.local_state.active.lock().unwrap();
+            let mut active = self.local_state.active.lock();
             if let Some(execution) = root.and_then(|root| active.get_mut(&root)) {
                 execution.rejection.get_or_insert(rejection);
             } else {
@@ -1222,13 +1191,7 @@ impl RuntimeCapsule {
                 self.report_failure("unhandled rejection", &rejection);
             }
         }
-        if self
-            .local_state
-            .keybinding_batch_pending
-            .lock()
-            .unwrap()
-            .is_some()
-        {
+        if self.local_state.keybinding_batch_pending.lock().is_some() {
             return TurnOutcome::idle();
         }
         match self.flush_keybinding_mutations(root) {
@@ -1240,7 +1203,7 @@ impl RuntimeCapsule {
             }
         }
         let finished: Vec<(RootId, ActiveExecution)> = {
-            let mut active = self.local_state.active.lock().unwrap();
+            let mut active = self.local_state.active.lock();
             let roots: Vec<RootId> = active
                 .iter()
                 .filter(|(_, execution)| {
@@ -1393,7 +1356,7 @@ impl RuntimeCapsule {
     }
 
     fn flush_keybinding_mutations(&self, root: Option<RootId>) -> Result<bool, RuntimeError> {
-        let mutations = std::mem::take(&mut *self.local_state.keybinding_mutations.lock().unwrap());
+        let mutations = std::mem::take(&mut *self.local_state.keybinding_mutations.lock());
         if mutations.is_empty() {
             return Ok(false);
         }
@@ -1411,7 +1374,7 @@ impl RuntimeCapsule {
             .get("mutateKeybindings")
             .expect("native keymap handler")
             .request(knot_protocol::KeybindingArguments { mutations });
-        self.local_state.pending.lock().unwrap().insert(
+        self.local_state.pending.lock().insert(
             id,
             PendingRequest {
                 root,
@@ -1422,8 +1385,8 @@ impl RuntimeCapsule {
                 provider_mutation: None,
             },
         );
-        *self.local_state.keybinding_batch_pending.lock().unwrap() = Some(id);
-        let sender = self.local_state.event_sender.lock().unwrap().clone();
+        *self.local_state.keybinding_batch_pending.lock() = Some(id);
+        let sender = self.local_state.event_sender.lock().clone();
         let sent = sender.is_some_and(|sender| {
             sender
                 .send(EngineEvent::Request(HostRequest {
@@ -1436,8 +1399,8 @@ impl RuntimeCapsule {
                 .is_ok()
         });
         if !sent {
-            self.local_state.pending.lock().unwrap().remove(&id);
-            *self.local_state.keybinding_batch_pending.lock().unwrap() = None;
+            self.local_state.pending.lock().remove(&id);
+            *self.local_state.keybinding_batch_pending.lock() = None;
             return Err(RuntimeError::fatal(
                 RuntimeErrorKind::Engine,
                 "keybinding batch could not reach the application",
@@ -1448,7 +1411,7 @@ impl RuntimeCapsule {
 
     fn reject_pending_for_root(&self, scope: &mut v8::PinScope<'_, '_>, root: RootId) {
         let pending = {
-            let mut requests = self.local_state.pending.lock().unwrap();
+            let mut requests = self.local_state.pending.lock();
             let ids: Vec<_> = requests
                 .iter()
                 .filter_map(|(id, pending)| (pending.root == Some(root)).then_some(*id))
@@ -1474,7 +1437,7 @@ impl RuntimeCapsule {
         invocation: CommandInvocationId,
     ) {
         let pending = {
-            let mut requests = self.local_state.pending.lock().unwrap();
+            let mut requests = self.local_state.pending.lock();
             let ids: Vec<_> = requests
                 .iter()
                 .filter_map(|(id, pending)| (pending.invocation == Some(invocation)).then_some(*id))
@@ -1506,7 +1469,7 @@ impl RuntimeCapsule {
 
     fn take_unhandled_rejection(&self, fallback_source: &str) -> Option<RuntimeError> {
         let mut rejections = {
-            let mut queued = self.local_state.rejections.lock().unwrap();
+            let mut queued = self.local_state.rejections.lock();
             std::mem::take(&mut *queued)
         };
         if rejections.is_empty() {
@@ -1533,18 +1496,14 @@ impl RuntimeCapsule {
 
     /// Fails every unsettled invocation and forgets all in-flight host work.
     fn fail_all_active(&self, error: RuntimeError) {
-        let executions: Vec<_> = self.local_state.active.lock().unwrap().drain().collect();
+        let executions: Vec<_> = self.local_state.active.lock().drain().collect();
         for (_, execution) in executions {
             self.fail_execution(execution, error.clone(), false);
         }
-        self.local_state.pending.lock().unwrap().clear();
-        self.local_state
-            .keybinding_mutations
-            .lock()
-            .unwrap()
-            .clear();
-        *self.local_state.keybinding_batch_pending.lock().unwrap() = None;
-        self.local_state.deferred_responses.lock().unwrap().clear();
+        self.local_state.pending.lock().clear();
+        self.local_state.keybinding_mutations.lock().clear();
+        *self.local_state.keybinding_batch_pending.lock() = None;
+        self.local_state.deferred_responses.lock().clear();
     }
 
     /// Delivers `error` as the result of one invocation; a command reports it
@@ -1592,7 +1551,7 @@ impl RuntimeCapsule {
         if self.status.load(Ordering::Acquire) != ACTIVE {
             return Err(self.status_error());
         }
-        let data = self.data.lock().unwrap();
+        let data = self.data.lock();
         let data = data.as_ref().ok_or_else(RuntimeError::disposed)?;
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
@@ -1632,19 +1591,9 @@ impl RuntimeCapsule {
             self.status
                 .compare_exchange(ACTIVE, TERMINATED, Ordering::AcqRel, Ordering::Acquire);
         let _ = self.heap_state.isolate.terminate_execution();
-        let timers = self
-            .local_state
-            .timers
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take();
+        let timers = self.local_state.timers.lock().take();
         drop(timers);
-        let Some(data) = self
-            .data
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .take()
-        else {
+        let Some(data) = self.data.lock().take() else {
             return;
         };
         self.status.store(DISPOSED, Ordering::Release);
@@ -1655,7 +1604,7 @@ impl RuntimeCapsule {
                 let mut scope = scope.init();
                 let context = v8::Local::new(&scope, &data.context);
                 let scope = &mut v8::ContextScope::new(&mut scope, context);
-                let pending = std::mem::take(&mut *self.local_state.pending.lock().unwrap());
+                let pending = std::mem::take(&mut *self.local_state.pending.lock());
                 for pending in pending.into_values() {
                     if let Some(resolver) = pending.resolver {
                         let resolver = v8::Local::new(scope, &resolver);
@@ -1670,12 +1619,8 @@ impl RuntimeCapsule {
             }
             self.fail_all_active(error);
             locker.remove_near_heap_limit_callback(near_heap_limit_callback, 0);
-            self.local_state
-                .rejections
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .clear();
-            self.local_state.callbacks.lock().unwrap().clear();
+            self.local_state.rejections.lock().clear();
+            self.local_state.callbacks.lock().clear();
             clear_module_registry(&self.local_state);
             let _ = locker.remove_slot::<Arc<RuntimeLocalState>>();
             drop(data.context);
@@ -1714,8 +1659,8 @@ impl RuntimeCapsule {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn install_test_barrier(&self, barrier: Arc<TestGate>) {
-        *self.local_state.barrier.lock().unwrap() = Some(barrier);
-        let data = self.data.lock().unwrap();
+        *self.local_state.barrier.lock() = Some(barrier);
+        let data = self.data.lock();
         let data = data.as_ref().unwrap();
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
@@ -1731,8 +1676,8 @@ impl RuntimeCapsule {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn install_test_entered_signal(&self, entered: mpsc::Sender<()>) {
-        *self.local_state.entered.lock().unwrap() = Some(entered);
-        let data = self.data.lock().unwrap();
+        *self.local_state.entered.lock() = Some(entered);
+        let data = self.data.lock();
         let data = data.as_ref().unwrap();
         let mut locker = data.isolate.lock();
         let scope = pin!(v8::HandleScope::new(&mut *locker));
@@ -1748,7 +1693,7 @@ impl RuntimeCapsule {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn set_test_host_error(&self, error: HostFailure) {
-        *self.local_state.host_error.lock().unwrap() = Some(error);
+        *self.local_state.host_error.lock() = Some(error);
     }
 }
 
@@ -1797,9 +1742,9 @@ pub(super) fn execute_engine_turn(
             | EngineWork::Termination
     );
     if matches!(work.work, EngineWork::PackageModule { .. }) {
-        *capsule.startup_root.lock().unwrap() = task_root;
+        *capsule.startup_root.lock() = task_root;
     }
-    *capsule.local_state.running_task.lock().unwrap() = None;
+    *capsule.local_state.running_task.lock() = None;
     let started = Instant::now();
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match work.work {
         #[cfg(any(test, feature = "test-support"))]
@@ -1848,7 +1793,6 @@ pub(super) fn execute_engine_turn(
                 .local_state
                 .timers
                 .lock()
-                .unwrap()
                 .as_mut()
                 .is_some_and(|timers| timers.take(expiry));
             if current {
@@ -1900,19 +1844,14 @@ pub(super) fn execute_engine_turn(
             "extension engine panicked while executing a turn",
         ))
     });
-    let running_task = capsule.local_state.running_task.lock().unwrap().take();
+    let running_task = capsule.local_state.running_task.lock().take();
     let mut outcome = match outcome {
         TurnOutcome::Fatal(failure) => TurnOutcome::Fatal(failure.with_task(running_task)),
         outcome => outcome,
     };
     if let (TurnOutcome::Completed { settled }, true, Some(task_root)) =
         (&mut outcome, starts_invocation, task_root)
-        && !capsule
-            .local_state
-            .active
-            .lock()
-            .unwrap()
-            .contains_key(&task_root)
+        && !capsule.local_state.active.lock().contains_key(&task_root)
         && !settled.contains(&task_root)
     {
         // The invocation never reached an `await`: its result went out
@@ -1920,23 +1859,13 @@ pub(super) fn execute_engine_turn(
         settled.push(task_root);
     }
     if matches!(outcome, TurnOutcome::Fatal(_)) {
-        capsule
-            .local_state
-            .keybinding_mutations
-            .lock()
-            .unwrap()
-            .clear();
-        *capsule.local_state.keybinding_batch_pending.lock().unwrap() = None;
-        capsule
-            .local_state
-            .deferred_responses
-            .lock()
-            .unwrap()
-            .clear();
+        capsule.local_state.keybinding_mutations.lock().clear();
+        *capsule.local_state.keybinding_batch_pending.lock() = None;
+        capsule.local_state.deferred_responses.lock().clear();
     } else {
         let settled_startup = match &outcome {
             TurnOutcome::Completed { settled } => {
-                let mut startup = capsule.startup_root.lock().unwrap();
+                let mut startup = capsule.startup_root.lock();
                 settled
                     .iter()
                     .any(|root| startup.take_if(|startup| startup == root).is_some())
@@ -1993,18 +1922,11 @@ pub(super) extern "C" fn promise_reject_callback(message: v8::PromiseRejectMessa
                 .get_value()
                 .unwrap_or_else(|| v8::undefined(scope).into());
             let report = report_from_value(scope, value, promise);
-            state
-                .rejections
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .push(report);
+            state.rejections.lock().push(report);
         }
         v8::PromiseRejectEvent::PromiseHandlerAddedAfterReject => {
             let promise = message.get_promise();
-            let mut rejections = state
-                .rejections
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut rejections = state.rejections.lock();
             if let Some(index) = rejections.iter().position(|report| {
                 let retained = v8::Local::new(scope, &report.promise);
                 retained == promise
@@ -2108,7 +2030,7 @@ pub(super) fn test_barrier_callback(
     let state = scope.get_slot::<Arc<RuntimeLocalState>>().cloned();
     let barrier = state
         .as_ref()
-        .and_then(|state| state.barrier.lock().ok()?.clone());
+        .and_then(|state| state.barrier.lock().clone());
     if let Some(barrier) = barrier {
         barrier.wait();
     }
@@ -2123,7 +2045,7 @@ pub(super) fn test_entered_callback(
 ) {
     let entered = scope
         .get_slot::<Arc<RuntimeLocalState>>()
-        .and_then(|state| state.entered.lock().ok()?.clone());
+        .and_then(|state| state.entered.lock().clone());
     if let Some(entered) = entered {
         let _ = entered.send(());
     }
