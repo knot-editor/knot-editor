@@ -33,6 +33,7 @@ pub(crate) const SEARCH_EVERYWHERE_COMMAND: &str = "workspace.search-everywhere"
 pub(crate) const TOGGLE_EXPLORER_COMMAND: &str = "builtin.explorer.toggle";
 pub(crate) const TOGGLE_OUTLINE_COMMAND: &str = "builtin.outline.toggle";
 pub(crate) const TOGGLE_CHANGES_COMMAND: &str = "vcs.changes.toggle";
+pub(crate) const TOGGLE_LOG_COMMAND: &str = "vcs.log.toggle";
 pub(crate) const TOGGLE_BOOKMARKS_COMMAND: &str = "builtin.bookmarks.toggle";
 pub(crate) const FIND_COMMAND: &str = "editor.find";
 pub(crate) const REPLACE_COMMAND: &str = "editor.replace";
@@ -245,6 +246,7 @@ const SHARED_BINDINGS: &[PresetEntry] = &[
     ("secondary-2", TOGGLE_CHANGES_COMMAND, None),
     ("secondary-3", TOGGLE_OUTLINE_COMMAND, None),
     ("secondary-4", TOGGLE_BOOKMARKS_COMMAND, None),
+    ("secondary-5", TOGGLE_LOG_COMMAND, None),
     ("secondary-b", TOGGLE_LEFT_TOOLS_COMMAND, None),
     ("secondary-alt-b", TOGGLE_RIGHT_TOOLS_COMMAND, None),
     ("secondary-j", TOGGLE_BOTTOM_TOOLS_COMMAND, None),
