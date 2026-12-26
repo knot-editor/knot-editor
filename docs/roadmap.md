@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - B006 — Quoted task command lines on Windows.
-- D312 — Harden extension isolation, FFI checks, and Linux webview env setup.
 - D313 — Faster bundled TS builds and workspace lint/dependency hygiene.
 - D310 — Modularize the extension API boundary and explore a single schema.
 - D314 — Lazy package activation and declarative manifest contributions.
@@ -168,22 +167,6 @@ hold the analyses that support some items.
     harnesses. Move recovery, extension record storage, window-layout planning,
     and pure view state machines into `knot-model` behind plain executor/data
     boundaries so they run as fast headless unit tests.
-
-- **D312 — Harden extension isolation, FFI checks, and Linux webview env setup** 🚧
-  - Depends on: none
-  - Description: `knot-host` catches isolate panics with `catch_unwind`, but
-    `capsule.rs`, `marshal.rs`, and `pool.rs` unwrap shared mutexes and V8
-    allocations (`v8::String::new`, `PromiseResolver::new`), so a panic under
-    a shared lock can poison the pool and a V8 OOM at the boundary can panic
-    the host instead of killing the isolate. Separately, `knot-terminal` holds
-    most of the workspace's `unsafe` code over `libghostty-vt` with no
-    sanitizer checks, and `knot-webview` calls `unsafe { std::env::set_var(...) }`
-    lazily on Linux after background threads may already be running. Make V8
-    allocations fallible at the boundary, use non-poisoning locks in
-    `knot-host`, move `WEBKIT_DISABLE_DMABUF_RENDERER` to single-threaded
-    `knot-app::main()`, and add periodic ASan and `ReleaseSafe` `libghostty-vt`
-    checks for `knot-terminal` and `knot-host`
-    ([plan](plans/d312-harden-extension-isolation-and-ffi-checks.md)).
 
 - **D316 — Coverage-guided fuzzing for terminal, host, and core**
   - Depends on: none
