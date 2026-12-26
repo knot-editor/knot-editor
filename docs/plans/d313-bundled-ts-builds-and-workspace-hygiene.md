@@ -192,7 +192,7 @@ behavior and moving cross-domain package integration tests into `knot-app`.
 
 - **Model:** Gemini Carbon — multi-crate test extraction and fixture setup across four integration suites.
 - **Implementation context:**
-  - `knot-ext-workbench`:
+  - ✅ `knot-ext-workbench`:
     - Remove `knot-ext-languages` from
       [`crates/knot-ext-workbench/Cargo.toml`](../../crates/knot-ext-workbench/Cargo.toml).
     - Modify [`crates/knot-ext-workbench/tests/workbench/words.rs`](../../crates/knot-ext-workbench/tests/workbench/words.rs)
