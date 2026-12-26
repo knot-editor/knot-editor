@@ -29,7 +29,7 @@ pub fn compile_packages(packages: &[&str]) {
         println!("cargo::rerun-if-changed={}", input.display());
     }
 
-    install_tools(&tools);
+    verify_tools(&tools);
 
     let mut shared_fingerprint = String::new();
     for input in &shared {
@@ -109,7 +109,7 @@ pub fn compile_host_modules() -> PathBuf {
     let lockfile = tools.join("package-lock.json");
     println!("cargo::rerun-if-changed={}", lockfile.display());
     println!("cargo::rerun-if-changed={}", project.display());
-    install_tools(&tools);
+    verify_tools(&tools);
 
     let mut current = String::new();
     fingerprint(&lockfile, &mut current);
@@ -177,10 +177,9 @@ fn compile_when_stale(tools: &Path, tsconfig: &Path, dist: &Path, stamp: &Path, 
     fs::write(stamp, current).unwrap();
 }
 
-/// Installs the pinned toolchain when it is missing or older than the lockfile.
-/// Group crates build in parallel, so installing holds a file lock and checks
-/// again once it has it.
-fn install_tools(tools: &Path) {
+/// Checks that the lockfile-pinned toolchain is installed and not older than
+/// `package-lock.json`, without mutating the source checkout.
+fn verify_tools(tools: &Path) {
     let lockfile = tools.join("package-lock.json");
     let installed = tools.join("node_modules/.package-lock.json");
     let modified = |path: &Path| {
@@ -188,22 +187,14 @@ fn install_tools(tools: &Path) {
             .and_then(|metadata| metadata.modified())
             .ok()
     };
-    let current = || modified(&installed).is_some_and(|time| Some(time) >= modified(&lockfile));
-    if current() {
-        return;
+    let current = modified(&installed)
+        .is_some_and(|time| modified(&lockfile).is_none_or(|lock| time >= lock));
+    if !current {
+        panic!(
+            "extension toolchain in scripts/extensions is missing or stale; \
+             run: npm --prefix scripts/extensions ci"
+        );
     }
-    let guard = fs::File::create(tools.join(".npm-ci.lock")).unwrap();
-    guard.lock().unwrap();
-    if current() {
-        return;
-    }
-    let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
-    run(
-        Command::new(npm)
-            .args(["ci", "--ignore-scripts", "--no-audit", "--no-fund"])
-            .current_dir(tools),
-        "npm ci",
-    );
 }
 
 fn compile(tools: &Path, tsconfig: &Path, dist: &Path) {
@@ -325,5 +316,61 @@ mod tests {
         let mut none = Vec::new();
         collect_assets(&root.join("nope"), &root.join("nope"), &mut none);
         assert!(none.is_empty());
+    }
+
+    #[test]
+    fn verify_tools_accepts_current_install() {
+        let temp = tempfile::tempdir().unwrap();
+        let tools = temp.path();
+        fs::create_dir_all(tools.join("node_modules")).unwrap();
+        let older = std::time::UNIX_EPOCH + std::time::Duration::from_secs(100);
+        let newer = std::time::UNIX_EPOCH + std::time::Duration::from_secs(200);
+
+        fs::File::create(tools.join("package-lock.json"))
+            .unwrap()
+            .set_modified(older)
+            .unwrap();
+        fs::File::create(tools.join("node_modules/.package-lock.json"))
+            .unwrap()
+            .set_modified(newer)
+            .unwrap();
+        verify_tools(tools);
+
+        // Equal timestamps also pass.
+        fs::File::options()
+            .write(true)
+            .open(tools.join("node_modules/.package-lock.json"))
+            .unwrap()
+            .set_modified(older)
+            .unwrap();
+        verify_tools(tools);
+    }
+
+    #[test]
+    #[should_panic(expected = "npm --prefix scripts/extensions ci")]
+    fn verify_tools_rejects_missing_install() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(temp.path().join("package-lock.json"), "{}").unwrap();
+        verify_tools(temp.path());
+    }
+
+    #[test]
+    #[should_panic(expected = "npm --prefix scripts/extensions ci")]
+    fn verify_tools_rejects_stale_install() {
+        let temp = tempfile::tempdir().unwrap();
+        let tools = temp.path();
+        fs::create_dir_all(tools.join("node_modules")).unwrap();
+        let older = std::time::UNIX_EPOCH + std::time::Duration::from_secs(100);
+        let newer = std::time::UNIX_EPOCH + std::time::Duration::from_secs(200);
+
+        fs::File::create(tools.join("package-lock.json"))
+            .unwrap()
+            .set_modified(newer)
+            .unwrap();
+        fs::File::create(tools.join("node_modules/.package-lock.json"))
+            .unwrap()
+            .set_modified(older)
+            .unwrap();
+        verify_tools(tools);
     }
 }

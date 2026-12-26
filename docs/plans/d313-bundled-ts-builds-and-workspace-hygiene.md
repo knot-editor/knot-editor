@@ -152,7 +152,7 @@ no user-visible product change, so commits carry no `Release-note:` trailer.
 
 ## Checkpoints
 
-### 1. Keep `build.rs` offline-safe and make extension tool setup explicit
+### 1. 🚧 Keep `build.rs` offline-safe and make extension tool setup explicit
 
 Stop running `npm ci` inside `knot-bundled`'s build script, wire explicit
 `scripts/extensions` setup into `justfile` and CI workflows, and make

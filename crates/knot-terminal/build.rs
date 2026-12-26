@@ -45,6 +45,7 @@ const ARCHIVES: &[(&str, &str)] = &[
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=KNOT_LIBGHOSTTY_DIR");
+    println!("cargo:rerun-if-env-changed=CARGO_NET_OFFLINE");
     let target = env::var("TARGET").expect("TARGET is set by Cargo");
     let windows = target.contains("windows");
     let library = if windows {
@@ -96,6 +97,12 @@ fn download(target: &str) -> PathBuf {
     let stamp = install.join(".sha256");
     if fs::read_to_string(&stamp).is_ok_and(|stamp| stamp == *sha256) {
         return install;
+    }
+    if env::var("CARGO_NET_OFFLINE").as_deref() == Ok("true") {
+        panic!(
+            "offline build (CARGO_NET_OFFLINE=true) cannot download libghostty-vt {VERSION} \
+             for {target}; set KNOT_LIBGHOSTTY_DIR to a prebuilt install tree"
+        );
     }
 
     let name = format!("libghostty-vt-{VERSION}-{target}");
