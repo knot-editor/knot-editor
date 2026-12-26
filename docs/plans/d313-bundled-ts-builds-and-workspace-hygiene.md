@@ -152,46 +152,21 @@ no user-visible product change, so commits carry no `Release-note:` trailer.
 
 ## Checkpoints
 
-### 1. 🚧 Keep `build.rs` offline-safe and make extension tool setup explicit
+### 1. ✅ Keep `build.rs` offline-safe and make extension tool setup explicit
 
-Stop running `npm ci` inside `knot-bundled`'s build script, wire explicit
-`scripts/extensions` setup into `justfile` and CI workflows, and make
-`knot-terminal/build.rs` honor `CARGO_NET_OFFLINE=true`.
-
-- **Model:** Gemini Helium — localized `build.rs`, `justfile`, and workflow edits.
-- **Implementation context:**
-  - Modify [`crates/knot-bundled/src/build.rs`](../../crates/knot-bundled/src/build.rs):
-    replace `install_tools` (lines 175–201) with `verify_tools(tools: &Path)`,
-    checking that `tools.join("node_modules/.package-lock.json")` exists and its
-    `modified()` timestamp is `>= tools.join("package-lock.json")` (falling
-    back to existence check if filesystem mtimes are equal), panicking with
-    `"extension toolchain in scripts/extensions is missing or stale; run: npm --prefix scripts/extensions ci"`.
-    Remove `.npm-ci.lock` creation. Add a unit test in `build::tests` covering
-    missing vs current `node_modules/.package-lock.json` in a temp directory.
-  - Modify [`crates/knot-terminal/build.rs`](../../crates/knot-terminal/build.rs):
-    emit `println!("cargo:rerun-if-env-changed=CARGO_NET_OFFLINE");` in `main()`.
-    In `download` (after checking the `.sha256` stamp in `OUT_DIR`), check
-    `env::var("CARGO_NET_OFFLINE").as_deref() == Ok("true")` and panic with a
-    message naming `KNOT_LIBGHOSTTY_DIR` before spawning `curl`.
-  - Modify [`justfile`](../../justfile): add a helper recipe (or script check)
-    `ext-deps` that runs `npm --prefix scripts/extensions ci --ignore-scripts --no-audit --no-fund`
-    when `scripts/extensions/node_modules/.package-lock.json` is missing or
-    older than `scripts/extensions/package-lock.json`, and add `ext-deps` as a
-    prerequisite of `lint`, `test`, `run`, `app`, and `app-release`.
-  - Modify [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
-    (`platforms` job),
-    [`.github/workflows/nightly.yml`](../../.github/workflows/nightly.yml)
-    (`tests` and `release` jobs), and
-    [`.github/workflows/nightly-windows.yml`](../../.github/workflows/nightly-windows.yml)
-    (`tests` and `release` jobs): add an `Install extension toolchain` step
-    running `npm --prefix scripts/extensions ci --ignore-scripts --no-audit --no-fund`
-    after `actions/setup-node`. (`ci.yml`'s `rust` job already runs
-    `scripts/check-extensions.sh` before Cargo.)
-- **Validation:** Run `just check` (including `actionlint` via
-  `just check-ci-setup`) and verify `CARGO_NET_OFFLINE=true cargo check --locked -p knot-terminal`
-  succeeds when cached and fails cleanly without spawning `curl` when pointed
-  at a fresh `CARGO_TARGET_DIR`.
-- **Review gate:** Review the `build.rs`, `justfile`, and workflow diffs.
+Completed in `fa3ccfbb` (PR #43): replaced `npm ci` + `.npm-ci.lock` in
+[`crates/knot-bundled/src/build.rs`](../../crates/knot-bundled/src/build.rs)
+with read-only `verify_tools`, honored `CARGO_NET_OFFLINE=true` in
+[`crates/knot-terminal/build.rs`](../../crates/knot-terminal/build.rs) before
+spawning `curl`, added private `ext-deps` in [`justfile`](../../justfile), and
+wired explicit `npm --prefix scripts/extensions ci` steps into
+[`ci.yml`](../../.github/workflows/ci.yml) (`platforms`),
+[`nightly.yml`](../../.github/workflows/nightly.yml), and
+[`nightly-windows.yml`](../../.github/workflows/nightly-windows.yml). Verified
+locally with `just check` and both cached/fresh `CARGO_NET_OFFLINE=true` checks;
+on PR #43, `CI/rust`, `CI/platforms (windows-latest)`, `CI/check-ci-setup`, and
+CodeQL passed (`CI/platforms (macos-15)` was cancelled by GitHub due to arm64
+runner capacity without starting).
 
 ### 2. Switch bundled TypeScript compilation and `just ext` to batched `tsc -b`
 
