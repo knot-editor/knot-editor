@@ -63,8 +63,12 @@ nucleo-matcher = "0.3.1"
 parking_lot = "0.12"
 percent-encoding = "2"
 portable-pty = "0.9"
-pollster = "1"
+pollster = "0.4"
 proc-macro2 = "1"
+criterion = "0.8"
+proptest = "1"
+tree-sitter-language = "0.1"
+cc = { version = "1", features = ["parallel"] }
 tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt", "std", "ansi", "tracing-log"] }
@@ -102,6 +106,7 @@ name = "knot"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
+publish = false
 
 [lints]
 workspace = true
@@ -160,7 +165,7 @@ test-support = [
 ]
 
 [dev-dependencies]
-criterion = "0.8"
+criterion = { workspace = true }
 knot-core = { path = "crates/knot-core", features = ["test-support"] }
 knot-host = { path = "crates/knot-host", features = ["test-support"] }
 knot-model = { path = "crates/knot-model", features = ["test-support"] }

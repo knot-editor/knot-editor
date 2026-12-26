@@ -18,8 +18,8 @@ name = "buffer"
 harness = false
 
 [dev-dependencies]
-criterion = "0.8"
-proptest = "1"
+criterion = { workspace = true }
+proptest = { workspace = true }
 
 [features]
 test-support = []
