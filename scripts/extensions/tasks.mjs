@@ -5,13 +5,14 @@
 //   node tasks.mjs test           compile packages, the host modules, and their tests, then run node:test
 //   node tasks.mjs build <dir>    emit one package's dist/ in place
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import getExePath from "./node_modules/typescript/lib/getExePath.js";
 
 const tools = dirname(fileURLToPath(import.meta.url));
 const root = resolve(tools, "../..");
-const tsc = join(tools, "node_modules/typescript/bin/tsc");
+const tsc = getExePath();
 
 function packages() {
   return ["extensions"].flatMap((base) =>
@@ -39,7 +40,17 @@ function nodeWithin(timeout, ...args) {
 }
 
 function compile(...args) {
-  node(tsc, ...args);
+  try {
+    execFileSync(tsc, args, { stdio: "inherit" });
+  } catch (error) {
+    process.exit(error.status ?? 1);
+  }
+}
+
+function writeIfChanged(file, content) {
+  if (existsSync(file) && readFileSync(file, "utf8") === content) return;
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content);
 }
 
 function testFiles(directory) {
@@ -77,7 +88,32 @@ if (task === "check") {
   compile("-p", join(hostSources, "tsconfig.json"), "--noEmit");
   compile("-p", join(tools, "tsconfig.json"));
   compile("-p", join(tools, "tsconfig.test.json"), "--noEmit");
-  for (const directory of packages()) compile("-p", join(directory, "tsconfig.json"), "--noEmit");
+  const checkBuild = join(tools, ".check-build");
+  const references = packages().map((directory) => {
+    const rel = relative(join(root, "extensions"), directory);
+    const wrapperDir = join(checkBuild, rel);
+    writeIfChanged(
+      join(wrapperDir, "tsconfig.json"),
+      `${JSON.stringify(
+        {
+          extends: join(directory, "tsconfig.json"),
+          compilerOptions: {
+            noEmit: true,
+            incremental: true,
+            tsBuildInfoFile: join(wrapperDir, "tsconfig.tsbuildinfo"),
+          },
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    return { path: `./${rel.replaceAll("\\", "/")}` };
+  });
+  writeIfChanged(
+    join(checkBuild, "tsconfig.json"),
+    `${JSON.stringify({ files: [], references }, null, 2)}\n`,
+  );
+  compile("-b", join(checkBuild, "tsconfig.json"));
 } else if (task === "test") {
   const build = join(tools, ".test-build");
   rmSync(build, { recursive: true, force: true });
