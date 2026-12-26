@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - B006 — Quoted task command lines on Windows.
-- D315 — Platform-specific PR tests and full macOS nightly tests.
 - D312 — Harden extension isolation, FFI checks, and Linux webview env setup.
 - D313 — Faster bundled TS builds and workspace lint/dependency hygiene.
 - D310 — Modularize the extension API boundary and explore a single schema.
@@ -222,16 +221,6 @@ hold the analyses that support some items.
     and activation events (`onLanguage`, `onCommand`, `onView`) so Knot
     registers metadata natively and boots a package's isolate only on first
     use.
-
-- **D315 — Platform-specific PR tests and full macOS nightly tests** 🚧
-  - Depends on: none
-  - Description: PR CI runs full `cargo nextest` only on Ubuntu, and
-    `nightly.yml` publishes macOS nightlies without running the test suite
-    (unlike `nightly-windows.yml`). Expand the `handler-platforms` job in
-    `ci.yml` to run fast OS-specific unit tests (`knot-webview`, plus
-    `knot-model` `watch`, `launch_socket`, and `filesystem` tests) on macOS
-    and Windows, and gate `nightly.yml` on a full macOS `cargo nextest` run
-    ([plan](plans/d315-platform-ci-and-macos-nightly-tests.md)).
 
 ## Features
 
