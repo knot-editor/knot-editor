@@ -17,7 +17,7 @@ updates:
   # Minor and major bumps can break (especially 0.x minors), so they stay
   # ungrouped and monthly: one PR per bump, pointing at its culprit.
   # Transitive advisories (for example via gpui's tree) are covered by the
-  # weekly cargo-audit run, not by bumping the lockfile directly.
+  # weekly cargo-deny run, not by bumping the lockfile directly.
   - package-ecosystem: cargo
     directory: /
     schedule:

@@ -1,0 +1,94 @@
+[graph]
+all-features = true
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+]
+
+[advisories]
+yanked = "deny"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.8
+allow = [
+    "0BSD",
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "CC0-1.0",
+    "BSL-1.0",
+    "GPL-3.0",
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+allow-wildcard-paths = true
+# Existing upstream transitive duplicates pulled in by pinned gpui, wry, gtk, and v8.
+skip = [
+    { crate = "ashpd@0.13.13" },
+    { crate = "bitflags@1.3.2" },
+    { crate = "cfg_aliases@0.1.1" },
+    { crate = "convert_case@0.10.0" },
+    { crate = "dirs@6.0.0" },
+    { crate = "foldhash@0.1.5" },
+    { crate = "font-types@0.11.3" },
+    { crate = "fontdb@0.23.0" },
+    { crate = "getrandom@0.3.4" },
+    { crate = "harfrust@0.5.2" },
+    { crate = "hashbrown@0.14.5" },
+    { crate = "hashbrown@0.15.5" },
+    { crate = "hashbrown@0.16.1" },
+    { crate = "heck@0.4.1" },
+    { crate = "itertools@0.13.0" },
+    { crate = "jiff@0.2.46" },
+    { crate = "jiff-core@0.1.8" },
+    { crate = "linux-raw-sys@0.4.15" },
+    { crate = "miniz_oxide@0.8.9" },
+    { crate = "objc2@0.5.3" },
+    { crate = "objc2-app-kit@0.2.2" },
+    { crate = "objc2-foundation@0.2.2" },
+    { crate = "pollster@0.2.5" },
+    { crate = "quick-error@1.2.3" },
+    { crate = "rand@0.9.5" },
+    { crate = "rand_core@0.9.5" },
+    { crate = "read-fonts@0.37.0" },
+    { crate = "rustc-hash@1.1.0" },
+    { crate = "rustix@0.38.44" },
+    { crate = "serde_spanned@0.6.9" },
+    { crate = "shlex@1.3.0" },
+    { crate = "skrifa@0.40.0" },
+    { crate = "spin@0.9.9" },
+    { crate = "syn@2.0.119" },
+    { crate = "system-deps@7.0.8" },
+    { crate = "thiserror@1.0.69" },
+    { crate = "thiserror-impl@1.0.69" },
+    { crate = "toml@0.8.23" },
+    { crate = "toml_datetime@0.6.11" },
+    { crate = "toml_edit@0.22.27" },
+    { crate = "which@6.0.3" },
+    { crate = "windows-link@0.2.1" },
+    { crate = "windows-sys@0.59.0" },
+    { crate = "windows-sys@0.61.2" },
+    { crate = "winnow@0.7.15" },
+    { crate = "winreg@0.10.1" },
+    { crate = "zbus@5.19.0" },
+    { crate = "zbus_macros@5.19.0" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = [
+    "https://github.com/zed-industries/xim-rs.git",
+]
