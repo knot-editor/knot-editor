@@ -198,7 +198,7 @@ hold the analyses that support some items.
     `knot-core` buffer, transaction, and anchored-range operations, and run
     bounded fuzz sessions in a scheduled workflow.
 
-- **D313 — Faster bundled TS builds and workspace lint/dependency hygiene**
+- **D313 — Faster bundled TS builds and workspace lint/dependency hygiene** 🚧
   - Depends on: none
   - Description: Every change to `knot.d.ts` invalidates all 44 bundled
     packages and sequentially spawns 44 `tsc` processes in `knot-bundled`'s
@@ -210,7 +210,8 @@ hold the analyses that support some items.
     batched `tsc -b` with split `.d.ts` files so `language-*` crates don't
     rebuild on unrelated API edits, keep `build.rs` hermetic where possible,
     add `[workspace.lints]` and `cargo-deny`, and trim duplicate deps and
-    cross-crate test coupling.
+    cross-crate test coupling
+    ([plan](plans/d313-bundled-ts-builds-and-workspace-hygiene.md)).
 
 - **D314 — Lazy package activation and declarative manifest contributions**
   - Depends on: none
