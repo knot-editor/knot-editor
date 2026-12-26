@@ -77,7 +77,7 @@ jobs:
   platforms:
     strategy:
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
