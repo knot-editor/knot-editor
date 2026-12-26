@@ -78,8 +78,8 @@ fn the_pack_setting_selects_the_pack_and_follows_changes(cx: &mut TestAppContext
     cx.update(|cx| {
         cx.set_global(ApplicationSettings::default());
         let owner = knot_model::icons::IconOwner {
-            extension: knot_protocol::ExtensionId::new(1),
-            lifecycle: knot_protocol::ExtensionLifecycleId::new(1),
+            extension: ExtensionId::new(1),
+            lifecycle: ExtensionLifecycleId::new(1),
         };
         let svg = IconDefinition {
             source: IconSource::Svg(RED_SQUARE.into()),

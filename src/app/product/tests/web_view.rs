@@ -149,7 +149,7 @@ fn a_web_member_is_a_view_of_its_composite_beside_an_editor(cx: &mut TestAppCont
     run(&window, native_window, "web.open", cx);
     assert_eq!(kinds(&composite_leaves(&window, cx)), ["web", "editor"]);
 
-    let info = super::composite::info(&window, cx);
+    let info = composite::info(&window, cx);
     let tab = info
         .panes
         .iter()

@@ -195,7 +195,7 @@ pub(crate) fn follow_rename(
 ) {
     let documents = cx.global::<ApplicationDocuments>().0.clone();
     documents.update(cx, |documents, cx| {
-        documents.follow_rename(from, to, |uri| super::resource_title(uri).into(), cx)
+        documents.follow_rename(from, to, |uri| resource_title(uri).into(), cx)
     });
 }
 
@@ -286,7 +286,7 @@ pub(crate) enum TerminalLocation {
 pub(crate) fn open_terminal(
     destination: DocumentDestination,
     directory: Option<std::path::PathBuf>,
-    command: Option<crate::app::terminal::session::CommandSpec>,
+    command: Option<CommandSpec>,
     location: &TerminalLocation,
     cx: &mut App,
 ) -> Result<PresentationTarget, AccessError> {
@@ -335,7 +335,7 @@ pub(crate) fn open_composite(
     } else {
         None
     };
-    let id = super::window_id(window.entity_id());
+    let id = window_id(window.entity_id());
     let (target, hosted) = window.update(cx, |window, cx| {
         window.open_composite(tab, layout, preview, beside, focus, cx)
     });
@@ -344,7 +344,7 @@ pub(crate) fn open_composite(
 
 /// Whether the window `destination` names shows `owner`'s registrations.
 pub(crate) fn destination_shows(
-    owner: knot_protocol::ExtensionKey,
+    owner: ExtensionKey,
     destination: &DocumentDestination,
     cx: &App,
 ) -> Result<(), AccessError> {
@@ -497,7 +497,7 @@ pub(crate) fn update_composite(
     }) {
         return Err(OpenError::DocumentUnsaved);
     }
-    let id = super::window_id(window.entity_id());
+    let id = window_id(window.entity_id());
     let hosted = match layout {
         Some(layout) => window.update(cx, |window, cx| {
             window.update_composite_layout(location.pane, location.tab, layout, cx)
@@ -525,7 +525,7 @@ pub(crate) fn update_layout_view(
     toolbar: Option<Vec<crate::app::view_layout::ToolbarButton>>,
     cx: &mut App,
 ) -> Vec<crate::app::workbench::ExtensionView> {
-    let Some(window) = super::find_window(window, cx) else {
+    let Some(window) = find_window(window, cx) else {
         return Vec::new();
     };
     window.update(cx, |window, cx| {
@@ -575,7 +575,7 @@ pub(crate) struct EditorViewHandle {
 impl EditorViewHandle {
     /// The ID of the window the view is in.
     pub(crate) fn window_id(&self) -> Option<String> {
-        Some(super::window_id(self.window.upgrade()?.entity_id()))
+        Some(window_id(self.window.upgrade()?.entity_id()))
     }
 
     /// The view's editor, while the view is live.
@@ -638,7 +638,7 @@ pub(crate) fn view_kind(target: &PresentationTarget, cx: &mut App) -> Result<Str
 /// Set or clear `owner`'s key context `name` in `window`, or, with none, in
 /// the application. A change repaints the windows that see it.
 pub(crate) fn set_key_context(
-    owner: knot_protocol::ExtensionKey,
+    owner: ExtensionKey,
     name: &str,
     active: bool,
     window: Option<&WindowTarget>,
@@ -662,7 +662,7 @@ pub(crate) fn set_key_context(
 }
 
 /// Clear every key context `owner` set, in the application and its windows.
-pub(crate) fn remove_key_contexts_of(owner: knot_protocol::ExtensionKey, cx: &mut App) {
+pub(crate) fn remove_key_contexts_of(owner: ExtensionKey, cx: &mut App) {
     let changed = cx
         .default_global::<crate::app::commands::ApplicationKeyContexts>()
         .0
@@ -1026,7 +1026,7 @@ fn document_by_identity(id: &str, cx: &App) -> Result<DocumentId, OpenError> {
 pub(crate) fn document_model(
     identity: &str,
     cx: &App,
-) -> Result<(DocumentId, Entity<crate::app::model::Buffer>), OpenError> {
+) -> Result<(DocumentId, Entity<Buffer>), OpenError> {
     let document = document_by_identity(identity, cx)?;
     let model = KnotWindow::documents(cx)
         .read(cx)
@@ -1044,7 +1044,7 @@ pub(crate) fn reload_document(
     cx: &mut App,
 ) -> Result<(), OpenError> {
     let document = document_by_identity(id, cx)?;
-    super::document_watch::reload(document, completion, cx);
+    document_watch::reload(document, completion, cx);
     Ok(())
 }
 
@@ -1101,19 +1101,17 @@ fn clean_up_for_save(id: &str, cx: &mut App) {
     let Ok((_, model)) = document_model(id, cx) else {
         return;
     };
-    let focused = super::windows_by_activation(cx)
-        .into_iter()
-        .find_map(|window| {
-            let workbench = window.read(cx).workbench.read(cx);
-            let pane = workbench.focused_pane()?;
-            let editor = workbench
-                .view_node(pane.active_tab(), cx)?
-                .focused_leaf()
-                .editor
-                .clone()?;
-            let editor = editor.read(cx).editor().clone();
-            (editor.read(cx).model() == &model).then_some(editor)
-        });
+    let focused = windows_by_activation(cx).into_iter().find_map(|window| {
+        let workbench = window.read(cx).workbench.read(cx);
+        let pane = workbench.focused_pane()?;
+        let editor = workbench
+            .view_node(pane.active_tab(), cx)?
+            .focused_leaf()
+            .editor
+            .clone()?;
+        let editor = editor.read(cx).editor().clone();
+        (editor.read(cx).model() == &model).then_some(editor)
+    });
     match focused {
         Some(editor) => editor.update(cx, |editor, cx| editor.clean_up_for_save(cx)),
         None => crate::app::editor::clean_up_model_for_save(&model, cx),
@@ -1159,7 +1157,7 @@ pub(crate) fn save_document(
         return Err(OpenError::ResourceAlreadyExists);
     }
     let title = if explicit {
-        super::resource_title(&target)
+        resource_title(&target)
     } else {
         title
     };
@@ -1170,11 +1168,10 @@ pub(crate) fn save_document(
         })
         .ok_or(OpenError::DocumentNotFound)?;
     let providers = KnotWindow::filesystems(cx);
-    let writing = super::document_watch::begin_write(document, cx);
+    let writing = document_watch::begin_write(document, cx);
     cx.spawn(async move |cx| {
         let _writing = writing;
-        let written =
-            super::save::write_document_text(cx, providers, target, text, state, explicit).await;
+        let written = save::write_document_text(cx, providers, target, text, state, explicit).await;
         cx.update(|cx| {
             let result = match written {
                 Ok((uri, version)) => {
@@ -1203,7 +1200,7 @@ pub(crate) fn save_document(
 /// contributed views the layout holds.
 pub(crate) fn open_modal(
     window: &WindowTarget,
-    spec: super::ModalSpec,
+    spec: ModalSpec,
     cx: &mut App,
 ) -> Result<
     (
@@ -1228,10 +1225,10 @@ pub(crate) enum ModalFailure {
     Target,
 }
 
-impl From<super::ModalRejection> for ModalFailure {
-    fn from(rejection: super::ModalRejection) -> Self {
+impl From<ModalRejection> for ModalFailure {
+    fn from(rejection: ModalRejection) -> Self {
         match rejection {
-            super::ModalRejection::Open => Self::InProgress,
+            ModalRejection::Open => Self::InProgress,
             _ => Self::Target,
         }
     }

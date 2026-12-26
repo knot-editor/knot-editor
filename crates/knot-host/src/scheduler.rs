@@ -194,7 +194,7 @@ struct CompletionSlot {
 /// Upper bound for every blocking wait in tests, so a lost message fails the
 /// test instead of hanging it.
 #[cfg(any(test, feature = "test-support"))]
-pub const TEST_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
+pub const TEST_WAIT: Duration = Duration::from_secs(30);
 
 pub struct CompletionReceiver {
     #[cfg(any(test, feature = "test-support"))]
@@ -206,7 +206,7 @@ impl CompletionReceiver {
     #[cfg(any(test, feature = "test-support"))]
     pub fn recv_timeout(
         &self,
-        timeout: std::time::Duration,
+        timeout: Duration,
     ) -> Result<CompletionOutcome, mpsc::RecvTimeoutError> {
         self.blocking.recv_timeout(timeout)
     }

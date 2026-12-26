@@ -63,9 +63,9 @@ fn the_error_is_the_only_window_and_shows_the_diagnostic(cx: &mut TestAppContext
 fn copy_places_the_complete_diagnostic_on_the_clipboard(cx: &mut TestAppContext) {
     let error = open_error(cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(error.into(), cx);
+    let mut visual = VisualTestContext::from_window(error.into(), cx);
     let copy = visual.debug_bounds("control-0").unwrap().center();
-    visual.simulate_click(copy, gpui::Modifiers::default());
+    visual.simulate_click(copy, Modifiers::default());
     settle(cx);
     assert_eq!(
         cx.read(|cx| cx.read_from_clipboard().and_then(|item| item.text())),
@@ -95,16 +95,16 @@ fn quit_and_closing_the_window_quit(cx: &mut TestAppContext) {
     assert_eq!(quits(), before + 1);
 
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(error.into(), cx);
+    let mut visual = VisualTestContext::from_window(error.into(), cx);
     let quit = visual.debug_bounds("control-1").unwrap().center();
-    visual.simulate_click(quit, gpui::Modifiers::default());
+    visual.simulate_click(quit, Modifiers::default());
     settle(cx);
     assert_eq!(quits(), before + 2);
 
     cx.simulate_keystrokes(error.into(), "secondary-w");
     assert_eq!(quits(), before + 3);
     // The close button asks the window, which quits instead of closing.
-    let mut visual = gpui::VisualTestContext::from_window(error.into(), cx);
+    let mut visual = VisualTestContext::from_window(error.into(), cx);
     assert!(!visual.simulate_close());
     settle(cx);
     assert_eq!(quits(), before + 4);

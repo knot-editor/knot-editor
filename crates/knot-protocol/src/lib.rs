@@ -268,11 +268,9 @@ pub struct KeybindingArguments {
     pub mutations: Vec<KeybindingMutation>,
 }
 
-impl crate::declarations::HostArguments for KeybindingArguments {
-    fn decode(
-        _: &mut dyn crate::declarations::ArgumentReader,
-    ) -> Result<Self, crate::declarations::DecodeError> {
-        Err(crate::declarations::DecodeError::Type(
+impl declarations::HostArguments for KeybindingArguments {
+    fn decode(_: &mut dyn declarations::ArgumentReader) -> Result<Self, declarations::DecodeError> {
+        Err(declarations::DecodeError::Type(
             "keybinding batches require native turn admission",
         ))
     }
@@ -1650,7 +1648,7 @@ pub struct HostRequest {
     pub lifecycle: ExtensionLifecycleId,
     pub id: RequestId,
     pub invocation: Option<CommandInvocationId>,
-    pub operation: crate::declarations::DeclaredRequest,
+    pub operation: declarations::DeclaredRequest,
 }
 
 /// A reply sent back to the extension runtime for one [`HostRequest`].
@@ -1659,7 +1657,7 @@ pub struct HostResponse {
     pub extension: ExtensionId,
     pub lifecycle: ExtensionLifecycleId,
     pub id: RequestId,
-    pub result: Result<crate::declarations::DeclaredResponse, crate::declarations::HostFailure>,
+    pub result: Result<declarations::DeclaredResponse, declarations::HostFailure>,
 }
 
 /// Opaque presentation authority shared by one admitted command tree.

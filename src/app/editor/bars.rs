@@ -247,9 +247,7 @@ impl EditorView {
                             .w(zoom::rems(design_system::chrome::BAR_FIELD_WIDTH))
                             .flex_shrink_0()
                             .px(zoom::rems(design_system::space::XS))
-                            .rounded(crate::app::zoom::rems(
-                                crate::app::design_system::radius::SM,
-                            ))
+                            .rounded(zoom::rems(design_system::radius::SM))
                             .border_1()
                             .border_color(theme.paint_color(if has_focus {
                                 color::INPUT_FOCUSED_BORDER
@@ -400,9 +398,7 @@ fn bar_control(
         .items_center()
         .justify_center()
         .p(zoom::rems(design_system::space::XXS))
-        .rounded(crate::app::zoom::rems(
-            crate::app::design_system::radius::SM,
-        ))
+        .rounded(zoom::rems(design_system::radius::SM))
         .cursor_pointer()
         .when(active == Some(true), |element| {
             element.bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))

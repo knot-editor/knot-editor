@@ -383,7 +383,7 @@ impl EventEmitter<InputEvent> for InputView {}
 
 impl Render for InputView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let zoom = crate::app::zoom::factor(cx);
+        let zoom = zoom::factor(cx);
         let rows = self.items.len();
         let entity = cx.entity();
         let row_height = picker::row_height(false, zoom);
@@ -437,12 +437,10 @@ impl Render for InputView {
         });
         div()
             .id("extension-input")
-            .w(crate::app::zoom::rems(PANEL_WIDTH))
+            .w(zoom::rems(PANEL_WIDTH))
             .flex()
             .flex_col()
-            .rounded(crate::app::zoom::rems(
-                crate::app::design_system::radius::MD,
-            ))
+            .rounded(zoom::rems(design_system::radius::MD))
             .border_1()
             .border_color(theme(cx).paint_color(color::POPOVER_BORDER))
             .bg(theme(cx).paint_color(color::POPOVER_BACKGROUND))

@@ -176,7 +176,7 @@ fn extensions_show_a_message_in_the_active_or_a_targeted_window(cx: &mut TestApp
     assert_eq!(wait_for_command(shown, cx), CommandOutcome::Completed);
     assert_eq!(current(&window, cx).as_deref(), Some("targeted"));
     assert_eq!(
-        super::transient::clipboard(cx).as_deref(),
+        transient::clipboard(cx).as_deref(),
         Some("done"),
         "the command ran to its end"
     );

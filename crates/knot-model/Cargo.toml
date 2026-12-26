@@ -5,6 +5,9 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 
+[lints]
+workspace = true
+
 # Editor state and policy that need no UI toolkit, scripting runtime, or host.
 [lib]
 bench = false

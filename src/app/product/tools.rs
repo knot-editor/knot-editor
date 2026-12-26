@@ -490,7 +490,7 @@ impl KnotWindow {
         // The new leases are taken before the old ones drop, so a retained
         // root keeps its index.
         let providers = cx
-            .try_global::<super::ApplicationFileSystems>()
+            .try_global::<ApplicationFileSystems>()
             .map(|filesystems| filesystems.0.clone());
         let mut leases = Vec::new();
         if let Some(providers) = &providers {
@@ -574,7 +574,7 @@ impl KnotWindow {
         if self.test_tool_frame(cx).is_some() {
             return;
         }
-        let window = super::window_id(cx.entity_id());
+        let window = window_id(cx.entity_id());
         let tree = cx.new(|cx| crate::app::tree_view::TreeView::new(TEST_TOOL_ID, window, cx));
         let stored = Self::stored_tool_layout(cx);
         self.workbench.update(cx, |workbench, _| {
@@ -651,7 +651,7 @@ impl KnotWindow {
 pub(crate) struct TestToolInEveryWindow;
 
 #[cfg(test)]
-impl gpui::Global for TestToolInEveryWindow {}
+impl Global for TestToolInEveryWindow {}
 
 /// The stable ID of the tool `ensure_test_tool` registers.
 #[cfg(any(test, feature = "test-support"))]

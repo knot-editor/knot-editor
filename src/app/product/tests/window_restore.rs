@@ -700,7 +700,7 @@ fn native_windows_and_recovery_restore_when_an_extension_fails_at_startup(cx: &m
     assert_eq!(windows.len(), 2);
     assert_eq!(texts(&windows[0].1, cx), ["one unsaved"]);
     // Only the previously active window shows the startup report, focused.
-    let (reports, focused) = super::startup_reports(&windows[1].1, cx);
+    let (reports, focused) = startup_reports(&windows[1].1, cx);
     assert_eq!(reports.len(), 1);
     assert!(focused);
     let report = reports[0].clone();
@@ -896,7 +896,7 @@ fn closing_the_last_window_quits_and_restores_it_where_that_quits(cx: &mut TestA
 }
 
 #[derive(Clone, Default)]
-struct CapturedLog(Arc<std::sync::Mutex<Vec<u8>>>);
+struct CapturedLog(Arc<Mutex<Vec<u8>>>);
 
 impl std::io::Write for CapturedLog {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {

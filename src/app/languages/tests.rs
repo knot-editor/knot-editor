@@ -125,7 +125,7 @@ fn documents_detect_on_open_and_follow_registration_changes(cx: &mut TestAppCont
     // An explicit language holds through registration changes, painting
     // plain text while nothing registers it.
     cx.update(|cx| {
-        super::set_document_language(&before, None, Some("other".into()), cx);
+        set_document_language(&before, None, Some("other".into()), cx);
     });
     assert_eq!(state(&before, cx), (Some("other".into()), true, false));
     let other = register(cx, owner(2), claiming("other", &["rs"], &[], &[]));
@@ -135,7 +135,7 @@ fn documents_detect_on_open_and_follow_registration_changes(cx: &mut TestAppCont
     // Removal reveals the earlier claim and drops syntax for the now
     // unregistered explicit language.
     cx.update(|cx| {
-        assert!(super::unregister(
+        assert!(unregister(
             ExtensionId::new(2),
             ExtensionLifecycleId::new(1),
             other,
@@ -146,10 +146,10 @@ fn documents_detect_on_open_and_follow_registration_changes(cx: &mut TestAppCont
     assert_eq!(state(&after, cx), (Some("rust".into()), false, true));
 
     let uri = ResourceUri::parse("mem://workspace/main.rs").unwrap();
-    cx.update(|cx| super::set_document_language(&before, Some(&uri), None, cx));
+    cx.update(|cx| set_document_language(&before, Some(&uri), None, cx));
     assert_eq!(state(&before, cx), (Some("rust".into()), false, true));
 
-    cx.update(|cx| super::remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1), cx));
+    cx.update(|cx| remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1), cx));
     assert_eq!(state(&before, cx), (None, false, false));
     assert_eq!(state(&after, cx), (None, false, false));
     let _ = rust;
@@ -167,7 +167,7 @@ fn save_as_redetects_unless_the_language_is_explicit(cx: &mut TestAppContext) {
         });
         assert_eq!(state(&model, cx).0, None);
         if explicit {
-            cx.update(|cx| super::set_document_language(&model, None, Some("rust".into()), cx));
+            cx.update(|cx| set_document_language(&model, None, Some("rust".into()), cx));
         }
         let uri = ResourceUri::parse(&format!("mem://workspace/{explicit}.py")).unwrap();
         documents.update(cx, |documents, cx| {
@@ -270,7 +270,7 @@ fn injecting_languages_reparse_when_registrations_change(cx: &mut TestAppContext
 fn buffers_outside_documents_keep_a_fixed_language(cx: &mut TestAppContext) {
     install(cx);
     let model = cx.new(|_| Buffer::new(BufferModel::from_read_only_text("fn main() {}")));
-    cx.update(|cx| super::set_language(&model, "rust".into(), cx));
+    cx.update(|cx| set_language(&model, "rust".into(), cx));
     assert_eq!(state(&model, cx), (Some("rust".into()), true, false));
     register(cx, owner(1), claiming("rust", &["rs"], &[], &[]));
     assert_eq!(state(&model, cx), (Some("rust".into()), true, true));
@@ -283,24 +283,20 @@ fn associations_redetect_open_documents(cx: &mut TestAppContext) {
     register(cx, owner(1), claiming("python", &["py"], &[], &[]));
     let main = persisted(&documents, "mem://workspace/main.rs", "", cx);
     let explicit = persisted(&documents, "mem://workspace/lib.rs", "", cx);
-    cx.update(|cx| super::set_document_language(&explicit, None, Some("rust".into()), cx));
+    cx.update(|cx| set_document_language(&explicit, None, Some("rust".into()), cx));
 
-    let python =
-        cx.update(|cx| super::associate(owner(2), association("python", &["rs"], &[]), cx));
+    let python = cx.update(|cx| associate(owner(2), association("python", &["rs"], &[]), cx));
     assert_eq!(state(&main, cx), (Some("python".into()), false, true));
     assert_eq!(state(&explicit, cx), (Some("rust".into()), true, true));
 
     // An unregistered target is kept and paints as plain text.
-    let cobol = cx.update(|cx| super::associate(owner(2), association("cobol", &["rs"], &[]), cx));
+    let cobol = cx.update(|cx| associate(owner(2), association("cobol", &["rs"], &[]), cx));
     assert_eq!(state(&main, cx), (Some("cobol".into()), false, false));
-    assert_eq!(
-        cx.read(|cx| super::effective_language(main.read(cx))),
-        "plaintext"
-    );
+    assert_eq!(cx.read(|cx| effective_language(main.read(cx))), "plaintext");
 
     for (id, expected) in [(cobol, "python"), (python, "rust")] {
         cx.update(|cx| {
-            assert!(super::unregister(
+            assert!(unregister(
                 ExtensionId::new(2),
                 ExtensionLifecycleId::new(1),
                 id,

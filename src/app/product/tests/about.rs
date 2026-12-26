@@ -71,12 +71,12 @@ fn about_takes_its_content_s_height(cx: &mut TestAppContext) {
     let about = open_about(&window, native_window, cx);
     cx.refresh().unwrap();
     settle(cx);
-    let mut visual = gpui::VisualTestContext::from_window(about.into(), cx);
+    let mut visual = VisualTestContext::from_window(about.into(), cx);
     let content = visual.debug_bounds("floating-content").unwrap();
     let bounds = cx
         .update_window(about.into(), |_, window, _| window.bounds())
         .unwrap();
-    assert_eq!(bounds.size, gpui::size(gpui::px(280.), content.size.height));
+    assert_eq!(bounds.size, gpui::size(px(280.), content.size.height));
 }
 
 #[gpui::test]
@@ -105,18 +105,18 @@ fn copy_copies_the_text_selected_in_about(cx: &mut TestAppContext) {
     let (window, native_window, _) = window(cx);
     let about = open_about(&window, native_window, cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(about.into(), cx);
+    let mut visual = VisualTestContext::from_window(about.into(), cx);
     // The last row's label: the commit.
     let commit = visual.debug_bounds("control-0").unwrap().center();
-    visual.simulate_mouse_move(commit, None, gpui::Modifiers::default());
+    visual.simulate_mouse_move(commit, None, Modifiers::default());
     visual.simulate_event(gpui::MouseDownEvent {
         position: commit,
-        modifiers: gpui::Modifiers::default(),
-        button: gpui::MouseButton::Left,
+        modifiers: Modifiers::default(),
+        button: MouseButton::Left,
         click_count: 3,
         first_mouse: false,
     });
-    visual.simulate_mouse_up(commit, gpui::MouseButton::Left, gpui::Modifiers::default());
+    visual.simulate_mouse_up(commit, MouseButton::Left, Modifiers::default());
     settle(cx);
     cx.simulate_keystrokes(about.into(), "secondary-c");
     settle(cx);

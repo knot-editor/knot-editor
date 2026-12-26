@@ -7,7 +7,7 @@ use crate::app::recovery::{
 };
 use crate::test_support::settle;
 
-fn recovery_store(cx: &TestAppContext) -> crate::app::recovery::RecoveryStore {
+fn recovery_store(cx: &TestAppContext) -> RecoveryStore {
     cx.read(|cx| cx.global::<ApplicationRecovery>().0.store().clone())
 }
 
@@ -599,7 +599,7 @@ async fn native_listing_restores_and_discards_with_no_extension_host(cx: &mut Te
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let (window, native_window) = super::operations::empty_product_window(&documents, cx);
+    let (window, native_window) = operations::empty_product_window(&documents, cx);
     // A live dirty document's own protection is never listed.
     let live = cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
@@ -700,7 +700,7 @@ async fn discard_command_deletes_every_unsaved_snapshot_after_confirmation(
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let (window, native_window) = super::operations::empty_product_window(&documents, cx);
+    let (window, native_window) = operations::empty_product_window(&documents, cx);
     let first = snapshot_draft("One", None, SnapshotState::Untitled, None, "one", 1);
     let second = snapshot_draft("Two", None, SnapshotState::Untitled, None, "two", 2);
     seed(&[&first, &second], cx).await;

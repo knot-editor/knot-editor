@@ -114,7 +114,7 @@ impl Fixture {
         cx.update(super::super::super::extensions::host::install);
         let (window, native_window) = product_window(document, model.clone(), cx);
         settle(cx);
-        let editor = super::editor_api::active_editor(&window, cx);
+        let editor = editor_api::active_editor(&window, cx);
         Self {
             native_window,
             window,
@@ -333,7 +333,7 @@ fn a_window_without_a_native_window_types_into_the_focused_field(cx: &mut TestAp
         let workbench = cx.new(|cx| Workbench::new_for_document(document, model.clone(), cx));
         cx.new(|cx| KnotWindow::new(workbench, cx))
     });
-    let editor = super::editor_api::active_editor(&window, cx);
+    let editor = editor_api::active_editor(&window, cx);
     let owner = ExtensionKey::new(ExtensionId::new(804), ExtensionLifecycleId::new(1));
     let field = BarFieldRef::new(owner, "find", "query");
     editor.update(cx, |editor, cx| {
@@ -588,7 +588,7 @@ fn up_and_down_recall_a_bar_fields_history(cx: &mut TestAppContext) {
         let workbench = cx.new(|cx| Workbench::new_for_document(document, model.clone(), cx));
         cx.new(|cx| KnotWindow::new(workbench, cx))
     });
-    let editor = super::editor_api::active_editor(&window, cx);
+    let editor = editor_api::active_editor(&window, cx);
     let owner = ExtensionKey::new(ExtensionId::new(805), ExtensionLifecycleId::new(1));
     let field = BarFieldRef::new(owner, "find", "query");
     editor.update(cx, |editor, cx| {

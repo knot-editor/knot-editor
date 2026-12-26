@@ -243,7 +243,7 @@ fn active_uri(window: &Entity<KnotWindow>, cx: &TestAppContext) -> String {
             .active_tab()
             .document_id()
             .unwrap();
-        cx.global::<crate::app::documents::ApplicationDocuments>()
+        cx.global::<ApplicationDocuments>()
             .0
             .read(cx)
             .get(document)
@@ -357,7 +357,7 @@ fn a_listing_after_the_dropdown_closed_changes_nothing(cx: &mut TestAppContext) 
 
     // An outside click dismisses it.
     VisualTestContext::from_window(native_window, cx)
-        .simulate_click(gpui::point(px(700.), px(500.)), Modifiers::default());
+        .simulate_click(point(px(700.), px(500.)), Modifiers::default());
     settle(cx);
     assert!(rows(&window, cx).is_empty());
 }
@@ -453,7 +453,7 @@ fn clicking_a_folder_opens_a_level_and_a_file_from_a_nested_level_opens_and_clos
 
     // A click outside every list dismisses them all.
     VisualTestContext::from_window(native_window, cx)
-        .simulate_click(gpui::point(px(700.), px(500.)), Modifiers::default());
+        .simulate_click(point(px(700.), px(500.)), Modifiers::default());
     settle(cx);
     assert!(levels(&window, cx).is_empty());
 

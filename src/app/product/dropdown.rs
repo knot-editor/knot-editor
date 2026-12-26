@@ -505,12 +505,8 @@ impl KnotWindow {
         };
         self.close_list_dropdown(true, cx);
         let (pane, tab, preview) = if to_the_side {
-            let split = self.split_pane(
-                pane,
-                SplitDirection::Horizontal,
-                knot_model::workbench::SplitPlacement::After,
-                cx,
-            );
+            let split =
+                self.split_pane(pane, SplitDirection::Horizontal, SplitPlacement::After, cx);
             if split.is_err() {
                 return;
             }
@@ -571,7 +567,7 @@ impl KnotWindow {
             .filter(|dropdown| dropdown.window == window.window_handle())?;
         let layout = dropdown.layout.borrow().clone();
         let viewport = window.viewport_size();
-        let zoom = crate::app::zoom::factor(cx);
+        let zoom = zoom::factor(cx);
         let max_width = MAX_WIDTH * zoom;
         let last = dropdown.list.levels().len() - 1;
         // Each list sits inside the one before it, so the whole dropdown is
@@ -654,7 +650,7 @@ impl KnotWindow {
     /// The height of a row of `list`, taller when a choice has a second
     /// line.
     fn row_height(list: &ListPopup, cx: &App) -> f32 {
-        crate::app::zoom::factor(cx)
+        zoom::factor(cx)
             * if Self::two_lines(list) {
                 TWO_LINE_ROW_HEIGHT
             } else {
@@ -797,20 +793,18 @@ impl KnotWindow {
                         window.prevent_default();
                     })
                 })
-                .min_w(crate::app::zoom::rems(if Self::two_lines(list) {
+                .min_w(zoom::rems(if Self::two_lines(list) {
                     TWO_LINE_MIN_WIDTH
                 } else {
                     MIN_WIDTH
                 }))
-                .max_w(crate::app::zoom::rems(MAX_WIDTH))
+                .max_w(zoom::rems(MAX_WIDTH))
                 .py(zoom::rems(design_system::space::XS))
                 .rounded(zoom::rems(design_system::radius::MD))
                 .border_1()
                 .border_color(theme.paint_color(color::POPOVER_BORDER))
                 .bg(theme.paint_color(color::POPOVER_BACKGROUND))
-                .text_size(crate::app::zoom::rems(
-                    crate::app::editor::BREADCRUMB_TEXT_SIZE,
-                ))
+                .text_size(zoom::rems(crate::app::editor::BREADCRUMB_TEXT_SIZE))
                 .shadow_md()
                 .on_prepaint(move |bounds, _, _| {
                     if let Some(level) = place.borrow_mut().get_mut(level) {
@@ -832,9 +826,7 @@ impl KnotWindow {
                     div()
                         .id(("breadcrumb-rows", level))
                         .when(Self::two_lines(list), |rows| {
-                            rows.flex()
-                                .flex_col()
-                                .gap(crate::app::zoom::rems(TWO_LINE_ROW_GAP))
+                            rows.flex().flex_col().gap(zoom::rems(TWO_LINE_ROW_GAP))
                         })
                         .max_h(px(height * MAX_ROWS))
                         .overflow_y_scroll()

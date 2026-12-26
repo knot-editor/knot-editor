@@ -24,7 +24,7 @@ pub(crate) fn render_completion(
 ) -> AnyElement {
     let theme = theme(cx);
     let selected = surface.selected_item();
-    let height = row_height(false, crate::app::zoom::factor(cx));
+    let height = row_height(false, zoom::factor(cx));
     let snapshot = surface.snapshot();
     let rows = surface
         .visible_items()

@@ -591,7 +591,7 @@ await commands.register("files.report", async () => {
         report(cx),
         "kept.txt|kept.txt|invalid.txt,notes.txt,src|kept.txt:0-4:false"
     );
-    let batches = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let batches = Arc::new(Mutex::new(Vec::new()));
     let recorded = batches.clone();
     let subscription = cx
         .read(|cx| crate::app::file_index::ApplicationFileIndex::covering(cx, &root))
@@ -869,7 +869,7 @@ fn open_log_opens_the_log_file_as_a_document(cx: &mut TestAppContext) {
         )
         .unwrap();
     cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
-    let (window, native_window) = super::operations::empty_product_window(&documents, cx);
+    let (window, native_window) = operations::empty_product_window(&documents, cx);
     let execution = dispatch_product_command(
         &window,
         native_window,

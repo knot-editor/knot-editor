@@ -319,7 +319,7 @@ fn a_folder_configurations_decorations_stop_at_its_root() {
     };
     let mut owners = OwnerScope::default();
     owners.admit(
-        knot_protocol::ExtensionKey::new(owner.extension, owner.lifecycle),
+        ExtensionKey::new(owner.extension, owner.lifecycle),
         &uri("file:///work/a"),
     );
     let mut registry = DecorationRegistry::default();

@@ -113,7 +113,7 @@ pub struct EditorView {
     pub(super) workspace_roots: Option<Vec<knot_model::resource::ResourceUri>>,
     /// Where each breadcrumb segment of the last layout sits in the window,
     /// by its index in the strip.
-    pub(super) breadcrumb_bounds: std::rc::Rc<std::cell::RefCell<Vec<Bounds<Pixels>>>>,
+    pub(super) breadcrumb_bounds: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     /// The symbols the strip shows around the caret, and the version of the
     /// text they describe. They stay until newer ones are read.
     pub(super) breadcrumb_symbols: BreadcrumbSymbols,
@@ -266,7 +266,7 @@ impl EditorView {
     }
 
     /// Which whitespace the view marks.
-    pub(crate) fn render_whitespace(&self, cx: &App) -> knot_model::editor::RenderWhitespace {
+    pub(crate) fn render_whitespace(&self, cx: &App) -> RenderWhitespace {
         let scope = self.editor.read(cx).settings_scope(self.model.read(cx), cx);
         settings::editor_render_whitespace(&scope, cx)
     }
@@ -331,7 +331,7 @@ impl EditorView {
             .map(str::to_owned)
             .collect();
         if self.rendering.framed {
-            contexts.push(knot_model::editor::FIELD_KEY_CONTEXT.to_owned());
+            contexts.push(FIELD_KEY_CONTEXT.to_owned());
         }
         contexts
     }

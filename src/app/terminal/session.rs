@@ -799,7 +799,7 @@ mod tests {
             assert_eq!(session.status(), TerminalStatus::Running);
             session.apply_events(
                 generation,
-                vec![PtyEvent::Exited(knot_terminal::ExitStatus {
+                vec![PtyEvent::Exited(ExitStatus {
                     code: 0,
                     signal: None,
                 })],

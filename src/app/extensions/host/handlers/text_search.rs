@@ -32,7 +32,7 @@ pub(crate) struct SearchTextArguments {
     directories: Vec<String>,
     query: String,
     options: knot_model::buffer::FindOptions,
-    filter: knot_model::files::FileFilter,
+    filter: files::FileFilter,
     limit: Option<u64>,
     group: Option<String>,
 }
@@ -54,7 +54,7 @@ impl HostArguments for SearchTextArguments {
                     .unwrap_or(false),
                 per_line: false,
             },
-            filter: knot_model::files::FileFilter {
+            filter: files::FileFilter {
                 include: reader.text_list(7)?,
                 exclude: reader.text_list(8)?,
             },
@@ -84,8 +84,8 @@ impl From<AccessError> for TextSearchError {
     }
 }
 
-impl From<knot_model::files::TextSearchError> for TextSearchError {
-    fn from(error: knot_model::files::TextSearchError) -> Self {
+impl From<files::TextSearchError> for TextSearchError {
+    fn from(error: files::TextSearchError) -> Self {
         use knot_model::files::TextSearchError as Model;
         match error {
             Model::InvalidQuery(message) => Self::InvalidQuery { message },
@@ -349,7 +349,7 @@ struct OpenTexts {
     untitled: Vec<(String, String, String)>,
 }
 
-fn open_texts(cx: &gpui::App) -> OpenTexts {
+fn open_texts(cx: &App) -> OpenTexts {
     use crate::app::documents::DocumentDirty;
 
     let documents = cx
@@ -457,9 +457,7 @@ async fn run_search(
     Ok(false)
 }
 
-fn protocol_lines(
-    lines: Vec<knot_model::files::TextSearchLine>,
-) -> Vec<knot_protocol::TextSearchLine> {
+fn protocol_lines(lines: Vec<files::TextSearchLine>) -> Vec<knot_protocol::TextSearchLine> {
     lines
         .into_iter()
         .map(|line| knot_protocol::TextSearchLine {

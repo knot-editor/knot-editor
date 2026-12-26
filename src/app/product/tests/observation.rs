@@ -190,9 +190,9 @@ async fn stale_open_does_not_publish_or_leak_a_document(cx: &mut TestAppContext)
     let (release, gate) = tokio::sync::oneshot::channel();
     let gated = Arc::new(GatedFileSystemProvider {
         inner: provider,
-        read_release: std::sync::Mutex::new(Some(gate)),
-        replace_release: std::sync::Mutex::new(None),
-        written_release: std::sync::Mutex::new(None),
+        read_release: Mutex::new(Some(gate)),
+        replace_release: Mutex::new(None),
+        written_release: Mutex::new(None),
     });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems.register("mem", gated.clone()).unwrap();
@@ -244,9 +244,9 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
     let (release, gate) = tokio::sync::oneshot::channel();
     let gated = Arc::new(GatedFileSystemProvider {
         inner: provider.clone(),
-        read_release: std::sync::Mutex::new(None),
-        replace_release: std::sync::Mutex::new(Some(gate)),
-        written_release: std::sync::Mutex::new(None),
+        read_release: Mutex::new(None),
+        replace_release: Mutex::new(Some(gate)),
+        written_release: Mutex::new(None),
     });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems.register("mem", gated.clone()).unwrap();
@@ -272,8 +272,7 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
         cx.notify();
     });
     take_events(&host, cx);
-    let save_as =
-        dispatch_product_command(&window, native_window, super::super::SAVE_AS_COMMAND, cx);
+    let save_as = dispatch_product_command(&window, native_window, SAVE_AS_COMMAND, cx);
     wait_for_api_condition(cx, |_| gated.replace_release.lock().unwrap().is_none());
     assert!(changed_documents(&take_events(&host, cx)).is_empty());
     model.update(cx, |model, cx| {
@@ -334,11 +333,10 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
         ),
     ] {
         cx.set_global(ApplicationSaveDialog(Arc::new(FixedSaveDialog(dialog))));
-        let outcome =
-            dispatch_product_command(&window, native_window, super::super::SAVE_AS_COMMAND, cx)
-                .completion
-                .await
-                .unwrap();
+        let outcome = dispatch_product_command(&window, native_window, SAVE_AS_COMMAND, cx)
+            .completion
+            .await
+            .unwrap();
         if expected_cancelled {
             assert_eq!(outcome, CommandOutcome::Cancelled);
         } else {
@@ -398,12 +396,7 @@ async fn completed_save_remains_observable_when_a_later_close_prompt_is_cancelle
             .to_string()
     });
     take_events(&host, cx);
-    let close = dispatch_product_command(
-        &window,
-        native_window,
-        super::super::CLOSE_WINDOW_COMMAND,
-        cx,
-    );
+    let close = dispatch_product_command(&window, native_window, CLOSE_WINDOW_COMMAND, cx);
     settle(cx);
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Save");
@@ -440,9 +433,9 @@ async fn replaced_or_closed_open_presentations_cannot_accept_in_flight_results(
         let (release, gate) = tokio::sync::oneshot::channel();
         let gated = Arc::new(GatedFileSystemProvider {
             inner: provider,
-            read_release: std::sync::Mutex::new(Some(gate)),
-            replace_release: std::sync::Mutex::new(None),
-            written_release: std::sync::Mutex::new(None),
+            read_release: Mutex::new(Some(gate)),
+            replace_release: Mutex::new(None),
+            written_release: Mutex::new(None),
         });
         let mut filesystems = FileSystemProviderRegistry::default();
         filesystems.register("mem", gated.clone()).unwrap();
@@ -462,15 +455,10 @@ async fn replaced_or_closed_open_presentations_cannot_accept_in_flight_results(
         wait_for_api_condition(cx, |_| gated.read_release.lock().unwrap().is_none());
         if close_window {
             assert_eq!(
-                dispatch_product_command(
-                    &window,
-                    native_window,
-                    super::super::CLOSE_WINDOW_COMMAND,
-                    cx
-                )
-                .completion
-                .await
-                .unwrap(),
+                dispatch_product_command(&window, native_window, CLOSE_WINDOW_COMMAND, cx)
+                    .completion
+                    .await
+                    .unwrap(),
                 CommandOutcome::Completed
             );
         } else {
@@ -526,7 +514,7 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model.clone(), cx);
     assert_eq!(
-        dispatch_product_command(&window, native_window, super::super::NEW_COMMAND, cx)
+        dispatch_product_command(&window, native_window, NEW_COMMAND, cx)
             .completion
             .await
             .unwrap(),
@@ -590,15 +578,10 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
     assert!(!cx.read(|cx| before_replacement.matches_presentation(&window.read(cx).workbench, cx)));
     assert!(changed_documents(&replaced_events).is_empty());
     assert_eq!(
-        dispatch_product_command(
-            &window,
-            native_window,
-            super::super::SPLIT_HORIZONTAL_COMMAND,
-            cx
-        )
-        .completion
-        .await
-        .unwrap(),
+        dispatch_product_command(&window, native_window, SPLIT_HORIZONTAL_COMMAND, cx)
+            .completion
+            .await
+            .unwrap(),
         CommandOutcome::Completed
     );
     let old_target = cx.read(|cx| {
@@ -879,18 +862,18 @@ fn installed_application_observer_tracks_zero_window_activation_and_native_commi
         )],
     );
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(extensions::host::install);
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
     let startup = wait_for_extension_report(&host, cx);
     assert_eq!(
         startup.report.entries[0].result,
-        super::super::super::extensions::load::LoadResult::Loaded
+        extensions::load::LoadResult::Loaded
     );
     assert!(matches!(
         startup.report.entries[1].result,
-        super::super::super::extensions::load::LoadResult::Failed(_)
+        extensions::load::LoadResult::Failed(_)
     ));
     cx.read(|cx| assert_eq!(host.read(cx).application_observer_count(), 1));
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
@@ -931,12 +914,7 @@ fn installed_application_observer_tracks_zero_window_activation_and_native_commi
         model.undo().unwrap();
         cx.notify();
     });
-    let split = dispatch_product_command(
-        &first,
-        first_window,
-        super::super::SPLIT_HORIZONTAL_COMMAND,
-        cx,
-    );
+    let split = dispatch_product_command(&first, first_window, SPLIT_HORIZONTAL_COMMAND, cx);
     assert_eq!(wait_for_command(split, cx), CommandOutcome::Completed);
     let (second, second_window) = product_window(document, model.clone(), cx);
     first.update(cx, |window, cx| {
@@ -1086,12 +1064,7 @@ fn installed_application_observer_tracks_zero_window_activation_and_native_commi
                 && !window["roots"].as_array().unwrap().is_empty())
     );
     for (window, native_window) in [(&second, second_window), (&first, first_window)] {
-        let close = dispatch_product_command(
-            window,
-            native_window,
-            super::super::CLOSE_WINDOW_COMMAND,
-            cx,
-        );
+        let close = dispatch_product_command(window, native_window, CLOSE_WINDOW_COMMAND, cx);
         assert_eq!(wait_for_command(close, cx), CommandOutcome::Completed);
     }
     let replacement = cx.update(|cx| create_untitled_document(&documents, cx));
@@ -1163,7 +1136,7 @@ await commands.register("observation.live", () => {});
 await commands.register("observation.install-for-unload", async () => { await workbench.observe(() => {}); });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(extensions::host::install);
     let key = ExtensionKey::new(ExtensionId::new(708), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
@@ -1259,7 +1232,7 @@ await commands.register("queries.terminal", async () => {
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(extensions::host::install);
     let key = ExtensionKey::new(ExtensionId::new(707), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
@@ -1288,7 +1261,7 @@ await commands.register("queries.terminal", async () => {
     for (window, native_window, command) in [
         (&first, first_window, "queries.catalog"),
         (&first, first_window, CLOSE_TAB_COMMAND),
-        (&second, second_window, super::super::CLOSE_WINDOW_COMMAND),
+        (&second, second_window, CLOSE_WINDOW_COMMAND),
         (&first, first_window, "queries.closed"),
         (&first, first_window, NEW_TERMINAL_COMMAND),
         (&first, first_window, "queries.terminal"),

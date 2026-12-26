@@ -505,7 +505,7 @@ mod tests {
         let process = Process::spawn(&spec("head -c 8388608 /dev/zero | tr '\\0' x")).unwrap();
         let mut exit = process.exit;
         // A negative check: no event says the child stayed blocked.
-        std::thread::sleep(std::time::Duration::from_millis(300));
+        thread::sleep(std::time::Duration::from_millis(300));
         assert!(exit.try_recv().unwrap().is_none());
         let text = collect(process.stdout);
         assert_eq!(text.len(), 8 * 1024 * 1024);
@@ -524,7 +524,7 @@ mod tests {
             {
                 break pid;
             }
-            std::thread::sleep(std::time::Duration::from_millis(20));
+            thread::sleep(std::time::Duration::from_millis(20));
         };
         process.control.kill_group();
         block_on(process.exit).unwrap();
@@ -533,7 +533,7 @@ mod tests {
             if unsafe { libc::kill(grandchild, 0) } != 0 {
                 return;
             }
-            std::thread::sleep(std::time::Duration::from_millis(20));
+            thread::sleep(std::time::Duration::from_millis(20));
         }
         panic!("the grandchild survived the group kill");
     }

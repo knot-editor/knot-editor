@@ -71,8 +71,7 @@ impl KnotWindow {
             let Ok(Ok(receiver)) = receiver else {
                 return;
             };
-            let Ok(crate::app::transient::TransientOutcome::Picker(name, _)) = receiver.await
-            else {
+            let Ok(TransientOutcome::Picker(name, _)) = receiver.await else {
                 return;
             };
             let toggled = host.update(cx, |host, cx| {

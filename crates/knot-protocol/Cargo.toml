@@ -5,6 +5,9 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 
+[lints]
+workspace = true
+
 [dependencies]
 inventory = { workspace = true }
 knot-handler-macros = { path = "../knot-handler-macros" }

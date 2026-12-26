@@ -104,7 +104,7 @@ impl KnotWindow {
         if spec.layout.leaf_count() == 0 {
             return Err(ModalRejection::Empty);
         }
-        if super::active_window(cx).is_none_or(|window| window.entity_id() != cx.entity_id()) {
+        if active_window(cx).is_none_or(|window| window.entity_id() != cx.entity_id()) {
             return Err(ModalRejection::NotMain);
         }
         let window = window_id(cx.entity_id());
@@ -223,7 +223,7 @@ impl KnotWindow {
             self.focus_active_surface(cx);
         }
         crate::app::extensions::host::application_changed(cx);
-        if modal.id == super::trust_prompt::MODAL_ID {
+        if modal.id == trust_prompt::MODAL_ID {
             self.trust_modal_closed(cx);
         }
         cx.notify();

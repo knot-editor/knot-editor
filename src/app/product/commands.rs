@@ -648,7 +648,7 @@ pub(crate) async fn save_all(context: CommandContext, (): ()) -> Result<(), Comm
     let (sender, receiver) = tokio::sync::oneshot::channel();
     context
         .foreground(move |_, cx| {
-            super::operations::save_all(
+            operations::save_all(
                 move |result, _| {
                     let _ = sender.send(result);
                 },
@@ -748,7 +748,7 @@ pub(crate) async fn manage_entitlements(
 pub(crate) async fn about(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context
         .window(|_, _, cx| {
-            super::about::show(cx);
+            about::show(cx);
             Ok(())
         })
         .await
@@ -758,11 +758,8 @@ pub(crate) async fn about(context: CommandContext, (): ()) -> Result<(), Command
 pub(crate) async fn close_modal(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context
         .window(|window, target, cx| {
-            let in_modal = matches!(
-                target.layout,
-                Some(crate::app::commands::dispatch::WindowLayout::Modal(_))
-            );
-            (in_modal && window.close_modal(crate::app::product::modal::ModalClose::Command, cx))
+            let in_modal = matches!(target.layout, Some(WindowLayout::Modal(_)));
+            (in_modal && window.close_modal(ModalClose::Command, cx))
                 .then_some(())
                 .ok_or(CommandOutcome::Unavailable)
         })
@@ -813,9 +810,7 @@ pub(crate) async fn open_log(
     context: CommandContext,
     (): (),
 ) -> Result<CommandOutcome, CommandOutcome> {
-    context
-        .pending(super::application_log::dispatch_open_log)
-        .await
+    context.pending(application_log::dispatch_open_log).await
 }
 
 #[command("app.open-personal-config", title = "Knot: Open Personal Configuration", keywords = ["settings", "preferences", "post-init.js"], description = "Open the post-init.js of the personal configuration directory.", id = OPEN_PERSONAL_CONFIG_COMMAND, participant = Workbench)]
@@ -824,7 +819,7 @@ pub(crate) async fn open_personal_config(
     (): (),
 ) -> Result<CommandOutcome, CommandOutcome> {
     context
-        .pending(super::application_log::dispatch_open_personal_config)
+        .pending(application_log::dispatch_open_personal_config)
         .await
 }
 
@@ -898,7 +893,7 @@ async fn on_file(
 }
 
 fn copy_text(text: String, cx: &mut App) {
-    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+    cx.write_to_clipboard(ClipboardItem::new_string(text));
 }
 
 #[command("file.copy-path", title = "Copy Path", icon = "edit.copy", description = "Copy the path of a file or the selected row.", id = COPY_PATH_COMMAND, participant = Workbench)]
@@ -1167,8 +1162,7 @@ pub(crate) async fn picker_previous_tab(
 
 async fn picker_command(
     context: CommandContext,
-    act: impl FnOnce(&mut crate::app::picker::Picker, &mut Context<crate::app::picker::Picker>) -> bool
-    + 'static,
+    act: impl FnOnce(&mut Picker, &mut Context<Picker>) -> bool + 'static,
 ) -> Result<(), CommandOutcome> {
     context
         .window(move |window, _, cx| {

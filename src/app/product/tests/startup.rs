@@ -102,7 +102,7 @@ fn personal_config_gates_product_windows_and_keeps_extension_failures_independen
                 .entity(cx)
                 .unwrap()
         });
-        super::startup_reports(&window, cx)
+        startup_reports(&window, cx)
     };
     // The failed package opens one focused report in the launch window only.
     let launch_window = cx.windows()[0];
@@ -166,7 +166,7 @@ fn queued_file_open_runs_only_after_configured_startup(cx: &mut TestAppContext) 
             .entity(cx)
             .unwrap()
     });
-    assert!(super::startup_reports(&window, cx).0.is_empty());
+    assert!(startup_reports(&window, cx).0.is_empty());
 }
 
 #[gpui::test]
@@ -667,7 +667,7 @@ fn declared_api_options_are_accepted_by_the_real_host(cx: &mut TestAppContext) {
             ),
         ],
     );
-    super::entitlements::declare(root.path(), "@example/coverage", &["process"]);
+    entitlements::declare(root.path(), "@example/coverage", &["process"]);
     cx.update(|cx| {
         crate::app::extensions::entitlements::decide(
             "@example/coverage",
@@ -862,7 +862,7 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
         report_command.completion.try_recv().unwrap(),
         CommandOutcome::Completed
     );
-    let (reports, focused) = super::startup_reports(&window, cx);
+    let (reports, focused) = startup_reports(&window, cx);
     assert_eq!(reports.len(), 1);
     assert!(focused);
     assert!(reports[0].contains("- `@example/dependent`"));
@@ -874,7 +874,7 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
         again.completion.try_recv().unwrap(),
         CommandOutcome::Completed
     );
-    assert_eq!(super::startup_reports(&window, cx).0.len(), 1);
+    assert_eq!(startup_reports(&window, cx).0.len(), 1);
 }
 
 #[gpui::test]
@@ -1127,7 +1127,7 @@ await settings.set("extensions.disabled", ["@knot/disabled", "@example/entitled"
         &[],
         &[("main.js", "")],
     );
-    super::entitlements::declare(extensions.path(), "@example/entitled", &["process"]);
+    entitlements::declare(extensions.path(), "@example/entitled", &["process"]);
     install_globals(cx);
     install_launch_gate(cx);
     let host = cx.update(super::super::super::extensions::host::install);

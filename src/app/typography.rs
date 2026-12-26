@@ -44,6 +44,7 @@ pub(crate) fn disable_font_smoothing() {
 
     let key = CFString::new("AppleFontSmoothing");
     let value = CFNumber::from(0i32);
+    // SAFETY: `key`, `value`, and `kCFPreferencesCurrentApplication` are valid CoreFoundation references.
     unsafe {
         CFPreferencesSetAppValue(
             key.as_concrete_TypeRef(),

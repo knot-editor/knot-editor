@@ -92,7 +92,7 @@ fn measured_layout_drives_the_grid_and_frames_paint_cells(cx: &mut TestAppContex
 
         let styled = cell(1, 0).unwrap();
         assert!(styled.style.bold && styled.style.italic && styled.style.strikethrough);
-        assert_eq!(styled.style.underline, knot_terminal::Underline::Single);
+        assert_eq!(styled.style.underline, Underline::Single);
         assert_eq!(styled.foreground, palette.palette[1]);
         let inverse = cell(1, 1).unwrap();
         assert_eq!(
@@ -116,13 +116,13 @@ fn measured_layout_drives_the_grid_and_frames_paint_cells(cx: &mut TestAppContex
         (view.layout.unwrap(), view.interaction_bounds)
     });
     let start = layout.origin(bounds, 3, 0) + point(px(0.1), px(0.1));
-    cx.simulate_mouse_down(start, MouseButton::Left, gpui::Modifiers::default());
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::default());
     cx.simulate_mouse_move(
         start + point(layout.cell_width * 0.8, px(0.)),
         MouseButton::Left,
-        gpui::Modifiers::default(),
+        Modifiers::default(),
     );
-    cx.simulate_mouse_up(start, MouseButton::Left, gpui::Modifiers::default());
+    cx.simulate_mouse_up(start, MouseButton::Left, Modifiers::default());
     cx.read(|cx| {
         assert_eq!(
             session
@@ -537,7 +537,7 @@ fn dragging_the_scrollbar_thumb_scrolls_the_scrollback(cx: &mut TestAppContext) 
         });
     });
     cx.refresh().unwrap();
-    let offset = |cx: &mut gpui::VisualTestContext| {
+    let offset = |cx: &mut VisualTestContext| {
         cx.read(|cx| {
             session
                 .read(cx)
@@ -552,15 +552,15 @@ fn dragging_the_scrollbar_thumb_scrolls_the_scrollback(cx: &mut TestAppContext) 
     // Press the track above the thumb, then drag back down past the end.
     let x = bounds.origin.x + bounds.size.width - px(6.);
     let top = point(x, bounds.origin.y + px(2.));
-    cx.simulate_mouse_down(top, MouseButton::Left, gpui::Modifiers::default());
+    cx.simulate_mouse_down(top, MouseButton::Left, Modifiers::default());
     assert_eq!(offset(cx), 0);
     cx.simulate_mouse_move(
         point(x, bounds.origin.y + bounds.size.height + px(500.)),
         MouseButton::Left,
-        gpui::Modifiers::default(),
+        Modifiers::default(),
     );
     assert_eq!(offset(cx), max);
-    cx.simulate_mouse_up(top, MouseButton::Left, gpui::Modifiers::default());
+    cx.simulate_mouse_up(top, MouseButton::Left, Modifiers::default());
     cx.read(|cx| assert!(view.read(cx).scrollbar_drag.is_none()));
     cx.update(|_, cx| session.update(cx, |session, cx| session.close(cx)));
 }

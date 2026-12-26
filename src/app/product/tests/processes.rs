@@ -497,7 +497,7 @@ fn restarting_a_package_kills_the_processes_of_the_old_lifecycle(cx: &mut TestAp
     let (loaded, pid_file, _marker) = start_sleeper(cx);
     let first = recorded_pid(&pid_file, cx);
     std::fs::remove_file(&pid_file).unwrap();
-    let outcome = Arc::new(std::sync::Mutex::new(None));
+    let outcome = Arc::new(Mutex::new(None));
     let sink = outcome.clone();
     cx.update(|cx| {
         loaded.host.update(cx, |host, cx| {
@@ -768,7 +768,7 @@ await commands.register("runner.go", async () => {
             std::time::Instant::now() < deadline,
             "the command did not exit"
         );
-        crate::test_support::settle(cx);
+        settle(cx);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     cx.read(|cx| {
@@ -837,7 +837,7 @@ await commands.register("runner.other", async () => { await terminals.open({ com
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while !text(session, cx).contains(needle) {
             assert!(std::time::Instant::now() < deadline, "no {needle:?}");
-            crate::test_support::settle(cx);
+            settle(cx);
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
     };

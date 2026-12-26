@@ -269,11 +269,7 @@ fn start(cx: &mut TestAppContext) -> Fixture {
 }
 
 fn second_window(cx: &mut TestAppContext) -> Entity<KnotWindow> {
-    let documents = cx.read(|cx| {
-        cx.global::<crate::app::documents::ApplicationDocuments>()
-            .0
-            .clone()
-    });
+    let documents = cx.read(|cx| cx.global::<ApplicationDocuments>().0.clone());
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (second, _) = product_window(document, model, cx);
@@ -556,7 +552,7 @@ fn a_fresh_window_focuses_the_empty_center_view(cx: &mut TestAppContext) {
     let fixture = start(cx);
     run(&fixture, "center.lines", cx);
     let handle = cx.add_window(|_, cx| {
-        let workbench = cx.new(|_| crate::app::workbench::Workbench::empty());
+        let workbench = cx.new(|_| Workbench::empty());
         KnotWindow::new(workbench, cx)
     });
     let window = handle.root(cx).unwrap();
@@ -637,7 +633,7 @@ fn escape_and_a_click_bring_focus_from_a_tool_window_back_to_the_empty_center_vi
     // The window reports the focus the click gave the editor.
     let handle = cx.read(|cx| editor.focus_handle(cx));
     cx.update_window(fixture.native_window, |_, window, cx| {
-        super::focus_view(&handle, window, cx)
+        focus_view(&handle, window, cx)
     })
     .unwrap();
     cx.refresh().unwrap();
@@ -668,13 +664,13 @@ fn a_centered_column_of_fit_members_stacks_them_at_their_natural_height(cx: &mut
         bounds("layout-member-a"),
         bounds("layout-member-b"),
     );
-    assert_eq!(a.size.width, gpui::px(400.));
+    assert_eq!(a.size.width, px(400.));
     assert_eq!(a.left() - area.left(), area.right() - a.right());
     assert_eq!(a.top(), area.top());
-    assert_eq!(a.size.height, gpui::px(3. * line_height));
+    assert_eq!(a.size.height, px(3. * line_height));
     assert_eq!((b.top(), b.left()), (a.bottom(), a.left()));
     // Its top border is the line between them.
-    assert_eq!(b.size.height, gpui::px(2. * line_height + 1.));
+    assert_eq!(b.size.height, px(2. * line_height + 1.));
     // Neither scrolls past its last line, so neither shows a scrollbar.
     cx.read(|cx| {
         for leaf in view.read(cx).leaves() {
@@ -699,7 +695,7 @@ fn a_fit_group_is_as_tall_as_its_members_controls_included(cx: &mut TestAppConte
         bounds("layout-member-field"),
     );
     assert_eq!(group.bottom(), area.bottom());
-    assert_eq!(field.size.height, gpui::px(60.));
+    assert_eq!(field.size.height, px(60.));
     // The header above the field and the button below it have room.
     assert!(field.top() > group.top());
     assert!(field.bottom() < group.bottom());
@@ -724,7 +720,7 @@ fn a_column_without_dividers_draws_no_line_between_its_members(cx: &mut TestAppC
     let mut bounds = |selector: &'static str| visual.debug_bounds(selector).unwrap();
     let (a, b) = (bounds("layout-member-a"), bounds("layout-member-b"));
     assert_eq!(b.top(), a.bottom());
-    assert_eq!(b.size.height, gpui::px(2. * line_height));
+    assert_eq!(b.size.height, px(2. * line_height));
 }
 
 #[gpui::test]
@@ -782,7 +778,7 @@ fn a_click_on_a_blank_part_of_the_empty_center_view_focuses_its_view(cx: &mut Te
     let area = visual.debug_bounds("empty-center").unwrap();
     // The spacer above the tree.
     visual.simulate_click(
-        gpui::point(area.left() + gpui::px(10.), area.top() + gpui::px(10.)),
+        point(area.left() + px(10.), area.top() + px(10.)),
         Modifiers::default(),
     );
     settle(&mut visual);
@@ -883,7 +879,7 @@ fn a_column_of_fit_members_too_tall_for_its_place_scrolls_as_a_whole(cx: &mut Te
     let second = visual.debug_bounds("layout-member-second").unwrap();
     // Each member keeps all its rows, so together they overflow the area.
     let natural = cx.read(|cx| trees[0].read(cx).natural_height(30));
-    assert_eq!(first.size.height, gpui::px(natural));
+    assert_eq!(first.size.height, px(natural));
     assert_eq!(second.top(), first.bottom());
     assert!(second.bottom() > area.bottom());
 

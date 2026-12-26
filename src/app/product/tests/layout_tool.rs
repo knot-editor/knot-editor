@@ -504,13 +504,13 @@ fn clicking_a_label_piece_with_a_command_runs_it(cx: &mut TestAppContext) {
     let (window, native_window) = window_with_layout_tool(cx);
     run(&window, native_window, "layout.show-link", cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let link = visual.debug_bounds("control-0").unwrap().center();
-    visual.simulate_mouse_move(link, None, gpui::Modifiers::default());
-    visual.simulate_mouse_down(link, gpui::MouseButton::Left, gpui::Modifiers::default());
+    visual.simulate_mouse_move(link, None, Modifiers::default());
+    visual.simulate_mouse_down(link, MouseButton::Left, Modifiers::default());
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
-    visual.simulate_mouse_up(link, gpui::MouseButton::Left, gpui::Modifiers::default());
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_up(link, MouseButton::Left, Modifiers::default());
     settle(cx);
     run(&window, native_window, "layout.expect-link", cx);
 }
@@ -523,12 +523,12 @@ fn mouse_down(
     cx: &mut TestAppContext,
 ) {
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
-    visual.simulate_mouse_move(position, None, gpui::Modifiers::default());
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_move(position, None, Modifiers::default());
     visual.simulate_event(gpui::MouseDownEvent {
         position,
-        modifiers: gpui::Modifiers::default(),
-        button: gpui::MouseButton::Left,
+        modifiers: Modifiers::default(),
+        button: MouseButton::Left,
         click_count: count,
         first_mouse: false,
     });
@@ -540,12 +540,8 @@ fn mouse_up(
     cx: &mut TestAppContext,
 ) {
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
-    visual.simulate_mouse_up(
-        position,
-        gpui::MouseButton::Left,
-        gpui::Modifiers::default(),
-    );
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_up(position, MouseButton::Left, Modifiers::default());
     settle(cx);
 }
 
@@ -558,15 +554,15 @@ fn a_centered_row_gathers_its_label_and_button_at_its_center(cx: &mut TestAppCon
     let (window, native_window) = window_with_layout_tool(cx);
     run(&window, native_window, "layout.show-centered", cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let label = visual.debug_bounds("control-0").unwrap();
     let button = visual.debug_bounds("control-1").unwrap();
     let row = visual.debug_bounds("controls").unwrap();
     let (left, right) = (label.left() - row.left(), row.right() - button.right());
-    assert!((left - right).abs() <= gpui::px(1.), "{left:?} {right:?}");
+    assert!((left - right).abs() <= px(1.), "{left:?} {right:?}");
     // The button stays beside the label rather than at the row's end.
     assert!(
-        button.left() - label.right() < gpui::px(20.),
+        button.left() - label.right() < px(20.),
         "{label:?} {button:?}"
     );
 }
@@ -580,23 +576,19 @@ fn a_selectable_label_selects_by_drag_and_double_click_and_copy_copies_it(cx: &m
     cx.update_window(native_window, |_, window, _| window.activate_window())
         .unwrap();
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let label = visual.debug_bounds("control-0").unwrap();
     let icon = visual.debug_bounds("control-1").unwrap();
-    assert_eq!(icon.size, gpui::size(gpui::px(48.), gpui::px(48.)));
+    assert_eq!(icon.size, gpui::size(px(48.), px(48.)));
     let (left, right) = (
-        gpui::point(label.left() + gpui::px(0.5), label.center().y),
-        gpui::point(label.right() - gpui::px(0.5), label.center().y),
+        point(label.left() + px(0.5), label.center().y),
+        point(label.right() - px(0.5), label.center().y),
     );
 
     // A drag across the label selects it all, and the row takes focus.
     mouse_down(native_window, left, 1, cx);
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
-    visual.simulate_mouse_move(
-        right,
-        Some(gpui::MouseButton::Left),
-        gpui::Modifiers::default(),
-    );
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_move(right, Some(MouseButton::Left), Modifiers::default());
     mouse_up(native_window, right, cx);
     cx.refresh().unwrap();
     assert_eq!(focused_stop(&window, cx), "control-0");
@@ -624,13 +616,13 @@ fn a_label_piece_with_options_lists_them_like_a_dropdown(cx: &mut TestAppContext
     let (window, native_window) = window_with_layout_tool(cx);
     run(&window, native_window, "layout.show-choice-link", cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let link = visual.debug_bounds("control-0").unwrap().center();
-    visual.simulate_mouse_move(link, None, gpui::Modifiers::default());
-    visual.simulate_mouse_down(link, gpui::MouseButton::Left, gpui::Modifiers::default());
+    visual.simulate_mouse_move(link, None, Modifiers::default());
+    visual.simulate_mouse_down(link, MouseButton::Left, Modifiers::default());
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
-    visual.simulate_mouse_up(link, gpui::MouseButton::Left, gpui::Modifiers::default());
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    visual.simulate_mouse_up(link, MouseButton::Left, Modifiers::default());
     settle(cx);
     assert_eq!(
         dropdown_rows(&window, cx).map(|(rows, _)| rows),
@@ -646,7 +638,7 @@ fn a_controls_rows_icon_buttons_are_spaced_as_a_toolbars(cx: &mut TestAppContext
     let (window, native_window) = window_with_layout_tool(cx);
     run(&window, native_window, "layout.show-icons", cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let mut bounds = |selector| visual.debug_bounds(selector).unwrap();
     let (tool_one, tool_two) = (bounds("layout-toolbar-1"), bounds("layout-toolbar-2"));
     let (row_one, row_two) = (bounds("control-1"), bounds("control-2"));
@@ -655,7 +647,7 @@ fn a_controls_rows_icon_buttons_are_spaced_as_a_toolbars(cx: &mut TestAppContext
         let tool = workbench.tool_by_stable_id("layout.tool").unwrap();
         workbench.area_panes(crate::app::workbench::Area::Tool(tool))[0]
     });
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let hide = visual
         .debug_bounds(Box::leak(
             format!("hide-pane-{}", hide.value()).into_boxed_str(),
@@ -705,7 +697,7 @@ fn a_dropdown_lists_its_options_under_it_filters_them_and_runs_its_command_with_
     let (window, native_window) = window_with_layout_tool(cx);
     run(&window, native_window, "layout.show-dropdown", cx);
     cx.refresh().unwrap();
-    let button = gpui::VisualTestContext::from_window(native_window, cx)
+    let button = VisualTestContext::from_window(native_window, cx)
         .debug_bounds("control-1")
         .unwrap();
     click_toolbar_button(native_window, "control-1", cx);
@@ -723,7 +715,7 @@ fn a_dropdown_lists_its_options_under_it_filters_them_and_runs_its_command_with_
     );
     // With no room below, the list rises from the button's top right.
     cx.refresh().unwrap();
-    let card = gpui::VisualTestContext::from_window(native_window, cx)
+    let card = VisualTestContext::from_window(native_window, cx)
         .debug_bounds("breadcrumb-dropdown-0")
         .unwrap();
     assert!(card.bottom() <= button.top(), "{card:?} {button:?}");
@@ -773,7 +765,7 @@ fn a_started_control_runs_until_its_command_completes_and_the_others_wait(cx: &m
     // The running button shows a spinner beside its label.
     cx.refresh().unwrap();
     let spinner = |cx: &mut TestAppContext| {
-        gpui::VisualTestContext::from_window(native_window, cx)
+        VisualTestContext::from_window(native_window, cx)
             .debug_bounds("control-spinner-1")
             .is_some()
     };
@@ -812,11 +804,7 @@ fn an_update_without_a_window_is_retained_for_windows_created_later(cx: &mut Tes
     assert_eq!(placeholder(&window, cx).as_deref(), Some("Here"));
     run(&window, native_window, "layout.show", cx);
 
-    let documents = cx.read(|cx| {
-        cx.global::<crate::app::documents::ApplicationDocuments>()
-            .0
-            .clone()
-    });
+    let documents = cx.read(|cx| cx.global::<ApplicationDocuments>().0.clone());
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (second, _) = product_window(document, model, cx);
@@ -836,11 +824,7 @@ fn an_update_to_one_window_is_not_retained_for_others(cx: &mut TestAppContext) {
     let (window, native_window) = window_with_layout_tool(cx);
     run(&window, native_window, "layout.show-here", cx);
 
-    let documents = cx.read(|cx| {
-        cx.global::<crate::app::documents::ApplicationDocuments>()
-            .0
-            .clone()
-    });
+    let documents = cx.read(|cx| cx.global::<ApplicationDocuments>().0.clone());
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (second, _) = product_window(document, model, cx);
@@ -890,13 +874,13 @@ fn dragging_a_resizable_members_handle_sets_and_remembers_its_height(cx: &mut Te
     visual.simulate_mouse_move(handle, MouseButton::Left, Modifiers::default());
     for step in [20., 40.] {
         visual.simulate_mouse_move(
-            handle - point(gpui::px(0.), gpui::px(step)),
+            handle - point(px(0.), px(step)),
             MouseButton::Left,
             Modifiers::default(),
         );
     }
     visual.simulate_mouse_up(
-        handle - point(gpui::px(0.), gpui::px(40.)),
+        handle - point(px(0.), px(40.)),
         MouseButton::Left,
         Modifiers::default(),
     );
@@ -915,7 +899,7 @@ fn the_toolbar_of_a_layout_tool_window_sits_in_its_dock_header(cx: &mut TestAppC
     let (window, native_window) = window_with_layout_tool(cx);
     run(&window, native_window, "layout.show", cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let button = visual.debug_bounds("layout-toolbar-0").unwrap();
     let in_header = (0..64u64).any(|pane| {
         let selector: &'static str = Box::leak(format!("tab-bar-{pane}").into_boxed_str());

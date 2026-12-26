@@ -1768,7 +1768,7 @@ pub(super) fn application_event_to_v8<'s>(
 
 pub(super) fn host_failure_exception<'s>(
     scope: &mut v8::PinScope<'s, '_>,
-    error: &knot_protocol::declarations::HostFailure,
+    error: &HostFailure,
 ) -> v8::Local<'s, v8::Value> {
     if let Err(error) = knot_protocol::declarations::encode_json(&error.details) {
         return boundary_exception(scope, error.into());
@@ -1925,11 +1925,11 @@ pub(super) fn snapshot_text_to_v8<'s>(
             let length = text.len();
             let raw = Arc::into_raw(text);
             let buffer = raw.cast::<u16>() as *mut u16;
-            // SAFETY: `raw` transfers one Arc strong reference to V8. The
-            // callback reconstructs that exact slice using V8's retained
-            // length. If V8 rejects externalization, we reclaim it below.
             let external = {
                 v8::tc_scope!(let try_catch, scope);
+                // SAFETY: `raw` transfers one Arc strong reference to V8. The
+                // callback reconstructs that exact slice using V8's retained
+                // length. If V8 rejects externalization, we reclaim it below.
                 let value = unsafe {
                     v8::String::new_external_twobyte_raw(
                         try_catch,

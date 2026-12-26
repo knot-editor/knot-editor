@@ -425,7 +425,7 @@ impl KnotWindow {
         };
         let active_background_color = theme(cx).paint_color(active_background);
         let active_border = theme(cx).paint_color(active_border);
-        let transparent = gpui::transparent_black();
+        let transparent = transparent_black();
         let pill = chrome.tab_radius > 0.;
         let inactive_background = theme(cx).paint_color(color::TAB_INACTIVE_BACKGROUND);
         let tabs = pane
@@ -1083,7 +1083,7 @@ impl KnotWindow {
     }
 
     /// The toolbar's background, tinted with the window's accent color.
-    pub(super) fn toolbar_background(&self, cx: &Context<Self>) -> gpui::Hsla {
+    pub(super) fn toolbar_background(&self, cx: &Context<Self>) -> Hsla {
         let base = theme(cx).paint_color(color::TOOLBAR_BACKGROUND);
         let window_key = window_id(cx.entity_id());
         let roots = self.workspace_roots();
@@ -1317,7 +1317,7 @@ impl Render for KnotWindow {
         if window.is_window_active() {
             // The menu bar greys items whose command conditions are false for
             // what this window now shows.
-            cx.defer(super::launch::refresh_menu_availability);
+            cx.defer(launch::refresh_menu_availability);
         }
 
         div()

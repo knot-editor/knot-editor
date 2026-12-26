@@ -104,7 +104,7 @@ fn layout(diagnostic: &ConfigDiagnostic, buffer: Entity<Buffer>) -> GroupSpec {
                 ContentSpec::Controls {
                     items: vec![
                         button("Copy", COPY_COMMAND, false),
-                        button("Quit", crate::app::commands::dispatch::QUIT_COMMAND, true),
+                        button("Quit", QUIT_COMMAND, true),
                     ],
                     align: RowAlign::Start,
                     wrap: true,
@@ -133,13 +133,12 @@ pub(super) fn open(diagnostic: ConfigDiagnostic, cx: &mut App) {
             if command.name.as_ref() != COPY_COMMAND {
                 return false;
             }
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(diagnostic.clipboard_text()));
+            cx.write_to_clipboard(ClipboardItem::new_string(diagnostic.clipboard_text()));
             true
         })),
         quit_on_close: true,
     };
     cx.activate(true);
-    let opening: Task<anyhow::Result<WindowHandle<FloatingWindow>>> =
-        super::floating::open(spec, cx);
+    let opening: Task<Result<WindowHandle<FloatingWindow>>> = floating::open(spec, cx);
     opening.detach_and_log_err(cx);
 }

@@ -179,8 +179,8 @@ fn windows_and_linux_presets_use_control_shortcuts() {
         for (key, command_name) in [
             ("ctrl-shift-p", SHOW_COMMAND_PALETTE_COMMAND),
             ("ctrl-o", OPEN_COMMAND),
-            ("ctrl-p", presets::GO_TO_FILE_COMMAND),
-            ("ctrl-e", presets::OPEN_RECENT_COMMAND),
+            ("ctrl-p", GO_TO_FILE_COMMAND),
+            ("ctrl-e", OPEN_RECENT_COMMAND),
             ("ctrl-s", SAVE_COMMAND),
             ("ctrl-shift-s", SAVE_AS_COMMAND),
             ("ctrl-c", COPY_COMMAND),
@@ -260,7 +260,7 @@ fn windows_and_linux_terminals_leave_plain_control_keys_to_the_shell() {
         // Named keys and ctrl-` are not shell input, so they stay global, and
         // ctrl-p opens the file finder from a terminal too.
         for (key, command_name) in [
-            ("ctrl-p", presets::GO_TO_FILE_COMMAND),
+            ("ctrl-p", GO_TO_FILE_COMMAND),
             ("ctrl-tab", NEXT_RECENT_TAB_COMMAND),
             ("ctrl-shift-tab", PREVIOUS_RECENT_TAB_COMMAND),
             ("ctrl-pagedown", NEXT_TAB_COMMAND),
@@ -288,8 +288,8 @@ fn macos_preset_binds_cocoa_editing_keys_in_the_editor_only() {
     let registry = preset_registry(Platform::MacOs);
     for (key, command_name) in [
         ("cmd-s", SAVE_COMMAND),
-        ("cmd-e", presets::OPEN_RECENT_COMMAND),
-        ("cmd-shift-e", presets::OPEN_RECENT_ALL_COMMAND),
+        ("cmd-e", OPEN_RECENT_COMMAND),
+        ("cmd-shift-e", OPEN_RECENT_ALL_COMMAND),
         ("cmd-shift-z", REDO_COMMAND),
         ("alt-left", MOVE_WORD_LEFT_COMMAND),
         ("cmd-up", MOVE_DOCUMENT_START_COMMAND),
@@ -326,11 +326,11 @@ fn macos_preset_binds_cocoa_editing_keys_in_the_editor_only() {
         ("ctrl-1", GO_TO_TAB_1_COMMAND),
         ("ctrl-8", GO_TO_TAB_8_COMMAND),
         ("ctrl-9", GO_TO_LAST_TAB_COMMAND),
-        ("cmd-1", presets::TOGGLE_EXPLORER_COMMAND),
-        ("cmd-2", presets::TOGGLE_CHANGES_COMMAND),
-        ("cmd-3", presets::TOGGLE_OUTLINE_COMMAND),
-        ("cmd-4", presets::TOGGLE_BOOKMARKS_COMMAND),
-        ("cmd-5", presets::TOGGLE_LOG_COMMAND),
+        ("cmd-1", TOGGLE_EXPLORER_COMMAND),
+        ("cmd-2", TOGGLE_CHANGES_COMMAND),
+        ("cmd-3", TOGGLE_OUTLINE_COMMAND),
+        ("cmd-4", TOGGLE_BOOKMARKS_COMMAND),
+        ("cmd-5", TOGGLE_LOG_COMMAND),
         ("ctrl-tab", NEXT_RECENT_TAB_COMMAND),
         ("ctrl-`", TOGGLE_TERMINAL_COMMAND),
         ("ctrl-shift-`", NEW_TERMINAL_COMMAND),
@@ -352,7 +352,7 @@ fn macos_preset_binds_cocoa_editing_keys_in_the_editor_only() {
     }
     assert_eq!(
         resolved(&registry, "cmd-t", Some("editor")).as_deref(),
-        Some(presets::SEARCH_EVERYWHERE_COMMAND)
+        Some(SEARCH_EVERYWHERE_COMMAND)
     );
 }
 
@@ -421,11 +421,8 @@ fn every_platform_binds_the_editing_commands_in_the_editor_only() {
             ("shift-alt-down".to_owned(), MOVE_LINES_DOWN_COMMAND),
             (format!("{secondary}-shift-k"), DELETE_LINES_COMMAND),
             (format!("{secondary}-|"), JUMP_TO_MATCHING_BRACKET_COMMAND),
-            ("ctrl-g".to_owned(), presets::GO_TO_LINE_COMMAND),
-            (
-                format!("{secondary}-shift-o"),
-                presets::GO_TO_SYMBOL_COMMAND,
-            ),
+            ("ctrl-g".to_owned(), GO_TO_LINE_COMMAND),
+            (format!("{secondary}-shift-o"), GO_TO_SYMBOL_COMMAND),
             ("alt-z".to_owned(), TOGGLE_SOFT_WRAP_COMMAND),
             (format!("{secondary}-k {secondary}-0"), FOLD_ALL_COMMAND),
             (format!("{secondary}-k {secondary}-j"), UNFOLD_ALL_COMMAND),
@@ -540,17 +537,17 @@ fn rebuilt_map_retains_fixed_consent_binding(cx: &mut TestAppContext) {
             bindings[0]
                 .action()
                 .as_any()
-                .is::<crate::app::commands::dispatch::ApplicationCommandSource>()
+                .is::<ApplicationCommandSource>()
         );
     });
 }
 
 #[gpui::test]
 fn menu_shortcuts_follow_the_effective_global_keymap(cx: &mut TestAppContext) {
-    fn menu_key(cx: &gpui::App, command: &str) -> Option<String> {
+    fn menu_key(cx: &App, command: &str) -> Option<String> {
         let keymap = cx.key_bindings();
         let keymap = keymap.borrow();
-        let action = crate::app::commands::dispatch::menu_action(command);
+        let action = menu_action(command);
         let keys = keymap
             .bindings_for_action(action.as_ref())
             .filter(|binding| {

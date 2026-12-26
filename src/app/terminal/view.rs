@@ -136,11 +136,11 @@ impl TerminalView {
             self.session
                 .update(cx, |session, cx| session.toggle_mouse_reporting(cx));
             cx.notify();
-            return CommandClaim::Finished(knot_protocol::CommandOutcome::Completed);
+            return CommandClaim::Finished(CommandOutcome::Completed);
         }
         if command == TerminalCommand::Restart {
             self.restart(cx);
-            return CommandClaim::Finished(knot_protocol::CommandOutcome::Completed);
+            return CommandClaim::Finished(CommandOutcome::Completed);
         }
         if command == TerminalCommand::Paste {
             if self.session.read(cx).status() != TerminalStatus::Running {
@@ -159,7 +159,7 @@ impl TerminalView {
                 };
                 self.send_user_input(text.into_bytes(), cx);
             }
-            return CommandClaim::Finished(knot_protocol::CommandOutcome::Completed);
+            return CommandClaim::Finished(CommandOutcome::Completed);
         }
         let selected = self
             .session
@@ -169,7 +169,7 @@ impl TerminalView {
             .filter(|text| !text.is_empty());
         if let Some(text) = selected {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
-            CommandClaim::Finished(knot_protocol::CommandOutcome::Completed)
+            CommandClaim::Finished(CommandOutcome::Completed)
         } else {
             CommandClaim::Declined
         }

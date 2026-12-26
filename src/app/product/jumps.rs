@@ -84,7 +84,7 @@ fn locate(buffer: &BufferModel, anchor: AnchoredRangeId) -> Option<(usize, usize
     Some((line, buffer.read(start..offset).chars().count()))
 }
 
-fn documents(cx: &App) -> &crate::app::documents::DocumentCollection {
+fn documents(cx: &App) -> &DocumentCollection {
     cx.global::<ApplicationDocuments>().0.read(cx)
 }
 

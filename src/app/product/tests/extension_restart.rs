@@ -349,7 +349,7 @@ fn show_extension_memory_lists_each_live_package(cx: &mut TestAppContext) {
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     assert!(!cx.has_pending_prompt());
     assert!(!cx.has_pending_prompt());
-    let (reports, focused) = super::report_tab(
+    let (reports, focused) = report_tab(
         &fixture.window,
         crate::app::product::reports::Report::Memory,
         cx,
@@ -483,7 +483,7 @@ fn the_memory_report_has_one_tab_that_refresh_updates_and_closing_never_asks(
     assert!(text.starts_with("# Extension memory"), "{text}");
 
     // Closing the tab never prompts and the next Show opens a new one.
-    let close = fixture.command(super::super::commands::CLOSE_TAB_COMMAND, cx);
+    let close = fixture.command(CLOSE_TAB_COMMAND, cx);
     assert_eq!(wait_for_command(close, cx), CommandOutcome::Completed);
     assert!(!cx.has_pending_prompt());
     assert_eq!(composites(cx), 0);
@@ -497,7 +497,7 @@ fn an_open_startup_report_follows_a_package_restart(cx: &mut TestAppContext) {
     use crate::app::product::reports::Report;
     let fixture = start(&[("@example/loop", &[], LOOP_V1)], cx);
     crate::app::product::driver::settle_window(&fixture.window, cx);
-    let show = fixture.command(super::super::commands::SHOW_EXTENSION_REPORT_COMMAND, cx);
+    let show = fixture.command(SHOW_EXTENSION_REPORT_COMMAND, cx);
     assert_eq!(wait_for_command(show, cx), CommandOutcome::Completed);
     let buffer = cx.read(|cx| {
         fixture.window.read(cx).reports[&Report::Startup]
@@ -517,7 +517,7 @@ fn an_open_startup_report_follows_a_package_restart(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_package_that_runs_out_of_memory_is_logged_and_reported(cx: &mut TestAppContext) {
     #[derive(Clone, Default)]
-    struct Captured(Arc<std::sync::Mutex<Vec<u8>>>);
+    struct Captured(Arc<Mutex<Vec<u8>>>);
     impl std::io::Write for Captured {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
             self.0.lock().unwrap().extend_from_slice(bytes);

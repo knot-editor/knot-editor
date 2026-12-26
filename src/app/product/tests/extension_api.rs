@@ -1992,7 +1992,7 @@ await workbench.openExternal("mailto:me@example.com");
 await workbench.writeClipboardText(`rejected ${rejected.length}`);
 "#;
     let _documents = install_globals(cx);
-    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let opened = std::rc::Rc::new(RefCell::new(Vec::<String>::new()));
     cx.update(|cx| {
         let opened = opened.clone();
         cx.set_global(crate::app::link_open::ExternalOpener(std::rc::Rc::new(
@@ -2029,7 +2029,7 @@ fn failed_commands_are_logged_whoever_started_them(cx: &mut TestAppContext) {
     use knot_protocol::ExtensionKey;
 
     #[derive(Clone, Default)]
-    struct Captured(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+    struct Captured(Arc<Mutex<Vec<u8>>>);
     impl std::io::Write for Captured {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
             self.0.lock().unwrap().extend_from_slice(bytes);

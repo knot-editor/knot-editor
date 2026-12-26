@@ -97,9 +97,7 @@ fn contributed_items_join_native_groups_follow_them_and_run_with_their_arguments
         native_window,
         ContributedMenuCommand {
             name: "bar.run".into(),
-            arguments: knot_protocol::CommandArgumentValue::Array(vec![
-                knot_protocol::CommandArgumentValue::Number(7.0),
-            ]),
+            arguments: CommandArgumentValue::Array(vec![CommandArgumentValue::Number(7.0)]),
         },
     );
     wait_for_api_condition(cx, |cx| {

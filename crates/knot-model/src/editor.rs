@@ -424,9 +424,9 @@ impl EditorState {
             virtual_texts,
         } = project_contributions(buffer, buffer.resolved_contributions());
         let position_range = buffer.add_view_position(0..0);
-        static NEXT_KEY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
         let mut editor = Self {
-            key: NEXT_KEY.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            key: NEXT_KEY.fetch_add(1, Ordering::Relaxed),
             view_kind: kind.into(),
             settings,
             soft_wrap_override: None,

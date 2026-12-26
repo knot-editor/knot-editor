@@ -152,7 +152,7 @@ pub(crate) struct ProductCommandTarget {
     /// The leaf view that had focus in the tab when captured. The command's
     /// editor is that exact view, whatever has focus later; a leaf that has
     /// left the tab's views makes the target invalid.
-    pub(crate) leaf: Option<gpui::EntityId>,
+    pub(crate) leaf: Option<EntityId>,
     /// The window-level layout view the command was captured in with no
     /// tab, which holds the target's views as a tab does.
     pub(crate) layout: Option<WindowLayout>,
@@ -231,8 +231,7 @@ impl ProductCommandTarget {
             crate::app::workbench::TabSurfaceId::Document(document) => Ok(document),
             // A composite's editor shows a document when one owns its buffer.
             crate::app::workbench::TabSurfaceId::Composite(_) => {
-                let Some(crate::app::workbench::CommandView::Editor(view)) = self.command_view(cx)
-                else {
+                let Some(CommandView::Editor(view)) = self.command_view(cx) else {
                     return Err(CommandOutcome::Unavailable);
                 };
                 let model = view.read(cx).model().clone();
@@ -249,13 +248,7 @@ impl ProductCommandTarget {
 
     /// The view commands act on and the tree of views it belongs to: the
     /// captured tab's, or the empty center's layout while the center is empty.
-    fn root(
-        &self,
-        cx: &App,
-    ) -> Option<(
-        crate::app::workbench::CommandView,
-        crate::app::view_tree::ViewNode,
-    )> {
+    fn root(&self, cx: &App) -> Option<(CommandView, crate::app::view_tree::ViewNode)> {
         use crate::app::view_tree::ViewTree as _;
         if let Some(window_layout) = &self.layout {
             let layout = window_layout.view().upgrade()?;
@@ -278,14 +271,14 @@ impl ProductCommandTarget {
         Some((workbench.command_view(tab)?, workbench.view_node(tab, cx)?))
     }
 
-    pub(crate) fn command_view(&self, cx: &App) -> Option<crate::app::workbench::CommandView> {
+    pub(crate) fn command_view(&self, cx: &App) -> Option<CommandView> {
         let (view, root) = self.root(cx)?;
         let Some(leaf) = self.leaf else {
             return Some(view);
         };
         // A captured editor stays the command's editor wherever focus moved.
         match root.path_to(leaf)?.last()?.editor.clone() {
-            Some(editor) => Some(crate::app::workbench::CommandView::Editor(editor)),
+            Some(editor) => Some(CommandView::Editor(editor)),
             None => Some(view),
         }
     }
@@ -295,7 +288,7 @@ impl ProductCommandTarget {
     pub(crate) fn popover_anchor(
         &self,
         cx: &App,
-    ) -> Option<gpui::Entity<crate::app::editor::EditorView>> {
+    ) -> Option<Entity<crate::app::editor::EditorView>> {
         let leaf = self.leaf?;
         let (_, root) = self.root(cx)?;
         let path = root.path_to(leaf)?;
@@ -312,7 +305,7 @@ impl ProductCommandTarget {
 
     /// The views from the captured leaf up to the tab's root view, the leaf
     /// first.
-    pub(crate) fn view_chain(&self, cx: &App) -> Vec<gpui::EntityId> {
+    pub(crate) fn view_chain(&self, cx: &App) -> Vec<EntityId> {
         let Some(leaf) = self.leaf else {
             return Vec::new();
         };
@@ -350,7 +343,7 @@ impl ProductCommandTarget {
         if self.view.is_some_and(|view_id| {
             !matches!(
                 view,
-                crate::app::workbench::CommandView::Extension(ref extension)
+                CommandView::Extension(ref extension)
                     if extension.instance_id(cx) == view_id
             )
         }) {

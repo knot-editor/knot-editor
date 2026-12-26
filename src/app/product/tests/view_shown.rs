@@ -62,11 +62,7 @@ fn start(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandle)
 }
 
 fn open(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandle) {
-    let documents = cx.read(|cx| {
-        cx.global::<crate::app::documents::ApplicationDocuments>()
-            .0
-            .clone()
-    });
+    let documents = cx.read(|cx| cx.global::<ApplicationDocuments>().0.clone());
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     product_window(document, model, cx)

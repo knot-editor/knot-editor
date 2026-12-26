@@ -101,7 +101,7 @@ fn picker_badges_lead_or_end_rows_by_the_picker_side(cx: &mut TestAppContext) {
             })
             .unwrap()
             .unwrap();
-        let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+        let mut visual = VisualTestContext::from_window(native_window, cx);
         crate::test_support::settle(&mut visual);
         let icon = visual.debug_bounds("picker-icon-0").unwrap();
         let badge = visual.debug_bounds("picker-badge-0").unwrap();
@@ -148,7 +148,7 @@ fn picker_filters_accepts_keyboard_selection_and_restores_focus(cx: &mut TestApp
         .unwrap();
     assert!(matches!(overlap, Err(TransientError::OperationInProgress)));
 
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     crate::test_support::settle(&mut visual);
     assert!(visual.debug_bounds("picker-icon-0").is_some());
     assert!(visual.debug_bounds("picker-icon-1").is_none());
@@ -703,7 +703,7 @@ fn reopen_preview(
 
 fn install_root(window: &Entity<KnotWindow>, root: &str, cx: &mut TestAppContext) {
     window.update(cx, |window, cx| {
-        window.install_workspace(crate::app::resource::ResourceUri::parse(root).unwrap(), cx);
+        window.install_workspace(ResourceUri::parse(root).unwrap(), cx);
     });
 }
 
@@ -786,10 +786,7 @@ fn a_picker_that_does_not_opt_in_opens_empty(cx: &mut TestAppContext) {
     }
 }
 
-fn transient_input(
-    window: &Entity<KnotWindow>,
-    cx: &mut TestAppContext,
-) -> Entity<crate::app::transient::InputView> {
+fn transient_input(window: &Entity<KnotWindow>, cx: &mut TestAppContext) -> Entity<InputView> {
     cx.read(
         |cx| match window.read(cx).transient.as_ref().unwrap().surface.as_ref() {
             Some(crate::app::transient::TransientSurface::Input(input)) => input.clone(),
@@ -798,11 +795,7 @@ fn transient_input(
     )
 }
 
-fn type_into(
-    input: &Entity<crate::app::transient::InputView>,
-    texts: &[&str],
-    cx: &mut TestAppContext,
-) {
+fn type_into(input: &Entity<InputView>, texts: &[&str], cx: &mut TestAppContext) {
     input.update(cx, |input, cx| {
         let field = input.input().clone();
         for text in texts {
@@ -811,17 +804,11 @@ fn type_into(
     });
 }
 
-fn input_message(
-    input: &Entity<crate::app::transient::InputView>,
-    cx: &gpui::App,
-) -> Option<String> {
+fn input_message(input: &Entity<InputView>, cx: &gpui::App) -> Option<String> {
     input.read(cx).message().map(str::to_string)
 }
 
-fn completion_labels(
-    input: &Entity<crate::app::transient::InputView>,
-    cx: &gpui::App,
-) -> Vec<String> {
+fn completion_labels(input: &Entity<InputView>, cx: &gpui::App) -> Vec<String> {
     input
         .read(cx)
         .items()
@@ -830,16 +817,12 @@ fn completion_labels(
         .collect()
 }
 
-fn press(
-    input: &Entity<crate::app::transient::InputView>,
-    key: &str,
-    cx: &mut TestAppContext,
-) -> bool {
+fn press(input: &Entity<InputView>, key: &str, cx: &mut TestAppContext) -> bool {
     let keystroke = crate::app::keys::Keystroke::parse(key).unwrap();
     input.update(cx, |input, cx| input.key_down(&keystroke, cx))
 }
 
-fn field_text(input: &Entity<crate::app::transient::InputView>, cx: &gpui::App) -> String {
+fn field_text(input: &Entity<InputView>, cx: &gpui::App) -> String {
     input.read(cx).text(cx)
 }
 
@@ -1278,7 +1261,7 @@ fn start_live_input(
 }
 
 thread_local! {
-    static STORAGE: std::cell::RefCell<Vec<tempfile::TempDir>> = const { std::cell::RefCell::new(Vec::new()) };
+    static STORAGE: RefCell<Vec<tempfile::TempDir>> = const { RefCell::new(Vec::new()) };
 }
 
 fn live_window(
@@ -1439,7 +1422,7 @@ fn input_completions_show_and_an_empty_answer_hides_them(cx: &mut TestAppContext
             })
         );
     });
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     crate::test_support::settle(&mut visual);
     for index in 0..2 {
         assert!(
@@ -1634,10 +1617,10 @@ fn picker_toggles_flip_by_key_or_click_and_ask_for_the_rows_again(cx: &mut TestA
     wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == [":word"]);
     cx.simulate_keystrokes(native_window, "ctrl-c");
     wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == [":case+word"]);
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     crate::test_support::settle(&mut visual);
     let word = visual.debug_bounds("picker-toggle-word").unwrap();
-    visual.simulate_click(word.center(), gpui::Modifiers::none());
+    visual.simulate_click(word.center(), Modifiers::none());
     wait_for_api_condition(cx, |cx| picker_labels(&picker, cx) == [":case"]);
     // The query is asked with the toggles as they stand.
     picker.update(cx, |picker, cx| picker.set_query("q", cx));
@@ -2079,10 +2062,10 @@ fn tab_keys_filter_the_items_of_a_local_picker_and_global_bindings_stay_blocked(
         ["Anywhere", "File", "Action"]
     );
     // The strip lists every tab, and clicking one switches to it.
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     crate::test_support::settle(&mut visual);
     let actions = visual.debug_bounds("picker-tab-2").unwrap();
-    visual.simulate_click(actions.center(), gpui::Modifiers::none());
+    visual.simulate_click(actions.center(), Modifiers::none());
     assert_eq!(
         picker.read_with(&visual, |picker, _| picker.visible_labels()),
         ["Anywhere", "Action"]
@@ -2579,7 +2562,7 @@ fn long_picker_lists_have_a_scrollbar_the_pointer_drags(cx: &mut TestAppContext)
     let picker = transient_picker(&window, cx);
     let handle = |cx: &TestAppContext| cx.read(|cx| picker.read(cx).scroll_handle());
     let assert_row_clears_the_bar = |cx: &mut TestAppContext| {
-        let row = gpui::VisualTestContext::from_window(native_window, cx)
+        let row = VisualTestContext::from_window(native_window, cx)
             .debug_bounds("picker-row-0")
             .unwrap();
         assert!(row.right() < handle(cx).bounds().right() - px(10.));

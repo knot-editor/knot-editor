@@ -275,21 +275,18 @@ fn a_dialog_without_a_height_takes_its_content_s_height(cx: &mut TestAppContext)
     let shown = dialog(&window, cx);
     cx.refresh().unwrap();
     settle(cx);
-    let mut visual = gpui::VisualTestContext::from_window(shown, cx);
+    let mut visual = VisualTestContext::from_window(shown, cx);
     let layout = visual.debug_bounds("modal-layout").unwrap();
     let size = cx
         .update_window(shown, |_, window, _| window.bounds().size)
         .unwrap();
     // Only a sheet shows its title in a header; a dialog has a title bar.
     let header = if cfg!(target_os = "macos") {
-        gpui::px(crate::app::design_system::toolbar::HEIGHT)
+        px(crate::app::design_system::toolbar::HEIGHT)
     } else {
-        gpui::px(0.)
+        px(0.)
     };
-    assert_eq!(
-        size,
-        gpui::size(gpui::px(360.), header + layout.size.height)
-    );
+    assert_eq!(size, gpui::size(px(360.), header + layout.size.height));
     // The header, three labels, and the buttons.
     assert!(size.height > header * 3., "{size:?}");
 }
@@ -315,7 +312,7 @@ fn the_dialog_s_close_button_closes_the_modal(cx: &mut TestAppContext) {
     let (window, _, _, _) = window(cx);
     open_dialog(&window, cx);
     let shown = dialog(&window, cx);
-    assert!(gpui::VisualTestContext::from_window(shown, cx).simulate_close());
+    assert!(VisualTestContext::from_window(shown, cx).simulate_close());
     settle(cx);
     assert!(!modal_open(&window, cx));
     assert_eq!(focus(&window, cx), Focus::Workbench);
@@ -399,7 +396,7 @@ fn escape_reaches_a_binding_in_the_modal_context_before_it_closes_the_modal(
             .detach();
     });
     wait_for_api_condition(cx, |cx| {
-        cx.global::<crate::app::commands::keymaps::ApplicationKeymaps>()
+        cx.global::<ApplicationKeymaps>()
             .0
             .listing()
             .iter()
@@ -545,12 +542,12 @@ fn a_dropdown_in_the_modal_opens_in_its_dialog(cx: &mut TestAppContext) {
     settle(cx);
     let list = "breadcrumb-dropdown-0";
     assert!(
-        gpui::VisualTestContext::from_window(shown, cx)
+        VisualTestContext::from_window(shown, cx)
             .debug_bounds(list)
             .is_some()
     );
     assert!(
-        gpui::VisualTestContext::from_window(native_window, cx)
+        VisualTestContext::from_window(native_window, cx)
             .debug_bounds(list)
             .is_none()
     );

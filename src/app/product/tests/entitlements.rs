@@ -116,7 +116,7 @@ impl Setup {
     /// machinery, without a window. Returns whether it is allowed now and the
     /// outcome.
     fn toggle(&self, name: &str, cx: &mut TestAppContext) -> (bool, LoadResult) {
-        let result = Arc::new(std::sync::Mutex::new(None));
+        let result = Arc::new(Mutex::new(None));
         let sink = result.clone();
         cx.update(|cx| {
             self.host.update(cx, |host, cx| {
@@ -132,7 +132,7 @@ impl Setup {
 
     /// The installed packages declaring entitlements, with their states.
     fn candidates(&self, cx: &mut TestAppContext) -> Vec<EntitlementCandidate> {
-        let result = Arc::new(std::sync::Mutex::new(None));
+        let result = Arc::new(Mutex::new(None));
         let sink = result.clone();
         cx.update(|cx| {
             self.host.update(cx, |host, cx| {
@@ -148,7 +148,7 @@ impl Setup {
     /// Restart `name` from `window`, answering a confirmation, if one opens,
     /// with `answer`. Returns the entry and whether a prompt was shown.
     fn restart(&self, name: &str, answer: &str, cx: &mut TestAppContext) -> (LoadResult, bool) {
-        let result = Arc::new(std::sync::Mutex::new(None));
+        let result = Arc::new(Mutex::new(None));
         let sink = result.clone();
         let window = self.window.downgrade();
         cx.update(|cx| {
@@ -503,7 +503,7 @@ fn a_denied_package_does_not_open_the_startup_report(cx: &mut TestAppContext) {
     setup.finish(cx);
     let window = setup.window.clone();
     cx.update(|cx| super::super::launch::open_report_after_failed_startup(Some(window), cx));
-    assert!(super::startup_reports(&setup.window, cx).0.is_empty());
+    assert!(startup_reports(&setup.window, cx).0.is_empty());
 
     // A failure still opens it.
     install_extension(
@@ -516,5 +516,5 @@ fn a_denied_package_does_not_open_the_startup_report(cx: &mut TestAppContext) {
     setup.finish(cx);
     let window = setup.window.clone();
     cx.update(|cx| super::super::launch::open_report_after_failed_startup(Some(window), cx));
-    assert_eq!(super::startup_reports(&setup.window, cx).0.len(), 1);
+    assert_eq!(startup_reports(&setup.window, cx).0.len(), 1);
 }

@@ -103,7 +103,7 @@ impl KnotWindow {
                 }
                 let providers = Self::filesystems(cx);
                 let task = cx.spawn(async move |this, cx| {
-                    let loaded = crate::app::open::load_resource(providers, uri).await;
+                    let loaded = load_resource(providers, uri).await;
                     let _ = this.update(cx, |this, cx| match loaded {
                         Ok(resource) => {
                             if let Some(document) = Self::resource_document(resource, cx) {
@@ -137,7 +137,7 @@ impl KnotWindow {
         document: DocumentId,
         view: crate::app::editor::EditorViewState,
         language: Option<String>,
-        settings: std::collections::BTreeMap<String, serde_json::Value>,
+        settings: BTreeMap<String, serde_json::Value>,
         pinned: bool,
         cx: &mut Context<Self>,
     ) {

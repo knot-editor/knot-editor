@@ -367,9 +367,7 @@ impl Database {
 pub(crate) fn test_executor() -> BackgroundExecutor {
     static EXECUTOR: std::sync::OnceLock<BackgroundExecutor> = std::sync::OnceLock::new();
     EXECUTOR
-        .get_or_init(|| {
-            BackgroundExecutor::new(std::sync::Arc::new(gpui::ThreadedDispatcher::new()))
-        })
+        .get_or_init(|| BackgroundExecutor::new(Arc::new(gpui::ThreadedDispatcher::new())))
         .clone()
 }
 
@@ -621,7 +619,7 @@ mod tests {
         assert!(pollster::block_on(async {
             std::future::poll_fn(|cx| {
                 std::task::Poll::Ready(
-                    std::future::Future::poll(std::pin::Pin::new(&mut drain), cx).is_pending(),
+                    Future::poll(std::pin::Pin::new(&mut drain), cx).is_pending(),
                 )
             })
             .await

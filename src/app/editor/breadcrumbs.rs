@@ -122,7 +122,7 @@ impl EditorView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if !crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_VISIBLE, cx) {
+        if !settings::boolean(settings::BREADCRUMBS_VISIBLE, cx) {
             return None;
         }
         let (path, _) = self.breadcrumb_path(cx)?;
@@ -147,14 +147,14 @@ impl EditorView {
                 .into_iter()
                 .map(|symbol| (symbol.label, IconRef::Name(symbol.kind.icon()))),
         );
-        let icons = crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_ICONS, cx);
+        let icons = settings::boolean(settings::BREADCRUMBS_ICONS, cx);
         let theme = theme(cx);
         let muted = theme.paint_color(color::BREADCRUMBS_FOREGROUND);
         let active = theme.paint_color(color::BREADCRUMBS_ACTIVE_FOREGROUND);
         let hover = theme.paint_color(color::BREADCRUMBS_HOVER_BACKGROUND);
         let rem = window.rem_size();
-        let size = crate::app::zoom::rems(TEXT_SIZE).to_pixels(rem);
-        let padding = crate::app::zoom::rems(SEGMENT_PADDING).to_pixels(rem);
+        let size = zoom::rems(TEXT_SIZE).to_pixels(rem);
+        let padding = zoom::rems(SEGMENT_PADDING).to_pixels(rem);
         let font = window.text_style().font();
         let measure = |text: &str| {
             let run = TextRun {
@@ -178,7 +178,7 @@ impl EditorView {
         if available > px(0.) {
             let separator = measure(SEPARATOR);
             let icon = if icons {
-                size + crate::app::zoom::rems(ICON_GAP).to_pixels(rem)
+                size + zoom::rems(ICON_GAP).to_pixels(rem)
             } else {
                 px(0.)
             };
@@ -230,11 +230,9 @@ impl EditorView {
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(crate::app::zoom::rems(ICON_GAP))
-                    .px(crate::app::zoom::rems(SEGMENT_PADDING))
-                    .rounded(crate::app::zoom::rems(
-                        crate::app::design_system::radius::SM,
-                    ))
+                    .gap(zoom::rems(ICON_GAP))
+                    .px(zoom::rems(SEGMENT_PADDING))
+                    .rounded(zoom::rems(design_system::radius::SM))
                     .text_color(if shown == last { active } else { muted })
                     .hover(move |style| style.bg(hover))
                     .when(icons, |segment| {
@@ -269,7 +267,7 @@ impl EditorView {
                 .px(zoom::rems(design_system::space::XS))
                 .pt(zoom::rems(design_system::space::XXS))
                 .pb(zoom::rems(design_system::chrome::BREADCRUMBS_SPACE_BELOW))
-                .text_size(crate::app::zoom::rems(TEXT_SIZE))
+                .text_size(zoom::rems(TEXT_SIZE))
                 .bg(theme.paint_color(color::BREADCRUMBS_BACKGROUND))
                 .children(children)
                 .into_any_element(),
@@ -300,7 +298,7 @@ impl EditorView {
     ) -> Option<BreadcrumbClick> {
         let (path, current) = self.breadcrumb_path(cx)?;
         let symbols = self.symbol_segments(cx);
-        let shown = crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_VISIBLE, cx);
+        let shown = settings::boolean(settings::BREADCRUMBS_VISIBLE, cx);
         let bounds = self.breadcrumb_bounds.borrow();
         let anchors = (0..path.len() + symbols.len())
             .map(|segment| match bounds.get(segment) {

@@ -499,7 +499,7 @@ impl super::KnotWindow {
 
     /// Whether the command that compares a document with its file is
     /// registered.
-    pub(super) fn show_difference_available(&self, cx: &gpui::App) -> bool {
+    pub(super) fn show_difference_available(&self, cx: &App) -> bool {
         Self::command_dispatcher(cx)
             .read(cx)
             .catalog()

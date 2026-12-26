@@ -610,7 +610,7 @@ impl Workbench {
         let Some(before) = self.side_extent(side) else {
             return false;
         };
-        self.set_side_extent(side, before + sign * super::resize::DOCK_RESIZE_STEP);
+        self.set_side_extent(side, before + sign * resize::DOCK_RESIZE_STEP);
         self.side_extent(side) != Some(before)
     }
 

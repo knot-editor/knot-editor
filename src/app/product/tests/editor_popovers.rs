@@ -185,7 +185,7 @@ impl Fixture {
         cx.update(super::super::super::extensions::host::install);
         let (window, native_window) = product_window(document, model.clone(), cx);
         settle(cx);
-        let editor = super::editor_api::active_editor(&window, cx);
+        let editor = editor_api::active_editor(&window, cx);
         Self {
             native_window,
             window,
@@ -339,7 +339,7 @@ fn a_toolbar_command_that_edits_closes_the_popover(cx: &mut TestAppContext) {
     fixture.run("revert.open-revert", cx);
     cx.update_window(fixture.native_window, |_, window, _| window.refresh())
         .unwrap();
-    super::composite::click_toolbar_button(fixture.native_window, "popover-toolbar-0", cx);
+    composite::click_toolbar_button(fixture.native_window, "popover-toolbar-0", cx);
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text())
             == Some("revert:hunk:edit:1".to_owned())
@@ -600,7 +600,7 @@ fn a_popover_is_a_child_of_its_editor_in_the_view_tree(cx: &mut TestAppContext) 
     fixture.run("tree.tree", cx);
 
     // While no view of the popover has focus, the editor does.
-    let info = super::composite::info(&fixture.window, cx);
+    let info = composite::info(&fixture.window, cx);
     let root = &info.panes[0].tabs[0].root;
     assert_eq!(info.focused_view.as_ref(), Some(&root.target));
 
@@ -608,7 +608,7 @@ fn a_popover_is_a_child_of_its_editor_in_the_view_tree(cx: &mut TestAppContext) 
     let first = leaves(&fixture, 0, cx)[0].clone();
     let content = cx.read(|cx| fixture.editor.read(cx).popover_contents()[0].clone());
     content.update(cx, |content, cx| content.focus_leaf(0, cx));
-    let info = super::composite::info(&fixture.window, cx);
+    let info = composite::info(&fixture.window, cx);
     let focused = info.focused_view.unwrap();
     assert_eq!(focused.view, first.entity_id().as_u64().to_string());
     assert_ne!(Some(&focused), Some(&info.panes[0].tabs[0].root.target));
@@ -625,7 +625,7 @@ fn a_toolbar_button_runs_its_command_on_the_anchoring_editor(cx: &mut TestAppCon
     // one, so its closing the popover through that editor works.
     let content = cx.read(|cx| fixture.editor.read(cx).popover_contents()[0].clone());
     content.update(cx, |content, cx| content.focus_leaf(1, cx));
-    super::composite::click_toolbar_button(fixture.native_window, "popover-toolbar-0", cx);
+    composite::click_toolbar_button(fixture.native_window, "popover-toolbar-0", cx);
     // The button's command runs in the host, which closes the popover.
     wait_for_api_condition(cx, |cx| {
         fixture.editor.read(cx).popovers().popovers().is_empty()
@@ -640,11 +640,7 @@ fn an_editor_on_a_document_in_a_popover_counts_as_a_view_of_it(cx: &mut TestAppC
     use crate::app::view_layout::{Arrangement, ContentSpec, GroupSpec, LayoutSize, MemberSpec};
 
     let fixture = Fixture::new(cx);
-    let documents = cx.read(|cx| {
-        cx.global::<crate::app::documents::ApplicationDocuments>()
-            .0
-            .clone()
-    });
+    let documents = cx.read(|cx| cx.global::<ApplicationDocuments>().0.clone());
     let other = cx.update(|cx| create_untitled_document(&documents, cx));
     let other_model = cx.read(|cx| documents.read(cx).get(other).unwrap().model().clone());
     let count =

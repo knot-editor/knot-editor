@@ -1496,10 +1496,10 @@ fn clicking_a_tab_title_shows_its_member_and_focuses_it(cx: &mut TestAppContext)
     let (window, native_window, _, _) = window_with_extension(cx);
     run(&window, native_window, "composite.open-views", cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let title = visual.debug_bounds("composite-tab-1").unwrap().center();
-    visual.simulate_mouse_down(title, gpui::MouseButton::Left, gpui::Modifiers::default());
-    visual.simulate_mouse_up(title, gpui::MouseButton::Left, gpui::Modifiers::default());
+    visual.simulate_mouse_down(title, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_up(title, MouseButton::Left, Modifiers::default());
     settle(cx);
     cx.refresh().unwrap();
     // The log tab shows its text, and its focus handle has focus.
@@ -1557,7 +1557,7 @@ fn closing_a_tab_runs_its_command_and_keeps_the_others(cx: &mut TestAppContext) 
     run(&window, native_window, "composite.open-closable", cx);
     let editors = leaf_ids(&window, cx);
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     assert!(visual.debug_bounds("composite-tab-close-0").is_none());
 
     // A tab that is not shown leaves the shown one as it is.
@@ -1565,10 +1565,10 @@ fn closing_a_tab_runs_its_command_and_keeps_the_others(cx: &mut TestAppContext) 
     assert_eq!(shown_text(&window, cx), "y");
     assert_eq!(leaf_ids(&window, cx), editors[..2]);
 
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let tab = visual.debug_bounds("composite-tab-1").unwrap().center();
-    visual.simulate_mouse_down(tab, gpui::MouseButton::Middle, gpui::Modifiers::default());
-    visual.simulate_mouse_up(tab, gpui::MouseButton::Middle, gpui::Modifiers::default());
+    visual.simulate_mouse_down(tab, MouseButton::Middle, Modifiers::default());
+    visual.simulate_mouse_up(tab, MouseButton::Middle, Modifiers::default());
     settle(cx);
     assert_eq!(shown_text(&window, cx), "x");
     assert_eq!(leaf_ids(&window, cx), editors[..1]);
@@ -1582,10 +1582,10 @@ pub(super) fn click_toolbar_button(
     cx: &mut TestAppContext,
 ) {
     cx.refresh().unwrap();
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     let button = visual.debug_bounds(selector).unwrap().center();
-    visual.simulate_mouse_down(button, gpui::MouseButton::Left, gpui::Modifiers::default());
-    visual.simulate_mouse_up(button, gpui::MouseButton::Left, gpui::Modifiers::default());
+    visual.simulate_mouse_down(button, MouseButton::Left, Modifiers::default());
+    visual.simulate_mouse_up(button, MouseButton::Left, Modifiers::default());
     settle(cx);
 }
 
@@ -1642,7 +1642,7 @@ fn a_toolbar_button_targets_its_composite_when_focus_is_elsewhere(cx: &mut TestA
         crate::app::product::run_toolbar_command(
             native_window,
             view,
-            knot_protocol::Command {
+            Command {
                 name: button.command.as_str().into(),
                 arguments: button.arguments,
             },
@@ -1934,7 +1934,7 @@ mod documents {
         };
         let (a_model, b_model) = (model(a, cx), model(b, cx));
         let (window, native_window) = product_window(a, a_model.clone(), cx);
-        let editor = |document, buffer: &Entity<crate::app::model::Buffer>| MemberSpec {
+        let editor = |document, buffer: &Entity<Buffer>| MemberSpec {
             key: None,
             size: LayoutSize::default(),
             focused: false,
@@ -2107,8 +2107,7 @@ mod documents {
                     })
                 })
                 .unwrap();
-            crate::app::product::OpenTarget::at(cx.weak_entity(), &window.workbench, pane, tab, cx)
-                .public_target()
+            OpenTarget::at(cx.weak_entity(), &window.workbench, pane, tab, cx).public_target()
         });
         let layout = GroupSpec {
             arrangement: Arrangement::Row,
@@ -2354,10 +2353,10 @@ fn a_band_spans_both_editors_and_is_skipped_when_both_ends_are_off_screen() {
     assert_eq!(
         corners,
         [
-            gpui::point(px(100.), px(10.)),
-            gpui::point(px(132.), px(20.)),
-            gpui::point(px(132.), px(80.)),
-            gpui::point(px(100.), px(30.)),
+            point(px(100.), px(10.)),
+            point(px(132.), px(20.)),
+            point(px(132.), px(80.)),
+            point(px(100.), px(30.)),
         ]
     );
     // One end on screen is enough; both ends on one side is not.
@@ -2374,7 +2373,7 @@ fn a_link_button_is_a_full_size_target_at_its_edge_even_for_an_empty_span() {
     let spans = ((px(40.), px(80.)), (px(60.), px(60.)));
     // The hit area reaches 4 px past the 24 px button, 8 px from the edge.
     let first = action_bounds(spans, Some(ConnectorEdge::First), x);
-    assert_eq!(first.origin, gpui::point(px(104.), px(36.)));
+    assert_eq!(first.origin, point(px(104.), px(36.)));
     assert_eq!(first.size, gpui::size(px(32.), px(32.)));
     // A pure removal's empty side centers its button on the boundary.
     let second = action_bounds(spans, Some(ConnectorEdge::Second), x);
@@ -2384,7 +2383,7 @@ fn a_link_button_is_a_full_size_target_at_its_edge_even_for_an_empty_span() {
     assert_eq!(first.right(), second.left());
     // A link's only button sits in the middle, at the band's middle top.
     let alone = action_bounds(spans, None, x);
-    assert_eq!(alone.origin, gpui::point(px(120.), px(46.)));
+    assert_eq!(alone.origin, point(px(120.), px(46.)));
 }
 
 #[test]
@@ -2392,14 +2391,14 @@ fn only_the_link_under_the_pointer_shows_its_buttons() {
     use super::super::super::view_layout::{LinkShape, hovered_link};
     let corners = |top: f32, bottom: f32| {
         [
-            gpui::point(px(100.), px(top)),
-            gpui::point(px(146.), px(top)),
-            gpui::point(px(146.), px(bottom)),
-            gpui::point(px(100.), px(bottom)),
+            point(px(100.), px(top)),
+            point(px(146.), px(top)),
+            point(px(146.), px(bottom)),
+            point(px(100.), px(bottom)),
         ]
     };
     let button =
-        |top: f32| gpui::Bounds::new(gpui::point(px(102.), px(top)), gpui::size(px(20.), px(20.)));
+        |top: f32| gpui::Bounds::new(point(px(102.), px(top)), gpui::size(px(20.), px(20.)));
     let shapes = [
         LinkShape {
             link: 0,
@@ -2413,16 +2412,10 @@ fn only_the_link_under_the_pointer_shows_its_buttons() {
             buttons: vec![(0, button(90.))],
         },
     ];
-    assert_eq!(
-        hovered_link(&shapes, gpui::point(px(130.), px(30.))),
-        Some(0)
-    );
-    assert_eq!(
-        hovered_link(&shapes, gpui::point(px(110.), px(95.))),
-        Some(1)
-    );
-    assert_eq!(hovered_link(&shapes, gpui::point(px(130.), px(95.))), None);
-    assert_eq!(hovered_link(&shapes, gpui::point(px(130.), px(70.))), None);
+    assert_eq!(hovered_link(&shapes, point(px(130.), px(30.))), Some(0));
+    assert_eq!(hovered_link(&shapes, point(px(110.), px(95.))), Some(1));
+    assert_eq!(hovered_link(&shapes, point(px(130.), px(95.))), None);
+    assert_eq!(hovered_link(&shapes, point(px(130.), px(70.))), None);
 }
 
 #[test]
@@ -2475,11 +2468,11 @@ fn a_link_button_shows_on_hover_and_runs_its_command_on_a_click_in_place(cx: &mu
     cx.refresh().unwrap();
     let shapes = connector_shapes(&window, cx);
     let corners = shapes[0].corners;
-    let inside = gpui::point(
+    let inside = point(
         (corners[0].x + corners[1].x) / 2.,
         (corners[0].y + corners[3].y) / 2.,
     );
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     // Nothing shows until the pointer is over the band.
     assert!(visual.debug_bounds("connector-action-0-0").is_none());
     visual.simulate_mouse_move(inside, None, Modifiers::default());
@@ -2496,7 +2489,7 @@ fn a_link_button_shows_on_hover_and_runs_its_command_on_a_click_in_place(cx: &mu
     // do nothing.
     visual.simulate_mouse_down(right, MouseButton::Left, Modifiers::default());
     visual.simulate_mouse_move(
-        right + gpui::point(px(0.), px(8.)),
+        right + point(px(0.), px(8.)),
         Some(MouseButton::Left),
         Modifiers::default(),
     );
@@ -2505,7 +2498,7 @@ fn a_link_button_shows_on_hover_and_runs_its_command_on_a_click_in_place(cx: &mu
     visual.simulate_mouse_down(right, MouseButton::Left, Modifiers::default());
     visual.simulate_event(gpui::ScrollEvent {
         position: right,
-        delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), px(1.))),
+        delta: gpui::ScrollDelta::Pixels(point(px(0.), px(1.))),
         ..Default::default()
     });
     visual.simulate_mouse_up(right, MouseButton::Left, Modifiers::default());
@@ -2515,7 +2508,7 @@ fn a_link_button_shows_on_hover_and_runs_its_command_on_a_click_in_place(cx: &mu
     settle(cx);
     run(&window, native_window, "composite.strip-expect-none", cx);
 
-    let mut visual = gpui::VisualTestContext::from_window(native_window, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
     visual.simulate_mouse_move(inside, None, Modifiers::default());
     visual.simulate_click(right, Modifiers::default());
     visual.simulate_click(left, Modifiers::default());

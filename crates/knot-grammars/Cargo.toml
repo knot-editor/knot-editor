@@ -5,6 +5,9 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 
+[lints]
+workspace = true
+
 # The tree-sitter grammars, compiled from the generated C sources under
 # `grammars/`. The crate does nothing else.
 [lib]

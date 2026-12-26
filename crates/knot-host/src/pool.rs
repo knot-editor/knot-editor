@@ -323,7 +323,7 @@ impl ExtensionPool {
 #[cfg(target_os = "macos")]
 pub fn process_resident_bytes() -> Option<u64> {
     let mut info = std::mem::MaybeUninit::<libc::proc_taskinfo>::zeroed();
-    let size = std::mem::size_of::<libc::proc_taskinfo>() as libc::c_int;
+    let size = size_of::<libc::proc_taskinfo>() as libc::c_int;
     // SAFETY: the buffer is a zeroed `proc_taskinfo` of exactly `size` bytes,
     // which is what this flavor writes.
     let written = unsafe {

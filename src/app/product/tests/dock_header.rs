@@ -512,7 +512,7 @@ fn two_windows_share_a_side_and_their_divider_sets_the_share(cx: &mut TestAppCon
     let divider = visual.debug_bounds("slot-divider-0").unwrap().center();
     visual.simulate_mouse_down(divider, MouseButton::Left, Modifiers::default());
     visual.simulate_mouse_move(
-        divider + point(gpui::px(0.), gpui::px(60.)),
+        divider + point(px(0.), px(60.)),
         MouseButton::Left,
         Modifiers::default(),
     );
@@ -587,7 +587,7 @@ fn menu_only_frame_actions_lead_the_options_menu(cx: &mut TestAppContext) {
     let focus = cx.read(|cx| tree.read(cx).focus_handle(cx));
     cx.update_window(native_window, |_, native_window, cx| {
         focus.focus(native_window, cx);
-        super::focus_view(&focus, native_window, cx);
+        focus_view(&focus, native_window, cx);
     })
     .unwrap();
     settle(cx);

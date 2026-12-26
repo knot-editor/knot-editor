@@ -80,11 +80,7 @@ fn a_drop_reaches_the_view_command_with_both_rows_and_the_copy_flag(cx: &mut Tes
     };
     let mut visual = VisualTestContext::from_window(native_window, cx);
     visual.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
-    visual.simulate_mouse_move(
-        from + gpui::point(px(12.), px(0.)),
-        MouseButton::Left,
-        option,
-    );
+    visual.simulate_mouse_move(from + point(px(12.), px(0.)), MouseButton::Left, option);
     visual.refresh().unwrap();
     visual.simulate_mouse_move(to, MouseButton::Left, option);
     visual.refresh().unwrap();

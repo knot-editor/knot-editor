@@ -63,12 +63,12 @@ impl KeyAvailability {
 
 /// The editing commands every text surface takes.
 const EDIT_COMMANDS: &[&str] = &[
-    knot_model::editor::commands::UNDO_COMMAND,
-    knot_model::editor::commands::REDO_COMMAND,
-    knot_model::editor::commands::CUT_COMMAND,
-    knot_model::editor::commands::COPY_COMMAND,
-    knot_model::editor::commands::PASTE_COMMAND,
-    knot_model::editor::commands::SELECT_ALL_COMMAND,
+    UNDO_COMMAND,
+    REDO_COMMAND,
+    CUT_COMMAND,
+    COPY_COMMAND,
+    PASTE_COMMAND,
+    SELECT_ALL_COMMAND,
 ];
 
 /// Whether the command `name` runs from a global binding or the menus while
@@ -146,14 +146,14 @@ pub(in crate::app) fn intercept_keys(cx: &mut App) {
         return;
     }
     cx.set_global(KeyInterception);
-    super::key_hold::install_text_router(cx);
+    key_hold::install_text_router(cx);
     cx.intercept_keystrokes(|event, native_window, cx| {
         knot_model::perf::trace_key("keystroke");
         let keystroke = with_capslock(
             keystroke_from_gpui(&event.keystroke),
             native_window.capslock().on,
         );
-        if let Some(Some(floating)) = native_window.root::<super::floating::FloatingWindow>() {
+        if let Some(Some(floating)) = native_window.root::<floating::FloatingWindow>() {
             if floating.update(cx, |floating, cx| {
                 floating.key_down(&keystroke, native_window, cx)
             }) {
@@ -161,7 +161,7 @@ pub(in crate::app) fn intercept_keys(cx: &mut App) {
             }
             return;
         }
-        let Some(window) = super::window_of(native_window, cx) else {
+        let Some(window) = window_of(native_window, cx) else {
             return;
         };
         // An unhandled key propagates to the window's text input.

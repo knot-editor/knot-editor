@@ -163,7 +163,7 @@ fn replacing_a_shared_blank_tab_preserves_the_other_windows_document(cx: &mut Te
         first.update(cx, |window, cx| {
             let workbench = window.workbench.read(cx);
             let pane = workbench.focused_pane().unwrap();
-            let target = super::super::OpenTarget {
+            let target = OpenTarget {
                 window: cx.weak_entity(),
                 workbench: window.workbench.downgrade(),
                 tab: Some(crate::app::commands::dispatch::TargetTab {
@@ -212,7 +212,7 @@ async fn retained_closed_window_does_not_keep_the_last_live_document_open(cx: &m
         dispatch_product_command(
             &closed_window,
             closed_native_window,
-            super::super::CLOSE_WINDOW_COMMAND,
+            CLOSE_WINDOW_COMMAND,
             cx
         )
         .completion
