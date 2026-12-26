@@ -1,6 +1,13 @@
 name: Sanitize
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sanitize.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/sanitize.yml'
   schedule:
     - cron: '29 6 * * 1'
   workflow_dispatch:

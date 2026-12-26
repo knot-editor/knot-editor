@@ -79,11 +79,12 @@ to `main` only when `Cargo.lock` or a `Cargo.toml` changes, so a newly
 published advisory never fails an unrelated change. It also runs weekly and on
 demand to find new advisories against existing dependencies.
 
-The [sanitize workflow](../.github/workflows/sanitize.yml) runs weekly and on
-demand on Ubuntu 24.04. It builds `libghostty-vt` from its signed release
-tarballs with Zig `ReleaseSafe` (keeping Zig safety checks and Clang UBSan) and
-tests `knot-terminal` and `knot-host` under nightly Rust with AddressSanitizer
-and debug `unsafe` precondition checks.
+The [sanitize workflow](../.github/workflows/sanitize.yml) runs weekly, on
+demand, and when its workflow file changes, on Ubuntu 24.04. It builds
+`libghostty-vt` from its signed release tarballs with Zig `ReleaseSafe`
+(keeping Zig safety checks and Clang UBSan) and tests `knot-terminal` and
+`knot-host` under nightly Rust with AddressSanitizer and debug `unsafe`
+precondition checks.
 
 Every job selects its Rust toolchain before restoring its cache. The
 Rust jobs cache downloaded crates and compiled dependencies; the audit job
