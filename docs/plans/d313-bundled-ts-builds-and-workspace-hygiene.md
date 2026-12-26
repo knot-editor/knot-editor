@@ -168,7 +168,7 @@ on PR #43, `CI/rust`, `CI/platforms (windows-latest)`, `CI/check-ci-setup`, and
 CodeQL passed (`CI/platforms (macos-15)` was cancelled by GitHub due to arm64
 runner capacity without starting).
 
-### 2. Switch bundled TypeScript compilation and `just ext` to batched `tsc -b`
+### 2. 🚧 Switch bundled TypeScript compilation and `just ext` to batched `tsc -b`
 
 Compile each group crate's bundled packages in one incremental `tsc -b` pass
 using the native TypeScript 7 binary and generated wrapper `tsconfig.json`s in

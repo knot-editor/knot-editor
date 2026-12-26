@@ -3,6 +3,7 @@
 /scripts/extensions/node_modules
 /extensions/*/*/dist
 /scripts/extensions/.test-build
+/scripts/extensions/.check-build
 /.cloudflare
 /.claude/worktrees
 /dist
