@@ -65,12 +65,13 @@ to `main`:
   through `--locked`.
 - The check-ci-setup job runs actionlint on every workflow file and tests the
   nightly cask rendering.
-- The handler-platforms job runs on macOS and Windows. It tests handler
+- The platforms job runs on macOS and Windows. It tests handler
   declarations, linked inventory discovery, the `knot-terminal` crate,
   `knot-webview`, `knot-cli`, `knot-model` (`watch`, `launch_socket`,
-  `filesystem`), the `knot` library (`shell_command`, `launcher`), and doc
-  tests, then builds the product binary. It does not run the full suite on
-  those platforms; the Windows nightly workflow runs it on Windows.
+  `filesystem`), and the `knot` library (`shell_command`, `launcher`), then
+  builds the product binary. It does not run the full suite on those
+  platforms; the macOS and Windows nightly workflows run it on their
+  respective platforms.
 
 The [audit workflow](../.github/workflows/audit.yml) scans `Cargo.lock` with
 `cargo-audit` for known RustSec advisories. It runs on pull requests and pushes
@@ -122,7 +123,7 @@ Knot quits.
 
 The [nightly workflow](../.github/workflows/nightly.yml) publishes an Apple
 Silicon `Knot.app` as a GitHub prerelease and serves it through a Homebrew
-cask. It runs daily at 03:00 UTC and on manual dispatch. A scheduled run
+cask. It runs daily at 21:00 UTC and on manual dispatch. A scheduled run
 builds only when `main` has commits since the last nightly tag and CI is
 green on the head commit, waiting for it; a manual run always builds, with an
 input to skip the CI wait or the test suite. Every build gets a distinct
