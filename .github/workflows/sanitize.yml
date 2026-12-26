@@ -1,0 +1,118 @@
+name: Sanitize
+
+on:
+  schedule:
+    - cron: '29 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanitize-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MINISIGN_KEY: RWQlAjJC23149WL2sEpT/l0QKy7hMIFhYdQOFy0Z7z7PbneUgvlsnYcV
+  RUSTUP_TOOLCHAIN: nightly
+  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -Zsanitizer=address -Cforce-frame-pointers=yes
+
+jobs:
+  sanitize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Download and verify libghostty-vt source
+        id: ghostty-source
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^const VERSION: &str = "\([^"]*\)";$/\1/p' crates/knot-terminal/build.rs)
+          if [ -z "$version" ]; then
+            echo "could not extract VERSION from crates/knot-terminal/build.rs" >&2
+            exit 1
+          fi
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y minisign
+          base="https://release.files.ghostty.org/libghostty-vt/$version"
+          src="$RUNNER_TEMP/ghostty-src"
+          mkdir -p "$src"
+          cd "$src"
+          for file in "libghostty-vt-$version.tar.gz" "libghostty-vt-$version-deps.tar.gz"; do
+            curl -fsSLO "$base/$file"
+            curl -fsSLO "$base/$file.minisig"
+            minisign -V -P "$MINISIGN_KEY" -m "$file"
+            rm "$file.minisig"
+            tar -xzf "$file"
+          done
+          zig=$(sed -n '/^[[:space:]]*\.minimum_zig_version[[:space:]]*=/ { s/^[^"]*"\([^"]*\)".*$/\1/p; q; }' "libghostty-vt-$version/build.zig.zon")
+          if [ -z "$zig" ]; then
+            echo "could not extract minimum_zig_version from build.zig.zon" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "zig=$zig" >> "$GITHUB_OUTPUT"
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: ${{ steps.ghostty-source.outputs.zig }}
+          use-cache: false
+      - name: Build ReleaseSafe libghostty-vt
+        env:
+          VERSION: ${{ steps.ghostty-source.outputs.version }}
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/ghostty-src"
+          install="$RUNNER_TEMP/ghostty-install"
+          out="$RUNNER_TEMP/libghostty"
+          cd "$src/libghostty-vt-$VERSION"
+          ZIG_GLOBAL_CACHE_DIR="$RUNNER_TEMP/zig-cache" zig build \
+            --prefix "$install" \
+            --system "../libghostty-vt-$VERSION-deps" \
+            -Doptimize=ReleaseSafe \
+            -Dcpu=baseline \
+            -Dtarget=x86_64-linux-gnu \
+            -Dvt-features=-kitty-graphics
+
+          mkdir -p "$out/lib"
+          cp -R "$install/include" "$out/include"
+          merged="$RUNNER_TEMP/libghostty-vt.o"
+          ld -r --whole-archive "$install/lib/libghostty-vt.a" -o "$merged"
+          objcopy --wildcard --keep-global-symbol='ghostty_*' \
+            --remove-section=.group "$merged"
+          if grep -q 'COMDAT group' < <(readelf -gW "$merged"); then
+            echo "the merged object still has COMDAT groups" >&2
+            exit 1
+          fi
+          ar rcs "$out/lib/libghostty-vt.a" "$merged"
+          exported=$(nm -g --defined-only "$out/lib/libghostty-vt.a" \
+            | awk 'NF == 3 && $3 !~ /^_?ghostty_/')
+          if [ -n "$exported" ]; then
+            echo "symbols outside the ghostty_* API are still global:" >&2
+            echo "$exported" >&2
+            exit 1
+          fi
+          test -f "$out/include/ghostty/vt.h"
+      - name: Install nightly Rust toolchain
+        run: |
+          rustup toolchain install nightly --profile minimal
+          rustc +nightly --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Test knot-terminal with AddressSanitizer
+        run: |
+          KNOT_LIBGHOSTTY_DIR="$RUNNER_TEMP/libghostty" \
+            cargo +nightly test --locked --target x86_64-unknown-linux-gnu -p knot-terminal
+      - name: Test knot-host with AddressSanitizer
+        env:
+          ASAN_OPTIONS: detect_leaks=0:allocator_may_return_null=1
+        run: |
+          cargo +nightly test --locked --target x86_64-unknown-linux-gnu -p knot-host
