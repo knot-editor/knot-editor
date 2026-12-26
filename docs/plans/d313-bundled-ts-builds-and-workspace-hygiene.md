@@ -184,7 +184,7 @@ invokes `getExePath()` directly and batches `check` through gitignored
 with `just check` and clippy/nextest on the affected crates after the
 simplification.
 
-### 3. Remove cross-crate `knot-ext-*` test coupling
+### 3. 🚧 Remove cross-crate `knot-ext-*` test coupling
 
 Drop every `knot-ext-*` `dev-dependency` from `knot-ext-workbench`,
 `knot-ext-vcs`, and `knot-ext-vim`, using inline language fixtures for unit
@@ -219,7 +219,7 @@ behavior and moving cross-domain package integration tests into `knot-app`.
       [`crates/knot-app/tests/`](../../crates/knot-app/tests/) (adding
       `serde_json`, `tempfile`, and `url` to `crates/knot-app/Cargo.toml`
       `[dev-dependencies]` as needed).
-  - `knot-ext-vim`:
+  - ✅ `knot-ext-vim`:
     - Remove `knot-ext-languages`, `knot-ext-vcs`, and `knot-ext-workbench`
       from [`crates/knot-ext-vim/Cargo.toml`](../../crates/knot-ext-vim/Cargo.toml).
     - In [`crates/knot-ext-vim/tests/vim/vim.rs`](../../crates/knot-ext-vim/tests/vim/vim.rs):
