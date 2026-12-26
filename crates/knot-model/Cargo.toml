@@ -60,10 +60,10 @@ harness = false
 
 [dev-dependencies]
 tracing-subscriber = { workspace = true }
-criterion = "0.8"
+criterion = { workspace = true }
 knot-core = { path = "../knot-core", features = ["test-support"] }
 pollster = { workspace = true }
-proptest = "1"
+proptest = { workspace = true }
 
 [features]
 # Test-only helpers for the application's tests.
