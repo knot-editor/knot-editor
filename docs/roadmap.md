@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - B006 — Quoted task command lines on Windows.
-- D313 — Faster bundled TS builds and workspace lint/dependency hygiene.
 - D310 — Modularize the extension API boundary and explore a single schema.
 - D314 — Lazy package activation and declarative manifest contributions.
 - D311 — Move non-UI persistence and state machines from `src/app` into `knot-model`.
@@ -179,21 +178,6 @@ hold the analyses that support some items.
     module-graph validation and boundary marshaling in a reused isolate, and
     `knot-core` buffer, transaction, and anchored-range operations, and run
     bounded fuzz sessions in a scheduled workflow.
-
-- **D313 — Faster bundled TS builds and workspace lint/dependency hygiene** 🚧
-  - Depends on: none
-  - Description: Every change to `knot.d.ts` invalidates all 44 bundled
-    packages and sequentially spawns 44 `tsc` processes in `knot-bundled`'s
-    build script, which also runs `npm ci` inside the checkout; `knot-terminal`'s
-    `build.rs` invokes `curl` at build time. The workspace also has no
-    `[workspace.lints]` in `Cargo.toml`, no `cargo-deny` or `npm audit` in CI,
-    76 multi-version crate duplicates in `Cargo.lock`, and `knot-ext-vim`
-    dev-depends on all other `knot-ext-*` crates. Switch bundled compilation to
-    batched `tsc -b` with split `.d.ts` files so `language-*` crates don't
-    rebuild on unrelated API edits, keep `build.rs` hermetic where possible,
-    add `[workspace.lints]` and `cargo-deny`, and trim duplicate deps and
-    cross-crate test coupling
-    ([plan](plans/d313-bundled-ts-builds-and-workspace-hygiene.md)).
 
 - **D314 — Lazy package activation and declarative manifest contributions**
   - Depends on: none
