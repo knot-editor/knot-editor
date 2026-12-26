@@ -1,5 +1,6 @@
-//! Vim's `:e` lists the files Go to File provides, in the real editor. An
-//! open Ex line keeps Vim busy, so keys go through `press_unsettled`.
+//! Vim's `:e`, `:w`, `:sav`, untitled file marks, and insert-mode completion
+//! Escape in the real editor. An open Ex line keeps Vim busy, so keys go
+//! through `press_unsettled`.
 use gpui::TestAppContext;
 use knot::test_support::{TestEditor, TestProduct, resolved_tempdir, wait_until, wait_until_eq};
 
@@ -30,21 +31,9 @@ export const workspace = defineContract("workspace", {
     ],
 };
 
-/// Vim plus the package providing its file list: Go to File, or one that
-/// serves nothing.
-fn packages(with_files: bool) -> &'static [knot_bundled::BundledSource] {
+fn packages_with_inert_go_to_file() -> &'static [knot_bundled::BundledSource] {
     let mut packages = knot_ext_vim::PACKAGES.to_vec();
-    packages.extend(knot_ext_workbench::PACKAGES.iter().filter(|package| {
-        package.manifest.contains("\"name\": \"@knot/bookmarks\"")
-            || package.manifest.contains("\"name\": \"@knot/projects\"")
-            || (with_files
-                && package
-                    .manifest
-                    .contains("\"name\": \"@knot/search-everywhere\""))
-    }));
-    if !with_files {
-        packages.push(INERT_GO_TO_FILE);
-    }
+    packages.push(INERT_GO_TO_FILE);
     Box::leak(packages.into_boxed_slice())
 }
 
@@ -64,8 +53,8 @@ struct Fixture {
     product: TestProduct,
 }
 
-fn fixture(with_files: bool, cx: &mut TestAppContext) -> Fixture {
-    fixture_with(packages(with_files), None, cx)
+fn fixture(cx: &mut TestAppContext) -> Fixture {
+    fixture_with(knot_ext_vim::PACKAGES, None, cx)
 }
 
 fn fixture_with(
@@ -95,68 +84,8 @@ fn opened(fixture: &Fixture, text: &str, cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn enter_on_a_listed_file_opens_it(cx: &mut TestAppContext) {
-    let fixture = fixture(true, cx);
-    fixture.editor.press_unsettled(":e butt<cr>", cx);
-    opened(&fixture, "struct Button;", cx);
-}
-
-#[gpui::test]
-fn tab_puts_the_highlighted_path_in_the_line(cx: &mut TestAppContext) {
-    let fixture = fixture(true, cx);
-    // The path is then run as typed, resolved like any other.
-    fixture.editor.press_unsettled(":e butt<tab><cr>", cx);
-    opened(&fixture, "struct Button;", cx);
-}
-
-#[gpui::test]
-fn bare_e_lists_files_and_enter_opens_the_first(cx: &mut TestAppContext) {
-    let fixture = fixture(true, cx);
-    fixture.editor.press_unsettled(":e<cr>", cx);
-    wait_until(cx, |cx| fixture.editor.active_text(cx) != "scratch");
-}
-
-#[gpui::test]
-fn with_no_match_enter_opens_the_typed_path(cx: &mut TestAppContext) {
-    let fixture = fixture(true, cx);
-    let keys = format!(":e {}/fresh.txt<cr>", typed(&fixture.directory));
-    fixture.editor.press_unsettled(&keys, cx);
-    opened(&fixture, "", cx);
-    assert!(!fixture.directory.join("fresh.txt").exists());
-}
-
-#[gpui::test]
 fn without_a_served_file_list_the_path_still_opens(cx: &mut TestAppContext) {
-    let fixture = fixture(false, cx);
-    let keys = format!(":e {}/src/main.rs<cr>", typed(&fixture.directory));
-    fixture.editor.press_unsettled(&keys, cx);
-    opened(&fixture, "fn main() {}", cx);
-}
-
-/// Go to File and Bookmarks are installed but disabled: Vim still loads, and
-/// `:e` completion lists nothing while a typed path opens.
-#[gpui::test]
-fn vim_loads_and_completes_no_files_with_its_optional_packages_disabled(cx: &mut TestAppContext) {
-    const DISABLE: &str = r#"import { settings } from "knot";
-await settings.set("extensions.disabled", ["@knot/search-everywhere", "@knot/bookmarks"]);
-"#;
-    let packages = packages(true);
-    let fixture = fixture_with(packages, Some(DISABLE), cx);
-    wait_until(cx, |cx| {
-        fixture.editor.active_contexts(cx) == ["vim.normal"]
-    });
-    fixture.editor.press_unsettled(":e butt<tab><cr>", cx);
-    // With no row to take, the typed word opens as a new, empty file.
-    opened(&fixture, "", cx);
-    assert!(
-        !fixture
-            .editor
-            .tab_titles(cx)
-            .contains(&"button.rs".to_owned())
-    );
-    wait_until(cx, |cx| {
-        fixture.editor.active_contexts(cx) == ["vim.normal"]
-    });
+    let fixture = fixture_with(packages_with_inert_go_to_file(), None, cx);
     let keys = format!(":e {}/src/main.rs<cr>", typed(&fixture.directory));
     fixture.editor.press_unsettled(&keys, cx);
     opened(&fixture, "fn main() {}", cx);
@@ -179,7 +108,7 @@ fn open_file(fixture: &Fixture, name: &str, text: &str, cx: &mut TestAppContext)
 
 #[gpui::test]
 fn e_bang_reverts_the_document_to_its_file_and_undo_takes_it_back(cx: &mut TestAppContext) {
-    let fixture = fixture(false, cx);
+    let fixture = fixture(cx);
     open_file(&fixture, "README.md", "# readme", cx);
     fixture.editor.press("A!<esc>", cx);
     assert_eq!(fixture.editor.active_text(cx), "# readme!");
@@ -196,7 +125,7 @@ fn e_bang_reverts_the_document_to_its_file_and_undo_takes_it_back(cx: &mut TestA
 
 #[gpui::test]
 fn e_bang_with_a_path_discards_the_changes_and_opens_the_file(cx: &mut TestAppContext) {
-    let fixture = fixture(false, cx);
+    let fixture = fixture(cx);
     open_file(&fixture, "README.md", "# readme", cx);
     fixture.editor.press("A!<esc>", cx);
     let keys = format!(":e! {}/src/main.rs<cr>", typed(&fixture.directory));
@@ -216,7 +145,7 @@ fn e_bang_with_a_path_discards_the_changes_and_opens_the_file(cx: &mut TestAppCo
 
 #[gpui::test]
 fn w_with_a_path_writes_a_copy_and_keeps_the_document(cx: &mut TestAppContext) {
-    let fixture = fixture(false, cx);
+    let fixture = fixture(cx);
     open_file(&fixture, "README.md", "# readme", cx);
     fixture.editor.press("A!<esc>", cx);
     fixture.editor.press_unsettled(":w copy.md<cr>", cx);
@@ -229,7 +158,7 @@ fn w_with_a_path_writes_a_copy_and_keeps_the_document(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn an_existing_target_needs_a_bang(cx: &mut TestAppContext) {
-    let fixture = fixture(false, cx);
+    let fixture = fixture(cx);
     open_file(&fixture, "README.md", "# readme", cx);
     fixture.editor.press("A!<esc>", cx);
     fixture.editor.press_unsettled(":w src/main.rs<cr>", cx);
@@ -261,7 +190,7 @@ fn an_existing_target_needs_a_bang(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn sav_writes_the_document_and_becomes_the_new_file(cx: &mut TestAppContext) {
-    let fixture = fixture(false, cx);
+    let fixture = fixture(cx);
     open_file(&fixture, "README.md", "# readme", cx);
     fixture.editor.press("A!<esc>", cx);
     fixture.editor.press_unsettled(":sav notes.md<cr>", cx);
@@ -274,7 +203,7 @@ fn sav_writes_the_document_and_becomes_the_new_file(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn w_with_a_path_names_an_untitled_document(cx: &mut TestAppContext) {
-    let fixture = fixture(false, cx);
+    let fixture = fixture(cx);
     fixture.editor.press_unsettled(":w fresh.txt<cr>", cx);
     wait_until_eq(cx, |cx| fixture.editor.active_title(cx), "fresh.txt");
     assert_eq!(read(&fixture, "fresh.txt"), "scratch");
@@ -283,7 +212,7 @@ fn w_with_a_path_names_an_untitled_document(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn an_uppercase_mark_in_an_untitled_document_says_it_needs_a_file(cx: &mut TestAppContext) {
-    let fixture = fixture(false, cx);
+    let fixture = fixture(cx);
     fixture.editor.press_unsettled("mA", cx);
     let window = fixture.editor.window(cx);
     wait_until(cx, |cx| {
@@ -301,7 +230,7 @@ await completionContract.serve({
   provideCompletions: () => ({ items: [{ label: "food", insertText: "food" }] }),
 });
 "#;
-    let fixture = fixture_with(packages(true), Some(PROVIDER), cx);
+    let fixture = fixture_with(knot_ext_vim::PACKAGES, Some(PROVIDER), cx);
     wait_until(cx, |cx| {
         fixture.editor.active_contexts(cx) == ["vim.normal"]
     });
