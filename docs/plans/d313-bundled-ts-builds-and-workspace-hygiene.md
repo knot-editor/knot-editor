@@ -215,7 +215,7 @@ documented the remaining `unsafe` blocks across workspace sources, and cleaned
 up `unused_qualifications` warnings across all targets. Verified with
 `just check` and a default-features `-p knot-app` clippy pass.
 
-### 5. Trim duplicate dependencies, add `cargo-deny` and `npm audit`, and update docs
+### 5. 🚧 Trim duplicate dependencies, add `cargo-deny` and `npm audit`, and update docs
 
 Centralize external dependencies, drop the `pollster 1` duplicate, replace
 `cargo-audit` in `audit.yml` with `cargo-deny check` and `npm audit`, update

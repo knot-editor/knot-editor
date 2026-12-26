@@ -60,7 +60,8 @@ The [CI workflow](../.github/workflows/ci.yml) runs on pull requests and pushes
 to `main`:
 
 - The Rust job uses Ubuntu 24.04. It checks that formatting produces no diff,
-  runs Clippy with warnings as errors, and tests all Rust targets under
+  runs Clippy with warnings as errors (inheriting the shared
+  `[workspace.lints]` policy in `Cargo.toml`), and tests all Rust targets under
   nextest. Clippy and tests use the committed `Cargo.lock`
   through `--locked`.
 - The check-ci-setup job runs actionlint on every workflow file and tests the
@@ -73,11 +74,14 @@ to `main`:
   platforms; the macOS and Windows nightly workflows run it on their
   respective platforms.
 
-The [audit workflow](../.github/workflows/audit.yml) scans `Cargo.lock` with
-`cargo-audit` for known RustSec advisories. It runs on pull requests and pushes
-to `main` only when `Cargo.lock` or a `Cargo.toml` changes, so a newly
-published advisory never fails an unrelated change. It also runs weekly and on
-demand to find new advisories against existing dependencies.
+The [audit workflow](../.github/workflows/audit.yml) runs `cargo deny --locked
+--workspace check` against [`deny.toml`](../deny.toml) (advisories, licenses,
+sources, and new duplicate crate versions across all target platforms) and
+`npm --prefix scripts/extensions audit`. It runs on pull requests and pushes to
+`main` only when `Cargo.lock`, a `Cargo.toml`, `deny.toml`,
+`scripts/extensions/package-lock.json`, or the workflow file changes, so a
+newly published advisory never fails an unrelated change. It also runs weekly
+and on demand to find new advisories against existing dependencies.
 
 The [sanitize workflow](../.github/workflows/sanitize.yml) runs weekly, on
 demand, and when its workflow file changes, on Ubuntu 24.04. It builds
@@ -88,7 +92,7 @@ precondition checks.
 
 Every job selects its Rust toolchain before restoring its cache. The
 Rust jobs cache downloaded crates and compiled dependencies; the audit job
-caches Cargo downloads and the `cargo-audit` executable. Pull requests restore
+installs a prebuilt `cargo-deny` binary. Pull requests restore
 caches, while pushes and scheduled runs can save them. A newer run for the same
 branch cancels an older run.
 
@@ -173,22 +177,32 @@ unsigned app. To install: `brew tap knot-editor/knot`, `brew trust
 knot-editor/knot` (Homebrew 7 refuses casks from an untrusted tap), then
 `brew install --cask knot@nightly`.
 
-Building Knot requires Node.js and npm. Bundled packages are compiled by the
-domain group crates `knot-ext-languages`, `knot-ext-vim`, and
-`knot-ext-workbench`, whose `build.rs` files call the `knot-bundled` helper. It
-installs the lockfile-pinned TypeScript compiler in `scripts/extensions` when it
-is missing or older than the lockfile, compiles each of the crate's packages
-under `extensions/@knot` into Cargo's output directory, and embeds the emitted
-modules. It reruns `tsc` only for packages whose sources, `tsconfig.json`, or
-included shared source changed, or for all of them when the lockfile,
-`tsconfig.base.json`, or `knot.d.ts` changed. Source shared between bundled
+Building Knot requires Node.js and npm, with the pinned TypeScript toolchain
+installed explicitly via `npm --prefix scripts/extensions ci --ignore-scripts
+--no-audit --no-fund` (`just` runs this automatically through its private
+`ext-deps` recipe when `node_modules/.package-lock.json` is missing or older
+than `package-lock.json`, and CI installs it after `actions/setup-node`).
+Bundled packages are compiled by the domain group crates
+`knot-ext-languages`, `knot-ext-vcs`, `knot-ext-vim`, and `knot-ext-workbench`,
+whose `build.rs` files call the `knot-bundled` helper. It verifies the
+installed toolchain without mutating the source checkout, compiles all of a
+crate's packages under `extensions/@knot` in one `tsc -b` pass (calling the
+lockfile-pinned native TypeScript 7 binary directly, with a Node wrapper
+fallback) through generated wrapper configs in Cargo's output directory, and
+embeds the emitted modules. It skips `tsc -b` when the crate's combined input
+fingerprint (its package sources, `tsconfig.json` files, included shared
+sources, the lockfile, `tsconfig.base.json`, and `knot.d.ts`) is unchanged, and
+wipes the generated output directory before rebuilding so removed sources never
+linger. Source shared between bundled
 packages lives in `extensions/lib/<name>/src`, which is not a package: a
 consumer's `tsconfig.json` includes it and sets `rootDir` to `extensions`, so
 the consumer emits `dist/@knot/<package>/src` (where its manifest's `main`
 points) beside its own copy of `dist/lib/<name>/src`, and imports the library
 by a relative path that resolves the same way in `dist` and in the sources. The `knot` library never depends on compiled packages
-(`knot-app` hands them to `knot::run`), so a TypeScript edit rebuilds and retests
-only its group crate. A new
+(`knot-app` hands them to `knot::run`), and none of the four domain group
+crates depends on another (even in `dev-dependencies`), so a TypeScript edit
+rebuilds and retests only its group crate and `knot-app`. Cross-domain package
+integration tests live in `crates/knot-app/tests/`. A new
 package joins the group of its domain, or starts a group crate. `knot-host`
 compiles its own modules (`bootstrap`, `knot`, and `contract` in
 `crates/knot-host/src/js`, strict TypeScript checked against `knot.d.ts`) the
@@ -201,8 +215,10 @@ Toolchain, because gpui precompiles its shaders outside debug builds:
 
 `scripts/check-extensions.sh`, run by `just ext` and in CI, uses `npm ci` to check
 declarations, the host modules (which may not write `any` outside the native
-bindings declaration), every TypeScript package and its tests, authoring
-samples, and positive/negative type fixtures, then runs the package tests and
+bindings declaration), authoring samples, positive/negative type fixtures, and
+every TypeScript package in one incremental `tsc -b` pass under gitignored
+`scripts/extensions/.check-build/` with `noEmit: true` (invoking the native
+TypeScript 7 binary directly), then runs the package tests and
 the host's unit tests (`crates/knot-host/js-tests`, with the native bindings
 stubbed) under `node:test` with an in-memory host (see the
 [extension guide](extension-api/README.md#write-and-test-in-typescript)).
@@ -285,7 +301,10 @@ prebuilt archive for the target from this repository's
 pinned in `crates/knot-terminal/build.rs`, and extracts it into Cargo's
 output directory, so no build needs Zig. To build offline, or to try another
 libghostty build, set `KNOT_LIBGHOSTTY_DIR` to an install prefix holding
-`include/` and `lib/` (`zig build --prefix`).
+`include/` and `lib/` (`zig build --prefix`). When `CARGO_NET_OFFLINE=true`
+(such as `cargo --offline` or `--frozen`) and no archive is already cached in
+`OUT_DIR`, the build script fails immediately with `KNOT_LIBGHOSTTY_DIR`
+instructions instead of invoking `curl`.
 
 V8 links simdutf and Highway in versions of its own, under the same symbol
 names as libghostty's copies. The release archives therefore export only the

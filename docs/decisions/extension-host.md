@@ -133,10 +133,17 @@ Reference: [extension host](../architecture/extension-host.md#package-admission-
 
 Bundled packages are full TypeScript compiled per file without a bundler, so the
 runtime loads ordinary modules and stack traces need no source maps. Compiling
-in `build.rs` makes Node a build requirement; that was preferred over committing
-generated `dist/`, a Rust TypeScript compiler dependency, or restricting authors
-to type-erasable syntax. Installed packages still take built JavaScript, so
-TypeScript stays authoring tooling rather than a runtime.
+in `build.rs` makes Node and npm a build requirement; that was preferred over
+committing generated `dist/`, a Rust TypeScript compiler dependency, or
+restricting authors to type-erasable syntax. `build.rs` verifies the installed
+toolchain read-only rather than running `npm ci`, keeping Cargo builds from
+mutating the source checkout or touching the network; `just` and CI install the
+pinned toolchain explicitly. Group crates compile all of their packages in one
+`tsc -b` solution pass over generated wrapper configs in `OUT_DIR` using the
+native TypeScript 7 binary directly (falling back to the Node launcher), which
+keeps the checkout clean and avoids per-package Node startup overhead.
+Installed packages still take built JavaScript, so TypeScript stays authoring
+tooling rather than a runtime.
 
 Policy is tested under `node:test` against an in-memory `knot` host rather than
 only through product tests, which need a shell, V8 pool, and SQLite for every
@@ -154,7 +161,11 @@ rejected, because the cases exist to exercise them.
 
 The Vim cases run on an inline fixture language rather than the bundled
 language packages, so a language package edit does not rerun them; native
-language behavior is tested in `knot-ext-languages`. Consecutive cases reuse
+language behavior is tested in `knot-ext-languages`. Each domain group crate
+tests its own packages without depending on another `knot-ext-*` crate, and
+cross-domain package integration tests live in `knot-app`, which already links
+all four group crates; editing one domain therefore rebuilds and retests only
+that crate and `knot-app`. Consecutive cases reuse
 one editor, reset at each owning layer (buffer, document baseline, editor
 state, the package's own state) rather than by replacing the text, which
 would carry undo history, anchors, dirty state, and stale view rows into the
