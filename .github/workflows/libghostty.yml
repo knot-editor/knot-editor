@@ -65,11 +65,11 @@ jobs:
           # without SIMD, which leaves out simdutf and Highway instead.
           - rust: aarch64-apple-darwin
             zig: aarch64-macos.13.0
-            os: macos-latest
+            os: macos-15
             arch: arm64
           - rust: x86_64-apple-darwin
             zig: x86_64-macos.13.0
-            os: macos-latest
+            os: macos-15
             arch: x86_64
           - rust: x86_64-unknown-linux-gnu
             zig: x86_64-linux-gnu
