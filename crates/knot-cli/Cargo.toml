@@ -5,6 +5,9 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
 
+[lints]
+workspace = true
+
 # The console-subsystem launcher for the GUI-subsystem editor: it prints help
 # and argument errors, and hands paths to a running Knot or starts the editor.
 

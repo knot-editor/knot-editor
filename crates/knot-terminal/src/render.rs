@@ -305,7 +305,7 @@ impl RenderState {
         // leading size field is set before the call, as the ABI requires.
         unsafe {
             let mut value = mem::zeroed::<T>();
-            ptr::write((&mut value as *mut T).cast::<usize>(), mem::size_of::<T>());
+            ptr::write((&mut value as *mut T).cast::<usize>(), size_of::<T>());
             check(
                 ffi::ghostty_render_state_get(self.raw, data, (&mut value as *mut T).cast()),
                 &format!("reading {what}"),
@@ -417,7 +417,7 @@ impl Row<'_> {
         // SAFETY: all zeroes is a valid value; the leading size is set as
         // the sized-struct ABI requires.
         let mut selection = unsafe { mem::zeroed::<ffi::GhosttyRenderStateRowSelection>() };
-        selection.size = mem::size_of::<ffi::GhosttyRenderStateRowSelection>();
+        selection.size = size_of::<ffi::GhosttyRenderStateRowSelection>();
         // SAFETY: the iterator is positioned on this row; the kind writes one
         // row selection.
         let result = unsafe {

@@ -115,7 +115,7 @@ fn a_package_opens_updates_and_closes_a_modal(cx: &mut TestAppContext) {
     assert_eq!(cx.read(|cx| window.read(cx).focus), Focus::Modal);
 
     // The modal's views are in the snapshot, and its focused one is focused.
-    let info = super::composite::info(&window, cx);
+    let info = composite::info(&window, cx);
     let modal = info.modal.expect("the snapshot holds the modal");
     assert_eq!(modal.children[0].kind, "editor");
     assert_eq!(
@@ -127,7 +127,7 @@ fn a_package_opens_updates_and_closes_a_modal(cx: &mut TestAppContext) {
     run(&window, native_window, "form.open-again", cx);
     run(&window, native_window, "form.update", cx);
     assert!(modal_open(&window, cx));
-    let info = super::composite::info(&window, cx);
+    let info = composite::info(&window, cx);
     let kinds: Vec<_> = info
         .modal
         .unwrap()
@@ -145,7 +145,7 @@ fn a_package_opens_updates_and_closes_a_modal(cx: &mut TestAppContext) {
     );
     settle(cx);
     assert!(!modal_open(&window, cx));
-    assert!(super::composite::info(&window, cx).modal.is_none());
+    assert!(composite::info(&window, cx).modal.is_none());
     assert_eq!(cx.read(|cx| window.read(cx).focus), Focus::Workbench);
 }
 

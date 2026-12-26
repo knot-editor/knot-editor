@@ -272,9 +272,8 @@ await commands.register("workspaces.empty-ready", () => {});
 fn add_folder_appends_a_root_and_open_leaves_a_window_with_roots_alone(cx: &mut TestAppContext) {
     let first_dir = tempfile::tempdir().unwrap();
     let second_dir = tempfile::tempdir().unwrap();
-    let file_uri = |path: &std::path::Path| {
-        ResourceUri::parse(url::Url::from_file_path(path).unwrap().as_str()).unwrap()
-    };
+    let file_uri =
+        |path: &Path| ResourceUri::parse(url::Url::from_file_path(path).unwrap().as_str()).unwrap();
     let first = file_uri(first_dir.path());
     let documents = install_globals(cx);
     cx.set_global(ApplicationOpenDialog(Arc::new(FixedOpenDialog(

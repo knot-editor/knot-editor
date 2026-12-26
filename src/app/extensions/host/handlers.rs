@@ -853,7 +853,7 @@ fn decode_composite_tab(
             serde_json::from_str(&icon).map_err(|_| DecodeError::Type("composite icon is invalid"))
         })
         .transpose()?;
-    Ok(super::composites::CompositeTabSpec {
+    Ok(composites::CompositeTabSpec {
         title: reader.text(first, "composite title must be text")?,
         icon,
         resource: reader.optional_text(first + 2, "composite resource must be text or null")?,
@@ -874,8 +874,8 @@ fn decode_composite_tab(
 fn decode_composite_layout(
     json: &str,
     surface: Surface,
-) -> Result<super::composites::LayoutWire, DecodeError> {
-    let layout: super::composites::LayoutWire =
+) -> Result<composites::LayoutWire, DecodeError> {
+    let layout: composites::LayoutWire =
         serde_json::from_str(json).map_err(|_| DecodeError::Type("composite layout is invalid"))?;
     layout.check(surface).map_err(DecodeError::Range)?;
     Ok(layout)
@@ -884,14 +884,14 @@ fn decode_composite_layout(
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct OpenCompositeArguments {
     target: Option<knot_protocol::DocumentDestination>,
-    opening: super::composites::CompositeOpening,
+    opening: composites::CompositeOpening,
 }
 
 impl HostArguments for OpenCompositeArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
         Ok(Self {
             target: reader.destination(2)?,
-            opening: super::composites::CompositeOpening {
+            opening: composites::CompositeOpening {
                 kind: reader.text(3, "composite kind must be text")?,
                 tab: decode_composite_tab(reader, 4)?,
                 layout: decode_composite_layout(
@@ -985,8 +985,8 @@ pub(crate) async fn activate_composite(
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct UpdateCompositeArguments {
     target: knot_protocol::PresentationTarget,
-    tab: super::composites::CompositeTabSpec,
-    layout: Option<super::composites::LayoutWire>,
+    tab: composites::CompositeTabSpec,
+    layout: Option<composites::LayoutWire>,
 }
 
 impl HostArguments for UpdateCompositeArguments {
@@ -3440,7 +3440,7 @@ pub(crate) async fn register_tree_provider(
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct UpdateViewArguments {
     pub registration: TreeProviderRegistrationId,
-    pub layout: Option<super::composites::LayoutWire>,
+    pub layout: Option<composites::LayoutWire>,
     pub toolbar: Option<Vec<crate::app::view_layout::ToolbarButton>>,
     pub window: Option<String>,
 }
@@ -3860,7 +3860,7 @@ pub(crate) async fn serve_contract(
             knot_model::providers::ServedContract {
                 owner: arguments.owner,
                 name: arguments.name,
-                schema: std::sync::Arc::new(arguments.schema),
+                schema: Arc::new(arguments.schema),
             },
             arguments.trigger_characters,
         )
@@ -3962,8 +3962,8 @@ async fn settle_call(
     binding: &knot_model::contracts::ContractBinding,
     method: &str,
     label: &str,
-    caller: knot_protocol::ExtensionId,
-    caller_lifecycle: knot_protocol::ExtensionLifecycleId,
+    caller: ExtensionId,
+    caller_lifecycle: ExtensionLifecycleId,
 ) -> Result<String, ContractCallError> {
     let result = match execution.await {
         Ok(Ok(result)) => result,
@@ -4285,7 +4285,7 @@ async fn list_commands(
             .map(|keymaps| keymaps.0.shown_bindings(kind.as_deref()))
             .unwrap_or_default();
         let scope = product::operations::command_scope(arguments.view.as_ref(), cx)?;
-        let dispatcher = cx.global::<crate::app::commands::dispatch::ApplicationProductCommands>();
+        let dispatcher = cx.global::<ApplicationProductCommands>();
         let mut commands = dispatcher
             .0
             .read(cx)
@@ -5331,8 +5331,8 @@ pub(crate) struct OpenPopoverArguments {
     pub authority: EditorAuthority,
     pub id: String,
     pub anchor: std::ops::Range<u32>,
-    pub options: super::composites::PopoverOptions,
-    pub layout: super::composites::LayoutWire,
+    pub options: composites::PopoverOptions,
+    pub layout: composites::LayoutWire,
 }
 impl HostArguments for OpenPopoverArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -5432,8 +5432,7 @@ pub(crate) async fn editor_focus(
     context.foreground(|host, cx| {
         let (editor, window) =
             host.contextual_editor_in_window(&request, arguments.authority, cx)?;
-        let window =
-            crate::app::product::find_window(&window, cx).ok_or(AccessError::InvalidTarget)?;
+        let window = product::find_window(&window, cx).ok_or(AccessError::InvalidTarget)?;
         window
             .update(cx, |window, cx| window.focus_editor(&editor, cx))
             .then_some(())
@@ -5482,7 +5481,7 @@ pub(crate) async fn editor_focus_bar_field(
 
 /// Each field's text of one bar, by field ID.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
-pub(crate) struct BarFieldTexts(pub std::collections::BTreeMap<String, String>);
+pub(crate) struct BarFieldTexts(pub BTreeMap<String, String>);
 impl HostSuccess for BarFieldTexts {
     fn encode(self) -> Result<EncodedValue, DecodeError> {
         encode_json(self)
@@ -5521,7 +5520,7 @@ pub(crate) async fn watch_editor_bars(
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct EditedBar {
     pub id: String,
-    pub fields: std::collections::BTreeMap<String, String>,
+    pub fields: BTreeMap<String, String>,
 }
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct EditedBars(pub Vec<EditedBar>);
@@ -5594,8 +5593,8 @@ pub(crate) struct OpenZoneArguments {
     pub authority: EditorAuthority,
     pub id: String,
     pub line: u32,
-    pub options: super::composites::ZoneOptions,
-    pub layout: super::composites::LayoutWire,
+    pub options: composites::ZoneOptions,
+    pub layout: composites::LayoutWire,
 }
 impl HostArguments for OpenZoneArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -6419,7 +6418,7 @@ async fn create_buffer(
     let stored = match &arguments.persist {
         Some(key) => context
             .records()?
-            .read(crate::app::extensions::host::extension_buffers::persist_record(key))
+            .read(extension_buffers::persist_record(key))
             .await?
             .and_then(|value| match value {
                 serde_json::Value::String(text) => Some(text),
@@ -6428,7 +6427,7 @@ async fn create_buffer(
         None => None,
     };
     let request = context.request;
-    let spec = crate::app::extensions::host::extension_buffers::BufferSpec {
+    let spec = extension_buffers::BufferSpec {
         text: arguments.text,
         language: arguments.language,
         read_only: arguments.read_only,
@@ -7320,13 +7319,13 @@ fn document_buffer(id: &str, cx: &App) -> Result<Entity<crate::app::model::Buffe
 pub(crate) struct SymbolInfo {
     name: String,
     kind: &'static str,
-    range: knot_protocol::ByteRange,
-    name_range: knot_protocol::ByteRange,
+    range: ByteRange,
+    name_range: ByteRange,
     children: Vec<SymbolInfo>,
 }
 
-fn byte_range(range: &std::ops::Range<usize>) -> knot_protocol::ByteRange {
-    knot_protocol::ByteRange {
+fn byte_range(range: &std::ops::Range<usize>) -> ByteRange {
+    ByteRange {
         start_byte_offset: range.start,
         end_byte_offset: range.end,
     }
@@ -7380,7 +7379,7 @@ async fn document_symbols(
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct TextObjectArguments {
     id: String,
-    range: knot_protocol::ByteRange,
+    range: ByteRange,
     object: knot_model::syntax::textobjects::TextObject,
 }
 
@@ -7401,8 +7400,8 @@ impl HostArguments for TextObjectArguments {
 /// range.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct TextObjectInfo {
-    inner: Option<knot_protocol::ByteRange>,
-    outer: knot_protocol::ByteRange,
+    inner: Option<ByteRange>,
+    outer: ByteRange,
 }
 
 /// The objects enclosing a range, innermost first, and the text revision they
@@ -7444,13 +7443,7 @@ impl HostSuccess for TextObjectNeighborInfo {
 async fn current_text_objects(
     context: &HostContext,
     id: &str,
-) -> Result<
-    (
-        u64,
-        std::sync::Arc<knot_model::syntax::textobjects::TextObjects>,
-    ),
-    OpenError,
-> {
+) -> Result<(u64, Arc<knot_model::syntax::textobjects::TextObjects>), OpenError> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     context.foreground(|_, cx| {
         let buffer = document_buffer(id, cx)?;
@@ -8134,7 +8127,7 @@ impl HostArguments for NamedIcon {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct IconPackArguments {
     name: String,
-    icons: std::collections::BTreeMap<String, IconDefinition>,
+    icons: BTreeMap<String, IconDefinition>,
 }
 
 impl HostArguments for IconPackArguments {
@@ -9019,7 +9012,7 @@ mod tests {
                 .unwrap();
             host.commands
                 .enqueue_extension_root(
-                    knot_protocol::Command {
+                    Command {
                         name: "storage-test".into(),
                         arguments: knot_protocol::CommandArgumentValue::Null,
                     },
@@ -9186,18 +9179,18 @@ pub(crate) async fn show_notice(
 ) -> Result<u64, AccessError> {
     let request = context.request;
     let NoticeArguments { notice, target } = arguments;
-    let severity = crate::app::notifications::Severity::parse(&notice.severity)
-        .ok_or(AccessError::InvalidTarget)?;
+    let severity =
+        notifications::Severity::parse(&notice.severity).ok_or(AccessError::InvalidTarget)?;
     context.foreground(move |host, cx| {
         if let Some(window) = &target
-            && crate::app::product::find_window(window, cx).is_none()
+            && product::find_window(window, cx).is_none()
         {
             return Err(AccessError::InvalidTarget);
         }
         let source = host
             .lifecycle_label(ExtensionKey::new(request.extension, request.lifecycle))
             .unwrap_or_else(|| "Knot".to_owned());
-        let spec = crate::app::notifications::NoticeSpec {
+        let spec = notifications::NoticeSpec {
             message: notice.message,
             title: notice.title,
             severity,
@@ -9205,7 +9198,7 @@ pub(crate) async fn show_notice(
             actions: notice
                 .actions
                 .into_iter()
-                .map(|action| crate::app::notifications::NoticeAction {
+                .map(|action| notifications::NoticeAction {
                     title: action.title,
                     command: action.command,
                 })
@@ -9213,7 +9206,7 @@ pub(crate) async fn show_notice(
             target,
             source,
         };
-        Ok(crate::app::notifications::raise(spec, cx))
+        Ok(notifications::raise(spec, cx))
     })?
 }
 
@@ -9241,10 +9234,8 @@ pub(crate) async fn show_message(
     let MessageArguments { text, target } = arguments;
     context.foreground(move |_, cx| {
         let window = match &target {
-            Some(id) => crate::app::product::find_window(id, cx),
-            None => crate::app::product::windows_by_activation(cx)
-                .into_iter()
-                .next(),
+            Some(id) => product::find_window(id, cx),
+            None => product::windows_by_activation(cx).into_iter().next(),
         }
         .ok_or(AccessError::InvalidTarget)?;
         window.update(cx, |window, cx| window.show_message(text, cx));
@@ -9269,7 +9260,7 @@ pub(crate) async fn mark_notifications_read(
     arguments: NoticeIds,
 ) -> Result<(), AccessError> {
     context.foreground(move |_, cx| {
-        crate::app::notifications::update(cx, |store| store.mark_read(&arguments.0));
+        notifications::update(cx, |store| store.mark_read(&arguments.0));
     })
 }
 
@@ -9288,14 +9279,14 @@ pub(crate) async fn dismiss_notification(
     arguments: NoticeId,
 ) -> Result<(), AccessError> {
     context.foreground(move |_, cx| {
-        crate::app::notifications::update(cx, |store| store.dismiss(arguments.0));
+        notifications::update(cx, |store| store.dismiss(arguments.0));
     })
 }
 
 #[host_operation("clearNotifications")]
 pub(crate) async fn clear_notifications(context: HostContext, (): ()) -> Result<(), AccessError> {
     context.foreground(|_, cx| {
-        crate::app::notifications::update(cx, |store| store.clear());
+        notifications::update(cx, |store| store.clear());
     })
 }
 
@@ -9333,8 +9324,8 @@ impl From<product::operations::ModalFailure> for ModalError {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct OpenModalArguments {
     window: knot_protocol::WindowTarget,
-    options: super::modals::ModalOptions,
-    layout: super::composites::LayoutWire,
+    options: modals::ModalOptions,
+    layout: composites::LayoutWire,
 }
 impl HostArguments for OpenModalArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
@@ -9373,8 +9364,8 @@ pub(crate) async fn open_modal(
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct UpdateModalArguments {
     modal: u64,
-    changes: super::modals::ModalChanges,
-    layout: Option<super::composites::LayoutWire>,
+    changes: modals::ModalChanges,
+    layout: Option<composites::LayoutWire>,
 }
 impl HostArguments for UpdateModalArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {

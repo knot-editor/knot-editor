@@ -964,11 +964,7 @@ fn annotations_fill_the_lane_until_cleared_or_the_lifecycle_ends(cx: &mut TestAp
         hover: Some("Commit a".into()),
         command: Some(knot_protocol::ContributionCommand {
             name: "show".into(),
-            arguments: [(
-                "id".to_owned(),
-                knot_protocol::CommandArgumentValue::String("a".into()),
-            )]
-            .into(),
+            arguments: [("id".to_owned(), CommandArgumentValue::String("a".into()))].into(),
         }),
     };
     let second = Annotation {
@@ -1280,8 +1276,8 @@ fn viewport_notifications_follow_layouts_until_disposed(cx: &mut TestAppContext)
     });
 
     // A resize changes the row count.
-    let mut window_cx = gpui::VisualTestContext::from_window(native_window, cx);
-    window_cx.simulate_resize(gpui::size(gpui::px(800.), gpui::px(200.)));
+    let mut window_cx = VisualTestContext::from_window(native_window, cx);
+    window_cx.simulate_resize(gpui::size(px(800.), px(200.)));
     window_cx.refresh().unwrap();
     settle(cx);
     let (_, resized) = viewport(cx);

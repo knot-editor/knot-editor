@@ -64,7 +64,7 @@ async fn identical_captures_skip_writes(cx: &mut gpui::TestAppContext) {
     store.submit_automatic(draft(id, "same"));
     store.flush().await.unwrap();
     // Another connection sees `data_version` change whenever the store commits.
-    let probe = rusqlite::Connection::open(&path).unwrap();
+    let probe = Connection::open(&path).unwrap();
     let data_version = || {
         probe
             .query_row("PRAGMA data_version", [], |row| row.get::<_, i64>(0))

@@ -49,7 +49,7 @@ enum CommandName {
     Constant(syn::Path),
 }
 
-impl quote::ToTokens for CommandName {
+impl ToTokens for CommandName {
     fn to_tokens(&self, tokens: &mut proc_macro2::TokenStream) {
         match self {
             Self::Literal(name) => name.to_tokens(tokens),

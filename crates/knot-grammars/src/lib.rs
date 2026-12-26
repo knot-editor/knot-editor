@@ -8,7 +8,9 @@ macro_rules! grammar {
             fn $symbol() -> *const ();
         }
         $(#[$meta])*
-        pub const $name: LanguageFn = unsafe { LanguageFn::from_raw($symbol) };
+        pub const $name: LanguageFn =
+            // SAFETY: `$symbol` is a compiled tree-sitter C parser entry point.
+            unsafe { LanguageFn::from_raw($symbol) };
     };
 }
 

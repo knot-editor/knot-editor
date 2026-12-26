@@ -6,17 +6,17 @@ use crate::test_support::settle;
 use knot_model::file_links::FileTarget;
 
 fn local_filesystems(cx: &mut TestAppContext) {
-    let mut filesystems = knot_model::filesystem::FileSystemProviderRegistry::default();
+    let mut filesystems = FileSystemProviderRegistry::default();
     filesystems
         .register(
             "file",
-            std::sync::Arc::new(knot_model::filesystem::LocalFileSystemProvider::unrestricted()),
+            Arc::new(knot_model::filesystem::LocalFileSystemProvider::unrestricted()),
         )
         .unwrap();
-    cx.set_global(ApplicationFileSystems(std::sync::Arc::new(filesystems)));
+    cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
 }
 
-fn file_uri(path: &std::path::Path) -> ResourceUri {
+fn file_uri(path: &Path) -> ResourceUri {
     ResourceUri::from_url(url::Url::from_file_path(path).unwrap())
 }
 
@@ -128,7 +128,7 @@ fn an_editor_location_naming_several_files_lists_them_to_choose_from(cx: &mut Te
         let pane = window.workbench.read(cx).focused_pane().unwrap();
         let document = pane.active_tab().document_id().unwrap();
         let uri = cx
-            .global::<crate::app::documents::ApplicationDocuments>()
+            .global::<ApplicationDocuments>()
             .0
             .read(cx)
             .get(document)

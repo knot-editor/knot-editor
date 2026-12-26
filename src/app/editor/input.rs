@@ -270,14 +270,14 @@ impl EditorView {
         .floor()
         .max(0.) as usize;
         let lines = editor.wrap().gap_row(row)?;
-        let buttons = super::gap::gap_buttons(
+        let buttons = gap::gap_buttons(
             &lines,
             editor.line_count(),
             self.metrics.line_height,
             self.cell_width,
             self.metrics.scale(),
         );
-        let reveal = super::gap::gap_button_at(&buttons, f32::from(position.x - text.origin.x))?;
+        let reveal = gap::gap_button_at(&buttons, f32::from(position.x - text.origin.x))?;
         Some((lines, reveal))
     }
 
@@ -293,7 +293,7 @@ impl EditorView {
             let Some(lines) = editor.wrap().gap_row(row) else {
                 continue;
             };
-            let buttons = super::gap::gap_buttons(
+            let buttons = gap::gap_buttons(
                 &lines,
                 editor.line_count(),
                 line_height,
@@ -307,7 +307,7 @@ impl EditorView {
                         origin: point(text.origin.x - self.bounds.origin.x + px(button.x.start), y),
                         size: size(px(button.x.end - button.x.start), px(line_height)),
                     },
-                    super::gap::gap_tooltip(button.reveal, &lines, count).into(),
+                    gap::gap_tooltip(button.reveal, &lines, count).into(),
                 ));
             }
         }

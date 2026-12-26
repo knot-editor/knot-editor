@@ -12,83 +12,83 @@ fn claim_editor(command: &Command, target: &ProductCommandTarget, cx: &App) -> b
     matches!(target.command_view(cx), Some(crate::app::workbench::CommandView::Editor(view)) if view.read(cx).editor().read(cx).has_selection())
 }
 
-#[command(knot_model::editor::commands::MOVE_LEFT_COMMAND, title = "Move left", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_RIGHT_COMMAND, title = "Move right", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_UP_COMMAND, title = "Move up", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_UP_LOGICAL_COMMAND, title = "Move up ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_DOWN_COMMAND, title = "Move down", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_DOWN_LOGICAL_COMMAND, title = "Move down ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_WORD_LEFT_COMMAND, title = "Move to previous word", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_WORD_RIGHT_COMMAND, title = "Move to next word", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_LINE_START_COMMAND, title = "Move to line start", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_LINE_START_LOGICAL_COMMAND, title = "Move to line start ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_SMART_HOME_COMMAND, title = "Move to first character or line start", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_SMART_HOME_LOGICAL_COMMAND, title = "Move to first character or line start ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_LINE_END_COMMAND, title = "Move to line end", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_LINE_END_LOGICAL_COMMAND, title = "Move to line end ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_PAGE_UP_COMMAND, title = "Move up one page", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_PAGE_UP_LOGICAL_COMMAND, title = "Move up one page ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_PAGE_DOWN_COMMAND, title = "Move down one page", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_PAGE_DOWN_LOGICAL_COMMAND, title = "Move down one page ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_DOCUMENT_START_COMMAND, title = "Move to document start", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_DOCUMENT_END_COMMAND, title = "Move to document end", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_LEFT_COMMAND, title = "Select left", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_RIGHT_COMMAND, title = "Select right", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_UP_COMMAND, title = "Select up", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_UP_LOGICAL_COMMAND, title = "Select up ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_DOWN_COMMAND, title = "Select down", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_DOWN_LOGICAL_COMMAND, title = "Select down ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_WORD_LEFT_COMMAND, title = "Select to previous word", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_WORD_RIGHT_COMMAND, title = "Select to next word", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_LINE_START_COMMAND, title = "Select to line start", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_LINE_START_LOGICAL_COMMAND, title = "Select to line start ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_SMART_HOME_COMMAND, title = "Select to first character or line start", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_SMART_HOME_LOGICAL_COMMAND, title = "Select to first character or line start ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_LINE_END_COMMAND, title = "Select to line end", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_LINE_END_LOGICAL_COMMAND, title = "Select to line end ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_PAGE_UP_COMMAND, title = "Select up one page", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_PAGE_UP_LOGICAL_COMMAND, title = "Select up one page ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_PAGE_DOWN_COMMAND, title = "Select down one page", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_PAGE_DOWN_LOGICAL_COMMAND, title = "Select down one page ignoring soft wrap", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_DOCUMENT_START_COMMAND, title = "Select to document start", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_DOCUMENT_END_COMMAND, title = "Select to document end", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::INSERT_NEWLINE_COMMAND, title = "Insert Newline", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::INSERT_TAB_COMMAND, title = "Insert Tab", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::INDENT_LINES_COMMAND, title = "Indent Lines", description = "Indent the selected lines by one level.", participant = Editor)]
-#[command(knot_model::editor::commands::REINDENT_BUFFER_COMMAND, title = "Reindent Buffer", description = "Indent every line of the document from the language's syntax.", participant = Editor)]
-#[command(knot_model::editor::commands::REINDENT_SELECTED_LINES_COMMAND, title = "Reindent Selected Lines", description = "Indent the selected lines from the language's syntax.", participant = Editor)]
-#[command(knot_model::editor::commands::DETECT_INDENTATION_COMMAND, title = "Detect Indentation from Content", description = "Indent with the style the document's text uses, or the default when it shows none.", participant = Editor)]
-#[command(knot_model::editor::commands::CONVERT_INDENTATION_TO_SPACES_COMMAND, title = "Convert Indentation to Spaces", description = "Rewrite the indentation of every line with spaces, and indent with spaces from now on.", participant = Editor)]
-#[command(knot_model::editor::commands::CONVERT_INDENTATION_TO_TABS_COMMAND, title = "Convert Indentation to Tabs", description = "Rewrite the indentation of every line with tabs, and indent with tabs from now on.", participant = Editor)]
-#[command(knot_model::editor::commands::TRIM_TRAILING_WHITESPACE_COMMAND, title = "Trim Trailing Whitespace", description = "Remove the spaces and tabs that end each line.", participant = Editor)]
-#[command(knot_model::editor::commands::OUTDENT_LINES_COMMAND, title = "Outdent Lines", description = "Outdent the selected lines by one level.", participant = Editor)]
-#[command(knot_model::editor::commands::COPY_LINES_UP_COMMAND, title = "Copy Lines Up", description = "Duplicate the selected lines above them.", participant = Editor)]
-#[command(knot_model::editor::commands::COPY_LINES_DOWN_COMMAND, title = "Copy Lines Down", description = "Duplicate the selected lines below them.", participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_LINES_UP_COMMAND, title = "Move Lines Up", description = "Move the selected lines above the previous line.", participant = Editor)]
-#[command(knot_model::editor::commands::MOVE_LINES_DOWN_COMMAND, title = "Move Lines Down", description = "Move the selected lines below the next line.", participant = Editor)]
-#[command(knot_model::editor::commands::DELETE_LINES_COMMAND, title = "Delete Lines", description = "Delete the selected lines.", participant = Editor)]
-#[command(knot_model::editor::commands::JOIN_LINES_COMMAND, title = "Join Lines", description = "Join the selected lines, or the current line and the next.", participant = Editor)]
-#[command(knot_model::editor::commands::EXPAND_SELECTION_COMMAND, title = "Expand Selection", keywords = ["extend selection", "syntax node"], description = "Grow the selection to the smallest syntax node around it.", participant = Editor)]
-#[command(knot_model::editor::commands::SHRINK_SELECTION_COMMAND, title = "Shrink Selection", description = "Return to the selection before the last Expand Selection.", participant = Editor)]
-#[command(knot_model::editor::commands::JUMP_TO_MATCHING_BRACKET_COMMAND, title = "Jump to Matching Bracket", description = "Move to the bracket matching the one at the cursor, or to the closing bracket around it.", participant = Editor)]
-#[command(knot_model::editor::commands::TOGGLE_LINE_COMMENT_COMMAND, title = "Toggle Line Comment", keywords = ["comment out", "uncomment"], description = "Comment or uncomment the selected lines.", participant = Editor)]
-#[command(knot_model::editor::commands::TOGGLE_BLOCK_COMMENT_COMMAND, title = "Toggle Block Comment", keywords = ["comment out", "uncomment"], description = "Wrap the selection in a block comment, or unwrap it.", participant = Editor)]
-#[command(knot_model::editor::commands::TOGGLE_SOFT_WRAP_COMMAND, title = "Toggle Soft Wrap", keywords = ["word wrap"], description = "Wrap the document's long lines at the window's width, or stop wrapping them.", participant = Editor)]
-#[command(knot_model::editor::commands::TOGGLE_RENDER_WHITESPACE_COMMAND, title = "Toggle Render Whitespace", keywords = ["invisibles", "show whitespace"], description = "Show the document's spaces and tabs as marks, or hide them.", participant = Editor)]
-#[command(knot_model::editor::commands::FOLD_COMMAND, title = "Fold", description = "Collapse the region at the cursor's line.", participant = Editor)]
-#[command(knot_model::editor::commands::UNFOLD_COMMAND, title = "Unfold", description = "Expand the fold on the cursor's line.", participant = Editor)]
-#[command(knot_model::editor::commands::TOGGLE_FOLD_COMMAND, title = "Toggle Fold", description = "Collapse the region at the cursor's line, or expand its fold.", participant = Editor)]
-#[command(knot_model::editor::commands::FOLD_ALL_COMMAND, title = "Fold All", description = "Collapse every foldable region.", participant = Editor)]
-#[command(knot_model::editor::commands::UNFOLD_ALL_COMMAND, title = "Unfold All", description = "Expand every fold.", participant = Editor)]
-#[command(knot_model::editor::commands::DELETE_BACKWARD_COMMAND, title = "Delete Backward", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::DELETE_FORWARD_COMMAND, title = "Delete Forward", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::DELETE_TO_LINE_END_COMMAND, title = "Delete to Line End", palette = false, participant = Editor)]
-#[command(knot_model::editor::commands::SELECT_ALL_COMMAND, title = "Select All", description = "Select the whole document.", participant = Editor)]
-#[command(knot_model::editor::commands::UNDO_COMMAND, title = "Undo", keywords = ["revert"], description = "Undo the last edit.", participant = Editor)]
-#[command(knot_model::editor::commands::REDO_COMMAND, title = "Redo", description = "Redo the last undone edit.", participant = Editor)]
-#[command(knot_model::editor::commands::CUT_COMMAND, title = "Cut", icon = "edit.cut", description = "Cut the selection to the clipboard.", participant = Editor)]
-#[command(knot_model::editor::commands::COPY_COMMAND, title = "Copy", icon = "edit.copy", description = "Copy the selection to the clipboard.", participant = Editor, claim = claim_editor)]
-#[command(knot_model::editor::commands::PASTE_COMMAND, title = "Paste", icon = "edit.paste", description = "Paste from the clipboard.", participant = Editor)]
+#[command(MOVE_LEFT_COMMAND, title = "Move left", palette = false, participant = Editor)]
+#[command(MOVE_RIGHT_COMMAND, title = "Move right", palette = false, participant = Editor)]
+#[command(MOVE_UP_COMMAND, title = "Move up", palette = false, participant = Editor)]
+#[command(MOVE_UP_LOGICAL_COMMAND, title = "Move up ignoring soft wrap", palette = false, participant = Editor)]
+#[command(MOVE_DOWN_COMMAND, title = "Move down", palette = false, participant = Editor)]
+#[command(MOVE_DOWN_LOGICAL_COMMAND, title = "Move down ignoring soft wrap", palette = false, participant = Editor)]
+#[command(MOVE_WORD_LEFT_COMMAND, title = "Move to previous word", palette = false, participant = Editor)]
+#[command(MOVE_WORD_RIGHT_COMMAND, title = "Move to next word", palette = false, participant = Editor)]
+#[command(MOVE_LINE_START_COMMAND, title = "Move to line start", palette = false, participant = Editor)]
+#[command(MOVE_LINE_START_LOGICAL_COMMAND, title = "Move to line start ignoring soft wrap", palette = false, participant = Editor)]
+#[command(MOVE_SMART_HOME_COMMAND, title = "Move to first character or line start", palette = false, participant = Editor)]
+#[command(MOVE_SMART_HOME_LOGICAL_COMMAND, title = "Move to first character or line start ignoring soft wrap", palette = false, participant = Editor)]
+#[command(MOVE_LINE_END_COMMAND, title = "Move to line end", palette = false, participant = Editor)]
+#[command(MOVE_LINE_END_LOGICAL_COMMAND, title = "Move to line end ignoring soft wrap", palette = false, participant = Editor)]
+#[command(MOVE_PAGE_UP_COMMAND, title = "Move up one page", palette = false, participant = Editor)]
+#[command(MOVE_PAGE_UP_LOGICAL_COMMAND, title = "Move up one page ignoring soft wrap", palette = false, participant = Editor)]
+#[command(MOVE_PAGE_DOWN_COMMAND, title = "Move down one page", palette = false, participant = Editor)]
+#[command(MOVE_PAGE_DOWN_LOGICAL_COMMAND, title = "Move down one page ignoring soft wrap", palette = false, participant = Editor)]
+#[command(MOVE_DOCUMENT_START_COMMAND, title = "Move to document start", palette = false, participant = Editor)]
+#[command(MOVE_DOCUMENT_END_COMMAND, title = "Move to document end", palette = false, participant = Editor)]
+#[command(SELECT_LEFT_COMMAND, title = "Select left", palette = false, participant = Editor)]
+#[command(SELECT_RIGHT_COMMAND, title = "Select right", palette = false, participant = Editor)]
+#[command(SELECT_UP_COMMAND, title = "Select up", palette = false, participant = Editor)]
+#[command(SELECT_UP_LOGICAL_COMMAND, title = "Select up ignoring soft wrap", palette = false, participant = Editor)]
+#[command(SELECT_DOWN_COMMAND, title = "Select down", palette = false, participant = Editor)]
+#[command(SELECT_DOWN_LOGICAL_COMMAND, title = "Select down ignoring soft wrap", palette = false, participant = Editor)]
+#[command(SELECT_WORD_LEFT_COMMAND, title = "Select to previous word", palette = false, participant = Editor)]
+#[command(SELECT_WORD_RIGHT_COMMAND, title = "Select to next word", palette = false, participant = Editor)]
+#[command(SELECT_LINE_START_COMMAND, title = "Select to line start", palette = false, participant = Editor)]
+#[command(SELECT_LINE_START_LOGICAL_COMMAND, title = "Select to line start ignoring soft wrap", palette = false, participant = Editor)]
+#[command(SELECT_SMART_HOME_COMMAND, title = "Select to first character or line start", palette = false, participant = Editor)]
+#[command(SELECT_SMART_HOME_LOGICAL_COMMAND, title = "Select to first character or line start ignoring soft wrap", palette = false, participant = Editor)]
+#[command(SELECT_LINE_END_COMMAND, title = "Select to line end", palette = false, participant = Editor)]
+#[command(SELECT_LINE_END_LOGICAL_COMMAND, title = "Select to line end ignoring soft wrap", palette = false, participant = Editor)]
+#[command(SELECT_PAGE_UP_COMMAND, title = "Select up one page", palette = false, participant = Editor)]
+#[command(SELECT_PAGE_UP_LOGICAL_COMMAND, title = "Select up one page ignoring soft wrap", palette = false, participant = Editor)]
+#[command(SELECT_PAGE_DOWN_COMMAND, title = "Select down one page", palette = false, participant = Editor)]
+#[command(SELECT_PAGE_DOWN_LOGICAL_COMMAND, title = "Select down one page ignoring soft wrap", palette = false, participant = Editor)]
+#[command(SELECT_DOCUMENT_START_COMMAND, title = "Select to document start", palette = false, participant = Editor)]
+#[command(SELECT_DOCUMENT_END_COMMAND, title = "Select to document end", palette = false, participant = Editor)]
+#[command(INSERT_NEWLINE_COMMAND, title = "Insert Newline", palette = false, participant = Editor)]
+#[command(INSERT_TAB_COMMAND, title = "Insert Tab", palette = false, participant = Editor)]
+#[command(INDENT_LINES_COMMAND, title = "Indent Lines", description = "Indent the selected lines by one level.", participant = Editor)]
+#[command(REINDENT_BUFFER_COMMAND, title = "Reindent Buffer", description = "Indent every line of the document from the language's syntax.", participant = Editor)]
+#[command(REINDENT_SELECTED_LINES_COMMAND, title = "Reindent Selected Lines", description = "Indent the selected lines from the language's syntax.", participant = Editor)]
+#[command(DETECT_INDENTATION_COMMAND, title = "Detect Indentation from Content", description = "Indent with the style the document's text uses, or the default when it shows none.", participant = Editor)]
+#[command(CONVERT_INDENTATION_TO_SPACES_COMMAND, title = "Convert Indentation to Spaces", description = "Rewrite the indentation of every line with spaces, and indent with spaces from now on.", participant = Editor)]
+#[command(CONVERT_INDENTATION_TO_TABS_COMMAND, title = "Convert Indentation to Tabs", description = "Rewrite the indentation of every line with tabs, and indent with tabs from now on.", participant = Editor)]
+#[command(TRIM_TRAILING_WHITESPACE_COMMAND, title = "Trim Trailing Whitespace", description = "Remove the spaces and tabs that end each line.", participant = Editor)]
+#[command(OUTDENT_LINES_COMMAND, title = "Outdent Lines", description = "Outdent the selected lines by one level.", participant = Editor)]
+#[command(COPY_LINES_UP_COMMAND, title = "Copy Lines Up", description = "Duplicate the selected lines above them.", participant = Editor)]
+#[command(COPY_LINES_DOWN_COMMAND, title = "Copy Lines Down", description = "Duplicate the selected lines below them.", participant = Editor)]
+#[command(MOVE_LINES_UP_COMMAND, title = "Move Lines Up", description = "Move the selected lines above the previous line.", participant = Editor)]
+#[command(MOVE_LINES_DOWN_COMMAND, title = "Move Lines Down", description = "Move the selected lines below the next line.", participant = Editor)]
+#[command(DELETE_LINES_COMMAND, title = "Delete Lines", description = "Delete the selected lines.", participant = Editor)]
+#[command(JOIN_LINES_COMMAND, title = "Join Lines", description = "Join the selected lines, or the current line and the next.", participant = Editor)]
+#[command(EXPAND_SELECTION_COMMAND, title = "Expand Selection", keywords = ["extend selection", "syntax node"], description = "Grow the selection to the smallest syntax node around it.", participant = Editor)]
+#[command(SHRINK_SELECTION_COMMAND, title = "Shrink Selection", description = "Return to the selection before the last Expand Selection.", participant = Editor)]
+#[command(JUMP_TO_MATCHING_BRACKET_COMMAND, title = "Jump to Matching Bracket", description = "Move to the bracket matching the one at the cursor, or to the closing bracket around it.", participant = Editor)]
+#[command(TOGGLE_LINE_COMMENT_COMMAND, title = "Toggle Line Comment", keywords = ["comment out", "uncomment"], description = "Comment or uncomment the selected lines.", participant = Editor)]
+#[command(TOGGLE_BLOCK_COMMENT_COMMAND, title = "Toggle Block Comment", keywords = ["comment out", "uncomment"], description = "Wrap the selection in a block comment, or unwrap it.", participant = Editor)]
+#[command(TOGGLE_SOFT_WRAP_COMMAND, title = "Toggle Soft Wrap", keywords = ["word wrap"], description = "Wrap the document's long lines at the window's width, or stop wrapping them.", participant = Editor)]
+#[command(TOGGLE_RENDER_WHITESPACE_COMMAND, title = "Toggle Render Whitespace", keywords = ["invisibles", "show whitespace"], description = "Show the document's spaces and tabs as marks, or hide them.", participant = Editor)]
+#[command(FOLD_COMMAND, title = "Fold", description = "Collapse the region at the cursor's line.", participant = Editor)]
+#[command(UNFOLD_COMMAND, title = "Unfold", description = "Expand the fold on the cursor's line.", participant = Editor)]
+#[command(TOGGLE_FOLD_COMMAND, title = "Toggle Fold", description = "Collapse the region at the cursor's line, or expand its fold.", participant = Editor)]
+#[command(FOLD_ALL_COMMAND, title = "Fold All", description = "Collapse every foldable region.", participant = Editor)]
+#[command(UNFOLD_ALL_COMMAND, title = "Unfold All", description = "Expand every fold.", participant = Editor)]
+#[command(DELETE_BACKWARD_COMMAND, title = "Delete Backward", palette = false, participant = Editor)]
+#[command(DELETE_FORWARD_COMMAND, title = "Delete Forward", palette = false, participant = Editor)]
+#[command(DELETE_TO_LINE_END_COMMAND, title = "Delete to Line End", palette = false, participant = Editor)]
+#[command(SELECT_ALL_COMMAND, title = "Select All", description = "Select the whole document.", participant = Editor)]
+#[command(UNDO_COMMAND, title = "Undo", keywords = ["revert"], description = "Undo the last edit.", participant = Editor)]
+#[command(REDO_COMMAND, title = "Redo", description = "Redo the last undone edit.", participant = Editor)]
+#[command(CUT_COMMAND, title = "Cut", icon = "edit.cut", description = "Cut the selection to the clipboard.", participant = Editor)]
+#[command(COPY_COMMAND, title = "Copy", icon = "edit.copy", description = "Copy the selection to the clipboard.", participant = Editor, claim = claim_editor)]
+#[command(PASTE_COMMAND, title = "Paste", icon = "edit.paste", description = "Paste from the clipboard.", participant = Editor)]
 pub(crate) async fn editing(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     let name = context.name;
     let pending = context
@@ -143,7 +143,7 @@ pub(crate) async fn editing(context: CommandContext, (): ()) -> Result<(), Comma
     let Some((editor, request, execution)) = pending else {
         return Ok(());
     };
-    let answer = knot_model::editor::PasteRequest::answer(execution.settle().await);
+    let answer = PasteRequest::answer(execution.settle().await);
     context
         .foreground(move |_, cx| {
             editor.update(cx, |editor, cx| editor.paste_answered(&request, answer, cx));
@@ -154,8 +154,8 @@ pub(crate) async fn editing(context: CommandContext, (): ()) -> Result<(), Comma
 
 /// Follow the URL or file location under the caret: in Knot and the browser,
 /// or handed to the system.
-#[command(knot_model::editor::commands::OPEN_LINK_COMMAND, title = "Open Link", description = "Open the URL or file location under the caret: files in Knot, URLs in the browser.", participant = Editor)]
-#[command(knot_model::editor::commands::OPEN_LINK_EXTERNALLY_COMMAND, title = "Open Link Externally", description = "Open the URL or file under the caret with the system's default application.", participant = Editor)]
+#[command(OPEN_LINK_COMMAND, title = "Open Link", description = "Open the URL or file location under the caret: files in Knot, URLs in the browser.", participant = Editor)]
+#[command(OPEN_LINK_EXTERNALLY_COMMAND, title = "Open Link Externally", description = "Open the URL or file under the caret with the system's default application.", participant = Editor)]
 pub(crate) async fn open_link(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     let external = context.name == OPEN_LINK_EXTERNALLY_COMMAND;
     context
@@ -215,7 +215,7 @@ impl CommandArguments for TypeArguments {
 
 /// Type text into the captured editor as the keyboard does, over the
 /// characters before the caret when asked.
-#[command(knot_model::editor::commands::TYPE_COMMAND, title = "Type Text", palette = false, participant = Editor)]
+#[command(TYPE_COMMAND, title = "Type Text", palette = false, participant = Editor)]
 pub(crate) async fn type_text(
     context: CommandContext,
     arguments: TypeArguments,
@@ -246,11 +246,11 @@ pub(crate) async fn type_text(
 
 /// The completion list's commands. They are not editor input, so
 /// recordings keep the text an accepted item typed instead.
-#[command(knot_model::editor::commands::COMPLETION_NEXT_COMMAND, title = "Next Completion", palette = false, participant = Workbench)]
-#[command(knot_model::editor::commands::COMPLETION_PREVIOUS_COMMAND, title = "Previous Completion", palette = false, participant = Workbench)]
-#[command(knot_model::editor::commands::COMPLETION_ACCEPT_COMMAND, title = "Accept Completion", palette = false, participant = Workbench)]
-#[command(knot_model::editor::commands::COMPLETION_ACCEPT_REPLACE_COMMAND, title = "Accept Completion Replacing Word", palette = false, participant = Workbench)]
-#[command(knot_model::editor::commands::COMPLETION_DISMISS_COMMAND, title = "Dismiss Completions", palette = false, participant = Workbench)]
+#[command(COMPLETION_NEXT_COMMAND, title = "Next Completion", palette = false, participant = Workbench)]
+#[command(COMPLETION_PREVIOUS_COMMAND, title = "Previous Completion", palette = false, participant = Workbench)]
+#[command(COMPLETION_ACCEPT_COMMAND, title = "Accept Completion", palette = false, participant = Workbench)]
+#[command(COMPLETION_ACCEPT_REPLACE_COMMAND, title = "Accept Completion Replacing Word", palette = false, participant = Workbench)]
+#[command(COMPLETION_DISMISS_COMMAND, title = "Dismiss Completions", palette = false, participant = Workbench)]
 pub(crate) async fn completion(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     let name = context.name;
     context
@@ -271,7 +271,7 @@ pub(crate) async fn completion(context: CommandContext, (): ()) -> Result<(), Co
 
 /// Run the command the buffer gives the caret's line, with this command's
 /// target, as a click on the line does.
-#[command(knot_model::editor::commands::RUN_LINE_ACTION_COMMAND, title = "Run Line Action", palette = false, participant = Workbench)]
+#[command(RUN_LINE_ACTION_COMMAND, title = "Run Line Action", palette = false, participant = Workbench)]
 pub(crate) async fn run_line_action(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
     context
         .foreground(move |target, cx| {
@@ -300,7 +300,7 @@ pub(crate) async fn run_line_action(context: CommandContext, (): ()) -> Result<(
 
 /// The command a line action runs: its name, with its arguments as given, or
 /// none for an action that has none.
-pub(crate) fn line_command(action: knot_protocol::ContributionCommand) -> Command {
+pub(crate) fn line_command(action: ContributionCommand) -> Command {
     let arguments = if action.arguments.is_empty() {
         CommandArgumentValue::Null
     } else {

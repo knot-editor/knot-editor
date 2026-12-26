@@ -1409,7 +1409,7 @@ pub(crate) fn highlighted(text: String, ranges: &[Range<usize>], color: Hsla) ->
 fn struck_through(text: String) -> StyledText {
     let length = text.len();
     let style = HighlightStyle {
-        strikethrough: Some(gpui::StrikethroughStyle {
+        strikethrough: Some(StrikethroughStyle {
             thickness: px(1.),
             color: None,
         }),
@@ -1749,7 +1749,7 @@ impl Render for Picker {
         let back_entity = entity.clone();
         let toggle_entity = entity.clone();
         let has_detail = self.entries.iter().any(|entry| entry.detail.is_some());
-        let zoom = crate::app::zoom::factor(cx);
+        let zoom = zoom::factor(cx);
         let row_height = row_height(has_detail, zoom);
         let rows = self.matches.len();
         let badge_slot = self.entries.iter().any(|entry| entry.badge.is_some());

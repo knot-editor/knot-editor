@@ -271,8 +271,8 @@ mod tests {
                 tabs: vec![PresentationInfo {
                     target: view.clone(),
                     kind: SurfaceKind::Document,
-                    root: knot_protocol::ViewNodeInfo {
-                        target: knot_protocol::ViewNodeTarget {
+                    root: ViewNodeInfo {
+                        target: ViewNodeTarget {
                             window: target.clone(),
                             view: "1".into(),
                         },

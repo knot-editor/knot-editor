@@ -243,11 +243,7 @@ impl KnotWindow {
         });
     }
 
-    pub(super) fn hide_tool_from_pointer(
-        &mut self,
-        id: crate::app::workbench::ToolFrameId,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn hide_tool_from_pointer(&mut self, id: ToolFrameId, cx: &mut Context<Self>) {
         self.workbench.update(cx, |workbench, _| {
             workbench.hide_tool(id);
         });
@@ -269,8 +265,8 @@ impl KnotWindow {
         // window is quitting, which keeps unsaved text and the window for the
         // next launch.
         if request.kind == ProtectedCloseKind::Window
-            && cx.has_global::<super::launch::ApplicationQuitsWithLastWindow>()
-            && super::windows(cx).len() == 1
+            && cx.has_global::<launch::ApplicationQuitsWithLastWindow>()
+            && windows(cx).len() == 1
         {
             request.kind = ProtectedCloseKind::Quit;
         }
@@ -343,7 +339,7 @@ impl KnotWindow {
                     target
                         .window(cx)
                         .ok_or(ProtectedCloseFailure::InvalidTarget)?;
-                    let prompt = super::prompt(
+                    let prompt = prompt(
                         target.native_window(cx),
                         PromptLevel::Warning,
                         format!("Do you want to save the changes to “{title}”?"),
@@ -601,7 +597,7 @@ impl KnotWindow {
             },
             ProtectedCloseKind::Quit => {
                 // Before quit flushes the state database.
-                for window in super::windows(cx) {
+                for window in windows(cx) {
                     let workbench = if window.entity_id() == cx.entity_id() {
                         self.workbench.clone()
                     } else {

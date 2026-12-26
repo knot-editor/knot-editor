@@ -104,7 +104,7 @@ pub(super) fn show_native_window(
     window: Entity<KnotWindow>,
     options: WindowOptions,
     cx: &mut App,
-) -> Task<anyhow::Result<WindowHandle<KnotWindow>>> {
+) -> Task<Result<WindowHandle<KnotWindow>>> {
     window.update(cx, |window, cx| window.observe_application(cx));
     let opening = cx.open_window(options, {
         let window = window.clone();
@@ -126,9 +126,7 @@ pub(super) fn show_native_window(
 }
 
 #[cfg(test)]
-pub(super) fn open_tab_transfer_window(
-    cx: &mut App,
-) -> Task<anyhow::Result<WindowHandle<KnotWindow>>> {
+pub(super) fn open_tab_transfer_window(cx: &mut App) -> Task<Result<WindowHandle<KnotWindow>>> {
     let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
     open_tab_transfer_window_with_bounds(bounds, cx)
 }
@@ -136,7 +134,7 @@ pub(super) fn open_tab_transfer_window(
 pub(super) fn open_tab_tear_out_window(
     pointer: Point<Pixels>,
     cx: &mut App,
-) -> Task<anyhow::Result<WindowHandle<KnotWindow>>> {
+) -> Task<Result<WindowHandle<KnotWindow>>> {
     let mut bounds = Bounds::new(
         pointer - point(px(140.), px(40.)),
         size(px(1000.), px(720.)),
@@ -166,7 +164,7 @@ pub(super) fn open_tab_tear_out_window(
 pub(super) fn open_tab_transfer_window_with_bounds(
     bounds: Bounds<Pixels>,
     cx: &mut App,
-) -> Task<anyhow::Result<WindowHandle<KnotWindow>>> {
+) -> Task<Result<WindowHandle<KnotWindow>>> {
     let workbench = cx.new(|_| Workbench::empty());
     let window = cx.new(|cx| KnotWindow::new(workbench, cx));
     show_native_window(
@@ -459,7 +457,7 @@ pub(in crate::app) fn finish_product_startup(
                 "{}",
                 diagnostic.clipboard_text().replace('\n', ": ")
             );
-            super::config_error::open(diagnostic, cx);
+            config_error::open(diagnostic, cx);
             crate::app::extensions::consent::close(cx);
         }
     }
@@ -567,7 +565,7 @@ pub(super) fn open_report_after_failed_startup(focus: Option<Entity<KnotWindow>>
     }
     if let Some(window) = focus.or_else(|| windows_by_activation(cx).into_iter().next()) {
         window.update(cx, |window, cx| {
-            window.show_report(super::reports::Report::Startup, cx);
+            window.show_report(reports::Report::Startup, cx);
         });
     }
 }
@@ -712,8 +710,7 @@ pub(super) fn install_menus(cx: &mut App) {
     // Menu key equivalents are read when the menus are set, so set them
     // again whenever the keymap changes, and when a package adds or removes
     // a menu item.
-    cx.observe_global::<crate::app::commands::keymaps::ApplicationKeymaps>(set_menus)
-        .detach();
+    cx.observe_global::<ApplicationKeymaps>(set_menus).detach();
     cx.observe_global::<ApplicationMenus>(set_menus).detach();
 }
 
@@ -735,12 +732,10 @@ pub(super) fn unavailable_menu_commands(cx: &mut App) -> std::collections::BTree
     if !cx.has_global::<ApplicationProductCommands>() {
         return Default::default();
     }
-    let floating = cx.active_window().is_some_and(|window| {
-        window
-            .downcast::<super::floating::FloatingWindow>()
-            .is_some()
-    });
-    let (scope, modal) = match super::active_window(cx) {
+    let floating = cx
+        .active_window()
+        .is_some_and(|window| window.downcast::<floating::FloatingWindow>().is_some());
+    let (scope, modal) = match active_window(cx) {
         Some(window) => window.update(cx, |window, cx| {
             let target = window.capture_command_target(cx);
             let scope = window.context_scope(&target, cx);
@@ -752,9 +747,9 @@ pub(super) fn unavailable_menu_commands(cx: &mut App) -> std::collections::BTree
     // A modal or a floating window leaves the menus the application's and the
     // editing commands.
     let runs: Option<fn(&str) -> bool> = if floating {
-        Some(super::floating::runs_in_floating)
+        Some(floating::runs_in_floating)
     } else if modal {
-        Some(super::key_routing::runs_under_modal)
+        Some(key_routing::runs_under_modal)
     } else {
         None
     };
@@ -787,11 +782,11 @@ pub(super) fn refresh_menu_availability(cx: &mut App) {
 /// of the owners that show in the active window.
 fn contributions(
     location: MenuLocation,
-    labels: &std::collections::HashMap<String, CommandLabel>,
+    labels: &HashMap<String, CommandLabel>,
     cx: &App,
 ) -> Vec<(Option<String>, MenuEntry)> {
     let owners = knot_model::commands::condition::ContextScope {
-        roots: super::active_window(cx)
+        roots: active_window(cx)
             .map(|window| window.read(cx).workspace_roots())
             .unwrap_or_default(),
         ..KnotWindow::application_scope(cx)
@@ -1035,17 +1030,17 @@ pub(super) fn run_windowless(name: &str, cx: &mut App) -> bool {
 
 pub(in crate::app) fn bind_product_keys(cx: &mut App) {
     crate::app::commands::keymaps::install(cx);
-    super::key_routing::intercept_keys(cx);
+    key_routing::intercept_keys(cx);
 }
 
 /// The title bar: transparent where the toolbar row takes its place (beside the
 /// window buttons on macOS, with its own on Windows); the platform's own on
 /// Linux.
 fn window_titlebar() -> Option<TitlebarOptions> {
-    let native_row = super::render::NATIVE_TOOLBAR_ROW;
+    let native_row = render::NATIVE_TOOLBAR_ROW;
     Some(TitlebarOptions {
         title: Some("Knot".into()),
-        appears_transparent: super::render::TOOLBAR_ROW_IS_TITLE_BAR,
+        appears_transparent: render::TOOLBAR_ROW_IS_TITLE_BAR,
         traffic_light_position: native_row.then(|| point(px(14.), px(14.))),
     })
 }

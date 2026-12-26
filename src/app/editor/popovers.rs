@@ -594,9 +594,7 @@ impl EditorView {
                         .h(px(frame.height))
                         .occlude()
                         .overflow_hidden()
-                        .rounded(crate::app::zoom::rems(
-                            crate::app::design_system::radius::SM,
-                        ))
+                        .rounded(crate::app::zoom::rems(design_system::radius::SM))
                         .border_1()
                         .border_color(theme.paint_color(color::POPOVER_BORDER))
                         .bg(theme.paint_color(color::POPOVER_BACKGROUND))

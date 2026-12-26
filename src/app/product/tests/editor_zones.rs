@@ -133,7 +133,7 @@ impl Fixture {
         cx.update(super::super::super::extensions::host::install);
         let (window, native_window) = product_window(document, model, cx);
         settle(cx);
-        let editor = super::editor_api::active_editor(&window, cx);
+        let editor = editor_api::active_editor(&window, cx);
         Self {
             native_window,
             window,
@@ -250,7 +250,7 @@ fn escape_in_a_focused_zone_closes_it_and_tells_its_owner(cx: &mut TestAppContex
     fixture.run("esc.close", cx);
     fixture.run("esc.open", cx);
     fixture.refresh(cx);
-    super::composite::click_toolbar_button(fixture.native_window, "popover-toolbar-0", cx);
+    composite::click_toolbar_button(fixture.native_window, "popover-toolbar-0", cx);
     // The button's command runs in the host, which closes the extra zone.
     wait_for_api_condition(cx, |cx| fixture.editor.read(cx).zones().zones().len() == 1);
     assert_eq!(fixture.zones(cx).len(), 1);

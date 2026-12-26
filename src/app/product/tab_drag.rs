@@ -432,7 +432,7 @@ fn commit_drop_with(
     active: ActiveTabDrag,
     action: DropAction,
     cx: &mut App,
-    create: impl FnOnce(Point<Pixels>, &mut App) -> Task<anyhow::Result<WindowHandle<KnotWindow>>>,
+    create: impl FnOnce(Point<Pixels>, &mut App) -> Task<Result<WindowHandle<KnotWindow>>>,
 ) {
     let _ = cx.update_window(active.native_window, |_, native_window, cx| {
         if native_window

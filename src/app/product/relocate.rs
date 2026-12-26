@@ -192,7 +192,7 @@ impl KnotWindow {
         &mut self,
         source: &TabRelocationSource,
         cx: &mut Context<Self>,
-        create_destination: impl FnOnce(&mut App) -> Task<anyhow::Result<WindowHandle<KnotWindow>>>,
+        create_destination: impl FnOnce(&mut App) -> Task<Result<WindowHandle<KnotWindow>>>,
     ) -> Task<CommandOutcome> {
         if !self.relocation_is_live(source, cx) {
             return Task::ready(CommandOutcome::InvalidTarget);
@@ -216,7 +216,7 @@ impl KnotWindow {
         &mut self,
         source: &TabRelocationSource,
         existing: &[AnyWindowHandle],
-        destination: anyhow::Result<WindowHandle<KnotWindow>>,
+        destination: Result<WindowHandle<KnotWindow>>,
         cx: &mut Context<Self>,
     ) -> CommandOutcome {
         let Ok(destination) = destination else {

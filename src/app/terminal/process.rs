@@ -6,7 +6,7 @@ pub(super) fn working_directory(pid: u32) -> Option<PathBuf> {
     use std::{ffi::CStr, os::unix::ffi::OsStrExt};
 
     let mut info = std::mem::MaybeUninit::<libc::proc_vnodepathinfo>::zeroed();
-    let size = std::mem::size_of::<libc::proc_vnodepathinfo>() as libc::c_int;
+    let size = size_of::<libc::proc_vnodepathinfo>() as libc::c_int;
     // SAFETY: the buffer is a zeroed `proc_vnodepathinfo` of exactly `size`
     // bytes, which is what this flavor writes.
     let written = unsafe {
@@ -26,9 +26,8 @@ pub(super) fn working_directory(pid: u32) -> Option<PathBuf> {
     let path = &info.pvi_cdir.vip_path;
     // SAFETY: `vip_path` is a contiguous `MAXPATHLEN` character array that the
     // kernel NUL-terminates.
-    let bytes = unsafe {
-        std::slice::from_raw_parts(path.as_ptr().cast::<u8>(), std::mem::size_of_val(path))
-    };
+    let bytes =
+        unsafe { std::slice::from_raw_parts(path.as_ptr().cast::<u8>(), size_of_val(path)) };
     let path = CStr::from_bytes_until_nul(bytes).ok()?.to_bytes();
     (!path.is_empty()).then(|| std::ffi::OsStr::from_bytes(path).into())
 }

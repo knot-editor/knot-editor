@@ -518,7 +518,7 @@ fn installed_open_command_consumes_the_committed_result_in_its_originating_windo
     });
     assert_eq!(
         wait_for_extension_report(&host, cx).report.entries[0].result,
-        crate::app::extensions::load::LoadResult::Loaded
+        extensions::load::LoadResult::Loaded
     );
     let (first, first_window) = empty_headless_window(&documents, cx);
     let mut opened = begin_open(&first, "mem://product/notes.txt", cx);
@@ -902,7 +902,7 @@ fn pick_folder_returns_a_normalized_directory_and_reports_path_failures(cx: &mut
     });
     assert_eq!(
         wait_for_extension_report(&host, cx).report.entries[0].result,
-        crate::app::extensions::load::LoadResult::Loaded
+        extensions::load::LoadResult::Loaded
     );
     let (window, native_window) = empty_headless_window(&documents, cx);
 

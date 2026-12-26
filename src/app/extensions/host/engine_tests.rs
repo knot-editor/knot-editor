@@ -1251,14 +1251,14 @@ fn a_dropped_completion_call_aborts_its_signal() {
             .value
             .to_string()
     };
-    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         let observed = aborted();
         if observed == "old" {
             break;
         }
         assert!(
-            std::time::Instant::now() < deadline,
+            Instant::now() < deadline,
             "the dropped call's signal never aborted\n  expected: old\n  observed: {observed}"
         );
     }
@@ -2152,12 +2152,10 @@ fn native_json_transport_preserves_deep_plain_data_without_custom_conversion() {
     );
     assert_eq!(
         object.get("plain"),
-        Some(&CommandArgumentValue::Object(
-            std::collections::BTreeMap::from([(
-                "enabled".into(),
-                CommandArgumentValue::Boolean(true)
-            )])
-        ))
+        Some(&CommandArgumentValue::Object(BTreeMap::from([(
+            "enabled".into(),
+            CommandArgumentValue::Boolean(true)
+        )])))
     );
     pool.respond(HostResponse {
         extension: runtime.extension,
@@ -2815,7 +2813,7 @@ fn declared_responses_preserve_structured_errors_precision_and_operation_pairing
             "error-detail-precision",
             DeclaredResponse {
                 operation: "writeClipboardText",
-                result: Err(knot_protocol::declarations::HostFailure {
+                result: Err(HostFailure {
                     code: "ProbeFailed",
                     message: "probe diagnostic".into(),
                     details: serde_json::json!({"revision": MAX_JS_INTEGER + 1}),
@@ -5184,7 +5182,7 @@ fn public_facade_is_semantic_and_private_bindings_are_hidden() {
 #[test]
 fn failing_commands_tree_providers_and_provider_calls_are_logged_with_a_stack() {
     #[derive(Clone, Default)]
-    struct Captured(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+    struct Captured(Arc<std::sync::Mutex<Vec<u8>>>);
     impl std::io::Write for Captured {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
             self.0.lock().unwrap().extend_from_slice(bytes);

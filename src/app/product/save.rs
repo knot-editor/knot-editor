@@ -191,7 +191,7 @@ impl KnotWindow {
         };
         cx.notify();
         let providers = Self::filesystems(cx);
-        let writing = super::document_watch::begin_write(document_id, cx);
+        let writing = document_watch::begin_write(document_id, cx);
         let task = cx.spawn(async move |this, cx| {
             let _writing = writing;
             let result =
@@ -270,7 +270,7 @@ impl KnotWindow {
         let show_difference = self.show_difference_available(cx);
         let mut buttons = vec![PromptButton::new("Reload")];
         if show_difference {
-            buttons.push(PromptButton::new(super::document_watch::SHOW_DIFFERENCE));
+            buttons.push(PromptButton::new(document_watch::SHOW_DIFFERENCE));
         }
         buttons.push(PromptButton::new("Save As…"));
         buttons.push(PromptButton::cancel("Cancel"));
@@ -408,7 +408,7 @@ fn save_as_action() -> NoticeAction {
 /// index learns of the write before the document moves to the file, so
 /// whatever follows the move lists it.
 pub(super) async fn write_document_text(
-    cx: &mut gpui::AsyncApp,
+    cx: &mut AsyncApp,
     providers: Arc<FileSystemProviderRegistry>,
     uri: crate::app::resource::ResourceUri,
     text: String,

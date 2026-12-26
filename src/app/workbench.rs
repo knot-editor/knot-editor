@@ -1027,7 +1027,7 @@ mod tests {
     #[gpui::test]
     fn unregistering_a_tool_drops_its_view_but_hiding_keeps_it(cx: &mut TestAppContext) {
         let workbench = cx.new(|_| Workbench::empty());
-        let tree = cx.new(|cx| crate::app::tree_view::TreeView::new("example.tool", "1", cx));
+        let tree = cx.new(|cx| TreeView::new("example.tool", "1", cx));
         let weak = tree.downgrade();
         workbench.update(cx, |workbench, cx| {
             let id = workbench.register_tool(

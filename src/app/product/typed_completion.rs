@@ -23,7 +23,7 @@ impl KnotWindow {
         let generation = editor.update(cx, |editor, _| editor.note_typing());
         let model = editor.read(cx).model();
         let resource = cx
-            .try_global::<crate::app::documents::ApplicationDocuments>()
+            .try_global::<ApplicationDocuments>()
             .and_then(|documents| {
                 let documents = documents.0.read(cx);
                 let mut documents = documents.documents();
@@ -107,7 +107,7 @@ impl KnotWindow {
 
 /// Offer the text just typed into an editor of a window to that window.
 fn observe_typed_text(editor: &Entity<Editor>, text: &str, window: &mut Window, cx: &mut App) {
-    if let Some(window) = super::window_of(window, cx) {
+    if let Some(window) = window_of(window, cx) {
         window.update(cx, |window, cx| window.typed_completion(editor, text, cx));
     }
 }

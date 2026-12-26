@@ -283,7 +283,7 @@ impl Terminal {
         let width = u32::from(terminal_size.columns) * terminal_size.cell_width.max(1);
         let height = u32::from(terminal_size.rows) * terminal_size.cell_height.max(1);
         let size = ffi::GhosttyMouseEncoderSize {
-            size: std::mem::size_of::<ffi::GhosttyMouseEncoderSize>(),
+            size: size_of::<ffi::GhosttyMouseEncoderSize>(),
             screen_width: width,
             screen_height: height,
             cell_width: terminal_size.cell_width.max(1),

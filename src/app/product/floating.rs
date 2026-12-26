@@ -52,14 +52,11 @@ pub(crate) struct FloatingWindow {
 /// Whether the command `name` runs in a floating window: the application's
 /// commands, the editing commands, and Close Tab, which closes it.
 pub(super) fn runs_in_floating(name: &str) -> bool {
-    name == CLOSE_TAB_COMMAND || super::key_routing::runs_under_modal(name)
+    name == CLOSE_TAB_COMMAND || key_routing::runs_under_modal(name)
 }
 
 /// Open a floating window showing `spec`, centered and active.
-pub(super) fn open(
-    spec: FloatingSpec,
-    cx: &mut App,
-) -> Task<anyhow::Result<WindowHandle<FloatingWindow>>> {
+pub(super) fn open(spec: FloatingSpec, cx: &mut App) -> Task<Result<WindowHandle<FloatingWindow>>> {
     // The height is a first guess that the content corrects once laid out.
     let bounds = Bounds::centered(None, size(px(spec.width), px(spec.width)), cx);
     let options = WindowOptions {
@@ -177,7 +174,7 @@ impl FloatingWindow {
                     _ => {}
                 }
             }
-            _ => match super::windows_by_activation(cx).into_iter().next() {
+            _ => match windows_by_activation(cx).into_iter().next() {
                 Some(target) => target.update(cx, |target, cx| target.dispatch_source(command, cx)),
                 None => {
                     launch::run_windowless(name, cx);

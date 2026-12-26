@@ -170,7 +170,7 @@ fn show_changes_opens_the_baseline_against_the_file_and_follows_a_new_baseline(
 
     assert_eq!(
         window.run_command("vcs.showChanges", cx),
-        knot::test_support::CommandOutcome::Completed
+        CommandOutcome::Completed
     );
     wait_until_eq(
         cx,
@@ -203,7 +203,7 @@ fn stage_file_and_unstage_file_send_the_editors_text_and_follow_the_answer(
     // Nothing is staged yet: the backend unstages nothing, and says so.
     assert_eq!(
         window.run_command("vcs.unstageFile", cx),
-        knot::test_support::CommandOutcome::Completed
+        CommandOutcome::Completed
     );
     wait_until(cx, |cx| {
         window.message(cx).as_deref() == Some("Nothing to unstage.")
@@ -215,7 +215,7 @@ fn stage_file_and_unstage_file_send_the_editors_text_and_follow_the_answer(
     wait_until_eq(cx, |cx| bars(window, cx).len(), 2);
     assert_eq!(
         window.run_command("vcs.stageFile", cx),
-        knot::test_support::CommandOutcome::Completed
+        CommandOutcome::Completed
     );
     wait_until_eq(
         cx,
@@ -227,7 +227,7 @@ fn stage_file_and_unstage_file_send_the_editors_text_and_follow_the_answer(
     );
     assert_eq!(
         window.run_command("vcs.unstageFile", cx),
-        knot::test_support::CommandOutcome::Completed
+        CommandOutcome::Completed
     );
     wait_until_eq(
         cx,

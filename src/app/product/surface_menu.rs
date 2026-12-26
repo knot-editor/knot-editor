@@ -9,10 +9,7 @@ use crate::app::popup_menu::{self, MenuRow, PopupMenu};
 use crate::app::workbench::CommandView;
 
 /// The label of `command`, which is its name when the catalog lacks it.
-pub(crate) fn command_label(
-    labels: &std::collections::HashMap<String, CommandLabel>,
-    command: &str,
-) -> CommandLabel {
+pub(crate) fn command_label(labels: &HashMap<String, CommandLabel>, command: &str) -> CommandLabel {
     labels
         .get(command)
         .cloned()
@@ -102,7 +99,7 @@ impl KnotWindow {
     }
 
     /// Each command's title and icon, which its menu items show.
-    pub(crate) fn command_labels(cx: &App) -> std::collections::HashMap<String, CommandLabel> {
+    pub(crate) fn command_labels(cx: &App) -> HashMap<String, CommandLabel> {
         Self::command_dispatcher(cx)
             .read(cx)
             .catalog()
@@ -122,20 +119,14 @@ impl KnotWindow {
 
     /// The key bindings shown for the commands of the surface `target`
     /// captured, as `display_key` formats them.
-    fn shown_bindings(
-        target: &ProductCommandTarget,
-        cx: &App,
-    ) -> std::collections::HashMap<String, String> {
+    fn shown_bindings(target: &ProductCommandTarget, cx: &App) -> HashMap<String, String> {
         let (view, _) = Self::target_scope(target, cx);
         Self::view_shown_bindings(view.as_deref(), cx)
     }
 
     /// The key bindings shown for the commands of a view of kind `view`.
-    pub(crate) fn view_shown_bindings(
-        view: Option<&str>,
-        cx: &App,
-    ) -> std::collections::HashMap<String, String> {
-        cx.try_global::<crate::app::commands::keymaps::ApplicationKeymaps>()
+    pub(crate) fn view_shown_bindings(view: Option<&str>, cx: &App) -> HashMap<String, String> {
+        cx.try_global::<ApplicationKeymaps>()
             .map(|keymaps| keymaps.0.shown_bindings(view))
             .unwrap_or_default()
             .into_iter()

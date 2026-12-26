@@ -2165,7 +2165,7 @@ fn a_failing_callback_is_logged_with_package_task_position_and_stack() {
 }
 
 /// Polls `future` once with a waker that does nothing.
-fn poll_once<F: std::future::Future + Unpin>(future: &mut F) -> std::task::Poll<F::Output> {
+fn poll_once<F: Future + Unpin>(future: &mut F) -> std::task::Poll<F::Output> {
     std::pin::Pin::new(future).poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
 }
 

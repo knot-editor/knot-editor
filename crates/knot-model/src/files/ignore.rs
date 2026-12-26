@@ -366,7 +366,7 @@ mod tests {
         },
     };
 
-    fn run<T>(future: impl std::future::Future<Output = T>) -> T {
+    fn run<T>(future: impl Future<Output = T>) -> T {
         pollster::block_on(future)
     }
 
@@ -562,7 +562,7 @@ mod tests {
             .unwrap();
         let providers = Arc::new(providers);
         let uri = |path: &str| {
-            let base = url::Url::from_file_path(root.join(path)).unwrap();
+            let base = Url::from_file_path(root.join(path)).unwrap();
             base.to_string()
         };
         let policy = IgnorePolicy::default();
@@ -673,7 +673,7 @@ mod tests {
             .register("file", Arc::new(LocalFileSystemProvider::unrestricted()))
             .unwrap();
         let providers = Arc::new(providers);
-        let base = url::Url::from_file_path(root).unwrap().to_string();
+        let base = Url::from_file_path(root).unwrap().to_string();
         let mut names = run(walk(providers, &base, &IgnorePolicy::default()))
             .unwrap()
             .into_iter()

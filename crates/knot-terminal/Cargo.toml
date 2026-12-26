@@ -6,6 +6,9 @@ license = "GPL-3.0-or-later"
 publish = false
 links = "ghostty-vt"
 
+[lints]
+workspace = true
+
 [dependencies]
 url = { workspace = true }
 

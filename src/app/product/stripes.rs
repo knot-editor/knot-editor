@@ -28,9 +28,7 @@ impl Render for StripeDragLabel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         stripe_face(self.0.icon.clone(), &self.0.title)
             .size(zoom::rems(design_system::chrome::STRIPE_BUTTON))
-            .rounded(crate::app::zoom::rems(
-                crate::app::design_system::radius::SM,
-            ))
+            .rounded(zoom::rems(design_system::radius::SM))
             .bg(theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND))
             .text_color(theme(cx).paint_color(color::LIST_SELECTED_FOREGROUND))
     }
@@ -214,9 +212,7 @@ impl KnotWindow {
             .debug_selector(move || selector.clone())
             .size(zoom::rems(design_system::chrome::STRIPE_BUTTON))
             .flex_none()
-            .rounded(crate::app::zoom::rems(
-                crate::app::design_system::radius::SM,
-            ))
+            .rounded(zoom::rems(design_system::radius::SM))
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
             .when(visible, |element| {
@@ -258,9 +254,7 @@ impl KnotWindow {
             .debug_selector(|| "stripe-more".to_owned())
             .size(zoom::rems(design_system::chrome::STRIPE_BUTTON))
             .flex_none()
-            .rounded(crate::app::zoom::rems(
-                crate::app::design_system::radius::SM,
-            ))
+            .rounded(zoom::rems(design_system::radius::SM))
             .cursor_pointer()
             .hover(move |style| style.bg(hover))
             .tooltip(crate::app::tooltip::tooltip("More tool windows"))
@@ -330,7 +324,7 @@ impl KnotWindow {
         else {
             return;
         };
-        if let Some(crate::app::workbench::ExtensionView::Tree(tree)) = self
+        if let Some(ExtensionView::Tree(tree)) = self
             .contributed_views
             .get(&stable_id)
             .map(|instance| instance.content.clone())

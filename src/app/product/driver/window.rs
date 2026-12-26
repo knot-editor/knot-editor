@@ -212,7 +212,7 @@ impl TestWindow {
     pub fn run_command_json(
         &self,
         name: &str,
-        arguments: serde_json::Value,
+        arguments: Value,
         cx: &mut TestAppContext,
     ) -> CommandOutcome {
         let arguments = serde_json::from_value(arguments).unwrap();
@@ -674,7 +674,7 @@ impl TestWindow {
             self.window
                 .update(cx, |window, cx| window.focus_view(&handle, cx));
         });
-        super::settle(cx);
+        settle(cx);
     }
 
     /// Whether the first editor of the layout tool window `view` has focus.
@@ -1111,7 +1111,7 @@ impl TestWindow {
         });
         self.window
             .update(cx, |window, cx| window.focus_active_surface(cx));
-        super::settle(cx);
+        settle(cx);
     }
 
     /// The text of editor `index` of the first composite tab, with `‸` at its
@@ -1863,14 +1863,14 @@ impl TestTree {
             .unwrap_or_else(|| panic!("no visible row labelled {label}"));
         // An earlier gesture's command can still move focus (to the tab it
         // opens), and the tree takes a gesture only while it has focus.
-        super::settle(cx);
+        settle(cx);
         self.focus(cx);
         in_window(self.native_window, cx, |cx| {
             self.tree.update(cx, |tree, cx| {
                 tree.activate_row_as_for_test(&row, gesture, cx)
             });
         });
-        super::settle(cx);
+        settle(cx);
     }
 
     /// Invoke the row `row`'s action running `command`, as a click on it

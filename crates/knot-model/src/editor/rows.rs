@@ -217,7 +217,7 @@ impl EditorState {
         }
         let text = line_text(model, line);
         let prefix = text.get(..column)?;
-        Some(wrap::cells_before(prefix, tab_size))
+        Some(cells_before(prefix, tab_size))
     }
 
     /// The byte column of the character covering display cell `cells` in buffer
@@ -233,7 +233,7 @@ impl EditorState {
             return None;
         }
         let text = line_text(model, line);
-        Some(wrap::index_at_or_before_cells(&text, cells, tab_size))
+        Some(index_at_or_before_cells(&text, cells, tab_size))
     }
 
     /// The caret position on row `index` nearest display cell `column`. A
@@ -260,14 +260,14 @@ impl EditorState {
     /// Show the inline virtual texts among their lines' characters, keeping
     /// the top row's text at the top when the rows change.
     pub(super) fn sync_inlays(&mut self, model: &BufferModel) {
-        let mut inlays: Vec<(usize, Vec<wrap::Inlay>)> = Vec::new();
+        let mut inlays: Vec<(usize, Vec<Inlay>)> = Vec::new();
         for text in &self.virtual_texts {
             let after = match text.placement {
                 VirtualTextPlacement::Before => false,
                 VirtualTextPlacement::After => true,
                 _ => continue,
             };
-            let inlay = wrap::Inlay {
+            let inlay = Inlay {
                 column: text.column,
                 cells: wrap::inlay_cells(&text.text),
                 after,

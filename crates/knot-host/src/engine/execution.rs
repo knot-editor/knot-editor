@@ -156,7 +156,7 @@ impl RuntimeExecution {
     }
 }
 
-impl std::future::Future for RuntimeExecution {
+impl Future for RuntimeExecution {
     type Output = Result<ExecutionReport, RuntimeError>;
 
     fn poll(
@@ -223,7 +223,7 @@ impl RuntimeCommandExecution {
     }
 }
 
-impl std::future::Future for RuntimeCommandExecution {
+impl Future for RuntimeCommandExecution {
     type Output = Result<CommandOutcome, RuntimeError>;
 
     fn poll(
@@ -310,7 +310,7 @@ impl<T> RuntimeProviderExecution<T> {
     }
 }
 
-impl<T> std::future::Future for RuntimeProviderExecution<T> {
+impl<T> Future for RuntimeProviderExecution<T> {
     type Output = Result<T, RuntimeError>;
 
     fn poll(
@@ -387,15 +387,15 @@ impl<T> Drop for RuntimeProviderExecution<T> {
 #[cfg(any(test, feature = "test-support"))]
 fn recv_bounded<T>(receiver: &mut tokio::sync::oneshot::Receiver<T>) -> Result<T, ()> {
     use tokio::sync::oneshot::error::TryRecvError;
-    let deadline = std::time::Instant::now() + TEST_WAIT;
+    let deadline = Instant::now() + TEST_WAIT;
     loop {
         match receiver.try_recv() {
             Ok(value) => return Ok(value),
             Err(TryRecvError::Closed) => return Err(()),
-            Err(TryRecvError::Empty) if std::time::Instant::now() >= deadline => {
+            Err(TryRecvError::Empty) if Instant::now() >= deadline => {
                 panic!("timed out waiting for an execution result")
             }
-            Err(TryRecvError::Empty) => std::thread::sleep(std::time::Duration::from_millis(1)),
+            Err(TryRecvError::Empty) => std::thread::sleep(Duration::from_millis(1)),
         }
     }
 }

@@ -865,7 +865,7 @@ pub(crate) struct KnotWindow {
     last_focused_document: Option<DocumentId>,
     /// The last focused document tab, which the status bar keeps describing
     /// while its tab stays visible and focus is elsewhere.
-    last_focused_editor_tab: Option<super::workbench::TabId>,
+    last_focused_editor_tab: Option<TabId>,
     application_observer: Option<Subscription>,
     /// The document of the editor that last had Knot-side focus, which saves
     /// when focus moves elsewhere.
@@ -1666,7 +1666,7 @@ impl KnotWindow {
     pub(crate) fn application_window(
         &self,
         window: EntityId,
-        buffers: &std::collections::HashMap<EntityId, knot_protocol::BufferHandle>,
+        buffers: &HashMap<EntityId, knot_protocol::BufferHandle>,
         cx: &App,
     ) -> knot_protocol::WindowInfo {
         use knot_protocol::{
@@ -1849,7 +1849,7 @@ impl KnotWindow {
     fn view_node_info(
         node: &ViewNode,
         window: &knot_protocol::WindowTarget,
-        buffers: &std::collections::HashMap<EntityId, knot_protocol::BufferHandle>,
+        buffers: &HashMap<EntityId, knot_protocol::BufferHandle>,
         cx: &App,
     ) -> knot_protocol::ViewNodeInfo {
         let editor = node.editor.as_ref().map(|editor| {

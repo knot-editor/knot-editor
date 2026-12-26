@@ -664,7 +664,7 @@ async fn windowless_menu_commands_run_after_the_last_window_closes(cx: &mut Test
 #[gpui::test]
 fn view_conditions_hide_editor_commands_from_a_terminal_and_the_reverse(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let (window, _) = super::operations::empty_product_window(&documents, cx);
+    let (window, _) = operations::empty_product_window(&documents, cx);
     let unavailable = |kind: &str, cx: &mut TestAppContext| {
         cx.update(|cx| window.read(cx).view_unavailable(kind, cx))
     };

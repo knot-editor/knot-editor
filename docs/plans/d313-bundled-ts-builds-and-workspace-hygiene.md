@@ -1,6 +1,6 @@
 # Faster bundled TS builds and workspace lint/dependency hygiene
 
-Status: 🚧 approved, not started. Roadmap item [D313](../roadmap.md). Updates
+Status: 🚧 in progress. Roadmap item [D313](../roadmap.md). Updates
 [`knot-bundled`](../../crates/knot-bundled/src/build.rs),
 [`knot-terminal/build.rs`](../../crates/knot-terminal/build.rs),
 [`scripts/extensions/tasks.mjs`](../../scripts/extensions/tasks.mjs),
@@ -203,7 +203,7 @@ Verified zero `knot-ext-*` edges under
 `cargo tree -p knot-ext-vim -p knot-ext-vcs -p knot-ext-workbench -p knot-ext-languages --edges all`
 and full test preservation with `just check`.
 
-### 4. Add `[workspace.lints]` across all workspace crates
+### 4. 🚧 Add `[workspace.lints]` across all workspace crates
 
 Define shared Rust and Clippy lints in root `Cargo.toml`, opt every crate into
 `[lints] workspace = true`, and fix all resulting warnings across the
@@ -211,24 +211,24 @@ workspace.
 
 - **Model:** Gemini Carbon — workspace-wide `// SAFETY:` audit and lint cleanup across 17 crates.
 - **Implementation context:**
-  - Modify [`Cargo.toml`](../../Cargo.toml): add `[lints] workspace = true` on
+  - ✅ Modify [`Cargo.toml`](../../Cargo.toml): add `[lints] workspace = true` on
     the root `knot` package and add:
     - `[workspace.lints.rust]`: `unsafe_op_in_unsafe_fn = "deny"`,
       `unused_lifetimes = "warn"`, `unused_macro_rules = "warn"`,
       `unused_qualifications = "warn"`.
     - `[workspace.lints.clippy]`: `dbg_macro = "warn"`, `todo = "warn"`,
       `undocumented_unsafe_blocks = "warn"`, `unimplemented = "warn"`.
-  - Modify all 16 [`crates/*/Cargo.toml`](../../crates) files to add
+  - ✅ Modify all 16 [`crates/*/Cargo.toml`](../../crates) files to add
     `[lints]\nworkspace = true`.
-  - In [`crates/knot-terminal/src/lib.rs`](../../crates/knot-terminal/src/lib.rs),
+  - ✅ In [`crates/knot-terminal/src/lib.rs`](../../crates/knot-terminal/src/lib.rs),
     add `clippy::undocumented_unsafe_blocks` (and `unused_qualifications` if
     bindgen emits any) to the `#[allow(...)]` attribute on generated `pub mod ffi;`.
-  - Add concise, accurate `// SAFETY:` comments to remaining undocumented
+  - ✅ Add concise, accurate `// SAFETY:` comments to remaining undocumented
     `unsafe` blocks across `src/` and `crates/` (primarily platform/FFI sites
     in `knot-webview`, `knot-terminal`, `knot-process`, and `src/app`), and
     clean up any `unused_qualifications` / `unused_lifetimes` /
     `unused_macro_rules` hits reported by `cargo clippy --workspace --all-targets`.
-- **Validation:** Run `just check` (including
+- **Validation:** ✅ Run `just check` (including
   `cargo clippy --locked --workspace --all-targets -- -D warnings`).
 - **Review gate:** Review the `[workspace.lints]` table and `// SAFETY:`
   additions across crates.

@@ -582,7 +582,7 @@ impl RuntimePool {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn receive_request_timeout(&self, timeout: std::time::Duration) -> Option<HostRequest> {
+    pub fn receive_request_timeout(&self, timeout: Duration) -> Option<HostRequest> {
         let deadline = Instant::now() + timeout;
         loop {
             let event = self.events.lock().as_mut()?.try_recv();
@@ -790,7 +790,7 @@ impl RuntimePool {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn wait_for_turn(&self, finished: u64, timeout: std::time::Duration) -> bool {
+    pub fn wait_for_turn(&self, finished: u64, timeout: Duration) -> bool {
         self.scheduler_handle.wait_for_turn(finished, timeout)
     }
 

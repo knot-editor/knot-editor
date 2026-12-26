@@ -32,7 +32,7 @@ impl KnotWindow {
             .iter()
             .map(|(folder, decision)| PickerItem {
                 id: folder.to_string(),
-                label: super::trust_prompt::home_path(folder),
+                label: trust_prompt::home_path(folder),
                 description: Some(describe(*decision).into()),
                 opens: true,
                 ..PickerItem::default()
@@ -110,7 +110,7 @@ fn choices(folder: &ResourceUri, decision: TrustDecision) -> PickerLevel {
         ..PickerItem::default()
     };
     PickerLevel {
-        title: super::trust_prompt::home_path(folder),
+        title: trust_prompt::home_path(folder),
         items: vec![choice(id, label), choice(FORGET, "Forget")],
         ..PickerLevel::default()
     }

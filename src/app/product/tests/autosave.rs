@@ -197,8 +197,7 @@ fn pair(cx: &mut TestAppContext) -> Pair {
             cx,
         )
     });
-    let window =
-        crate::app::product::driver::setup::headless_window(f.document, f.model.clone(), cx);
+    let window = headless_window(f.document, f.model.clone(), cx);
     let other = Fixture {
         documents: f.documents.clone(),
         document,
@@ -221,7 +220,7 @@ impl Pair {
             });
             cx.notify();
         });
-        crate::test_support::settle(cx);
+        settle(cx);
     }
 
     fn activate_first(&self, cx: &mut TestAppContext) {
@@ -233,7 +232,7 @@ impl Pair {
             });
             cx.notify();
         });
-        crate::test_support::settle(cx);
+        settle(cx);
     }
 }
 
@@ -275,13 +274,12 @@ fn an_overlay_is_not_a_focus_change(cx: &mut TestAppContext) {
 async fn leaving_an_editor_for_a_terminal_saves_its_document(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
     set(FILES_AUTO_SAVE_AFTER_DELAY, 0.into(), cx);
-    let (window, native_window) =
-        crate::app::product::driver::setup::product_window(f.document, f.model.clone(), cx);
+    let (window, native_window) = product_window(f.document, f.model.clone(), cx);
     f.edit("a", cx);
     let command =
         dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
     assert_eq!(command.completion.await.unwrap(), CommandOutcome::Completed);
-    crate::test_support::settle(cx);
+    settle(cx);
     assert!(!f.dirty(cx));
     assert_eq!(f.file(), "one\na");
 }
@@ -290,8 +288,7 @@ async fn leaving_an_editor_for_a_terminal_saves_its_document(cx: &mut TestAppCon
 fn a_window_deactivating_saves_every_dirty_document(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
     set(FILES_AUTO_SAVE_AFTER_DELAY, 0.into(), cx);
-    let (window, native_window) =
-        crate::app::product::driver::setup::product_window(f.document, f.model.clone(), cx);
+    let (window, native_window) = product_window(f.document, f.model.clone(), cx);
     let _ = window;
     let mut visual = VisualTestContext::from_window(native_window, cx);
     visual.update(|window, _| window.activate_window());
@@ -346,7 +343,7 @@ fn a_recovered_document_waits_for_an_explicit_save(cx: &mut TestAppContext) {
         crate::app::product::operations::save_document(&id, None, |result, _| result.unwrap(), cx)
     })
     .unwrap();
-    crate::test_support::settle(cx);
+    settle(cx);
     assert_eq!(recovered.file(), "one\nrecovered!");
     recovered.edit("?", cx);
     advance(cx, Duration::from_millis(DELAY));

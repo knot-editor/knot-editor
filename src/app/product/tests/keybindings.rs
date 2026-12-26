@@ -693,7 +693,7 @@ fn send_input(
 /// Press and release shift, clicking while it is held when `click`.
 fn tap_shift(native_window: gpui::AnyWindowHandle, click: bool, cx: &mut TestAppContext) {
     let modifiers = |shift| gpui::ModifiersChangedEvent {
-        modifiers: gpui::Modifiers {
+        modifiers: Modifiers {
             shift,
             ..Default::default()
         },
@@ -704,9 +704,9 @@ fn tap_shift(native_window: gpui::AnyWindowHandle, click: bool, cx: &mut TestApp
         send_input(
             native_window,
             gpui::MouseDownEvent {
-                button: gpui::MouseButton::Left,
-                position: gpui::point(gpui::px(400.), gpui::px(300.)),
-                modifiers: gpui::Modifiers::shift(),
+                button: MouseButton::Left,
+                position: point(px(400.), px(300.)),
+                modifiers: Modifiers::shift(),
                 click_count: 1,
                 first_mouse: false,
             },

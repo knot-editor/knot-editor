@@ -896,10 +896,7 @@ async fn moving_terminal_keeps_its_session_and_source_window_close_does_not_stop
         let tab = workbench.focused_pane().unwrap().active_tab();
         assert_eq!(tab.surface_id(), TabSurfaceId::Terminal(id));
         assert_ne!(workbench.terminal_view(tab), Some(&source_view));
-        assert!(std::sync::Arc::ptr_eq(
-            session.read(cx).terminal().unwrap(),
-            &grid
-        ));
+        assert!(Arc::ptr_eq(session.read(cx).terminal().unwrap(), &grid));
         assert_eq!(
             cx.global::<ApplicationTerminalSessions>()
                 .0

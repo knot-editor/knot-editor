@@ -170,7 +170,7 @@ pub(super) fn bar_marks<'a>(
 pub(super) fn annotation_runs<'a>(
     editor: &'a Editor,
     visible: &Range<usize>,
-) -> Vec<(Range<usize>, &'a knot_model::editor::Annotation)> {
+) -> Vec<(Range<usize>, &'a Annotation)> {
     let wrap = editor.wrap();
     editor
         .annotations()

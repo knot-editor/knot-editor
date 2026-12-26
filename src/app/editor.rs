@@ -556,13 +556,13 @@ impl Editor {
     pub(crate) fn live_key_contexts(&self, cx: &App) -> Vec<&str> {
         let mut contexts = self.state.key_contexts();
         if self.line_action(cx).is_some() {
-            contexts.push(knot_model::editor::LINE_ACTION_KEY_CONTEXT);
+            contexts.push(LINE_ACTION_KEY_CONTEXT);
         }
         contexts
     }
 
     /// The command of the caret's line, if the buffer gives it one.
-    pub(crate) fn line_action(&self, cx: &App) -> Option<knot_protocol::ContributionCommand> {
+    pub(crate) fn line_action(&self, cx: &App) -> Option<ContributionCommand> {
         self.model
             .read(cx)
             .line_action(self.state.caret().0)
@@ -591,7 +591,7 @@ impl Editor {
     pub(crate) fn set_decorations(
         &mut self,
         owner: knot_protocol::ExtensionKey,
-        items: &[knot_model::editor::ViewDecoration],
+        items: &[ViewDecoration],
         if_revision: u64,
         cx: &mut Context<Self>,
     ) -> Result<(), knot_model::buffer::ContributionError> {
@@ -608,7 +608,7 @@ impl Editor {
     pub(crate) fn set_annotations(
         &mut self,
         owner: knot_protocol::ExtensionKey,
-        items: Vec<knot_model::editor::Annotation>,
+        items: Vec<Annotation>,
         cx: &mut Context<Self>,
     ) {
         let model = self.model.clone();
@@ -759,16 +759,16 @@ impl Editor {
     pub(crate) fn paste_request(
         &self,
         text: &str,
-        range: Option<std::ops::Range<usize>>,
+        range: Option<Range<usize>>,
         cx: &App,
-    ) -> Option<knot_model::editor::PasteRequest> {
+    ) -> Option<PasteRequest> {
         self.state.paste_request(text, range, self.model.read(cx))
     }
 
     /// Paste the answer to `request`; see [`EditorState::paste_answered`].
     pub(crate) fn paste_answered(
         &mut self,
-        request: &knot_model::editor::PasteRequest,
+        request: &PasteRequest,
         answer: Option<String>,
         cx: &mut Context<Self>,
     ) {
@@ -795,7 +795,7 @@ impl Editor {
         text: &str,
         providers: &[CompletionProviderRegistration],
         cx: &App,
-    ) -> knot_model::editor::TypedCompletion {
+    ) -> TypedCompletion {
         self.state
             .completion_after_typing(text, providers, self.model.read(cx))
     }

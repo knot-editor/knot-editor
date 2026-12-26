@@ -759,11 +759,9 @@ impl TestGate {
         let mut entered = self.entered.lock();
         *entered += 1;
         self.ready.notify_all();
-        let timeout = self.ready.wait_while_for(
-            &mut entered,
-            |entered| *entered < 2,
-            std::time::Duration::from_secs(2),
-        );
+        let timeout =
+            self.ready
+                .wait_while_for(&mut entered, |entered| *entered < 2, Duration::from_secs(2));
         if timeout.timed_out() {
             self.timed_out.store(true, Ordering::Release);
         }

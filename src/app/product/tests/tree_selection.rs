@@ -245,11 +245,7 @@ fn each_window_reports_its_own_selection(cx: &mut TestAppContext) {
     let fixture = Fixture::start(cx);
     fixture.press("down", cx);
     wait_for_log("0:a", cx);
-    let documents = cx.read(|cx| {
-        cx.global::<crate::app::documents::ApplicationDocuments>()
-            .0
-            .clone()
-    });
+    let documents = cx.read(|cx| cx.global::<ApplicationDocuments>().0.clone());
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (second, second_native) = product_window(document, model, cx);

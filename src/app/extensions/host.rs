@@ -13,16 +13,13 @@ pub(crate) use modals::modal_closed;
 mod web_views;
 use crate::app::documents::DocumentDirty;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
 };
-
-#[cfg(test)]
-use std::collections::BTreeMap;
 
 use gpui::{App, AppContext, Context, Entity, Global, Subscription, Task};
 
@@ -119,7 +116,7 @@ fn package_owner(
 /// it requires among `contracts`, the discovered packages that publish one.
 fn graph_for_package(
     package: &InstalledPackage,
-    contracts: &std::collections::BTreeMap<String, InstalledPackage>,
+    contracts: &BTreeMap<String, InstalledPackage>,
 ) -> Result<ModuleGraph, String> {
     crate::app::extensions::package::validate_package_api(&package.manifest)?;
     let mut graph = ModuleGraph::new(
@@ -164,9 +161,7 @@ fn graph_for_package(
 }
 
 /// The discovered packages that publish a contract module, by name.
-fn contract_packages(
-    packages: &[InstalledPackage],
-) -> std::collections::BTreeMap<String, InstalledPackage> {
+fn contract_packages(packages: &[InstalledPackage]) -> BTreeMap<String, InstalledPackage> {
     packages
         .iter()
         .filter(|package| package.manifest.contract.is_some())
@@ -221,7 +216,7 @@ pub(crate) struct StartupReportSnapshot {
 fn node_target(window: gpui::EntityId, view: gpui::EntityId) -> knot_protocol::ViewNodeTarget {
     knot_protocol::ViewNodeTarget {
         window: knot_protocol::WindowTarget {
-            window: crate::app::product::window_id(window),
+            window: product::window_id(window),
         },
         view: view.as_u64().to_string(),
     }
@@ -630,7 +625,7 @@ pub(crate) fn call_paste_provider(
     cx: &mut App,
 ) -> Option<NativeContractCall> {
     let document = target.document_id(cx).ok()?;
-    let window = crate::app::product::window_id(target.window.entity_id());
+    let window = product::window_id(target.window.entity_id());
     entity(cx)?.update(cx, |host, cx| {
         let document = cx
             .try_global::<crate::app::documents::ApplicationDocuments>()?
@@ -838,8 +833,7 @@ impl ProductExtensionHost {
         {
             return Err(handlers::OpenError::WebViewInUse.into());
         }
-        let attached =
-            crate::app::product::operations::update_layout_view(window, view, spec, toolbar, cx);
+        let attached = product::operations::update_layout_view(window, view, spec, toolbar, cx);
         for hosted in attached {
             let hosted_kind = hosted.kind(cx);
             self.attach_view(hosted_kind, window.to_owned(), hosted, cx);
@@ -950,7 +944,7 @@ fn complete_nested_command(
 
 fn route_nested_command(
     request: knot_protocol::RequestContext,
-    command: knot_protocol::Command,
+    command: Command,
     sender: crate::app::commands::extension::CommandReply,
     cx: &mut App,
 ) {
@@ -1063,7 +1057,7 @@ fn test_storage(
 /// A lifecycle's long-lived editor, bound to one exact tab presentation.
 struct EditorHandle {
     owner: ExtensionKey,
-    view: crate::app::product::operations::EditorViewHandle,
+    view: product::operations::EditorViewHandle,
     selection: Option<SelectionWatch>,
     bars: Option<BarWatch>,
     popovers: Option<PopoverWatch>,
@@ -1226,7 +1220,7 @@ pub(crate) struct ProductExtensionHost {
     personal_config_key: Option<ExtensionKey>,
     /// The discovered packages that publish a contract module, which personal
     /// config may import.
-    contract_packages: std::collections::BTreeMap<String, InstalledPackage>,
+    contract_packages: BTreeMap<String, InstalledPackage>,
     /// The directory URL of the loaded personal config.
     personal_config_root: String,
     /// The configuration lifecycle of each configured root, by folder identity.
@@ -1547,7 +1541,7 @@ impl ProductExtensionHost {
     async fn consent_to_entitlements(
         packages: &[&InstalledPackage],
         cx: &mut gpui::AsyncApp,
-    ) -> std::collections::BTreeMap<String, String> {
+    ) -> BTreeMap<String, String> {
         let undecided = cx.update(|cx| {
             entitlement_policy::undecided(packages.iter().copied(), &entitlements::grants(cx))
         });
@@ -2511,10 +2505,7 @@ impl ProductExtensionHost {
         for (index, source) in [PRIMARY_FIXTURE, SECONDARY_FIXTURE].into_iter().enumerate() {
             let id = self.next_extension_id.fetch_add(1, Ordering::Relaxed);
             assert_ne!(id, u64::MAX, "extension identity exhausted");
-            let key = ExtensionKey::new(
-                knot_protocol::ExtensionId::new(id),
-                knot_protocol::ExtensionLifecycleId::new(1),
-            );
+            let key = ExtensionKey::new(ExtensionId::new(id), ExtensionLifecycleId::new(1));
             let graph = ModuleGraph::new(
                 &format!("file:///fixtures/product-{index}/"),
                 "main.js",
@@ -2759,7 +2750,7 @@ impl ProductExtensionHost {
                 match (target.command_view(cx), target.window.upgrade()) {
                     (Some(crate::app::workbench::CommandView::Editor(view)), Some(window)) => Ok((
                         view.read(cx).editor().clone(),
-                        crate::app::product::window_id(window.entity_id()),
+                        product::window_id(window.entity_id()),
                     )),
                     _ => Err(AccessError::InvalidTarget),
                 }
@@ -2783,8 +2774,7 @@ impl ProductExtensionHost {
         target: &knot_protocol::ViewNodeTarget,
         cx: &mut App,
     ) -> Result<u64, handlers::AccessError> {
-        let view =
-            crate::app::product::operations::capture_editor_view(&target.window, &target.view, cx)?;
+        let view = product::operations::capture_editor_view(&target.window, &target.view, cx)?;
         self.next_editor_handle += 1;
         let id = self.next_editor_handle;
         self.editor_handles.insert(
@@ -3701,7 +3691,7 @@ impl ProductExtensionHost {
         request: &knot_protocol::RequestContext,
         explicit: Option<CommandInvocationId>,
         cx: &App,
-    ) -> Result<crate::app::workbench::ExtensionView, handlers::ContextError> {
+    ) -> Result<ExtensionView, handlers::ContextError> {
         use handlers::{AccessError, ContextError};
         let target = self.context_target(request, explicit, cx)?;
         let (handler, name) = self
@@ -3755,13 +3745,13 @@ impl ProductExtensionHost {
                         invocation.capture = self.command_targets.get(&root).map(|target| {
                             Box::new(knot_protocol::CommandCapture {
                                 authority: root,
-                                window: crate::app::product::window_id(target.window.entity_id()),
+                                window: product::window_id(target.window.entity_id()),
                                 view: target.view.map(|view| format!("{view:?}")),
                                 view_target: target.tab.map(|tab| {
                                     Box::new(knot_protocol::PresentationTarget {
                                         pane: knot_protocol::PaneTarget {
                                             window: knot_protocol::WindowTarget {
-                                                window: crate::app::product::window_id(
+                                                window: product::window_id(
                                                     target.window.entity_id(),
                                                 ),
                                             },
@@ -3933,7 +3923,7 @@ impl ProductExtensionHost {
                     return;
                 }
                 // The tree must still have focus in its session.
-                let Some(target) = crate::app::product::find_window(window, cx).map(|window| {
+                let Some(target) = product::find_window(window, cx).map(|window| {
                     window.update(cx, |window, cx| {
                         window.capture_row_target(resource.clone(), cx)
                     })
@@ -4159,7 +4149,7 @@ impl ProductExtensionHost {
         else {
             return knot_protocol::CommandOutcome::InvalidTarget;
         };
-        let window = crate::app::product::window_id(target.window.entity_id());
+        let window = product::window_id(target.window.entity_id());
         self.completion_editors
             .retain(|editor| editor.upgrade().is_some());
         if !self
@@ -4379,7 +4369,7 @@ impl ProductExtensionHost {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        for window in crate::app::product::windows(cx) {
+        for window in product::windows(cx) {
             models.extend(window.read(cx).editor_models(cx));
         }
         let buffers = models
@@ -4399,7 +4389,7 @@ impl ProductExtensionHost {
         cx: &mut Context<Self>,
     ) -> Option<knot_protocol::PresentationInfo> {
         let buffers = self.tracked_buffers(cx);
-        crate::app::product::windows(cx)
+        product::windows(cx)
             .into_iter()
             .map(|window| {
                 window
@@ -4431,9 +4421,9 @@ impl ProductExtensionHost {
                 application_document_info(document, buffers[&document.model().entity_id()], cx)
             })
             .collect();
-        let active = crate::app::product::active_window(cx).map(|window| window.entity_id());
+        let active = product::active_window(cx).map(|window| window.entity_id());
         let notifications = cx
-            .try_global::<crate::app::notifications::ApplicationNotifications>()
+            .try_global::<notifications::ApplicationNotifications>()
             .map(|global| {
                 global
                     .0
@@ -4449,7 +4439,7 @@ impl ProductExtensionHost {
             launched: cx.has_global::<ApplicationLaunched>(),
             ..Default::default()
         };
-        for window in crate::app::product::windows(cx) {
+        for window in product::windows(cx) {
             let info = window
                 .read(cx)
                 .application_window(window.entity_id(), &buffers, cx);
@@ -4568,7 +4558,7 @@ impl ProductExtensionHost {
             providers,
             uri.clone(),
             recursive,
-            std::sync::Arc::new(move |batch| {
+            Arc::new(move |batch| {
                 let _ = sender.unbounded_send(batch);
             }),
         )?;
@@ -4618,7 +4608,7 @@ impl ProductExtensionHost {
         use futures::StreamExt as _;
 
         let (sender, mut batches) = futures::channel::mpsc::unbounded();
-        let subscription = index.subscribe(std::sync::Arc::new(move |batch| {
+        let subscription = index.subscribe(Arc::new(move |batch| {
             let _ = sender.unbounded_send(batch);
         }));
         self.next_file_watch += 1;
@@ -4702,7 +4692,7 @@ impl ProductExtensionHost {
 
     pub(crate) fn report_setting_warning(&mut self, warning: String, cx: &mut Context<Self>) {
         tracing::warn!(target: "knot::config", "{warning}");
-        crate::app::notifications::raise_config_warning(warning.clone(), cx);
+        notifications::raise_config_warning(warning.clone(), cx);
         self.setting_warnings.push(warning);
         cx.notify();
     }
@@ -4748,12 +4738,12 @@ impl ProductExtensionHost {
                 .window
                 .entity_id()
         } else {
-            crate::app::product::active_window(cx)
+            product::active_window(cx)
                 .ok_or(AccessError::ContextUnavailable)?
                 .entity_id()
         };
         Ok(WindowTarget {
-            window: crate::app::product::window_id(window),
+            window: product::window_id(window),
         })
     }
 
@@ -4893,7 +4883,7 @@ impl ProductExtensionHost {
         request: &knot_protocol::RequestContext,
         explicit: Option<&str>,
         cx: &App,
-    ) -> Result<gpui::Entity<KnotWindow>, handlers::AccessError> {
+    ) -> Result<Entity<KnotWindow>, handlers::AccessError> {
         let window = match (explicit, request.invocation) {
             (Some(window), _) => window.to_owned(),
             // An explicit target or an admitted command capture is required;
@@ -4901,7 +4891,7 @@ impl ProductExtensionHost {
             (None, Some(_)) => self.operation_window(request, cx)?.window,
             (None, None) => return Err(handlers::AccessError::ContextUnavailable),
         };
-        crate::app::product::find_window(&window, cx).ok_or(handlers::AccessError::InvalidTarget)
+        product::find_window(&window, cx).ok_or(handlers::AccessError::InvalidTarget)
     }
 
     /// Run one transient interaction install against the resolved window.
@@ -4911,7 +4901,7 @@ impl ProductExtensionHost {
         explicit: Option<&str>,
         access: impl FnOnce(
             &mut KnotWindow,
-            &mut gpui::Context<KnotWindow>,
+            &mut Context<KnotWindow>,
         ) -> Result<R, handlers::TransientError>,
         cx: &mut Context<Self>,
     ) -> Result<R, handlers::TransientError> {
@@ -4994,7 +4984,7 @@ impl ProductExtensionHost {
             invocation,
             root: None,
         };
-        for window in crate::app::product::windows(cx) {
+        for window in product::windows(cx) {
             window.update(cx, |window, cx| window.cancel_transient(owner, cx));
         }
     }
@@ -5010,7 +5000,7 @@ impl ProductExtensionHost {
         let id = self
             .semantics
             .set_view_badge(request, arguments.registration, arguments.badge)?;
-        for window in crate::app::product::windows(cx) {
+        for window in product::windows(cx) {
             window.update(cx, |window, cx| {
                 window.set_contributed_view_badge(&id, arguments.badge, cx)
             });
@@ -5036,10 +5026,10 @@ impl ProductExtensionHost {
         }
         let id = self.semantics.owned_kind(registration, request)?;
         let windows = match window {
-            Some(window) => vec![
-                crate::app::product::find_window(window, cx).ok_or(AccessError::InvalidTarget)?,
-            ],
-            None => crate::app::product::windows(cx),
+            Some(window) => {
+                vec![product::find_window(window, cx).ok_or(AccessError::InvalidTarget)?]
+            }
+            None => product::windows(cx),
         };
         for window in windows {
             window.update(cx, |window, cx| match action {
@@ -5076,7 +5066,7 @@ impl ProductExtensionHost {
         let Ok(target) = self.operation_window(request, cx) else {
             return;
         };
-        let Some(window) = crate::app::product::find_window(&target.window, cx) else {
+        let Some(window) = product::find_window(&target.window, cx) else {
             return;
         };
         window.update(cx, |window, cx| window.publish_tool_layout(cx));
@@ -5161,7 +5151,7 @@ impl ProductExtensionHost {
                 crate::app::commands::keymaps::rebuild(cx);
             }
         }
-        crate::app::product::operations::remove_key_contexts_of(key, cx);
+        product::operations::remove_key_contexts_of(key, cx);
         self.editor_handles.retain(|_, handle| handle.owner != key);
         self.release_composites_of(key, cx);
         self.release_modals_of(key, cx);
@@ -5428,14 +5418,8 @@ mod tests {
             assert!(definitions.contains(&"knot.fixture.secondary".to_owned()));
         });
         cx.update(|cx| {
-            let first = ExtensionKey::new(
-                knot_protocol::ExtensionId::new(1),
-                knot_protocol::ExtensionLifecycleId::new(1),
-            );
-            let second = ExtensionKey::new(
-                knot_protocol::ExtensionId::new(2),
-                knot_protocol::ExtensionLifecycleId::new(1),
-            );
+            let first = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+            let second = ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1));
             host.update(cx, |host, cx| {
                 host.unload(first, cx).unwrap();
                 host.unload(second, cx).unwrap();
@@ -5464,8 +5448,8 @@ mod tests {
         let (pool, mut inbox) = ExtensionPool::new(PoolConfig::single_worker());
         let key = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
         let plan = DependencyPlan::new(crate::app::extensions::package::DiscoveryReport {
-            packages: vec![crate::app::extensions::package::InstalledPackage {
-                directory: std::path::PathBuf::from("@test/a"),
+            packages: vec![InstalledPackage {
+                directory: PathBuf::from("@test/a"),
                 origin: PackageOrigin::Installed,
                 manifest: Manifest {
                     api_version: 1,

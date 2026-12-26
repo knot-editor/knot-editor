@@ -514,7 +514,7 @@ mod tests {
         Arc::new(providers)
     }
 
-    fn run<T>(future: impl std::future::Future<Output = T>) -> T {
+    fn run<T>(future: impl Future<Output = T>) -> T {
         pollster::block_on(future)
     }
 

@@ -80,7 +80,7 @@ pub(super) fn show(cx: &mut App) {
     {
         return;
     }
-    let opening = super::floating::open(
+    let opening = floating::open(
         FloatingSpec {
             id: "about",
             layout: layout(),

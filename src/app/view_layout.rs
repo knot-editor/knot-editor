@@ -1969,7 +1969,7 @@ impl GroupView {
                             .border_color(theme.paint_color(color::TAB_ACCENT))
                     })
                     .when(!active, |tab| {
-                        tab.border_color(gpui::transparent_black())
+                        tab.border_color(transparent_black())
                             .text_color(theme.paint_color(color::TAB_INACTIVE_FOREGROUND))
                             .hover(|style| {
                                 style.bg(theme.paint_color(color::LIST_HOVER_BACKGROUND))

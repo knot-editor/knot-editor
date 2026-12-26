@@ -28,7 +28,7 @@ fn request(
     identity: Lifecycle,
     id: u64,
     invocation: Option<CommandInvocationId>,
-    operation: knot_protocol::declarations::DeclaredRequest,
+    operation: DeclaredRequest,
 ) -> HostRequest {
     HostRequest {
         extension: identity.0,
@@ -468,7 +468,7 @@ fn concurrent_children_settle_their_parent_last_and_cancel_together() {
             ExtensionCommandEvent::CancelExtension { invocation, .. } => Some(invocation),
             _ => None,
         })
-        .collect::<std::collections::HashSet<_>>();
+        .collect::<HashSet<_>>();
     assert_eq!(cancelled, [root.id, inline, cross].into_iter().collect());
 }
 

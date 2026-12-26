@@ -151,7 +151,7 @@ fn pointing_at_the_stack_pauses_its_timers(cx: &mut TestAppContext) {
     assert_eq!(shown(&window, cx), [id]);
 
     VisualTestContext::from_window(native_window, cx).simulate_mouse_move(
-        gpui::point(px(1.), px(1.)),
+        point(px(1.), px(1.)),
         None,
         Modifiers::default(),
     );
@@ -201,7 +201,7 @@ fn the_countdown_ring_follows_the_timeout_and_stands_still_while_hovered(cx: &mu
     assert_eq!(remaining(&window, info, cx), Some(0.6));
     assert_eq!(shown(&window, cx), [sticky, info]);
 
-    point_at(native_window, gpui::point(px(1.), px(1.)), cx);
+    point_at(native_window, point(px(1.), px(1.)), cx);
     cx.executor().advance_clock(Duration::from_secs(3));
     assert_eq!(remaining(&window, info, cx), Some(0.3));
     cx.executor().advance_clock(Duration::from_millis(3100));
@@ -237,7 +237,7 @@ fn an_action_runs_its_command_in_the_popups_window_and_closes_it(cx: &mut TestAp
                 title: "Hide bar".into(),
                 command: StatusCommand {
                     name: "workbench.toggle-status-bar".into(),
-                    arguments: knot_protocol::CommandArgumentValue::Null,
+                    arguments: CommandArgumentValue::Null,
                 },
             }],
             ..spec("sticky", Severity::Warning)
@@ -366,8 +366,7 @@ fn extensions_raise_read_dismiss_and_clear_notices(cx: &mut TestAppContext) {
     let raised = dispatch_product_command(&window, native_window, "notices.raise", cx);
     assert_eq!(wait_for_command(raised, cx), CommandOutcome::Completed);
     let observed: serde_json::Value =
-        serde_json::from_str(&super::transient::clipboard(cx).expect("the command reported"))
-            .unwrap();
+        serde_json::from_str(&transient::clipboard(cx).expect("the command reported")).unwrap();
 
     let (first, second) = (
         observed["first"].as_u64().unwrap(),
@@ -424,11 +423,11 @@ fn extensions_raise_read_dismiss_and_clear_notices(cx: &mut TestAppContext) {
     cx.read(|cx| assert_eq!(cx.global::<ApplicationNotifications>().0.notices().len(), 1));
 }
 
-fn config_warnings(cx: &mut TestAppContext) -> Vec<crate::app::notifications::Notice> {
+fn config_warnings(cx: &mut TestAppContext) -> Vec<notifications::Notice> {
     cx.read(|cx| cx.global::<ApplicationNotifications>().0.notices().to_vec())
 }
 
-fn assert_config_warning(notice: &crate::app::notifications::Notice, message: &str) {
+fn assert_config_warning(notice: &notifications::Notice, message: &str) {
     assert!(notice.message.contains(message), "{}", notice.message);
     assert_eq!(notice.severity, Severity::Warning);
     assert!(!notice.auto_dismiss && notice.target.is_none() && !notice.read);
@@ -492,7 +491,7 @@ fn open_personal_configuration_opens_post_init(cx: &mut TestAppContext) {
         )
         .unwrap();
     cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
-    let (window, native_window) = super::operations::empty_product_window(&documents, cx);
+    let (window, native_window) = operations::empty_product_window(&documents, cx);
     let execution = dispatch_product_command(
         &window,
         native_window,

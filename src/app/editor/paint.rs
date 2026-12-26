@@ -587,10 +587,9 @@ impl Element for EditorElement {
                     .filter(|row| rows.contains(row) && !editor.wrap().is_hidden(line))
             };
             let folds = match view.gutter.folding {
-                crate::app::settings::Folding::Off => Vec::new(),
+                settings::Folding::Off => Vec::new(),
                 folding => {
-                    let show =
-                        folding == crate::app::settings::Folding::Always || view.gutter_hovered;
+                    let show = folding == settings::Folding::Always || view.gutter_hovered;
                     editor
                         .fold_marks(lines.clone(), cx)
                         .into_iter()

@@ -802,7 +802,7 @@ fn clipboard(cx: &mut TestAppContext) -> Option<String> {
 }
 
 /// The path as the platform writes it, with one kind of separator.
-fn platform_path(path: &std::path::Path) -> String {
+fn platform_path(path: &Path) -> String {
     path.components()
         .collect::<std::path::PathBuf>()
         .display()

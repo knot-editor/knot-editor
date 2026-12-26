@@ -252,7 +252,7 @@ fn tab_stops_follow_the_settings_for_each_open_view(cx: &mut TestAppContext) {
             let view = editor.read(cx);
             let model = view.model.read(cx);
             let column = |col| {
-                f32::from(super::layout::x_for_index_dir(
+                f32::from(x_for_index_dir(
                     &view.shape_line(0, text, window, cx),
                     col,
                     text,
@@ -733,13 +733,13 @@ fn read_only_text_keeps_normal_selection_copy_and_scroll_behavior(cx: &mut TestA
 /// Set `editor.gutter` to false in the scope of the view `view`.
 fn hide_gutter_in(view: &str, cx: &mut TestAppContext) {
     cx.update(|cx| {
-        let mut settings = crate::app::settings::ApplicationSettings::default();
+        let mut settings = ApplicationSettings::default();
         settings
             .0
             .set(
                 crate::app::settings::EDITOR_GUTTER,
                 false.into(),
-                crate::app::settings::SettingsScope {
+                SettingsScope {
                     view: Some(view.to_owned()),
                     ..Default::default()
                 },
@@ -1149,7 +1149,7 @@ fn text_decorations_color_the_characters_in_their_font_face(cx: &mut TestAppCont
         let theme = theme(cx);
         let (color, plain) = (
             theme.paint_color("diff.add"),
-            theme.paint_color(crate::app::theme::color::EDITOR_FOREGROUND),
+            theme.paint_color(color::EDITOR_FOREGROUND),
         );
         let (upright, slanted) = (gpui::FontStyle::Normal, gpui::FontStyle::Italic);
         let runs = line_runs(&editor, 0, "abcdefgh", cx)

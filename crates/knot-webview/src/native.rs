@@ -40,6 +40,7 @@ mod linux {
     impl HasWindowHandle for Xlib {
         fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
             let handle = XlibWindowHandle::new(self.0.get() as c_ulong);
+            // SAFETY: the X11 window ID comes from a live parent window.
             Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Xlib(handle)) })
         }
     }
@@ -142,6 +143,7 @@ mod monitor {
 
     impl Drop for Monitor {
         fn drop(&mut self) {
+            // SAFETY: `self.0` is the monitor token returned by `addLocalMonitor...`.
             unsafe { NSEvent::removeMonitor(&self.0) };
         }
     }
@@ -162,6 +164,7 @@ mod monitor {
         delivered: Delivered,
     ) -> Option<Monitor> {
         let block = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
+            // SAFETY: AppKit passes a valid `NSEvent` pointer for the duration of the handler.
             let ns_event = unsafe { event.as_ref() };
             if !in_window_of(ns_event, &page) {
                 return event.as_ptr();
@@ -196,6 +199,7 @@ mod monitor {
             event.as_ptr()
         });
         let mask = NSEventMask::KeyDown | NSEventMask::LeftMouseDown;
+        // SAFETY: `block` has the signature AppKit expects for a local event monitor.
         let monitor =
             unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &block) }?;
         Some(Monitor(monitor))
@@ -546,6 +550,7 @@ impl Page {
         use windows::Win32::UI::Shell::SHCreateMemStream;
         use wry::WebViewExtWindows as _;
 
+        // SAFETY: passing `None` creates an empty in-memory COM stream.
         let Some(stream) = (unsafe { SHCreateMemStream(None) }) else {
             done(None);
             return;
@@ -712,7 +717,9 @@ mod tests {
         use windows::Win32::UI::Shell::SHCreateMemStream;
 
         let bytes: Vec<u8> = (0..200_000u32).map(|n| n as u8).collect();
+        // SAFETY: `SHCreateMemStream` copies `bytes` into a new in-memory stream.
         let stream = unsafe { SHCreateMemStream(Some(&bytes)) }.unwrap();
+        // SAFETY: `stream` is a live COM stream and the new-position out pointer is optional.
         unsafe { stream.Seek(0, STREAM_SEEK_END, None) }.unwrap();
         assert_eq!(read_stream(&stream), Some(bytes));
     }

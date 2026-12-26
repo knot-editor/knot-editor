@@ -1050,7 +1050,7 @@ mod tests {
                         owner: "knot".into(),
                         name: "completion".into(),
                         schema: std::sync::Arc::new(
-                            knot_model::contracts::ContractSchema::parse(
+                            ContractSchema::parse(
                                 r#"{"provideCompletions":{"kind":"fn","argument":{"kind":"void"},"result":{"kind":"void"}}}"#,
                             )
                             .unwrap(),

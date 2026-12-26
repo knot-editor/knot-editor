@@ -287,7 +287,7 @@ async fn copy_requires_focused_selection_and_declines_on_terminal(cx: &mut TestA
         application.completion.await.unwrap(),
         CommandOutcome::Completed
     );
-    assert_eq!(super::startup_reports(&window, cx).0.len(), 1);
+    assert_eq!(startup_reports(&window, cx).0.len(), 1);
 
     let scripted = dispatcher.update(cx, |dispatcher, cx| {
         dispatcher.dispatch(

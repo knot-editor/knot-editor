@@ -206,7 +206,7 @@ fn io_pool() -> &'static IoPool {
     static POOL: std::sync::OnceLock<IoPool> = std::sync::OnceLock::new();
     POOL.get_or_init(|| {
         let (jobs, queue) = std::sync::mpsc::channel::<IoJob>();
-        let queue = Arc::new(std::sync::Mutex::new(queue));
+        let queue = Arc::new(Mutex::new(queue));
         let workers = std::thread::available_parallelism()
             .map_or(4, |count| count.get())
             .clamp(4, 16);
@@ -857,7 +857,7 @@ mod tests {
 
     use super::*;
 
-    fn run<T>(future: impl std::future::Future<Output = T>) -> T {
+    fn run<T>(future: impl Future<Output = T>) -> T {
         pollster::block_on(future)
     }
 

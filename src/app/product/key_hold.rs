@@ -216,10 +216,7 @@ impl KnotWindow {
         let (view, contexts) = editor.read(cx).key_scope(cx);
         let language = crate::app::languages::effective_language(editor.read(cx).model().read(cx));
         let model = editor.read(cx).model().clone();
-        let documents = cx
-            .global::<crate::app::documents::ApplicationDocuments>()
-            .0
-            .read(cx);
+        let documents = cx.global::<ApplicationDocuments>().0.read(cx);
         let resource = documents
             .document_for_model(&model)
             .and_then(|document| documents.get(document)?.resource_uri())
@@ -309,7 +306,7 @@ fn route_typed_text(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    let Some(window) = super::window_of(window, cx) else {
+    let Some(window) = window_of(window, cx) else {
         return false;
     };
     window.update(cx, |window, cx| window.take_typed_text(editor, text, cx))
@@ -317,7 +314,7 @@ fn route_typed_text(
 
 pub(super) fn install_text_router(cx: &mut App) {
     cx.set_global(TypedTextRouter(route_typed_text));
-    super::typed_completion::install_observer(cx);
+    typed_completion::install_observer(cx);
 }
 
 /// End the hold `generation` and replay its input. A replayed key that
