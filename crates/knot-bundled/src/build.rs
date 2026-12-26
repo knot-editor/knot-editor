@@ -1,10 +1,10 @@
 //! The build-script helpers that compile TypeScript with the lockfile-pinned
 //! compiler in `scripts/extensions`. A group crate's `build.rs` names its
-//! bundled packages; they are compiled together in one incremental `tsc -b`
-//! pass through generated wrapper configs in `OUT_DIR`, skipped when the
-//! crate's combined input fingerprint is unchanged, and emitted as a generated
-//! `PACKAGES` table for the crate to include. The host crate compiles its own
-//! modules with [`compile_host_modules`].
+//! bundled packages; they are compiled together in one `tsc -b` pass through
+//! generated wrapper configs in `OUT_DIR`, skipped when the crate's combined
+//! input fingerprint is unchanged, and emitted as a generated `PACKAGES` table
+//! for the crate to include. The host crate compiles its own modules with
+//! [`compile_host_modules`].
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -49,60 +49,40 @@ fn compile_packages_at(
         fingerprint(input, &mut combined);
     }
 
-    let mut prepared = Vec::with_capacity(packages.len());
-    let mut needs_compile = false;
+    let mut package_dirs = Vec::with_capacity(packages.len());
     for name in packages {
         let package = bundled.join(name);
         println!("cargo::rerun-if-changed={}", package.display());
-        let pkg_out = extensions_out.join(name);
-        let dist = pkg_out.join("dist");
-        let tsbuildinfo = pkg_out.join("tsconfig.tsbuildinfo");
-        let sources_list = pkg_out.join("sources.list");
-
         writeln!(combined, "package {name}").unwrap();
         fingerprint(&package.join("src"), &mut combined);
         fingerprint(&package.join("tsconfig.json"), &mut combined);
-
-        let mut sources = Vec::new();
-        collect_ts_sources(&package.join("src"), &mut sources);
         for library in library_sources(root, &package) {
             println!("cargo::rerun-if-changed={}", library.display());
             fingerprint(&library, &mut combined);
-            collect_ts_sources(&library, &mut sources);
         }
-        sources.sort();
-        sources.dedup();
-
-        let previous_sources = fs::read_to_string(&sources_list)
-            .map(|text| text.lines().map(str::to_owned).collect::<Vec<_>>())
-            .unwrap_or_default();
-        let source_removed = previous_sources
-            .iter()
-            .any(|old| sources.binary_search(old).is_err());
-        let has_emittable = sources.iter().any(|path| !path.ends_with(".d.ts"));
-        let missing_dist = !dist.exists() || (has_emittable && !has_js_module(&dist));
-        if source_removed {
-            let _ = fs::remove_dir_all(&dist);
-            let _ = fs::remove_file(&tsbuildinfo);
-            needs_compile = true;
-        } else if missing_dist {
-            let _ = fs::remove_file(&tsbuildinfo);
-            needs_compile = true;
-        }
-
-        let wrapper = format!(
-            "{{\n  \"extends\": {},\n  \"compilerOptions\": {{\n    \"outDir\": {},\n    \"incremental\": true,\n    \"tsBuildInfoFile\": {}\n  }}\n}}\n",
-            json_string(package.join("tsconfig.json").to_str().unwrap()),
-            json_string(dist.to_str().unwrap()),
-            json_string(tsbuildinfo.to_str().unwrap()),
-        );
-        write_if_changed(&pkg_out.join("tsconfig.json"), &wrapper);
-        prepared.push((package, dist, sources_list, sources));
+        package_dirs.push((name, package, extensions_out.join(name).join("dist")));
     }
 
-    if !packages.is_empty() {
+    let up_to_date = !packages.is_empty()
+        && fs::read_to_string(&stamp).ok().as_deref() == Some(&combined)
+        && package_dirs.iter().all(|(_, _, dist)| dist.exists());
+
+    if !packages.is_empty() && !up_to_date {
+        // A failed compile leaves no stamp, so the next build retries.
+        let _ = fs::remove_file(&stamp);
+        if extensions_out.exists() {
+            fs::remove_dir_all(&extensions_out).unwrap();
+        }
         let mut references = String::new();
-        for (index, name) in packages.iter().enumerate() {
+        for (index, (name, package, dist)) in package_dirs.iter().enumerate() {
+            let pkg_out = extensions_out.join(name);
+            fs::create_dir_all(&pkg_out).unwrap();
+            let wrapper = format!(
+                "{{\n  \"extends\": {},\n  \"compilerOptions\": {{\n    \"outDir\": {}\n  }}\n}}\n",
+                json_string(package.join("tsconfig.json").to_str().unwrap()),
+                json_string(dist.to_str().unwrap()),
+            );
+            fs::write(pkg_out.join("tsconfig.json"), wrapper).unwrap();
             if index > 0 {
                 references.push_str(",\n");
             }
@@ -116,28 +96,16 @@ fn compile_packages_at(
         let solution_path = extensions_out.join("tsconfig.json");
         let solution =
             format!("{{\n  \"files\": [],\n  \"references\": [\n{references}\n  ]\n}}\n");
-        write_if_changed(&solution_path, &solution);
-
-        if needs_compile || fs::read_to_string(&stamp).ok().as_deref() != Some(&combined) {
-            // A failed compile leaves no stamp, so the next build retries.
-            let _ = fs::remove_file(&stamp);
-            run(
-                tsc_command(tools).arg("-b").arg(&solution_path),
-                &format!("tsc -b for {}", solution_path.display()),
-            );
-            for (_, _, sources_list, sources) in &prepared {
-                let mut content = sources.join("\n");
-                if !content.is_empty() {
-                    content.push('\n');
-                }
-                write_if_changed(sources_list, &content);
-            }
-            fs::write(&stamp, &combined).unwrap();
-        }
+        fs::write(&solution_path, solution).unwrap();
+        run(
+            tsc_command(tools).arg("-b").arg(&solution_path),
+            &format!("tsc -b for {}", solution_path.display()),
+        );
+        fs::write(&stamp, &combined).unwrap();
     }
 
     let mut table = String::from("pub const PACKAGES: &[knot_bundled::BundledSource] = &[\n");
-    for (package, dist, _, _) in prepared {
+    for (_, package, dist) in package_dirs {
         let mut modules = Vec::new();
         if dist.is_dir() {
             collect_modules(&dist, &dist, &mut modules);
@@ -334,16 +302,6 @@ fn compile(tools: &Path, tsconfig: &Path, dist: &Path) {
     );
 }
 
-fn write_if_changed(path: &Path, content: &str) {
-    if fs::read_to_string(path).ok().as_deref() == Some(content) {
-        return;
-    }
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).unwrap();
-    }
-    fs::write(path, content).unwrap();
-}
-
 fn json_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
@@ -360,36 +318,6 @@ fn json_string(value: &str) -> String {
     }
     out.push('"');
     out
-}
-
-fn collect_ts_sources(path: &Path, sources: &mut Vec<String>) {
-    let Ok(metadata) = fs::metadata(path) else {
-        return;
-    };
-    if metadata.is_dir() {
-        for entry in sorted_entries(path) {
-            collect_ts_sources(&entry, sources);
-        }
-    } else if path.extension().is_some_and(|extension| extension == "ts") {
-        sources.push(path.to_str().unwrap().to_owned());
-    }
-}
-
-fn has_js_module(directory: &Path) -> bool {
-    let Ok(entries) = fs::read_dir(directory) else {
-        return false;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            if has_js_module(&path) {
-                return true;
-            }
-        } else if path.extension().is_some_and(|extension| extension == "js") {
-            return true;
-        }
-    }
-    false
 }
 
 /// Appends the path, size, and modification time of `path` (recursively for a
@@ -573,7 +501,7 @@ mod tests {
     }
 
     #[test]
-    fn compile_packages_writes_wrappers_rebuilds_incrementally_and_prunes_deleted_sources() {
+    fn compile_packages_writes_wrappers_skips_clean_runs_and_prunes_deleted_sources() {
         let workspace = workspace_root();
         let tools = workspace.join("scripts/extensions");
         let temp = tempfile::tempdir().unwrap();
@@ -591,58 +519,44 @@ mod tests {
         );
         write_test_package(&root, "beta", &[("main.ts", "export const beta = true;\n")]);
 
-        // Initial build writes wrapper configs, solution config, sources lists, and outputs.
+        // Initial build writes wrapper configs, solution config, and outputs.
         compile_packages_at(&root, &out, &tools, &[], &["alpha", "beta"]);
         let alpha_out = out.join("extensions/alpha");
         let beta_out = out.join("extensions/beta");
         assert!(out.join("extensions/tsconfig.json").is_file());
         assert!(alpha_out.join("tsconfig.json").is_file());
-        assert!(alpha_out.join("tsconfig.tsbuildinfo").is_file());
         assert!(alpha_out.join("dist/main.js").is_file());
         assert!(alpha_out.join("dist/extra.js").is_file());
         assert!(beta_out.join("dist/main.js").is_file());
 
-        let wrapper_mtime = fs::metadata(alpha_out.join("tsconfig.json"))
+        // Unchanged inputs skip tsc -b completely.
+        let alpha_js_mtime = fs::metadata(alpha_out.join("dist/main.js"))
             .unwrap()
             .modified()
             .unwrap();
-        let beta_js_mtime = fs::metadata(beta_out.join("dist/main.js"))
-            .unwrap()
-            .modified()
-            .unwrap();
-
-        // Editing alpha's main.ts keeps wrapper mtime stable and updates alpha's output.
-        let alpha_main = root.join("extensions/@knot/alpha/src/main.ts");
-        fs::write(&alpha_main, "export const value = 42;\n").unwrap();
         compile_packages_at(&root, &out, &tools, &[], &["alpha", "beta"]);
         assert_eq!(
-            fs::metadata(alpha_out.join("tsconfig.json"))
+            fs::metadata(alpha_out.join("dist/main.js"))
                 .unwrap()
                 .modified()
                 .unwrap(),
-            wrapper_mtime
+            alpha_js_mtime
         );
+
+        // Editing and deleting sources rebuilds cleanly without stale outputs.
+        fs::write(
+            root.join("extensions/@knot/alpha/src/main.ts"),
+            "export const value = 42;\n",
+        )
+        .unwrap();
+        fs::remove_file(root.join("extensions/@knot/alpha/src/extra.ts")).unwrap();
+        compile_packages_at(&root, &out, &tools, &[], &["alpha", "beta"]);
         assert!(
             fs::read_to_string(alpha_out.join("dist/main.js"))
                 .unwrap()
                 .contains("42")
         );
-        assert_eq!(
-            fs::metadata(beta_out.join("dist/main.js"))
-                .unwrap()
-                .modified()
-                .unwrap(),
-            beta_js_mtime
-        );
-
-        // Deleting extra.ts clears alpha's dist and tsbuildinfo so extra.js is pruned.
-        fs::remove_file(root.join("extensions/@knot/alpha/src/extra.ts")).unwrap();
-        compile_packages_at(&root, &out, &tools, &[], &["alpha", "beta"]);
-        assert!(alpha_out.join("dist/main.js").is_file());
         assert!(!alpha_out.join("dist/extra.js").exists());
-        let sources_list = fs::read_to_string(alpha_out.join("sources.list")).unwrap();
-        assert!(!sources_list.contains("extra.ts"));
-        assert!(sources_list.contains("main.ts"));
     }
 
     #[test]
