@@ -157,7 +157,7 @@ isolate), and added boundary heap-exhaustion and oversized-payload unit tests in
 [`engine/tests.rs`](../../crates/knot-host/src/engine/tests.rs). Verified with
 `just check`.
 
-### 4. Add periodic ASan + `ReleaseSafe` `libghostty-vt` workflow and update docs
+### 🚧 4. Add periodic ASan + `ReleaseSafe` `libghostty-vt` workflow and update docs
 
 Add the weekly and on-demand `.github/workflows/sanitize.yml` workflow, update
 architecture, decisions, and development documentation, and retire this plan

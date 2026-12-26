@@ -326,7 +326,11 @@ rejects numeric precision loss. Typed native failures supply stable public codes
 argument and numeric errors stay author-side categories. Descriptor metadata
 checks the TypeScript error union. Immutable external UTF-16 snapshot storage
 retains a shared reference until V8 garbage collection or isolate disposal,
-without changing the UTF-8 core.
+without changing the UTF-8 core. Boundary V8 allocations are fallible: when an
+isolate is terminating or over its heap limit, a failed allocation preserves the
+`OutOfMemory` or `Terminated` lifecycle cause, whereas an oversized string or
+JSON payload in an active isolate rejects only that call with a short static
+fallback exception.
 
 Synchronous JavaScript keybinding calls collect an ordered batch per V8 turn.
 The engine holds earlier host responses, isolate-wide, until atomic foreground
@@ -351,7 +355,9 @@ This preserves invocation ownership while cancellation callbacks run. Accepted c
 are not rolled back.
 
 Unload, startup rollback, fatal termination, heap failure, caught worker panic,
-and pool shutdown converge on one runtime finalizer. Stop prevents queued work
+and pool shutdown converge on one runtime finalizer. Host locks across the pool,
+scheduler, timers, and capsules are non-poisoning, so a caught worker panic
+leaves cleanup and neighbor lifecycles usable. Stop prevents queued work
 and terminates running JavaScript. Once its locker leaves, the finalizer releases
 persistent handles while locked, settles accepted native work exactly once, and
 drops the isolate. A terminal lifecycle event triggers foreground cleanup.

@@ -39,7 +39,12 @@ Each isolate's heap is capped at 128 MiB. The cap reserves nothing; it only
 stops a runaway package before it hurts the editor, and its failure is
 contained to that package. 32 MiB was too tight: a search results tab of
 10,000 lines, about 11 MiB of results and rendering plus the previous results
-still alive, killed the search package.
+still alive, killed the search package. Failed V8 boundary allocations
+distinguish isolate termination from a single refused payload because V8 returns
+`None` both when an isolate hits its heap cap and when one string exceeds V8's
+length limit: treating every `None` as fatal would kill a healthy package on one
+oversized response, while unwrapping would panic the worker and misreport heap
+exhaustion.
 
 Immutable captured module graphs separate filesystem discovery from execution
 and keep useful source locations without granting cross-package imports.
@@ -60,7 +65,8 @@ The fixed idle cost stays: an empty package costs about 1.2 MiB resident, of
 which a bare isolate and context are about 1.05 MiB. A startup snapshot could
 skip only the bootstrap's 0.15 MiB and 0.75 ms.
 
-Reference: [extension host](../architecture/extension-host.md#runtime-and-scheduler-flow).
+References: [extension host](../architecture/extension-host.md#runtime-and-scheduler-flow)
+and [transport](../architecture/extension-host.md#handler-declarations-and-transport).
 
 ## Extension timers
 
