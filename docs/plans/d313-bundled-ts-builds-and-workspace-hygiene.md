@@ -184,67 +184,24 @@ invokes `getExePath()` directly and batches `check` through gitignored
 with `just check` and clippy/nextest on the affected crates after the
 simplification.
 
-### 3. 🚧 Remove cross-crate `knot-ext-*` test coupling
+### 3. ✅ Remove cross-crate `knot-ext-*` test coupling
 
-Drop every `knot-ext-*` `dev-dependency` from `knot-ext-workbench`,
-`knot-ext-vcs`, and `knot-ext-vim`, using inline language fixtures for unit
-behavior and moving cross-domain package integration tests into `knot-app`.
-
-- **Model:** Gemini Carbon — multi-crate test extraction and fixture setup across four integration suites.
-- **Implementation context:**
-  - ✅ `knot-ext-workbench`:
-    - Remove `knot-ext-languages` from
-      [`crates/knot-ext-workbench/Cargo.toml`](../../crates/knot-ext-workbench/Cargo.toml).
-    - Modify [`crates/knot-ext-workbench/tests/workbench/words.rs`](../../crates/knot-ext-workbench/tests/workbench/words.rs)
-      and [`crates/knot-ext-workbench/tests/workbench/outline.rs`](../../crates/knot-ext-workbench/tests/workbench/outline.rs)
-      to start only the needed `knot_ext_workbench::PACKAGES` entry with
-      `TestProduct::start_with_post_init`, registering minimal `rust` (with
-      `symbols` query in `outline.rs`) and `python` languages inline in
-      `post_init` as `LANGUAGE_FIXTURE` in `knot-ext-vim` does.
-  - ✅ `knot-ext-vcs`:
-    - Remove `knot-ext-workbench` from
-      [`crates/knot-ext-vcs/Cargo.toml`](../../crates/knot-ext-vcs/Cargo.toml)
-      and `workbench_package` from
-      [`crates/knot-ext-vcs/tests/vcs/fake.rs`](../../crates/knot-ext-vcs/tests/vcs/fake.rs).
-    - Move the Explorer and Search Everywhere integration tests out of
-      [`watch.rs`](../../crates/knot-ext-vcs/tests/vcs/watch.rs) (`explore` and
-      its Explorer-dependent tests),
-      [`decorations.rs`](../../crates/knot-ext-vcs/tests/vcs/decorations.rs)
-      (Explorer tree decoration checks; keep tab-only decoration checks in
-      `knot-ext-vcs` if any do not use Explorer), and
-      [`log_view.rs`](../../crates/knot-ext-vcs/tests/vcs/log_view.rs)
-      (`the_palette_finds_the_log_as_git_log`,
-      `the_menu_of_a_file_in_the_explorer_shows_its_history`) into a new
-      integration test target under
-      [`crates/knot-app/tests/`](../../crates/knot-app/tests/) (adding
-      `serde_json`, `tempfile`, and `url` to `crates/knot-app/Cargo.toml`
-      `[dev-dependencies]` as needed).
-  - ✅ `knot-ext-vim`:
-    - Remove `knot-ext-languages`, `knot-ext-vcs`, and `knot-ext-workbench`
-      from [`crates/knot-ext-vim/Cargo.toml`](../../crates/knot-ext-vim/Cargo.toml).
-    - In [`crates/knot-ext-vim/tests/vim/vim.rs`](../../crates/knot-ext-vim/tests/vim/vim.rs):
-      change `packages()` to return `knot_ext_vim::PACKAGES` directly and
-      remove `vim_and_requirements`, `start_without_bookmarks`, and
-      `INERT_BOOKMARKS`. Keep all 14 `topics!` suites and pure Vim tests in
-      `knot-ext-vim` (and keep non-Search-Everywhere `:e` / `:w` / `:sav` /
-      `INERT_GO_TO_FILE` / `mA` / completion tests in
-      [`edit.rs`](../../crates/knot-ext-vim/tests/vim/edit.rs)).
-    - Move the cross-domain Vim tests into `crates/knot-app/tests/` (e.g.
-      `crates/knot-app/tests/vim_integrations.rs`): the `@knot/search-everywhere`
-      `:e` completion tests from `edit.rs`, plus the `@knot/bookmarks`
-      file-mark tests (`a_global_mark_jumps_to_another_file...`,
-      `lowercase_marks_belong_to_their_file...`,
-      `delmarks_removes_the_bookmarks_of_its_marks`,
-      `marks_lists_the_marks_and_a_row_jumps_to_its_mark`), the
-      `@knot/language-markdown` and `@knot/language-html` tests
-      (`a_visual_put_of_a_url...`, `tag_objects_read_the_bundled_html_language`),
-      the `@knot/vcs` / `@knot/diff` tests (`show_diff` and the six `vim_*diff*`
-      tests), and `a_key_costs_a_bounded_number_of_requests_across_extensions`.
-- **Validation:** Confirm `cargo tree -p knot-ext-vim -p knot-ext-vcs -p knot-ext-workbench -p knot-ext-languages --edges all`
-  shows zero edges between `knot-ext-*` crates, and run `just check` verifying
-  total test coverage is preserved.
-- **Review gate:** Review the moved integration tests in `crates/knot-app/tests/`
-  and the simplified `knot-ext-*` test targets.
+Completed in `84d5f3e8`, `339d176f`, and `dc61a5fa`: dropped every `knot-ext-*`
+`dev-dependency` from
+[`crates/knot-ext-workbench/Cargo.toml`](../../crates/knot-ext-workbench/Cargo.toml),
+[`crates/knot-ext-vcs/Cargo.toml`](../../crates/knot-ext-vcs/Cargo.toml), and
+[`crates/knot-ext-vim/Cargo.toml`](../../crates/knot-ext-vim/Cargo.toml).
+[`words.rs`](../../crates/knot-ext-workbench/tests/workbench/words.rs) and
+[`outline.rs`](../../crates/knot-ext-workbench/tests/workbench/outline.rs) now
+register inline `post-init` language fixtures, `knot-ext-vim`'s own suite runs
+against `knot_ext_vim::PACKAGES` alone, and cross-domain integration tests now
+live in
+[`crates/knot-app/tests/vcs_integrations.rs`](../../crates/knot-app/tests/vcs_integrations.rs)
+and
+[`crates/knot-app/tests/vim_integrations.rs`](../../crates/knot-app/tests/vim_integrations.rs).
+Verified zero `knot-ext-*` edges under
+`cargo tree -p knot-ext-vim -p knot-ext-vcs -p knot-ext-workbench -p knot-ext-languages --edges all`
+and full test preservation with `just check`.
 
 ### 4. Add `[workspace.lints]` across all workspace crates
 
