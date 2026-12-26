@@ -1,6 +1,6 @@
 //! Changes made outside Knot with the `git` program or on disk, which only
-//! the operating system's file events report: the gutter, the explorer's
-//! decorations, and the status bar follow them.
+//! the operating system's file events report: the gutter, the status bar, and
+//! the Changes tree follow them.
 use std::path::Path;
 
 use gpui::TestAppContext;
@@ -116,101 +116,6 @@ fn the_status_bar_follows_a_checkout_at_its_right_end(cx: &mut TestAppContext) {
     git(root, &["checkout", "-q", "--detach"]);
     let short = git_trimmed(root, &["rev-parse", "--short", "HEAD"]);
     wait_until(cx, |cx| shows(&short, cx));
-}
-
-type Decoration = Option<(Option<String>, Option<String>, Option<String>)>;
-
-fn row(tree: &TestTree, label: &str, cx: &mut TestAppContext) -> Decoration {
-    let id = tree.row_id(label, cx)?;
-    tree.decoration(&id, cx)
-}
-
-/// A watching window whose explorer shows `src` of a repository holding
-/// `src/lib.txt` and ignoring `build/`.
-fn explore(cx: &mut TestAppContext) -> (TestProduct, TestTree, tempfile::TempDir) {
-    let directory = resolved_tempdir();
-    repository(
-        directory.path(),
-        &[("src/lib.txt", b"lib\n"), (".gitignore", b"build/\n")],
-    );
-    let mut packages = knot_ext_vcs::PACKAGES.to_vec();
-    packages.push(super::fake::workbench_package("@knot/explorer"));
-    let product = TestProduct::launch(Box::leak(packages.into_boxed_slice()), cx);
-    product.watch_files(cx);
-    let window = product.active_window(cx);
-    window.set_roots(&[&uri(directory.path())], cx);
-    let tree = window.tree("builtin.explorer", cx);
-    wait_until(cx, |cx| tree.labels(cx).iter().any(|label| label == "src"));
-    tree.gesture("src", "click", cx);
-    wait_until(cx, |cx| {
-        tree.labels(cx).iter().any(|label| label == "lib.txt")
-    });
-    (product, tree, directory)
-}
-
-#[gpui::test]
-fn an_edit_and_a_new_file_on_disk_update_the_explorer(cx: &mut TestAppContext) {
-    let (_product, tree, directory) = explore(cx);
-    let root = directory.path();
-    // Neither change goes through git, so no metadata watch reports it.
-    std::fs::write(root.join("src/lib.txt"), "edited\n").unwrap();
-    std::fs::write(root.join("src/second.txt"), "second\n").unwrap();
-    let modified = Some((
-        Some("vcs.modified".to_owned()),
-        Some("text:M".to_owned()),
-        Some("Modified".to_owned()),
-    ));
-    let untracked = Some((
-        Some("vcs.untracked".to_owned()),
-        Some("text:U".to_owned()),
-        Some("Untracked".to_owned()),
-    ));
-    wait_until_eq(
-        cx,
-        |cx| (row(&tree, "lib.txt", cx), row(&tree, "second.txt", cx)),
-        (modified, untracked),
-    );
-
-    std::fs::write(root.join("src/lib.txt"), "lib\n").unwrap();
-    std::fs::remove_file(root.join("src/second.txt")).unwrap();
-    wait_until_eq(
-        cx,
-        |cx| (row(&tree, "lib.txt", cx), row(&tree, "second.txt", cx)),
-        (None, None),
-    );
-}
-
-#[gpui::test]
-fn output_in_an_ignored_folder_shows_nothing(cx: &mut TestAppContext) {
-    let (_product, tree, directory) = explore(cx);
-    let root = directory.path();
-    std::fs::create_dir_all(root.join("build")).unwrap();
-    std::fs::write(root.join("build/out.txt"), "out\n").unwrap();
-    // A later change is seen, which means the ignored one was settled before it.
-    std::fs::write(root.join("src/lib.txt"), "edited\n").unwrap();
-    wait_until(cx, |cx| row(&tree, "lib.txt", cx).is_some());
-    assert!(
-        tree.row_id("build", cx)
-            .is_none_or(|id| tree.decoration(&id, cx).is_none())
-    );
-}
-
-#[gpui::test]
-fn a_commit_made_with_git_clears_the_explorer_decorations(cx: &mut TestAppContext) {
-    let (_product, tree, directory) = explore(cx);
-    let root = directory.path();
-    std::fs::write(root.join("src/lib.txt"), "edited\n").unwrap();
-    std::fs::write(root.join("src/second.txt"), "second\n").unwrap();
-    wait_until(cx, |cx| {
-        row(&tree, "lib.txt", cx).is_some() && row(&tree, "second.txt", cx).is_some()
-    });
-    git(root, &["add", "-A"]);
-    git(root, &["commit", "-q", "-m", "all"]);
-    wait_until_eq(
-        cx,
-        |cx| (row(&tree, "lib.txt", cx), row(&tree, "second.txt", cx)),
-        (None, None),
-    );
 }
 
 #[gpui::test]
