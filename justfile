@@ -3,13 +3,20 @@ set default-list := true
 # Format, lint, and test all Rust targets, extension packages, and workflows
 check: fmt ext lint test check-ci-setup
 
+# Install the pinned extension toolchain when missing or older than the lockfile
+[private]
+ext-deps:
+    @if [ ! -f scripts/extensions/node_modules/.package-lock.json ] || [ scripts/extensions/package-lock.json -nt scripts/extensions/node_modules/.package-lock.json ]; then \
+        npm --prefix scripts/extensions ci --ignore-scripts --no-audit --no-fund; \
+    fi
+
 # Lint all Rust targets
-lint:
+lint: ext-deps
     cargo clippy --locked --workspace --all-targets -- -D warnings
     scripts/check-parks.sh
 
 # Run all Rust tests, each in its own process
-test:
+test: ext-deps
     cargo nextest run --workspace --all-targets
 
 # Lint the GitHub Actions workflows and test the cask and release notes scripts
@@ -27,13 +34,13 @@ ext:
     scripts/check-extensions.sh
 
 # Run Knot
-run:
+run: ext-deps
     cargo run -p knot-app
 
 # Build a local macOS app bundle
-app:
+app: ext-deps
     scripts/build-macos-app.sh
 
 # Build a release macOS app bundle
-app-release:
+app-release: ext-deps
     scripts/build-macos-app.sh --release
