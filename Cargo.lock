@@ -3780,6 +3780,9 @@ dependencies = [
  "knot-ext-vcs",
  "knot-ext-vim",
  "knot-ext-workbench",
+ "serde_json",
+ "tempfile",
+ "url",
 ]
 
 [[package]]
@@ -3823,7 +3826,6 @@ dependencies = [
  "gpui",
  "knot",
  "knot-bundled",
- "knot-ext-workbench",
  "serde",
  "serde_json",
  "tempfile",

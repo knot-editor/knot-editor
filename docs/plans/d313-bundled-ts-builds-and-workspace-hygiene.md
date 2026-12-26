@@ -201,7 +201,7 @@ behavior and moving cross-domain package integration tests into `knot-app`.
       `TestProduct::start_with_post_init`, registering minimal `rust` (with
       `symbols` query in `outline.rs`) and `python` languages inline in
       `post_init` as `LANGUAGE_FIXTURE` in `knot-ext-vim` does.
-  - `knot-ext-vcs`:
+  - ✅ `knot-ext-vcs`:
     - Remove `knot-ext-workbench` from
       [`crates/knot-ext-vcs/Cargo.toml`](../../crates/knot-ext-vcs/Cargo.toml)
       and `workbench_package` from
