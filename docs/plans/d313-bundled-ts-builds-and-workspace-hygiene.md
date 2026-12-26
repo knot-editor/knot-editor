@@ -168,53 +168,21 @@ on PR #43, `CI/rust`, `CI/platforms (windows-latest)`, `CI/check-ci-setup`, and
 CodeQL passed (`CI/platforms (macos-15)` was cancelled by GitHub due to arm64
 runner capacity without starting).
 
-### 2. 🚧 Switch bundled TypeScript compilation and `just ext` to batched `tsc -b`
+### 2. ✅ Switch bundled TypeScript compilation and `just ext` to batched `tsc -b`
 
-Compile each group crate's bundled packages in one incremental `tsc -b` pass
-using the native TypeScript 7 binary and generated wrapper `tsconfig.json`s in
-`OUT_DIR`, and batch `scripts/extensions/tasks.mjs check` the same way.
-
-- **Model:** Gemini Helium — self-contained build-script and Node tooling refactor.
-- **Implementation context:**
-  - Modify [`crates/knot-bundled/src/build.rs`](../../crates/knot-bundled/src/build.rs):
-    - Add `resolve_tsc(tools: &Path) -> (PathBuf, Vec<OsString>)`: look up
-      `tools.join(format!("node_modules/@typescript/typescript-{os}-{arch}/lib/{bin}"))`
-      (`macos` -> `"darwin"`, `linux` -> `"linux"`, `windows` -> `"win32"`;
-      `aarch64` -> `"arm64"`, `x86_64` -> `"x64"`; `tsc.exe` on Windows, `tsc`
-      elsewhere), falling back to `("node", [tools/node_modules/typescript/bin/tsc])`
-      when that file is absent. Use it in both `compile_packages` and
-      `compile_host_modules`.
-    - In `compile_packages`: compute one combined crate fingerprint across
-      `shared` inputs plus every package's `src`, `tsconfig.json`, and
-      `library_sources`, stored at `out.join("extensions.fingerprint")`. Also
-      collect each package's sorted `.ts` file list (from `src` and
-      `library_sources`) and compare against
-      `out.join("extensions").join(name).join("sources.list")`; if a previously
-      recorded `.ts` path disappeared or all `dist` outputs are missing, remove
-      that package's `dist` directory and `tsconfig.tsbuildinfo`. Write
-      `out.join("extensions").join(name).join("tsconfig.json")` extending the
-      package's `tsconfig.json` with `"outDir"`, `"incremental": true`, and
-      `"tsBuildInfoFile"`, write `out.join("extensions/tsconfig.json")` with
-      `"files": []` and `"references"` to all `packages`, and invoke `tsc -b`
-      once when the crate fingerprint is stale or any `dist` is missing.
-    - Add unit tests in `build::tests` verifying wrapper generation, incremental
-      rebuild on edit, and stale `.js` removal when a `.ts` source file is
-      deleted.
-  - Modify [`scripts/extensions/tasks.mjs`](../../scripts/extensions/tasks.mjs)
-    and [`.gitignore`](../../.gitignore):
-    - Import `getExePath` from `./node_modules/typescript/lib/getExePath.js` so
-      `compile(...)` spawns the native `tsc` binary directly instead of a child
-      `process.execPath` Node wrapper.
-    - In `task === "check"`, generate `.check-build/<scope>/<name>/tsconfig.json`
-      (`"extends"` package `tsconfig.json`, `"noEmit": true`,
-      `"incremental": true`, `"tsBuildInfoFile"`) and `.check-build/tsconfig.json`
-      referencing all `packages()`, then run one `compile("-b", ...)` instead of
-      looping over `packages()`. Add `scripts/extensions/.check-build/` to
-      `.gitignore`.
-- **Validation:** Run `just check` and time cold vs warm `just ext` and touched
-  `knot-ext-*` rebuilds.
-- **Review gate:** Inspect the `knot-bundled`, `tasks.mjs`, and `.gitignore`
-  diffs and confirm `just check` passes cleanly.
+Completed in `c1b89c5a` and simplified in `53572247`:
+[`crates/knot-bundled/src/build.rs`](../../crates/knot-bundled/src/build.rs)
+resolves the pinned native TypeScript 7 binary (`resolve_tsc`, falling back to
+the Node wrapper) for both `compile_packages` and `compile_host_modules`, and
+compiles a group crate's packages in one non-incremental `tsc -b` pass through
+generated wrapper configs in `OUT_DIR/extensions/` (wiping `OUT_DIR/extensions/`
+when `extensions.fingerprint` changes or any `dist/` is missing, skipping `tsc`
+when clean). [`scripts/extensions/tasks.mjs`](../../scripts/extensions/tasks.mjs)
+invokes `getExePath()` directly and batches `check` through gitignored
+`scripts/extensions/.check-build/` with `noEmit: true` and `incremental: true`
+(cutting `tasks.mjs check` from 3.43 s to 0.81 s cold / 0.53 s warm). Verified
+with `just check` and clippy/nextest on the affected crates after the
+simplification.
 
 ### 3. Remove cross-crate `knot-ext-*` test coupling
 
