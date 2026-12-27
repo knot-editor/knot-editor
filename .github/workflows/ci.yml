@@ -27,9 +27,22 @@ jobs:
         run: scripts/check-extensions.sh
       - name: Select Rust toolchain
         run: rustc --version
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - id: rust-cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.event_name != 'pull_request' }}
+      # Cargo's build-dir layout places v8's OUT_DIR at
+      # target/<profile>/build/v8/<hash>/out/, so v8's build.rs (which walks
+      # up three parents) writes librusty_v8.a / rusty_v8.lib to
+      # target/<profile>/build/gn_out/obj/. Swatinem/rust-cache deletes gn_out/
+      # on save because it is not a package name, while keeping build/v8/.
+      # On a partial cache hit, if a normal dep of v8 changes without changing
+      # v8 or its build-deps, Cargo replays the cached link path into the
+      # missing gn_out/. Drop v8's cached build state so build.rs re-runs.
+      - name: Clear stale v8 build script cache
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: rm -rf target/*/build/v8
       - name: Check formatting
         run: |
           cargo fmt --all
@@ -91,9 +104,15 @@ jobs:
         run: npm --prefix scripts/extensions ci --ignore-scripts --no-audit --no-fund
       - name: Select Rust toolchain
         run: rustc --version
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - id: rust-cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.event_name != 'pull_request' }}
+      # See the matching step in the `rust` job for why this is needed.
+      - name: Clear stale v8 build script cache
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: rm -rf target/*/build/v8
       - name: Platform tests
         run: |
           cargo test --locked -p knot-handler-macros
