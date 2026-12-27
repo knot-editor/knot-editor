@@ -118,6 +118,9 @@ impl Keystroke {
                 continue;
             }
 
+            if component.is_empty() && components.peek().is_none() {
+                return Err(invalid());
+            }
             let mut named = component.to_owned();
             if let Some(next) = components.peek() {
                 if next.is_empty() && source.ends_with('-') {
@@ -325,7 +328,7 @@ mod tests {
 
     #[test]
     fn rejects_text_that_is_not_a_keystroke() {
-        for source in ["ctrl-ab-c", "a-b"] {
+        for source in ["", "cmd-", "secondary-", "ctrl-ab-c", "a-b"] {
             assert_eq!(
                 Keystroke::parse(source),
                 Err(InvalidKeystroke(source.to_owned())),

@@ -1417,3 +1417,217 @@ fn limited_matching_keeps_scoped_bindings_and_only_the_accepted_global_ones() {
     assert_eq!(limited("cmd-z", "editor").as_deref(), Some("undo"));
     assert_eq!(limited("cmd-w", "editor").as_deref(), Some("close-editor"));
 }
+
+#[test]
+fn preset_spec_expands_secondary_and_derives_per_platform_from_knot_base() {
+    let knot_mac = vec![
+        PresetBinding::new("cmd-d".into(), Some("vcs.showChanges"), Some("editor")),
+        PresetBinding::new("alt-cmd-f".into(), Some("editor.replace"), Some("editor")),
+        PresetBinding::new(
+            "shift-alt-up".into(),
+            Some("editor.move-lines-up"),
+            Some("editor"),
+        ),
+        PresetBinding::new("cmd-[".into(), Some("workbench.back"), None),
+        PresetBinding::new("cmd-s".into(), Some("file.save"), None),
+        PresetBinding::new(
+            "enter".into(),
+            Some("editor.insert-newline"),
+            Some("editor"),
+        ),
+        PresetBinding::new("enter".into(), Some("completion.accept"), Some("editor"))
+            .in_context("completion"),
+    ];
+    let knot_linux = vec![
+        PresetBinding::new("ctrl-d".into(), Some("vcs.showChanges"), Some("editor")),
+        PresetBinding::new(
+            "shift-alt-up".into(),
+            Some("editor.move-lines-up"),
+            Some("editor"),
+        ),
+        PresetBinding::new("ctrl-[".into(), Some("workbench.back"), None),
+        PresetBinding::new("ctrl-q".into(), Some("application.quit"), None),
+    ];
+    let spec: KeymapPresetSpec = serde_json::from_str(
+        r#"{
+            "name": "vscode",
+            "title": "VS Code",
+            "base": "knot",
+            "bindings": [
+                { "key": "secondary-d", "command": null, "view": "editor" },
+                { "key": "secondary-[", "command": "editor.outdent-lines", "view": "editor" },
+                { "key": "secondary-[", "command": null },
+                { "key": "shift-alt-up", "command": "editor.copy-lines-up", "view": "editor" }
+            ],
+            "macos": [
+                { "key": "cmd-alt-f", "command": null, "view": "editor" },
+                { "key": "ctrl--", "command": { "name": "workbench.back", "arguments": { "steps": 1 } } }
+            ],
+            "windows": [
+                { "key": "ctrl-q", "command": null }
+            ],
+            "linux": [
+                { "key": "shift-alt-up", "command": null, "view": "editor" },
+                { "key": "ctrl-shift-alt-up", "command": "editor.copy-lines-up", "view": "editor" }
+            ]
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(spec.invalid_value(), None);
+
+    let command_in =
+        |preset: &KeymapPreset, key: &str, view: Option<&str>, context: Option<&str>| {
+            let canonical = canonical_key(key).unwrap();
+            let matches = preset
+                .bindings
+                .iter()
+                .filter(|binding| {
+                    canonical_key(&binding.key).ok().as_deref() == Some(canonical.as_str())
+                        && binding.view.as_deref() == view
+                        && binding.context.as_deref() == context
+                })
+                .collect::<Vec<_>>();
+            assert!(matches.len() <= 1, "duplicate slot for {key}: {matches:?}");
+            matches
+                .first()
+                .and_then(|binding| binding.command.as_ref())
+                .map(|command| command.name.to_string())
+        };
+
+    let mac = spec.resolve(&knot_mac, Platform::MacOs);
+    assert_eq!(mac.name, "vscode");
+    assert_eq!(mac.title, "VS Code");
+    assert_eq!(command_in(&mac, "cmd-d", Some("editor"), None), None);
+    // Canonical modifier matching replaces `alt-cmd-f` with `cmd-alt-f`.
+    assert_eq!(command_in(&mac, "cmd-alt-f", Some("editor"), None), None);
+    assert_eq!(command_in(&mac, "cmd-[", None, None), None);
+    assert_eq!(
+        command_in(&mac, "cmd-[", Some("editor"), None).as_deref(),
+        Some("editor.outdent-lines")
+    );
+    assert_eq!(
+        command_in(&mac, "shift-alt-up", Some("editor"), None).as_deref(),
+        Some("editor.copy-lines-up")
+    );
+    assert_eq!(
+        command_in(&mac, "cmd-s", None, None).as_deref(),
+        Some("file.save")
+    );
+    assert_eq!(
+        command_in(&mac, "enter", Some("editor"), Some("completion")).as_deref(),
+        Some("completion.accept")
+    );
+    let back = mac
+        .bindings
+        .iter()
+        .find(|binding| binding.key == "ctrl--")
+        .unwrap();
+    assert_eq!(
+        back.command,
+        Some(Command {
+            name: "workbench.back".into(),
+            arguments: serde_json::from_str(r#"{"steps":1}"#).unwrap(),
+        })
+    );
+
+    let linux = spec.resolve(&knot_linux, Platform::Linux);
+    assert_eq!(command_in(&linux, "ctrl-d", Some("editor"), None), None);
+    // Platform-specific null overrides shared `bindings`.
+    assert_eq!(
+        command_in(&linux, "shift-alt-up", Some("editor"), None),
+        None
+    );
+    assert_eq!(
+        command_in(&linux, "ctrl-shift-alt-up", Some("editor"), None).as_deref(),
+        Some("editor.copy-lines-up")
+    );
+    assert_eq!(
+        command_in(&linux, "ctrl-q", None, None).as_deref(),
+        Some("application.quit")
+    );
+
+    let windows = spec.resolve(&knot_linux, Platform::Windows);
+    assert_eq!(command_in(&windows, "ctrl-q", None, None), None);
+    assert_eq!(
+        command_in(&windows, "shift-alt-up", Some("editor"), None).as_deref(),
+        Some("editor.copy-lines-up")
+    );
+}
+
+#[test]
+fn preset_spec_validates_base_null_commands_keys_and_required_fields() {
+    let standalone: KeymapPresetSpec = serde_json::from_str(
+        r#"{
+            "name": "custom",
+            "title": "Custom",
+            "bindings": [{ "key": "secondary-r", "command": "custom.run" }]
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(standalone.invalid_value(), None);
+    let resolved = standalone.resolve(
+        &[PresetBinding::new("cmd-s".into(), Some("file.save"), None)],
+        Platform::MacOs,
+    );
+    assert_eq!(
+        resolved.bindings,
+        vec![PresetBinding::new("cmd-r".into(), Some("custom.run"), None)]
+    );
+
+    for (json, expected) in [
+        (
+            r#"{"name":"","title":"X","bindings":[]}"#,
+            "name must be nonempty",
+        ),
+        (
+            r#"{"name":"knot","title":"Knot","bindings":[]}"#,
+            "knot keymap preset cannot be replaced",
+        ),
+        (
+            r#"{"name":"x","title":"","bindings":[]}"#,
+            "title must be nonempty",
+        ),
+        (
+            r#"{"name":"x","title":"X","base":"vscode","bindings":[]}"#,
+            "base must be \"knot\"",
+        ),
+        (
+            r#"{"name":"x","title":"X","bindings":[{"key":"cmd-a","command":null}]}"#,
+            "without base",
+        ),
+        (
+            r#"{"name":"x","title":"X","base":"knot","bindings":[{"key":"secondary-","command":null}]}"#,
+            "invalid key sequence",
+        ),
+        (
+            r#"{"name":"x","title":"X","bindings":[{"key":"cmd-a","command":""}]}"#,
+            "command name is empty",
+        ),
+        (
+            r#"{"name":"x","title":"X","bindings":[{"key":"cmd-a","command":"run","context":"diff"}]}"#,
+            "context requires a view",
+        ),
+        (
+            r#"{"name":"x","title":"X","bindings":[{"key":"cmd-a","command":"run","view":"bad view"}]}"#,
+            "view is invalid",
+        ),
+    ] {
+        let spec: KeymapPresetSpec = serde_json::from_str(json).unwrap();
+        let cause = spec.invalid_value().expect(json);
+        assert!(cause.contains(expected), "{json}: {cause}");
+    }
+
+    // Missing `command` (as opposed to explicit `command: null`) and unknown fields fail deserialization.
+    assert!(
+        serde_json::from_str::<KeymapPresetSpec>(
+            r#"{"name":"x","title":"X","base":"knot","bindings":[{"key":"cmd-a"}]}"#
+        )
+        .is_err()
+    );
+    assert!(
+        serde_json::from_str::<KeymapPresetSpec>(
+            r#"{"name":"x","title":"X","bindings":[{"key":"cmd-a","command":{"name":"run","extra":1}}]}"#
+        )
+        .is_err()
+    );
+}

@@ -27,12 +27,49 @@ pub const KNOT_PRESET: &str = "knot";
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PresetBinding {
     pub key: String,
+    #[serde(deserialize_with = "deserialize_preset_command")]
     pub command: Option<Command>,
     #[serde(default)]
     pub view: Option<String>,
     /// A key context the focused view must have; only with a view.
     #[serde(default)]
     pub context: Option<String>,
+}
+
+fn null_arguments() -> CommandArgumentValue {
+    CommandArgumentValue::Null
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawPresetCommand {
+    name: knot_protocol::CommandName,
+    #[serde(default = "null_arguments")]
+    arguments: CommandArgumentValue,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum PresetCommandSpec {
+    Name(knot_protocol::CommandName),
+    Object(RawPresetCommand),
+}
+
+fn deserialize_preset_command<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Command>, D::Error> {
+    Ok(
+        Option::<PresetCommandSpec>::deserialize(deserializer)?.map(|spec| match spec {
+            PresetCommandSpec::Name(name) => Command {
+                name,
+                arguments: CommandArgumentValue::Null,
+            },
+            PresetCommandSpec::Object(command) => Command {
+                name: command.name,
+                arguments: command.arguments,
+            },
+        }),
+    )
 }
 
 impl PresetBinding {
@@ -88,6 +125,157 @@ impl KeymapPreset {
             return Some("keymap preset binding command name is empty");
         }
         None
+    }
+}
+
+/// A declarative keymap preset file (`contributes.keymapPresets`), resolved
+/// against the platform's native Knot preset when `base` names `"knot"`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct KeymapPresetSpec {
+    pub name: String,
+    pub title: String,
+    #[serde(default)]
+    pub base: Option<String>,
+    #[serde(default)]
+    pub bindings: Vec<PresetBinding>,
+    #[serde(default)]
+    pub macos: Vec<PresetBinding>,
+    #[serde(default)]
+    pub windows: Vec<PresetBinding>,
+    #[serde(default)]
+    pub linux: Vec<PresetBinding>,
+}
+
+type PresetSlot = (String, Option<String>, Option<String>);
+
+fn preset_slot(binding: &PresetBinding) -> Option<PresetSlot> {
+    Some((
+        canonical_key(&binding.key).ok()?,
+        binding.view.clone(),
+        binding.context.clone(),
+    ))
+}
+
+fn expand_secondary(key: &str, platform: Platform) -> String {
+    let secondary = match platform {
+        Platform::MacOs => "cmd",
+        Platform::Windows | Platform::Linux => "ctrl",
+    };
+    key.split_whitespace()
+        .map(|stroke| {
+            stroke
+                .split('-')
+                .map(|part| {
+                    if part.eq_ignore_ascii_case("secondary") {
+                        secondary
+                    } else {
+                        part
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("-")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+impl KeymapPresetSpec {
+    /// Why the preset specification is invalid, if it is.
+    pub fn invalid_value(&self) -> Option<&'static str> {
+        if self.name.is_empty() {
+            return Some("keymap preset name must be nonempty");
+        }
+        if self.name == KNOT_PRESET {
+            return Some("the knot keymap preset cannot be replaced");
+        }
+        if self.title.is_empty() {
+            return Some("keymap preset title must be nonempty");
+        }
+        if self.base.as_deref().is_some_and(|base| base != KNOT_PRESET) {
+            return Some("keymap preset base must be \"knot\"");
+        }
+        let lists: &[(&[PresetBinding], &[Platform])] = &[
+            (
+                &self.bindings,
+                &[Platform::MacOs, Platform::Windows, Platform::Linux],
+            ),
+            (&self.macos, &[Platform::MacOs]),
+            (&self.windows, &[Platform::Windows]),
+            (&self.linux, &[Platform::Linux]),
+        ];
+        for (entries, platforms) in lists {
+            for binding in *entries {
+                if platforms.iter().any(|platform| {
+                    canonical_key(&expand_secondary(&binding.key, *platform)).is_err()
+                }) {
+                    return Some("keymap preset binding has an invalid key sequence");
+                }
+                if self.base.is_none() && binding.command.is_none() {
+                    return Some("keymap preset binding cannot unbind a key without base");
+                }
+                if binding
+                    .command
+                    .as_ref()
+                    .is_some_and(|command| command.name.as_ref().is_empty())
+                {
+                    return Some("keymap preset binding command name is empty");
+                }
+                if binding
+                    .view
+                    .as_deref()
+                    .is_some_and(|view| view.is_empty() || view.chars().any(char::is_whitespace))
+                {
+                    return Some("keymap preset binding view is invalid");
+                }
+                if let Some(context) = &binding.context
+                    && (binding.view.is_none() || context.is_empty())
+                {
+                    return Some("keymap preset binding context requires a view");
+                }
+            }
+        }
+        None
+    }
+
+    /// Resolve this specification for `platform` against the native `knot`
+    /// preset bindings.
+    pub fn resolve(&self, knot: &[PresetBinding], platform: Platform) -> KeymapPreset {
+        let mut bindings: Vec<(Option<PresetSlot>, PresetBinding)> = if self.base.is_some() {
+            knot.iter()
+                .cloned()
+                .map(|binding| (preset_slot(&binding), binding))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let platform_entries = match platform {
+            Platform::MacOs => &self.macos,
+            Platform::Windows => &self.windows,
+            Platform::Linux => &self.linux,
+        };
+        for entries in [&self.bindings, platform_entries] {
+            for entry in entries {
+                let expanded = PresetBinding {
+                    key: expand_secondary(&entry.key, platform),
+                    command: entry.command.clone(),
+                    view: entry.view.clone(),
+                    context: entry.context.clone(),
+                };
+                let slot = preset_slot(&expanded);
+                if slot.is_some() {
+                    bindings.retain(|(existing, _)| *existing != slot);
+                }
+                if expanded.command.is_some() {
+                    bindings.push((slot, expanded));
+                }
+            }
+        }
+        KeymapPreset {
+            name: self.name.clone(),
+            title: self.title.clone(),
+            bindings: bindings.into_iter().map(|(_, binding)| binding).collect(),
+        }
     }
 }
 
