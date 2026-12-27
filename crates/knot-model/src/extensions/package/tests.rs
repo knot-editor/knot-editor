@@ -357,6 +357,7 @@ fn bundled() -> DiscoveryReport {
             ("dist/main.js".to_owned(), Arc::from("import './other.js';")),
             ("dist/other.js".to_owned(), Arc::from("export {};")),
         ]),
+        &BTreeMap::new(),
     )
     .unwrap();
     DiscoveryReport {
@@ -441,10 +442,12 @@ fn reserved_scope_is_owned_by_bundled_packages_only() {
 #[test]
 fn bundled_admission_rejects_missing_sources_and_installed_scope() {
     let sources = BTreeMap::from([("dist/main.js".to_owned(), Arc::from("export {};"))]);
+    let data = BTreeMap::new();
     assert!(
         bundled_package(
             r#"{"name":"@knot/projects","apiVersion":1,"version":"1.0.0","main":"dist/main.js"}"#,
             sources.clone(),
+            &data,
         )
         .is_ok()
     );
@@ -452,6 +455,7 @@ fn bundled_admission_rejects_missing_sources_and_installed_scope() {
         bundled_package(
             r#"{"name":"@knot/projects","apiVersion":1,"version":"1.0.0","main":"missing.js"}"#,
             sources.clone(),
+            &data,
         )
         .unwrap_err()
         .contains("not captured")
@@ -460,6 +464,7 @@ fn bundled_admission_rejects_missing_sources_and_installed_scope() {
         bundled_package(
             r#"{"name":"@example/projects","apiVersion":1,"version":"1.0.0","main":"dist/main.js"}"#,
             sources,
+            &data,
         )
         .unwrap_err()
         .contains("@knot scope")
@@ -541,6 +546,7 @@ fn a_contract_module_is_a_captured_relative_path_other_than_main() {
         bundled_package(
             r#"{"name":"@knot/projects","apiVersion":1,"version":"1.0.0","main":"dist/main.js","contract":"dist/contract.js"}"#,
             sources,
+            &BTreeMap::new(),
         )
         .unwrap_err()
         .contains("contract dist/contract.js: not captured")
@@ -597,4 +603,345 @@ fn a_bundled_package_serves_its_embedded_assets() {
     );
     assert!(assets.serve("/assets/img").is_none());
     assert!(PackageAssets::None.serve("/assets/b.css").is_none());
+}
+
+#[test]
+fn code_free_manifest_requires_contributes_and_forbids_contract_or_entitlements() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("@example/declarative");
+    fs::create_dir_all(&dir).unwrap();
+    for (manifest, expected) in [
+        (
+            r#"{"name":"@example/declarative","apiVersion":1,"version":"1.0.0"}"#,
+            "main or non-empty contributes",
+        ),
+        (
+            r#"{"name":"@example/declarative","apiVersion":1,"version":"1.0.0","contributes":{}}"#,
+            "main or non-empty contributes",
+        ),
+        (
+            r#"{"name":"@example/declarative","apiVersion":1,"version":"1.0.0","contract":"dist/c.js","contributes":{"icons":{"file.x":{"lucide":"file"}}}}"#,
+            "contract requires main",
+        ),
+        (
+            r#"{"name":"@example/declarative","apiVersion":1,"version":"1.0.0","entitlements":["process"],"contributes":{"icons":{"file.x":{"lucide":"file"}}}}"#,
+            "entitlements require main",
+        ),
+    ] {
+        fs::write(dir.join("knot.jsonc"), manifest).unwrap();
+        let report = discover(temp.path());
+        assert!(report.packages.is_empty(), "{manifest}");
+        assert!(
+            report.diagnostics[0].cause.contains(expected),
+            "{manifest}: {:?}",
+            report.diagnostics
+        );
+    }
+}
+
+#[test]
+fn discovers_code_free_and_bundled_contributions_with_multi_file_queries() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("@example/pack");
+    fs::create_dir_all(dir.join("queries")).unwrap();
+    fs::create_dir_all(dir.join("themes")).unwrap();
+    fs::create_dir_all(dir.join("presets")).unwrap();
+
+    fs::write(
+        dir.join("queries/ecma.scm"),
+        "; ecma\n(identifier) @variable",
+    )
+    .unwrap();
+    fs::write(dir.join("queries/jsx.scm"), "(jsx_element) @tag").unwrap();
+    fs::write(dir.join("queries/folds.scm"), "(block) @fold\n").unwrap();
+    fs::write(
+        dir.join("themes/night.jsonc"),
+        r##"{
+            // JSONC comments are accepted in theme data files.
+            "name": "Night",
+            "appearance": "dark",
+            "colors": { "background": "#101216" },
+            "syntax": { "keyword": { "color": "#ff7b72", "fontWeight": 600 } },
+            "chrome": { "cardRadius": 6 }
+        }"##,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("presets/vscode.jsonc"),
+        r#"{
+            "name": "vscode",
+            "title": "VS Code",
+            "base": "knot",
+            "bindings": [{ "key": "secondary-d", "command": null, "view": "editor" }]
+        }"#,
+    )
+    .unwrap();
+
+    let manifest = r##"{
+        "name": "@example/pack",
+        "apiVersion": 1,
+        "version": "1.0.0",
+        "contributes": {
+            "colors": [
+                {
+                    "key": "icon.tsx",
+                    "description": "The tsx file icon",
+                    "defaults": { "dark": "#3178c6", "light": "info" }
+                }
+            ],
+            "icons": {
+                "file.typescriptreact": { "lucide": "file-code", "color": "icon.tsx" }
+            },
+            "languages": [
+                {
+                    "id": "typescriptreact",
+                    "name": "TSX",
+                    "grammar": "tsx",
+                    "fileExtensions": ["tsx"],
+                    "queries": {
+                        "highlights": ["queries/ecma.scm", "queries/jsx.scm"],
+                        "folds": "queries/folds.scm"
+                    },
+                    "comments": { "line": ["//"], "block": ["/*", "*/"] },
+                    "brackets": [{ "open": "{", "close": "}" }],
+                    "autoCloseBefore": ";,)",
+                    "settings": { "editor.tabSize": 2 }
+                }
+            ],
+            "themes": ["themes/night.jsonc"],
+            "keymapPresets": ["presets/vscode.jsonc"]
+        }
+    }"##;
+    fs::write(dir.join("knot.jsonc"), manifest).unwrap();
+
+    let report = discover(temp.path());
+    assert!(report.diagnostics.is_empty(), "{:?}", report.diagnostics);
+    let pkg = &report.packages[0];
+    assert_eq!(pkg.manifest.main, None);
+    assert!(pkg.sources.is_empty());
+    assert_eq!(pkg.contributions.colors.len(), 1);
+    assert_eq!(pkg.contributions.colors[0].key, "icon.tsx");
+    assert_eq!(pkg.contributions.icons.len(), 1);
+    assert_eq!(pkg.contributions.icons[0].0, "file.typescriptreact");
+    let lang = &pkg.contributions.languages[0];
+    assert_eq!(lang.info.id, "typescriptreact");
+    assert_eq!(
+        lang.queries.highlights,
+        "; ecma\n(identifier) @variable\n(jsx_element) @tag"
+    );
+    assert_eq!(lang.queries.folds, "(block) @fold\n");
+    assert!(lang.queries.indents.is_empty());
+    assert_eq!(lang.settings["editor.tabSize"], serde_json::json!(2));
+    assert_eq!(pkg.contributions.themes[0].name, "Night");
+    assert_eq!(pkg.contributions.keymap_presets[0].name, "vscode");
+
+    // Bundled code-free packages resolve the same data from embedded maps.
+    let bundled_manifest = manifest.replace("@example/pack", "@knot/pack");
+    let data = BTreeMap::from([
+        (
+            "queries/ecma.scm".to_owned(),
+            Arc::from("; ecma\n(identifier) @variable"),
+        ),
+        (
+            "queries/jsx.scm".to_owned(),
+            Arc::from("(jsx_element) @tag"),
+        ),
+        ("queries/folds.scm".to_owned(), Arc::from("(block) @fold\n")),
+        (
+            "themes/night.jsonc".to_owned(),
+            Arc::from(fs::read_to_string(dir.join("themes/night.jsonc")).unwrap()),
+        ),
+        (
+            "presets/vscode.jsonc".to_owned(),
+            Arc::from(fs::read_to_string(dir.join("presets/vscode.jsonc")).unwrap()),
+        ),
+    ]);
+    let bundled = bundled_package(&bundled_manifest, BTreeMap::new(), &data).unwrap();
+    assert_eq!(bundled.contributions, pkg.contributions);
+
+    let mut missing = data;
+    missing.remove("queries/jsx.scm");
+    let err = bundled_package(&bundled_manifest, BTreeMap::new(), &missing).unwrap_err();
+    assert!(
+        err.contains("queries/jsx.scm") && err.contains("not captured"),
+        "{err}"
+    );
+}
+
+#[test]
+fn rejects_invalid_contribution_paths_and_malformed_data_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("@example/bad");
+    fs::create_dir_all(dir.join("queries")).unwrap();
+    fs::create_dir_all(dir.join("themes")).unwrap();
+    fs::create_dir_all(dir.join("presets")).unwrap();
+    fs::write(dir.join("queries/ok.scm"), "(identifier) @variable").unwrap();
+
+    let check = |contributes: &str, expected: &str| {
+        let manifest = format!(
+            r#"{{"name":"@example/bad","apiVersion":1,"version":"1.0.0","contributes":{contributes}}}"#
+        );
+        fs::write(dir.join("knot.jsonc"), manifest).unwrap();
+        let report = discover(temp.path());
+        assert!(report.packages.is_empty(), "{contributes}");
+        assert!(
+            report.diagnostics[0].cause.contains(expected),
+            "{contributes}: {:?}",
+            report.diagnostics
+        );
+    };
+
+    // Path traversal, wrong extension, backslashes, and empty query arrays.
+    check(
+        r#"{"themes":["../outside.jsonc"]}"#,
+        "invalid themes path ../outside.jsonc",
+    );
+    check(
+        r#"{"themes":["themes\\night.jsonc"]}"#,
+        "invalid themes path",
+    );
+    check(r#"{"themes":["themes/night.json"]}"#, "invalid themes path");
+    check(
+        r#"{"keymapPresets":["/abs/preset.jsonc"]}"#,
+        "invalid keymapPresets path",
+    );
+    check(
+        r#"{"languages":[{"id":"rust","name":"Rust","grammar":"rust","queries":{"highlights":[]}}]}"#,
+        "query path list must be nonempty",
+    );
+    check(
+        r#"{"languages":[{"id":"rust","name":"Rust","grammar":"rust","queries":{"highlights":"queries/ok.txt"}}]}"#,
+        "expected a relative .scm path",
+    );
+
+    // Color, icon, language token, theme, and preset validation diagnostics.
+    check(
+        r##"{"colors":[{"key":"","description":"x","defaults":{"dark":"#000000","light":"#ffffff"}}]}"##,
+        "color key must be nonempty",
+    );
+    check(
+        r##"{"colors":[{"key":"icon.x","description":"x","defaults":{"dark":"#12","light":"#ffffff"}}]}"##,
+        "color icon.x: dark default",
+    );
+    check(
+        r#"{"icons":{"bad name":{"lucide":"file"}}}"#,
+        "icon name must use letters",
+    );
+    check(
+        r#"{"icons":{"file.x":{}}}"#,
+        "icon file.x: an icon needs exactly one of svg and lucide",
+    );
+    check(
+        r#"{"languages":[{"id":"bad id","name":"X","grammar":"x","queries":{"highlights":"queries/ok.scm"}}]}"#,
+        "language id must be nonempty and contain no whitespace",
+    );
+    check(
+        r#"{"languages":[{"id":"x","name":"X","grammar":"x","fileExtensions":[".rs"],"queries":{"highlights":"queries/ok.scm"}}]}"#,
+        "omit the leading dot",
+    );
+    check(
+        r#"{"languages":[{"id":"x","name":"X","grammar":"x","comments":{"line":[" // "]},"queries":{"highlights":"queries/ok.scm"}}]}"#,
+        "without surrounding whitespace",
+    );
+
+    fs::write(
+        dir.join("themes/bad-color.jsonc"),
+        r#"{"name":"Bad","appearance":"dark","colors":{"background":"nope"}}"#,
+    )
+    .unwrap();
+    check(
+        r#"{"themes":["themes/bad-color.jsonc"]}"#,
+        "theme themes/bad-color.jsonc: theme colors must be #rrggbb or #rrggbbaa",
+    );
+
+    fs::write(
+        dir.join("themes/bad-capture.jsonc"),
+        r##"{"name":"Bad","appearance":"dark","syntax":{"not_a_capture":{"color":"#ffffff"}}}"##,
+    )
+    .unwrap();
+    check(
+        r#"{"themes":["themes/bad-capture.jsonc"]}"#,
+        "theme themes/bad-capture.jsonc: not_a_capture is not a highlight capture name or prefix",
+    );
+
+    fs::write(
+        dir.join("presets/bad.jsonc"),
+        r#"{"name":"bad","title":"Bad","base":"other","bindings":[]}"#,
+    )
+    .unwrap();
+    check(
+        r#"{"keymapPresets":["presets/bad.jsonc"]}"#,
+        "keymapPreset presets/bad.jsonc: keymap preset base must be \"knot\"",
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_data_file_symlinks_escaping_package_root() {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("leak.scm"), "(identifier) @variable\n").unwrap();
+    fs::write(
+        outside.path().join("leak.jsonc"),
+        r#"{"name":"Leak","appearance":"dark"}"#,
+    )
+    .unwrap();
+
+    let dir = temp.path().join("@example/escape");
+    fs::create_dir_all(dir.join("queries")).unwrap();
+    fs::create_dir_all(dir.join("themes")).unwrap();
+    symlink(
+        outside.path().join("leak.scm"),
+        dir.join("queries/highlights.scm"),
+    )
+    .unwrap();
+    symlink(
+        outside.path().join("leak.jsonc"),
+        dir.join("themes/leak.jsonc"),
+    )
+    .unwrap();
+
+    fs::write(
+        dir.join("knot.jsonc"),
+        r#"{
+            "name": "@example/escape",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "languages": [{
+                    "id": "x",
+                    "name": "X",
+                    "grammar": "x",
+                    "queries": { "highlights": "queries/highlights.scm" }
+                }]
+            }
+        }"#,
+    )
+    .unwrap();
+    let report = discover(temp.path());
+    assert!(report.packages.is_empty());
+    assert!(
+        report.diagnostics[0].cause.contains("path escapes package"),
+        "{:?}",
+        report.diagnostics
+    );
+
+    fs::write(
+        dir.join("knot.jsonc"),
+        r#"{
+            "name": "@example/escape",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": { "themes": ["themes/leak.jsonc"] }
+        }"#,
+    )
+    .unwrap();
+    let report = discover(temp.path());
+    assert!(report.packages.is_empty());
+    assert!(
+        report.diagnostics[0].cause.contains("path escapes package"),
+        "{:?}",
+        report.diagnostics
+    );
 }

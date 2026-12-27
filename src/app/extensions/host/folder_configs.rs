@@ -233,10 +233,15 @@ impl ProductExtensionHost {
                 .contract
                 .as_deref()
                 .expect("contract packages publish a contract");
+            let main = package
+                .manifest
+                .main
+                .as_deref()
+                .expect("contract packages declare main");
             graph = graph.with_dependency(
                 &package.manifest.name,
                 &package.module_root()?,
-                &package.manifest.main,
+                main,
                 contract,
                 &package.sources,
             )?;

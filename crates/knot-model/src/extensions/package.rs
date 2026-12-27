@@ -2,11 +2,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
+
+mod contributes;
+pub use contributes::*;
 
 pub const SUPPORTED_API_VERSION: u32 = 1;
 
@@ -47,7 +50,7 @@ pub struct Manifest {
     pub api_version: u32,
     pub name: String,
     pub version: String,
-    pub main: String,
+    pub main: Option<String>,
     /// The module that defines the package's published contracts, a relative
     /// path like `main`.
     pub contract: Option<String>,
@@ -59,6 +62,8 @@ pub struct Manifest {
     pub optional: Vec<String>,
     #[serde(default)]
     pub entitlements: Vec<Entitlement>,
+    #[serde(default)]
+    pub contributes: Contributes,
     pub display_name: Option<String>,
     pub description: Option<String>,
     pub author: Option<String>,
@@ -95,6 +100,7 @@ pub struct InstalledPackage {
     pub manifest: Manifest,
     /// Slash-separated paths relative to the module root, captured during discovery.
     pub sources: BTreeMap<String, Arc<str>>,
+    pub contributions: PackageContributions,
     pub assets: PackageAssets,
 }
 
@@ -329,21 +335,30 @@ fn read_package(directory: &Path) -> Result<InstalledPackage, (Option<String>, S
     let manifest: Manifest = serde_json::from_value(value)
         .map_err(|error| (name.clone(), format!("invalid knot.jsonc: {error}")))?;
     validate_manifest(&manifest, false).map_err(|cause| (name.clone(), cause))?;
-    let main_path = directory.join(&manifest.main);
-    read_contained_file(&canonical, &main_path)
-        .map_err(|cause| (name.clone(), format!("main {}: {cause}", manifest.main)))?;
+    if let Some(main) = &manifest.main {
+        let main_path = directory.join(main);
+        read_contained_file(&canonical, &main_path)
+            .map_err(|cause| (name.clone(), format!("main {main}: {cause}")))?;
+    }
     if let Some(contract) = &manifest.contract {
         read_contained_file(&canonical, &directory.join(contract))
             .map_err(|cause| (name.clone(), format!("contract {contract}: {cause}")))?;
     }
+    let contributions = resolve_contributions(&manifest.contributes, |relative| {
+        read_contained_file(&canonical, &directory.join(relative))
+    })
+    .map_err(|cause| (name.clone(), cause))?;
     let mut sources = BTreeMap::new();
-    collect_sources(directory, directory, &canonical, &mut sources)
-        .map_err(|cause| (name, cause))?;
+    if manifest.main.is_some() {
+        collect_sources(directory, directory, &canonical, &mut sources)
+            .map_err(|cause| (name, cause))?;
+    }
     Ok(InstalledPackage {
         directory: directory.to_path_buf(),
         origin: PackageOrigin::Installed,
         manifest,
         sources,
+        contributions,
         assets: PackageAssets::Directory(directory.join("assets")),
     })
 }
@@ -381,11 +396,13 @@ pub fn validate_package_api(manifest: &Manifest) -> Result<(), String> {
     validate_api_version(Some(&serde_json::Value::from(manifest.api_version))).map(|_| ())
 }
 
-/// Admits a compiled-in package with the same manifest and source rules used for
-/// installed packages. `sources` are relative to the package root.
+/// Admits a compiled-in package with the same manifest, contribution, and
+/// source rules used for installed packages. `sources` and `data` are relative
+/// to the package root.
 pub fn bundled_package(
     manifest_text: &str,
     sources: BTreeMap<String, Arc<str>>,
+    data: &BTreeMap<String, Arc<str>>,
 ) -> Result<InstalledPackage, String> {
     let value: serde_json::Value =
         jsonc_parser::parse_to_serde_value(manifest_text, &Default::default())
@@ -396,18 +413,24 @@ pub fn bundled_package(
     validate_manifest(&manifest, true)?;
     validate_bundled_name(&manifest.name)?;
     for (field, path) in [
-        ("main", Some(&manifest.main)),
+        ("main", manifest.main.as_ref()),
         ("contract", manifest.contract.as_ref()),
     ] {
         if let Some(path) = path.filter(|path| !sources.contains_key(*path)) {
             return Err(format!("{field} {path}: not captured"));
         }
     }
+    let contributions = resolve_contributions(&manifest.contributes, |relative| {
+        data.get(relative)
+            .map(|text| text.to_string())
+            .ok_or_else(|| "not captured".to_owned())
+    })?;
     Ok(InstalledPackage {
         directory: PathBuf::from(format!("<bundled>/{}", manifest.name)),
         origin: PackageOrigin::Bundled,
         manifest,
         sources,
+        contributions,
         assets: PackageAssets::None,
     })
 }
@@ -417,11 +440,23 @@ fn validate_manifest(manifest: &Manifest, bundled: bool) -> Result<(), String> {
     validate_name_inner(&manifest.name, bundled)?;
     semver::Version::parse(&manifest.version)
         .map_err(|error| format!("invalid version: {error}"))?;
-    validate_relative_module_path("main", &manifest.main)?;
-    if let Some(contract) = &manifest.contract {
-        validate_relative_module_path("contract", contract)?;
-        if *contract == manifest.main {
-            return Err("contract cannot be the main module".into());
+    if manifest.main.is_none() && manifest.contributes.is_empty() {
+        return Err("manifest must declare main or non-empty contributes".into());
+    }
+    if let Some(main) = &manifest.main {
+        validate_relative_module_path("main", main)?;
+        if let Some(contract) = &manifest.contract {
+            validate_relative_module_path("contract", contract)?;
+            if contract == main {
+                return Err("contract cannot be the main module".into());
+            }
+        }
+    } else {
+        if manifest.contract.is_some() {
+            return Err("contract requires main".into());
+        }
+        if !manifest.entitlements.is_empty() {
+            return Err("entitlements require main".into());
         }
     }
     let mut dependencies = BTreeMap::new();
@@ -518,19 +553,7 @@ fn validate_name_inner(name: &str, allow_reserved_scope: bool) -> Result<(), Str
 }
 
 fn validate_relative_module_path(field: &str, path: &str) -> Result<(), String> {
-    let value = Path::new(path);
-    if !(path.ends_with(".js") || path.ends_with(".mjs"))
-        || path.contains('\\')
-        || path.split('/').any(str::is_empty)
-        || value
-            .components()
-            .any(|part| !matches!(part, Component::Normal(_)))
-    {
-        return Err(format!(
-            "invalid {field} path {path}: expected a relative .js or .mjs path within the package"
-        ));
-    }
-    Ok(())
+    validate_relative_file_path(field, path, &["js", "mjs"])
 }
 
 fn read_contained_file(canonical_directory: &Path, file: &Path) -> Result<String, String> {

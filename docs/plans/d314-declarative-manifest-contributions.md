@@ -1,6 +1,6 @@
 # Declarative manifest contributions and code-free packages
 
-Status: 🚧 approved, not started. Roadmap item [D314](../roadmap.md). Updates
+Status: 🚧 in progress. Roadmap item [D314](../roadmap.md). Updates
 [`knot-model::extensions::package`](../../crates/knot-model/src/extensions/package.rs),
 [`knot-model::commands::keymaps`](../../crates/knot-model/src/commands/keymaps/presets.rs),
 [`knot-bundled`](../../crates/knot-bundled/src/build.rs),
@@ -151,7 +151,7 @@ the 24 bundled [`@knot/language-*`](../../extensions/@knot) packages,
 
 ## Checkpoints
 
-### 1. Manifest `contributes` model, preset derivation, and `knot-bundled` data files
+### 1. 🚧 Manifest `contributes` model, preset derivation, and `knot-bundled` data files
 
 Make `main` optional, parse and validate declarative `contributes` and
 `"base": "knot"` keymap presets in `knot-model`, and teach `knot-bundled` to
@@ -159,7 +159,7 @@ embed package data files and skip `tsc -b` for code-free packages.
 
 - **Model:** Gemini Carbon — cross-crate manifest schema, path-containment validation, preset derivation, and `build.rs` bundling changes.
 - **Implementation context:**
-  - Modify [`crates/knot-model/src/extensions/package.rs`](../../crates/knot-model/src/extensions/package.rs)
+  - ✅ Modify [`crates/knot-model/src/extensions/package.rs`](../../crates/knot-model/src/extensions/package.rs)
     (splitting a submodule under `extensions/package/` if helpful):
     - Change `Manifest.main` to `Option<String>`. Reject manifests where both
       `main` is `None` and `contributes` is empty, and reject `contract.is_some()`
@@ -173,7 +173,7 @@ embed package data files and skip `tsc -b` for code-free packages.
       installed packages and an embedded `data: &BTreeMap<String, Arc<str>>` map
       for `bundled_package`, validating relative paths (`Component::Normal`, no
       `\`, non-empty segments) and reporting file-attributed errors.
-  - Modify [`crates/knot-model/src/commands/keymaps/presets.rs`](../../crates/knot-model/src/commands/keymaps/presets.rs):
+  - ✅ Modify [`crates/knot-model/src/commands/keymaps/presets.rs`](../../crates/knot-model/src/commands/keymaps/presets.rs):
     - Add `KeymapPresetSpec` (`name`, `title`, `base: Option<String>`,
       `bindings`, `macos`, `windows`, `linux`) with `Deserialize`, validation
       (`base` only `"knot"`, non-empty name not `"knot"`, valid keystrokes after
@@ -181,7 +181,7 @@ embed package data files and skip `tsc -b` for code-free packages.
       and `resolve(&self, knot: &[PresetBinding], platform: Platform) -> KeymapPreset`
       mirroring `derive` in
       [`extensions/@knot/keymaps/src/preset.ts`](../../extensions/@knot/keymaps/src/preset.ts).
-  - Modify [`crates/knot-bundled/src/lib.rs`](../../crates/knot-bundled/src/lib.rs),
+  - ✅ Modify [`crates/knot-bundled/src/lib.rs`](../../crates/knot-bundled/src/lib.rs),
     [`crates/knot-bundled/src/build.rs`](../../crates/knot-bundled/src/build.rs),
     and [`src/app/extensions/bundled.rs`](../../src/app/extensions/bundled.rs):
     - Add `pub data: &'static [(&'static str, &'static str)]` to `BundledSource`,

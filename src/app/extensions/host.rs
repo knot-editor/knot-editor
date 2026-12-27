@@ -119,22 +119,28 @@ fn graph_for_package(
     contracts: &BTreeMap<String, InstalledPackage>,
 ) -> Result<ModuleGraph, String> {
     crate::app::extensions::package::validate_package_api(&package.manifest)?;
-    let mut graph = ModuleGraph::new(
-        &package.module_root()?,
-        &package.manifest.main,
-        package.sources.clone(),
-    )?
-    .owned_by(&package.manifest.name, package.manifest.contract.as_deref())?;
+    let main = package
+        .manifest
+        .main
+        .as_deref()
+        .ok_or_else(|| format!("package {} has no main module", package.manifest.name))?;
+    let mut graph = ModuleGraph::new(&package.module_root()?, main, package.sources.clone())?
+        .owned_by(&package.manifest.name, package.manifest.contract.as_deref())?;
     for dependency in &package.manifest.requires {
         let Some(provider) = contracts.get(dependency) else {
             graph = graph.with_contractless_dependency(dependency);
             continue;
         };
         if let Some(contract) = &provider.manifest.contract {
+            let provider_main = provider
+                .manifest
+                .main
+                .as_deref()
+                .expect("contract packages declare main");
             graph = graph.with_dependency(
                 dependency,
                 &provider.module_root()?,
-                &provider.manifest.main,
+                provider_main,
                 contract,
                 &provider.sources,
             )?;
@@ -142,10 +148,15 @@ fn graph_for_package(
     }
     for dependency in &package.manifest.optional {
         if let Some(provider) = contracts.get(dependency) {
+            let provider_main = provider
+                .manifest
+                .main
+                .as_deref()
+                .expect("contract packages declare main");
             graph = graph.with_optional_dependency(
                 dependency,
                 &provider.module_root()?,
-                &provider.manifest.main,
+                provider_main,
                 provider
                     .manifest
                     .contract
@@ -2272,12 +2283,13 @@ impl ProductExtensionHost {
             .values()
             .filter_map(|package| {
                 let contract = package.manifest.contract.as_deref()?;
+                let main = package.manifest.main.as_deref()?;
                 let modules = package.module_root().and_then(|root| {
                     ModuleGraph::dependency(
                         &self.personal_config_root,
                         &package.manifest.name,
                         &root,
-                        &package.manifest.main,
+                        main,
                         contract,
                         &package.sources,
                     )
@@ -5284,6 +5296,7 @@ mod tests {
                 origin: crate::app::extensions::package::PackageOrigin::Installed,
                 manifest: manifest.clone(),
                 sources: BTreeMap::new(),
+                contributions: Default::default(),
                 assets: Default::default(),
             };
             let cause = graph_for_package(&package, &BTreeMap::new()).unwrap_err();
@@ -5455,11 +5468,12 @@ mod tests {
                     api_version: 1,
                     name: "@test/a".into(),
                     version: "1.0.0".into(),
-                    main: "main.js".into(),
+                    main: Some("main.js".into()),
                     contract: None,
                     requires: Vec::new(),
                     optional: Vec::new(),
                     entitlements: Vec::new(),
+                    contributes: Default::default(),
                     display_name: None,
                     description: None,
                     author: None,
@@ -5467,6 +5481,7 @@ mod tests {
                     license: None,
                 },
                 sources: BTreeMap::new(),
+                contributions: Default::default(),
                 assets: Default::default(),
             }],
             diagnostics: Vec::new(),

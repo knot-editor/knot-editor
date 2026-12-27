@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 /// Editing data as a language registration carries it and `languages.get`
 /// returns it. Absent fields stay absent so a derived language spreads them
 /// unchanged.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct EditingDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -21,7 +21,7 @@ pub struct EditingDefinition {
     pub auto_close_before: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CommentTokens {
     /// Every line comment token; the first is the one commenting inserts.
@@ -32,7 +32,7 @@ pub struct CommentTokens {
 }
 
 /// A bracket pair as registered; compiling resolves its defaults.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BracketPair {
     pub open: String,
@@ -90,6 +90,36 @@ pub struct EditingConfiguration {
 }
 
 impl EditingDefinition {
+    /// Why a comment or bracket token is invalid, if one is.
+    pub fn invalid_value(&self) -> Option<&'static str> {
+        let bad = |token: &str| token.is_empty() || token.trim() != token;
+        if let Some(comments) = &self.comments {
+            if comments.line.iter().any(|token| bad(token)) {
+                return Some(
+                    "comment and bracket tokens must be nonempty without surrounding whitespace",
+                );
+            }
+            if let Some((open, close)) = &comments.block
+                && (bad(open) || bad(close))
+            {
+                return Some(
+                    "comment and bracket tokens must be nonempty without surrounding whitespace",
+                );
+            }
+        }
+        if self
+            .brackets
+            .iter()
+            .flatten()
+            .any(|pair| bad(&pair.open) || bad(&pair.close))
+        {
+            return Some(
+                "comment and bracket tokens must be nonempty without surrounding whitespace",
+            );
+        }
+        None
+    }
+
     pub fn resolve(&self) -> EditingConfiguration {
         let comments = self.comments.clone().unwrap_or_default();
         EditingConfiguration {

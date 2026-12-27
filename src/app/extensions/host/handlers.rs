@@ -8083,11 +8083,7 @@ fn icon_owner(context: &HostContext) -> IconOwner {
 }
 
 fn icon_name(name: String) -> Result<String, DecodeError> {
-    let valid = !name.is_empty()
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'));
-    if valid {
+    if knot_model::icons::is_icon_name(&name) {
         Ok(name)
     } else {
         Err(DecodeError::Type(

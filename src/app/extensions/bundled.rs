@@ -24,7 +24,12 @@ pub(crate) fn report(packages: &[BundledSource]) -> DiscoveryReport {
             .iter()
             .map(|(path, text)| ((*path).to_owned(), Arc::from(*text)))
             .collect::<BTreeMap<_, _>>();
-        match bundled_package(source.manifest, sources) {
+        let data = source
+            .data
+            .iter()
+            .map(|(path, text)| ((*path).to_owned(), Arc::from(*text)))
+            .collect::<BTreeMap<_, _>>();
+        match bundled_package(source.manifest, sources, &data) {
             Ok(mut package) => {
                 package.assets = PackageAssets::Embedded(source.assets);
                 report.packages.push(package);

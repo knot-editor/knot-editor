@@ -161,11 +161,12 @@ mod tests {
                 api_version: 1,
                 name: name.into(),
                 version: "1.0.0".into(),
-                main: "main.js".into(),
+                main: Some("main.js".into()),
                 contract: None,
                 requires: Vec::new(),
                 optional: Vec::new(),
                 entitlements: entitlements.to_vec(),
+                contributes: Default::default(),
                 display_name: None,
                 description: None,
                 author: None,
@@ -173,6 +174,7 @@ mod tests {
                 license: None,
             },
             sources: BTreeMap::new(),
+            contributions: Default::default(),
             assets: Default::default(),
         }
     }

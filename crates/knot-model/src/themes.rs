@@ -83,8 +83,11 @@ pub struct ThemeDefinition {
 }
 
 impl ThemeDefinition {
-    /// Why a color, font weight, or chrome value is invalid, if one is.
+    /// Why a name, color, font weight, or chrome value is invalid, if one is.
     pub fn invalid_value(&self) -> Option<&'static str> {
+        if self.name.is_empty() {
+            return Some("theme name must be nonempty");
+        }
         for (key, value) in &self.chrome {
             let known = CHROME_KEYS.iter().find(|known| known.key == key);
             if !known.is_some_and(|known| (known.min..=known.max).contains(value)) {

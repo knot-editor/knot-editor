@@ -97,6 +97,14 @@ impl IconSpec {
     }
 }
 
+/// Whether `name` is a valid icon identifier (`letters`, `digits`, `.`, `-`, `_`).
+pub fn is_icon_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
+}
+
 fn is_glyph_name(name: &str) -> bool {
     !name.is_empty()
         && name
