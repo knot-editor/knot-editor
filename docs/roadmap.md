@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- B006 — Quoted task command lines on Windows.
 - D313 — Faster bundled TS builds and workspace lint/dependency hygiene.
 - D310 — Modularize the extension API boundary and explore a single schema.
 - D314 — Lazy package activation and declarative manifest contributions.
@@ -79,16 +78,6 @@ hold the analyses that support some items.
     `../gpui-dialog-parent.md`, outside this repository); once released,
     pass the modal's window and drop the main-window check in
     `src/app/product/modal.rs`.
-
-- **B006 — Quoted task command lines break on Windows** 🚧
-  - Depends on: none
-  - Description: A task's shell line, or one typed into Run Task, runs through
-    `cmd.exe /S /C` on Windows. `portable-pty` escapes the double quotes in an
-    argument as `\"`, which `cmd.exe` does not understand, so a line such as
-    `git commit -m "a b"` runs with the wrong arguments. Needs a Windows
-    machine: let a terminal launch pass its command line to the process
-    unescaped, and test a quoted line there. See the
-    [plan](plans/b006-quoted-task-command-lines.md).
 
 ## Architecture and technical debt
 
