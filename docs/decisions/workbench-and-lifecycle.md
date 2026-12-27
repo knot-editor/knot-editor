@@ -127,7 +127,12 @@ Reference: [workbench and lifecycle](../architecture/workbench-and-lifecycle.md#
 ## Terminal
 
 Terminals are a native surface separate from text buffers, over libghostty-vt
-in the `knot-terminal` crate with a `portable-pty` PTY. It is preferred over
+in the `knot-terminal` crate, using `portable-pty` on Unix and direct ConPTY
+over `windows-sys` on Windows. `portable-pty` unconditionally applies C-runtime
+`ArgvQuote` escaping to every argument and offers no raw-argument API, which
+breaks programs such as `cmd.exe` that do not parse `\"` escapes; direct ConPTY
+supports `Shell::verbatim_args` while keeping `ArgvQuote` for the executable and
+the default mode. libghostty-vt is preferred over
 `alacritty_terminal` since libghostty-vt 1.0 has a stable, semver C ABI: its
 mode-aware key and mouse encoders cover the Kitty keyboard protocol,
 modifyOtherKeys, and every mouse format, which Knot would otherwise encode
@@ -163,7 +168,9 @@ Titles are not persisted, since a restored session starts a new shell.
 
 A terminal that runs a command takes `command` and `args` rather than a shell
 line, because a line needs a shell and its quoting rules, which `{ command:
-"/bin/sh", args: ["-c", line] }` gives to whoever wants them. It requires the
+"/bin/sh", args: ["-c", line] }` on Unix and `{ command: "cmd.exe", args:
+["/d", "/s", "/c", `"${line}"`], windowsVerbatimArguments: true }` on Windows
+give to whoever wants them. It requires the
 `process` entitlement, since it has the power of `processes.spawn`. Its
 Restart, shown as Rerun, repeats the command exactly as opened, so it needs
 nothing from the opener; a reuse key is how an opener runs a newly resolved

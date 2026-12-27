@@ -88,7 +88,11 @@ unavailable for anything else.
 instead of the login shell, which requires the `process` entitlement. It is
 looked up on the `PATH` of the login-shell environment, with `env` merged over
 it as in `processes.spawn`. For a shell line, pass
-`{ command: "/bin/sh", args: ["-c", line] }`. `key` makes a later open with the
+`{ command: "/bin/sh", args: ["-c", line] }` on Unix, or
+`{ command: "cmd.exe", args: ["/d", "/s", "/c", `"${line}"`], windowsVerbatimArguments: true }`
+on Windows; `windowsVerbatimArguments` passes `args` verbatim on Windows for
+programs such as `cmd.exe` that do not parse `\"` escapes, and is ignored on
+Unix. `key` makes a later open with the
 same key reuse the tab in the same window, killing a running program; `append`
 keeps the old output. See `TerminalOptions` in `knot.d.ts`.
 

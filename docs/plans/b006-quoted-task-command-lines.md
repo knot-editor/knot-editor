@@ -75,7 +75,7 @@ on Unix, and `Shell::verbatim_args` in
 [pty.rs](../../crates/knot-terminal/src/pty.rs) joins Windows arguments
 verbatim when set.
 
-### 2. `windowsVerbatimArguments` in the extension API and `@knot/tasks`
+### 2. `windowsVerbatimArguments` in the extension API and `@knot/tasks` 🚧
 
 - `windowsVerbatimArguments` supported on `processes.run`, `processes.spawn`,
   and `terminals.open`.
