@@ -346,6 +346,7 @@ fn an_ended_command_terminal_shows_the_restart_chip(cx: &mut TestAppContext) {
                 name: None,
                 key: None,
                 append: false,
+                windows_verbatim_args: false,
             },
             cx,
         )

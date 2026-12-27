@@ -1076,6 +1076,7 @@ fn command_session(
         name: name.map(str::to_owned),
         key: None,
         append: false,
+        windows_verbatim_args: false,
     };
     cx.new(|cx| TerminalSession::new_command(None, spec, cx))
 }
@@ -1126,6 +1127,7 @@ fn restarting_a_command_runs_it_again_as_opened(cx: &mut TestAppContext) {
             name: Some("job".to_owned()),
             key: None,
             append,
+            windows_verbatim_args: false,
         };
         let session = cx.new(|cx| TerminalSession::new_command(Some(directory.clone()), spec, cx));
         let ended =

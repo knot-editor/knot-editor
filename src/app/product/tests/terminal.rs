@@ -1935,6 +1935,7 @@ fn open_command_terminal(
         name: None,
         key: None,
         append: false,
+        windows_verbatim_args: false,
     };
     window.update(cx, |window, cx| {
         window
@@ -2410,6 +2411,7 @@ fn a_hidden_terminals_results_and_end_raise_notices(cx: &mut TestAppContext) {
             name: Some("build".into()),
             key: Some("task".into()),
             append: false,
+            windows_verbatim_args: false,
         };
         window.update(cx, |window, cx| {
             window
@@ -2624,6 +2626,7 @@ fn a_command_terminal_tab_icon_follows_the_run(cx: &mut TestAppContext) {
             name: None,
             key: Some("task".into()),
             append: false,
+            windows_verbatim_args: false,
         };
         window.update(cx, |window, cx| {
             window
@@ -2699,6 +2702,7 @@ fn a_terminal_tab_shows_what_its_program_reports(cx: &mut TestAppContext) {
         name: Some("build".into()),
         key: None,
         append: false,
+        windows_verbatim_args: false,
     };
     window.update(cx, |window, cx| {
         window

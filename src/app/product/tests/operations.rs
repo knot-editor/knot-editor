@@ -966,7 +966,7 @@ fn public_terminal_open_starts_in_the_requested_directory_and_reports_path_failu
     let directory = |path: &Path| url::Url::from_directory_path(path).unwrap().to_string();
     let source = format!(
         r#"
-import {{ commands, terminals, windows }} from "knot";
+import {{ commands, processes, terminals, windows }} from "knot";
 async function rejects(action, code) {{
   try {{ await action(); }} catch (error) {{ if (error.code === code) return; throw error; }}
   throw new Error(`expected ${{code}}`);
@@ -995,6 +995,14 @@ await commands.register("operations.terminal", async () => {{
   await rejects(() => terminals.open({{ cwd: "{file}" }}), "ResourceWrongKind");
   await rejects(() => terminals.open({{ target: {{}} }}), "InvalidTarget");
   try {{ await terminals.open({{ cwd: 42 }}); throw new Error("nontext cwd accepted"); }}
+  catch (error) {{ if (!(error instanceof TypeError)) throw error; }}
+  try {{ await terminals.open({{ windowsVerbatimArguments: false }}); throw new Error("verbatim without command accepted"); }}
+  catch (error) {{ if (!(error instanceof TypeError)) throw error; }}
+  try {{ await terminals.open({{ command: "true", windowsVerbatimArguments: "yes" }}); throw new Error("terminal non-boolean verbatim accepted"); }}
+  catch (error) {{ if (!(error instanceof TypeError)) throw error; }}
+  try {{ await processes.run({{ command: "true", windowsVerbatimArguments: "yes" }}); throw new Error("run non-boolean verbatim accepted"); }}
+  catch (error) {{ if (!(error instanceof TypeError)) throw error; }}
+  try {{ await processes.spawn({{ command: "true", windowsVerbatimArguments: 1 }}); throw new Error("spawn non-boolean verbatim accepted"); }}
   catch (error) {{ if (!(error instanceof TypeError)) throw error; }}
 }});
 "#,

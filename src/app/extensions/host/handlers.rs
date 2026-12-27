@@ -362,6 +362,7 @@ pub(crate) struct TerminalArguments {
     pub name: Option<String>,
     pub key: Option<String>,
     pub append: bool,
+    pub windows_verbatim_args: bool,
 }
 
 impl HostArguments for TerminalArguments {
@@ -384,6 +385,9 @@ impl HostArguments for TerminalArguments {
             key: reader.optional_text(10, "terminal key must be text")?,
             append: reader
                 .optional_boolean(11, "terminal append must be a boolean")?
+                .unwrap_or(false),
+            windows_verbatim_args: reader
+                .optional_boolean(12, "terminal windowsVerbatimArguments must be a boolean")?
                 .unwrap_or(false),
         })
     }
@@ -429,6 +433,7 @@ async fn open_terminal(
                 name: arguments.name,
                 key: arguments.key,
                 append: arguments.append,
+                windows_verbatim_args: arguments.windows_verbatim_args,
             })
         }
         None => None,

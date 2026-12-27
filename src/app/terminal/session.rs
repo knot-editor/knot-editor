@@ -132,6 +132,8 @@ pub(crate) struct CommandSpec {
     pub key: Option<String>,
     /// Keeps the old output above a divider when the key reuses a terminal.
     pub append: bool,
+    /// Passes `args` verbatim on Windows instead of quoting for the C runtime.
+    pub windows_verbatim_args: bool,
 }
 
 pub(crate) struct TerminalAttachment {
@@ -212,7 +214,10 @@ fn command_options(
         .unwrap_or(&command.program)
         .to_owned();
     let options = PtyOptions {
-        shell: Some(Shell::new(command.program.clone(), command.args.clone())),
+        shell: Some(
+            Shell::new(command.program.clone(), command.args.clone())
+                .with_verbatim_args(command.windows_verbatim_args),
+        ),
         working_directory,
         env: command.environment.clone(),
         clean_env: true,

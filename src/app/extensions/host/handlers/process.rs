@@ -75,6 +75,7 @@ pub(crate) struct ProcessArguments {
     /// Names removed from the inherited environment.
     unset: Vec<String>,
     stdin: Option<String>,
+    windows_verbatim_args: bool,
 }
 
 impl HostArguments for ProcessArguments {
@@ -86,6 +87,9 @@ impl HostArguments for ProcessArguments {
             env: reader.text_list(5)?,
             unset: reader.text_list(6)?,
             stdin: reader.optional_text(7, "process stdin must be text")?,
+            windows_verbatim_args: reader
+                .optional_boolean(8, "process windowsVerbatimArguments must be a boolean")?
+                .unwrap_or(false),
         })
     }
 }
@@ -240,6 +244,7 @@ async fn start(
         args: arguments.args.clone(),
         cwd: working_directory(arguments.cwd.as_deref())?,
         environment: caller_environment(context, &arguments.env, &arguments.unset).await?,
+        windows_verbatim_args: arguments.windows_verbatim_args,
     };
     context.foreground(|host, _| {
         let process = Process::spawn(&spec)?;

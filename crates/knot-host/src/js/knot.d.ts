@@ -354,8 +354,10 @@ declare module "knot" {
      * uses, and needs the `process` entitlement. Restarting the
      * terminal runs the same command again, and a layout does not keep it. There is no
      * shell-line form: run a line with
-     * `{ command: "/bin/sh", args: ["-c", line] }`; `$SHELL` is in that
-     * environment. */
+     * `{ command: "/bin/sh", args: ["-c", line] }` on Unix (`$SHELL` is in that
+     * environment), or
+     * `{ command: "cmd.exe", args: ["/d", "/s", "/c", \`"${line}"\`], windowsVerbatimArguments: true }`
+     * on Windows. */
     readonly command?: string;
     /** Arguments of `command`. */
     readonly args?: readonly string[];
@@ -374,12 +376,18 @@ declare module "knot" {
     /** With `key`: keep the old output above a divider instead of clearing
      * it. */
     readonly append?: boolean;
+    /** With `command`: join `args` with single spaces verbatim on Windows
+     * instead of quoting them for the C runtime, for programs such as
+     * `cmd.exe` that do not parse `\"` escapes. Defaults to `false`; ignored
+     * on Unix. */
+    readonly windowsVerbatimArguments?: boolean;
   }
   export const terminals: Readonly<{
     /** Opens and focuses a terminal tab where `location` says. Resolves after
      * commit.
      * @throws TypeError for a non-text cwd, location, command, or name, or
-     * args, env, key or append without a command, or a non-text key; HostError with EntitlementNotDeclared
+     * args, env, key, append, or windowsVerbatimArguments without a command,
+     * a non-boolean append or windowsVerbatimArguments, or a non-text key; HostError with EntitlementNotDeclared
      * for a command without the `process` entitlement, InvalidUri for a
      * malformed or non-file URI, ResourceNotFound, ResourceWrongKind,
      * ProviderFailure, InvalidTarget, ContextUnavailable, or Cancelled. */
@@ -1623,6 +1631,10 @@ declare module "knot" {
     /** Merged over the environment Knot inherited from the user's login shell;
      * `null` unsets a variable. */
     readonly env?: Readonly<Record<string, string | null>>;
+    /** Pass `args` verbatim on Windows instead of quoting them for the C
+     * runtime, for programs such as `cmd.exe` that do not parse `\"` escapes.
+     * Defaults to `false`; ignored on Unix. */
+    readonly windowsVerbatimArguments?: boolean;
   }
   export interface ProcessRunOptions extends ProcessOptions {
     /** Written to the process's standard input, which is then closed. */

@@ -891,3 +891,48 @@ await commands.register("runner.other", async () => { await terminals.open({ com
         session.update(cx, |session, cx| session.close(cx));
     }
 }
+
+#[cfg(windows)]
+#[gpui::test]
+fn windows_verbatim_arguments_preserve_cmd_quoting(cx: &mut TestAppContext) {
+    use crate::app::terminal::session::TerminalStatus;
+    let main = r#"
+import { commands, processes, terminals, workbench } from "knot";
+await commands.register("runner.go", async () => {
+  const line = '"cmd.exe" /c echo "a b"';
+  const args = ["/d", "/s", "/c", `"${line}"`];
+  const result = await processes.run({ command: "cmd.exe", args, windowsVerbatimArguments: true });
+  await terminals.open({ command: "cmd.exe", args, windowsVerbatimArguments: true, name: "Quoted" });
+  await workbench.writeClipboardText(JSON.stringify(result));
+});
+"#;
+    let loaded = load(main, &["process"], cx);
+    let go = dispatch_product_command(&loaded.window, loaded.native_window, "runner.go", cx);
+    assert_eq!(wait_for_command(go, cx), CommandOutcome::Completed);
+    let result: serde_json::Value = serde_json::from_str(&answer(cx)).unwrap();
+    assert_eq!(result["exitCode"], 0);
+    assert_eq!(result["stdout"].as_str().unwrap().trim(), r#""a b""#);
+
+    let sessions = terminal_sessions(&loaded.window, cx);
+    assert_eq!(sessions.len(), 1);
+    let session = &sessions[0];
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !cx.read(|cx| matches!(session.read(cx).status(), TerminalStatus::Exited(_))) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the command did not exit"
+        );
+        crate::test_support::settle(cx);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    cx.read(|cx| {
+        let text = session
+            .read(cx)
+            .with_terminal(|terminal| terminal.text())
+            .unwrap_or_default();
+        assert!(text.contains(r#""a b""#), "{text:?}");
+    });
+    for session in sessions {
+        session.update(cx, |session, cx| session.close(cx));
+    }
+}
