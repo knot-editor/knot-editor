@@ -181,3 +181,24 @@ test("editing or deleting .editorconfig reloads it", async () => {
   await settle();
   assert.equal(await read("editor.indentSize", "/work/a.rs"), 5);
 });
+
+test("Windows drive paths stop at the drive root and never touch file:///", async () => {
+  host.seedFile("file:///.editorconfig", "[*]\nindent_size = 9\n");
+  host.seedFile("file:///.knot/settings.json", '{ "editor.tabSize": 9 }');
+  host.seedFile("file:///C:/.editorconfig", "[*]\nindent_size = 6\n");
+  host.addDocument({ uri: "file:///C:/work/app/src/main.rs" });
+  await start();
+  await settle();
+  assert.equal(await read("editor.indentSize", "/C:/work/app/src/main.rs"), 6);
+  assert.equal(await read("editor.tabSize", "/C:/work/app/src/main.rs"), 4);
+  assert.deepEqual(host.notices(), []);
+  const watched = host.watchedUris();
+  assert.ok(!watched.includes("file://"));
+  assert.ok(!watched.includes("file:///"));
+  assert.ok(!watched.includes("file:///.knot"));
+  assert.ok(watched.includes("file:///C:"));
+  host.seedFile("file:///C:/.editorconfig", "[*]\nindent_size = 3\n");
+  host.notifyWatchers("file:///C:", ["file:///C:/.editorconfig"]);
+  await settle();
+  assert.equal(await read("editor.indentSize", "/C:/work/app/src/main.rs"), 3);
+});

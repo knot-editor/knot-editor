@@ -26,12 +26,15 @@ type Watches = { folder: Disposable | null; knot: Disposable | null };
 const isObject = (value: unknown): value is Record<string, JsonValue> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The folder URIs from the root down to the document's folder, without trailing slashes; the root is the bare scheme and authority. */
+const isDrive = (segment: string) => /^[A-Za-z]:$/.test(segment);
+
+/** The folder URIs from the root down to the document's folder, without trailing slashes; a Windows drive is its own root, otherwise the root is the bare scheme and authority. */
 function folders(resource: string): string[] {
   const match = /^([^:/]+:\/\/[^/]*)(\/.*)$/.exec(resource);
   if (match === null) return [];
-  const result = [match[1]!];
   const path = match[2]!.split("/").slice(1, -1);
+  const windowsDrive = match[1] === "file://" && path.length > 0 && isDrive(path[0]!);
+  const result = windowsDrive ? [] : [match[1]!];
   for (let depth = 1; depth <= path.length; depth += 1) result.push(`${match[1]}/${path.slice(0, depth).join("/")}`);
   return result;
 }
@@ -39,8 +42,9 @@ function folders(resource: string): string[] {
 /** The folder's path as documents read it. */
 const pathOf = (folder: string) => decodeURIComponent(/^[^:/]+:\/\/[^/]*(.*)$/.exec(folder)![1]!);
 
-/** The folder's own URI, which for the root keeps its slash. */
-const uriOf = (folder: string) => (/^[^:/]+:\/\/[^/]*$/.test(folder) ? `${folder}/` : folder);
+/** The folder's own URI, which for a root keeps its slash. */
+const uriOf = (folder: string) =>
+  /^[^:/]+:\/\/[^/]*$/.test(folder) || /^file:\/\/\/[A-Za-z]:$/.test(folder) ? `${folder}/` : folder;
 
 /** The glob matching every path below a folder, its own characters escaped. */
 const below = (folder: string) => `${escapeGlob(pathOf(folder))}/**`;
