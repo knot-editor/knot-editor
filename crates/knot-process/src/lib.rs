@@ -28,6 +28,9 @@ pub struct ProcessSpec {
     pub cwd: PathBuf,
     /// The complete environment of the child.
     pub environment: Vec<(String, String)>,
+    /// Whether `args` are passed verbatim on Windows instead of quoted for
+    /// the C runtime; ignored on Unix.
+    pub windows_verbatim_args: bool,
 }
 
 /// Why a process did not start.
@@ -245,8 +248,18 @@ impl Process {
         let program = resolve_command(&spec.command, &spec.environment, &spec.cwd)
             .ok_or_else(|| SpawnError::CommandNotFound(spec.command.clone()))?;
         let mut command = Command::new(program);
+        #[cfg(windows)]
+        if spec.windows_verbatim_args {
+            use std::os::windows::process::CommandExt as _;
+            for arg in &spec.args {
+                command.raw_arg(arg);
+            }
+        } else {
+            command.args(&spec.args);
+        }
+        #[cfg(not(windows))]
+        command.args(&spec.args);
         command
-            .args(&spec.args)
             .env_clear()
             .envs(spec.environment.iter().map(|(k, v)| (k, v)))
             .current_dir(&spec.cwd)
@@ -429,6 +442,7 @@ mod tests {
             args: vec!["-c".into(), script.into()],
             cwd: std::env::temp_dir(),
             environment: vec![("PATH".into(), "/usr/bin:/bin".into())],
+            windows_verbatim_args: false,
         }
     }
 
@@ -580,22 +594,44 @@ mod windows_tests {
     use super::*;
     use futures::{StreamExt as _, executor::block_on};
 
+    fn collect(mut stream: channel::mpsc::Receiver<String>) -> String {
+        let mut output = String::new();
+        block_on(async {
+            while let Some(chunk) = stream.next().await {
+                output.push_str(&chunk);
+            }
+        });
+        output
+    }
+
     #[test]
     fn children_get_no_console_window() {
         let script = "Add-Type -MemberDefinition '[DllImport(\"kernel32\")] public static                       extern System.IntPtr GetConsoleWindow();' -Name K -Namespace N;                       [N.K]::GetConsoleWindow().ToInt64()";
-        let mut process = Process::spawn(&ProcessSpec {
+        let process = Process::spawn(&ProcessSpec {
             command: "powershell".into(),
             args: vec!["-NoProfile".into(), "-Command".into(), script.into()],
             cwd: std::env::temp_dir(),
             environment: std::env::vars().collect(),
+            windows_verbatim_args: false,
         })
         .unwrap();
-        let mut output = String::new();
-        block_on(async {
-            while let Some(chunk) = process.stdout.next().await {
-                output.push_str(&chunk);
-            }
-        });
-        assert_eq!(output.trim(), "0");
+        assert_eq!(collect(process.stdout).trim(), "0");
+    }
+
+    #[test]
+    fn verbatim_args_preserve_cmd_quoting() {
+        let line = r#""cmd.exe" /c echo "a b""#;
+        let process = Process::spawn(&ProcessSpec {
+            command: "cmd.exe".into(),
+            args: vec!["/d".into(), "/s".into(), "/c".into(), format!("\"{line}\"")],
+            cwd: std::env::temp_dir(),
+            environment: std::env::vars().collect(),
+            windows_verbatim_args: true,
+        })
+        .unwrap();
+        let stdout = collect(process.stdout);
+        let status = block_on(process.exit).unwrap();
+        assert_eq!(status.code, Some(0));
+        assert_eq!(stdout.trim(), r#""a b""#);
     }
 }
