@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D317**, and for bugs **B007**; take it for a new item and bump this line.
+The next unused ID is **D318**, and for bugs **B007**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -29,13 +29,14 @@ point.
 ## Next up
 
 - D310 — Modularize the extension API boundary and explore a single schema.
-- D314 — Lazy package activation and declarative manifest contributions.
+- D314 — Declarative manifest contributions and code-free packages.
 - D311 — Move non-UI persistence and state machines from `src/app` into `knot-model`.
 - D307 — System notifications.
 - D232 — Multi-file diff view.
 - D293 — Push approval dialog.
 
 - D290 — Persisted user settings
+- D317 — Lazy package activation.
 
 - D039 — Shell integration.
 - D224 — Improve entitlement management window.
@@ -169,15 +170,29 @@ hold the analyses that support some items.
     `knot-core` buffer, transaction, and anchored-range operations, and run
     bounded fuzz sessions in a scheduled workflow.
 
-- **D314 — Lazy package activation and declarative manifest contributions**
+- **D314 — Declarative manifest contributions and code-free packages** 🚧
   - Depends on: none
   - Description: Every bundled package boots a V8 isolate eagerly at launch
-    (580–710 ms of cold start), including 24 `language-*` packages that only
-    register static language definitions and queries. Let `knot.jsonc` declare
-    static contributions (languages, themes, keymap presets, command metadata)
-    and activation events (`onLanguage`, `onCommand`, `onView`) so Knot
-    registers metadata natively and boots a package's isolate only on first
-    use.
+    (580–710 ms of cold start), including 23 `language-*` packages that only
+    register static language definitions, queries, icons, and icon color keys.
+    Let `knot.jsonc` omit `main` and declare static contributions (`colors`,
+    `icons`, `languages`, `themes`, and `keymapPresets` with `"base"`) backed
+    by package-local `.scm` and `.jsonc` files so Knot registers them natively
+    without an isolate ([plan](plans/d314-declarative-manifest-contributions.md)).
+
+- **D317 — Lazy package activation**
+  - Depends on: D314
+  - Description: Packages with runtime JavaScript still boot a V8 isolate
+    eagerly at launch even when nothing uses them yet (`@knot/find`,
+    `@knot/search`, `@knot/diff`, `@knot/language-markdown`, and — once D290
+    persists user settings — `@knot/themes` and `@knot/keymaps`). Extend
+    `knot.jsonc` `contributes` with static `commands`, `keybindings`, `menus`,
+    and `settings` definitions (registered natively before `post-init`, with
+    JavaScript attaching command handlers when activated) and
+    `activationEvents` (`onCommand`, `onContract`, `onLanguage:<id>`), so
+    packages opting into `activationEvents` sleep at startup and boot their
+    isolate only on the first matching command, contract `client()` call, or
+    buffer language.
 
 ## Features
 
@@ -247,9 +262,12 @@ hold the analyses that support some items.
     explorer's Auto-Reveal, Compact Folders, and Show Ignored toggles, is lost
     at restart, and packages can only keep it by storing it themselves. Add a
     user settings store that such writes reach and that loads before packages
-    start, with a defined precedence against values set by config code. Also
-    decide whether project `.knot/settings.json` files and this store share
-    one format and mechanism.
+    start, with a defined precedence against values set by config code, and
+    drop the per-package `storage` `selection` / `iconPack` shims in
+    `@knot/themes` (`theme.mode`, `theme.dark`, `theme.light`, `icons.pack`)
+    and `@knot/keymaps` (`keymap.preset`) so neither package needs to run at
+    startup just to restore those choices. Also decide whether project
+    `.knot/settings.json` files and this store share one format and mechanism.
 
 - **D268 — Quit callback for packages**
   - Depends on: none
