@@ -32,6 +32,7 @@ export type Entry = { readonly id: string; readonly task: Task };
 export type Launch = {
   command: string;
   args: string[];
+  windowsVerbatimArguments?: boolean;
   cwd?: string;
   env?: Env;
   name: string;
@@ -64,10 +65,11 @@ export function rootFor(uri: string | null, roots: readonly string[]): string | 
   return holding[0] ?? roots[0] ?? null;
 }
 
-/** The shell that runs a line on `os`. `/S` makes `cmd.exe` drop only the quotes around the whole line. */
-function shell(line: string, os: Platform): { command: string; args: string[] } {
+/** The shell that runs a line on `os`. `/d` skips AutoRun, and `/s /c` strips
+ * the outer quotes around the whole line so `cmd.exe` runs `line` verbatim. */
+function shell(line: string, os: Platform): { command: string; args: string[]; windowsVerbatimArguments?: boolean } {
   return os === "windows"
-    ? { command: "cmd.exe", args: ["/S", "/C", line] }
+    ? { command: "cmd.exe", args: ["/d", "/s", "/c", `"${line}"`], windowsVerbatimArguments: true }
     : { command: "/bin/sh", args: ["-c", line] };
 }
 

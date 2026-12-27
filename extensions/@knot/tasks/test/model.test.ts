@@ -23,12 +23,19 @@ test("a shell line runs under sh with the root as its directory", async () => {
   });
 });
 
-test("shell lines run under cmd.exe on Windows", async () => {
-  const task = await launchOf(entry("1", { label: "Build", command: "make -j4" }), context(), "windows");
-  const adhoc = adhocLaunch("make -j4", null, "windows");
-  for (const { command, args } of [task, adhoc]) {
-    assert.equal(command, "cmd.exe");
-    assert.deepEqual(args, ["/S", "/C", "make -j4"]);
+test("shell lines run verbatim under cmd.exe on Windows", async () => {
+  for (const line of [
+    "make -j4",
+    'git commit -m "a b"',
+    '"C:\\Program Files\\app.exe" "a b"',
+  ]) {
+    const task = await launchOf(entry("1", { label: "Build", command: line }), context(), "windows");
+    const adhoc = adhocLaunch(line, null, "windows");
+    for (const { command, args, windowsVerbatimArguments } of [task, adhoc]) {
+      assert.equal(command, "cmd.exe");
+      assert.deepEqual(args, ["/d", "/s", "/c", `"${line}"`]);
+      assert.equal(windowsVerbatimArguments, true);
+    }
   }
 });
 
