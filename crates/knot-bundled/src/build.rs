@@ -29,8 +29,23 @@ pub fn compile_packages(packages: &[&str]) {
         println!("cargo::rerun-if-changed={}", input.display());
     }
 
-    verify_tools(&tools);
+    if packages.iter().any(|name| {
+        root.join("extensions/@knot")
+            .join(name)
+            .join("tsconfig.json")
+            .is_file()
+    }) {
+        verify_tools(&tools);
+    }
     compile_packages_at(&root, &out, &tools, &shared, packages);
+}
+
+struct PackageBuild<'a> {
+    name: &'a str,
+    package: PathBuf,
+    dist: PathBuf,
+    has_tsconfig: bool,
+    data: Vec<(String, PathBuf)>,
 }
 
 fn compile_packages_at(
@@ -54,18 +69,35 @@ fn compile_packages_at(
         let package = bundled.join(name);
         println!("cargo::rerun-if-changed={}", package.display());
         writeln!(combined, "package {name}").unwrap();
-        fingerprint(&package.join("src"), &mut combined);
-        fingerprint(&package.join("tsconfig.json"), &mut combined);
-        for library in library_sources(root, &package) {
-            println!("cargo::rerun-if-changed={}", library.display());
-            fingerprint(&library, &mut combined);
+        fingerprint(&package.join("knot.jsonc"), &mut combined);
+        let mut data = Vec::new();
+        collect_data(&package, &package, &mut data);
+        for (_, path) in &data {
+            fingerprint(path, &mut combined);
         }
-        package_dirs.push((name, package, extensions_out.join(name).join("dist")));
+        let has_tsconfig = package.join("tsconfig.json").is_file();
+        if has_tsconfig {
+            fingerprint(&package.join("src"), &mut combined);
+            fingerprint(&package.join("tsconfig.json"), &mut combined);
+            for library in library_sources(root, &package) {
+                println!("cargo::rerun-if-changed={}", library.display());
+                fingerprint(&library, &mut combined);
+            }
+        }
+        package_dirs.push(PackageBuild {
+            name,
+            package,
+            dist: extensions_out.join(name).join("dist"),
+            has_tsconfig,
+            data,
+        });
     }
 
     let up_to_date = !packages.is_empty()
         && fs::read_to_string(&stamp).ok().as_deref() == Some(&combined)
-        && package_dirs.iter().all(|(_, _, dist)| dist.exists());
+        && package_dirs
+            .iter()
+            .all(|pkg| !pkg.has_tsconfig || pkg.dist.exists());
 
     if !packages.is_empty() && !up_to_date {
         // A failed compile leaves no stamp, so the next build retries.
@@ -73,47 +105,53 @@ fn compile_packages_at(
         if extensions_out.exists() {
             fs::remove_dir_all(&extensions_out).unwrap();
         }
-        let mut references = String::new();
-        for (index, (name, package, dist)) in package_dirs.iter().enumerate() {
-            let pkg_out = extensions_out.join(name);
-            fs::create_dir_all(&pkg_out).unwrap();
-            let wrapper = format!(
-                "{{\n  \"extends\": {},\n  \"compilerOptions\": {{\n    \"outDir\": {}\n  }}\n}}\n",
-                json_string(package.join("tsconfig.json").to_str().unwrap()),
-                json_string(dist.to_str().unwrap()),
-            );
-            fs::write(pkg_out.join("tsconfig.json"), wrapper).unwrap();
-            if index > 0 {
-                references.push_str(",\n");
+        let ts_packages = package_dirs
+            .iter()
+            .filter(|pkg| pkg.has_tsconfig)
+            .collect::<Vec<_>>();
+        if !ts_packages.is_empty() {
+            let mut references = String::new();
+            for (index, pkg) in ts_packages.iter().enumerate() {
+                let pkg_out = extensions_out.join(pkg.name);
+                fs::create_dir_all(&pkg_out).unwrap();
+                let wrapper = format!(
+                    "{{\n  \"extends\": {},\n  \"compilerOptions\": {{\n    \"outDir\": {}\n  }}\n}}\n",
+                    json_string(pkg.package.join("tsconfig.json").to_str().unwrap()),
+                    json_string(pkg.dist.to_str().unwrap()),
+                );
+                fs::write(pkg_out.join("tsconfig.json"), wrapper).unwrap();
+                if index > 0 {
+                    references.push_str(",\n");
+                }
+                write!(
+                    references,
+                    "    {{ \"path\": {} }}",
+                    json_string(&format!("./{}", pkg.name))
+                )
+                .unwrap();
             }
-            write!(
-                references,
-                "    {{ \"path\": {} }}",
-                json_string(&format!("./{name}"))
-            )
-            .unwrap();
+            let solution_path = extensions_out.join("tsconfig.json");
+            let solution =
+                format!("{{\n  \"files\": [],\n  \"references\": [\n{references}\n  ]\n}}\n");
+            fs::write(&solution_path, solution).unwrap();
+            run(
+                tsc_command(tools).arg("-b").arg(&solution_path),
+                &format!("tsc -b for {}", solution_path.display()),
+            );
         }
-        let solution_path = extensions_out.join("tsconfig.json");
-        let solution =
-            format!("{{\n  \"files\": [],\n  \"references\": [\n{references}\n  ]\n}}\n");
-        fs::write(&solution_path, solution).unwrap();
-        run(
-            tsc_command(tools).arg("-b").arg(&solution_path),
-            &format!("tsc -b for {}", solution_path.display()),
-        );
         fs::write(&stamp, &combined).unwrap();
     }
 
     let mut table = String::from("pub const PACKAGES: &[knot_bundled::BundledSource] = &[\n");
-    for (_, package, dist) in package_dirs {
+    for pkg in package_dirs {
         let mut modules = Vec::new();
-        if dist.is_dir() {
-            collect_modules(&dist, &dist, &mut modules);
+        if pkg.has_tsconfig && pkg.dist.is_dir() {
+            collect_modules(&pkg.dist, &pkg.dist, &mut modules);
         }
         writeln!(
             table,
             "    knot_bundled::BundledSource {{\n        manifest: include_str!({:?}),\n        sources: &[",
-            package.join("knot.jsonc").to_str().unwrap()
+            pkg.package.join("knot.jsonc").to_str().unwrap()
         )
         .unwrap();
         for (relative, path) in modules {
@@ -125,11 +163,20 @@ fn compile_packages_at(
             )
             .unwrap();
         }
+        table.push_str("        ],\n        data: &[\n");
+        for (relative, path) in pkg.data {
+            writeln!(
+                table,
+                "            ({relative:?}, include_str!({:?})),",
+                path.to_str().unwrap()
+            )
+            .unwrap();
+        }
         table.push_str("        ],\n        assets: &[\n");
         let mut assets = Vec::new();
         collect_assets(
-            &package.join("assets"),
-            &package.join("assets"),
+            &pkg.package.join("assets"),
+            &pkg.package.join("assets"),
             &mut assets,
         );
         for (relative, path) in assets {
@@ -370,6 +417,40 @@ fn collect_modules(root: &Path, directory: &Path, modules: &mut Vec<(String, Pat
     }
 }
 
+/// Every `.scm` and `.jsonc` data file inside `root` outside `knot.jsonc`,
+/// `tsconfig.json`, `assets/`, `src/`, `dist/`, and `test/`.
+fn collect_data(root: &Path, directory: &Path, data: &mut Vec<(String, PathBuf)>) {
+    if !directory.is_dir() {
+        return;
+    }
+    for path in sorted_entries(directory) {
+        let file_name = path.file_name().and_then(|name| name.to_str());
+        if directory == root
+            && matches!(
+                file_name,
+                Some("knot.jsonc" | "tsconfig.json" | "assets" | "src" | "dist" | "test")
+            )
+        {
+            continue;
+        }
+        if path.is_dir() {
+            collect_data(root, &path, data);
+        } else if path
+            .extension()
+            .is_some_and(|extension| extension == "scm" || extension == "jsonc")
+        {
+            let relative = path
+                .strip_prefix(root)
+                .unwrap()
+                .components()
+                .map(|part| part.as_os_str().to_str().unwrap())
+                .collect::<Vec<_>>()
+                .join("/");
+            data.push((relative, path));
+        }
+    }
+}
+
 /// Every file below `directory`, with its path relative to `root`; nothing
 /// when the package has no such folder.
 fn collect_assets(root: &Path, directory: &Path, assets: &mut Vec<(String, PathBuf)>) {
@@ -557,6 +638,102 @@ mod tests {
                 .contains("42")
         );
         assert!(!alpha_out.join("dist/extra.js").exists());
+    }
+
+    #[test]
+    fn code_free_packages_embed_data_files_and_skip_tsc() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("repo");
+        let out = temp.path().join("out");
+        fs::create_dir_all(&out).unwrap();
+
+        let rust_pkg = root.join("extensions/@knot/language-rust");
+        fs::create_dir_all(rust_pkg.join("queries")).unwrap();
+        fs::create_dir_all(rust_pkg.join("themes")).unwrap();
+        fs::create_dir_all(rust_pkg.join("test")).unwrap();
+        fs::create_dir_all(rust_pkg.join("assets")).unwrap();
+        fs::create_dir_all(rust_pkg.join("src")).unwrap();
+        fs::create_dir_all(rust_pkg.join("dist")).unwrap();
+        fs::write(rust_pkg.join("knot.jsonc"), "{}").unwrap();
+        fs::write(
+            rust_pkg.join("queries/highlights.scm"),
+            "(identifier) @variable\n",
+        )
+        .unwrap();
+        fs::write(rust_pkg.join("themes/dark.jsonc"), "{\"name\":\"Dark\"}\n").unwrap();
+        fs::write(rust_pkg.join("README.md"), "ignored").unwrap();
+        fs::write(rust_pkg.join("test/fixture.jsonc"), "{}").unwrap();
+        fs::write(rust_pkg.join("assets/asset.jsonc"), "{}").unwrap();
+        fs::write(rust_pkg.join("src/ignored.scm"), "").unwrap();
+        fs::write(rust_pkg.join("dist/dist.jsonc"), "{}").unwrap();
+
+        // Tools directory does not exist, proving tsc is never invoked.
+        let missing_tools = temp.path().join("no-tools");
+        compile_packages_at(&root, &out, &missing_tools, &[], &["language-rust"]);
+
+        assert!(!out.join("extensions/tsconfig.json").exists());
+        let generated = fs::read_to_string(out.join("bundled_packages.rs")).unwrap();
+        assert!(generated.contains("sources: &[\n        ],"), "{generated}");
+        assert!(
+            generated.contains("\"queries/highlights.scm\""),
+            "{generated}"
+        );
+        assert!(generated.contains("\"themes/dark.jsonc\""), "{generated}");
+        assert!(
+            generated.contains("(\"asset.jsonc\", include_bytes!("),
+            "{generated}"
+        );
+        assert!(
+            !generated.contains("(\"assets/asset.jsonc\""),
+            "{generated}"
+        );
+        assert!(!generated.contains("fixture.jsonc"), "{generated}");
+        assert!(!generated.contains("dist.jsonc"), "{generated}");
+        assert!(!generated.contains("ignored.scm"), "{generated}");
+    }
+
+    #[test]
+    fn mixed_crates_compile_only_ts_packages_and_stay_up_to_date() {
+        let workspace = workspace_root();
+        let tools = workspace.join("scripts/extensions");
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("repo");
+        let out = temp.path().join("out");
+        fs::create_dir_all(&out).unwrap();
+
+        let codefree = root.join("extensions/@knot/language-c");
+        fs::create_dir_all(codefree.join("queries")).unwrap();
+        fs::write(codefree.join("knot.jsonc"), "{}").unwrap();
+        fs::write(
+            codefree.join("queries/highlights.scm"),
+            "(comment) @comment\n",
+        )
+        .unwrap();
+
+        write_test_package(&root, "markdown", &[("main.ts", "export const ok = 1;\n")]);
+        fs::create_dir_all(root.join("extensions/@knot/markdown/queries")).unwrap();
+        fs::write(
+            root.join("extensions/@knot/markdown/queries/highlights.scm"),
+            "(heading) @markup.heading\n",
+        )
+        .unwrap();
+
+        compile_packages_at(&root, &out, &tools, &[], &["language-c", "markdown"]);
+        let md_js = out.join("extensions/markdown/dist/main.js");
+        assert!(md_js.is_file());
+        assert!(!out.join("extensions/language-c").exists());
+
+        // Second run must skip tsc even though code-free packages have no dist/.
+        let mtime = fs::metadata(&md_js).unwrap().modified().unwrap();
+        compile_packages_at(&root, &out, &tools, &[], &["language-c", "markdown"]);
+        assert_eq!(fs::metadata(&md_js).unwrap().modified().unwrap(), mtime);
+
+        let generated = fs::read_to_string(out.join("bundled_packages.rs")).unwrap();
+        assert!(generated.contains("\"dist/main.js\""), "{generated}");
+        assert!(
+            generated.contains("\"queries/highlights.scm\""),
+            "{generated}"
+        );
     }
 
     #[test]

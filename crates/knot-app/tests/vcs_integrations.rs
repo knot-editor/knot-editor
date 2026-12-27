@@ -197,6 +197,7 @@ impl FakeRepository {
             package("@knot/vcs"),
             knot_bundled::BundledSource {
                 manifest: FAKE_MANIFEST,
+                data: &[],
                 assets: &[],
                 sources: &[(
                     "dist/main.js",

@@ -32,6 +32,7 @@ pub(crate) fn launch(cx: &mut TestAppContext) -> (TestProduct, TestWindow) {
     let mut packages = knot_ext_vcs::PACKAGES.to_vec();
     packages.push(knot_bundled::BundledSource {
         manifest: MANIFEST,
+        data: &[],
         assets: &[],
         sources: &[("dist/main.js", PROBE)],
     });

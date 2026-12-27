@@ -37,6 +37,7 @@ await commands.register("{id}.withdraw", () => registration[Symbol.asyncDispose]
     );
     knot_bundled::BundledSource {
         manifest: Box::leak(manifest.into_boxed_str()),
+        data: &[],
         assets: &[],
         sources: Box::leak(Box::new([(
             "dist/main.js",
@@ -48,6 +49,7 @@ await commands.register("{id}.withdraw", () => registration[Symbol.asyncDispose]
 /// A package whose command lists the registered backends.
 const LISTER: knot_bundled::BundledSource = knot_bundled::BundledSource {
     manifest: r#"{ "name": "@knot/test-lister", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js", "requires": ["@knot/vcs"] }"#,
+    data: &[],
     assets: &[],
     sources: &[(
         "dist/main.js",

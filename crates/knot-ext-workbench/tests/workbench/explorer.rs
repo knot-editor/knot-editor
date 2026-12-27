@@ -730,6 +730,7 @@ await commands.register("test.save-to", async () => {{
     let mut packages = only(&["@knot/explorer"]).to_vec();
     packages.push(knot_bundled::BundledSource {
         manifest: r#"{ "name": "@knot/save-to", "apiVersion": 1, "version": "0.1.0", "main": "dist/main.js" }"#,
+        data: &[],
         assets: &[],
         sources: Box::leak(vec![("dist/main.js", main)].into_boxed_slice()),
     });
