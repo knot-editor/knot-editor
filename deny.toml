@@ -10,7 +10,9 @@ targets = [
 
 [advisories]
 yanked = "deny"
-ignore = []
+ignore = [
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.0 is required transitively by gpui_platform_linux 0.3.0 (accesskit_unix, ashpd 0.13.13, atspi); zbus 6.x is updated to 6.9.0" },
+]
 
 [licenses]
 confidence-threshold = 0.8
