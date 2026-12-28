@@ -202,7 +202,9 @@ hold the analyses that support some items.
     `activationEvents` (`onCommand`, `onContract`, `onLanguage:<id>`), so
     packages opting into `activationEvents` sleep at startup and boot their
     isolate only on the first matching command, contract `client()` call, or
-    buffer language.
+    buffer language. Also compile a language's queries on its first use:
+    startup waits about 0.95 s for all of them, 0.9 s of it for Swift's
+    ([report](reports/performance.md#startup)).
 
 ## Features
 
