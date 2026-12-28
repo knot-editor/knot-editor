@@ -263,6 +263,18 @@ and 0.44 s in Zed (199 MB). About 1 s after its first frame, Knot's title
 bar contents shift a few pixels. Sublime Text and VS Code were not
 measured here.
 
+At `ba3d95f7` (2026-12-28, the same machine, under other load), with code-free
+language packages and an empty profile for every run, an empty session takes
+1.59 s ± 0.03 s with `KNOT_PERF_QUIT=1`, and `perf-open` shows its window at
+1.55 s with 178 MB (medians of five runs). These are not a before and after:
+the bundled languages and packages have grown since `8c5eb057`, and the build
+just before the change was not measured. Most of the time is query
+compilation, which startup waits for before it registers any package.
+Compiling every bundled language takes 1.92 s one after another and 0.95 s in
+parallel, bounded by the slowest: Swift 899 ms, C++ 294 ms, SQL 122 ms, TSX
+102 ms, and under 90 ms for each other one. Registering all 44 packages after
+that takes about 0.3 s.
+
 ## Large repository
 
 The Linux kernel at `d06ce6f1e` (97,390 tracked files), warm cache.
@@ -299,8 +311,8 @@ Ranked by what a user feels.
    for 100 MB; they now highlight at 1.2 s and 1.3 s, sooner than any other
    editor (Zed: 2.0 s and 14.8 s; VS Code and Sublime Text drop
    highlighting).
-6. **Startup is twice Zed's**: 0.86 s to an empty window against 0.44 s,
-   580–710 ms of it in config and extension admission. The title bar
-   shifts about 1 s after the first frame.
+6. **Startup is over three times Zed's**: 1.55 s to an empty window against
+   0.44 s, about 0.9 s of it waiting for Swift's queries to compile. The title
+   bar shifts about 1 s after the first frame.
 7. **Workspace text search is 1.5× slower than rg** on the kernel.
 8. **Opening one file reads it twice.**

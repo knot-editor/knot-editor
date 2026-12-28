@@ -191,7 +191,7 @@ only selection and restoration. Static checks are in
 [`themes.rs`](../../crates/knot-ext-workbench/tests/workbench/themes.rs) and
 [`keymaps.rs`](../../crates/knot-ext-workbench/tests/workbench/keymaps.rs).
 
-### 5. Update manifest schema, documentation, and cold-start measurements
+### 5. 🚧 Update manifest schema, documentation, and cold-start measurements
 
 Update `knot.schema.json`, extension guides, architecture and decision
 documents, and the startup performance report, then close the plan.

@@ -69,8 +69,9 @@ sealed 16 KiB add-buffer chunks as `Arc<str>` and copy only the piece list. On a
 29 MiB, 932k-line buffer with 9,988 pieces after 5,000 typing bursts, a snapshot
 cost p50 19 µs, p99 33 µs, and streaming the whole text 0.39 ms.
 
-Queries compile off the foreground at registration because compiling every
-bundled query took about 420 ms. The grammars grew the release
+Queries compile off the foreground at registration, in parallel, because
+compiling every bundled query one after another takes about 1.9 s
+([report](../reports/performance.md#startup)). The grammars grew the release
 binary from about 74 MB to 88.5 MB and add about 28 s of parallel C compilation.
 
 The SQL grammar stays DerekStride's. It adds 13.5 MB (+15.7%) to the stripped
