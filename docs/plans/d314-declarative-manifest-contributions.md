@@ -174,54 +174,13 @@ stepping `DependencyPlan`. Every successful package restart reapplies the
 selected theme and keymap preset, so edited files show at once. The
 architecture docs are updated in Checkpoint 5.
 
-### 3. 🚧 Migrate the 24 bundled `language-*` packages to declarative manifests and `.scm` files
+### 3. ✅ Migrate the 24 bundled `language-*` packages to declarative manifests and `.scm` files
 
-Convert the 23 pure `@knot/language-*` packages to code-free packages with real
-`.scm` query files, move `@knot/language-markdown`'s static definitions into
-`knot.jsonc`, and move static language/query validation tests from the fake JS
-host into `knot-ext-languages`.
-
-- **Model:** Gemini Helium — mechanical conversion of 24 uniform language packages, guarded by the existing `knot-ext-languages` editing and highlighting test suites.
-- **Implementation context:**
-  - Under [`extensions/@knot/language-*`](../../extensions/@knot):
-    - For the 23 pure `language-*` packages (`c`, `cpp`, `css`, `dockerfile`,
-      `go`, `html`, `ini`, `java`, `json`, `just`, `kotlin`, `lua`, `make`,
-      `python`, `ruby`, `rust`, `shellscript`, `sql`, `swift`, `toml`,
-      `typescript`, `xml`, `yaml`): write `queries/*.scm` from
-      `src/queries/*.ts` (preserving query comments and using multi-file `.scm`
-      arrays in `language-typescript` for shared `ecma` and `jsx` queries), move
-      `LANGUAGES` (including `settings` defaults in `go`, `html`, `json`, `make`,
-      `ruby`, `yaml`) and `FILE_ICONS` (`contributes.colors` for `icon.<id>` and
-      `contributes.icons` for `file.<id>`) into `knot.jsonc`, omit `main`, and
-      delete `src/`, `tsconfig.json`, and `test/languages.test.ts` (retaining
-      `test/cases/` and `test/fixtures/`).
-    - In [`extensions/@knot/language-markdown`](../../extensions/@knot/language-markdown):
-      move `markdown` (adding `"settings": { "editor.softWrap": true }` in place
-      of `settings.set` in `extension.ts`), `markdown_inline`, `icon.markdown`,
-      `file.markdown`, and `markdown.preview` into `knot.jsonc` and
-      `queries/*.scm`; delete `src/languages.ts`, `src/queries/`, and
-      `test/languages.test.ts`, keeping `main` for `pasteContract` and
-      `startPreviews` (`src/paste.ts`, `src/preview.ts`, `test/preview.test.ts`).
-  - In [`crates/knot-ext-languages/tests/languages/`](../../crates/knot-ext-languages/tests/languages/main.rs):
-    - Port the static assertions from
-      [`scripts/extensions/testing/languages.ts`](../../scripts/extensions/testing/languages.ts)
-      and `languages.test.ts` (comment/bracket token hygiene, unique bracket
-      openers, `file.<id>` icon resolution, capture-name and predicate allowlists
-      across highlights/injections/indents/folds, full compiled-in grammar
-      coverage, `#set! injection.language` target coverage, and unique
-      `fileNames`/`fileExtensions`/`interpreters` claims across bundled
-      languages, plus asserting `memory_report` lists only `@knot/language-markdown`
-      among `knot_ext_languages::PACKAGES`).
-    - Delete `scripts/extensions/testing/languages.ts`,
-      `scripts/extensions/testing/languages.test.ts`, and the
-      `"knot/testing/languages"` path entry in
-      [`scripts/extensions/tsconfig.test.json`](../../scripts/extensions/tsconfig.test.json).
-- **Validation:** `cargo nextest run -p knot-ext-languages -p knot-app` and
-  `just check`.
-- **Review gate:** Open `.rs`, `.tsx`, and `.md` files in the running app;
-  check syntax highlighting, indentation/comments, Explorer and tab file icons,
-  `Markdown: Open Preview`, and `Developer: Show Extension Memory` (verifying
-  the 23 pure `language-*` packages have no V8 isolates).
+Complete. The 23 pure
+[`@knot/language-*`](../../extensions/@knot) packages are code-free, and
+`@knot/language-markdown` keeps `main` for pasting and preview. Static language
+checks are in
+[`definitions.rs`](../../crates/knot-ext-languages/tests/languages/definitions.rs).
 
 ### 4. Migrate `@knot/themes` and `@knot/keymaps` static definitions to `.jsonc` files
 
