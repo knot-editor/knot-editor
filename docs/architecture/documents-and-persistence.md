@@ -467,8 +467,9 @@ place until released.
 
 Contracts live in [knot.d.ts](../../crates/knot-host/src/js/knot.d.ts); implementation and
 physical schema live in the model's
-[recovery.rs](../../crates/knot-model/src/recovery.rs), and capture and restore in
-the application's [recovery.rs](../../src/app/recovery.rs).
+[recovery.rs](../../crates/knot-model/src/recovery.rs), restore decisions in its
+[restore.rs](../../crates/knot-model/src/recovery/restore.rs), and scheduling and
+document creation in the application's [recovery.rs](../../src/app/recovery.rs).
 
 ## Observation
 

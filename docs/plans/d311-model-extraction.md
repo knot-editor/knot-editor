@@ -24,7 +24,7 @@ Done: see [extension record storage](../architecture/extension-host.md#extension
 ### 2. Recovery store ✅
 Done: see [durable unsaved-document recovery](../architecture/documents-and-persistence.md#durable-unsaved-document-recovery).
 
-### 3. Recovery restore decisions
+### 3. Recovery restore decisions 🚧
 - Move the choices made while restoring: baseline, document state, and `RestoredResource`; already open, preserved, or restored; which snapshots startup restores; and which are listed as recoverable.
 - **Implementation context:** `commit_restore`, `stage_snapshot`, `restore_at_startup`, `recoverable`, and `capture` in `src/app/recovery.rs`. `DocumentState` and `load_resource_kind` are already in the model. The shell still creates buffers and documents.
 - **Review gate:** repeat checkpoint 2's check with a saved file changed on disk before relaunch; saving reports the conflict.

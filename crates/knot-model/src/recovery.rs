@@ -1,4 +1,5 @@
-//! Unsaved-document recovery storage.
+//! Unsaved-document recovery: snapshot storage here, and the choices made while
+//! restoring in [`restore`].
 //!
 //! The store is one `recovery.sqlite3` beside the application state database.
 //! It holds a versioned `snapshots` table with two retention roles:
@@ -31,6 +32,8 @@ use std::{
 
 use anyhow::{Context as _, ensure};
 use rusqlite::{Connection, OpenFlags, params, types::ToSql};
+
+pub mod restore;
 
 const RECOVERY_VERSION: u32 = 1;
 const APPLICATION_ID: i64 = 0x4b4e5254;

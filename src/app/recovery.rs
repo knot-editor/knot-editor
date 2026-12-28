@@ -4,13 +4,9 @@
 //! commit off it through the [`knot_model::recovery`] store. The quit path
 //! drains a capture still inside its debounce window.
 //!
-//! Restore rebuilds a document from a snapshot by loading the current resource
-//! through its provider as revision 0 and applying the recovered text as one
-//! edit with an empty undo history, so dirty state derives from the ordinary
-//! content comparison. Restore never writes a resource and never replaces a
-//! live document: when the identity or URI is already owned, the recovered text
-//! opens as a separate untitled document. Startup silently restores every
-//! automatic snapshot that no live document claims; everything else stays in
+//! Restore creates the buffer and document that
+//! [`knot_model::recovery::restore`] decides on, and never writes a resource.
+//! Startup silently restores the automatic snapshots; everything else stays in
 //! the store for the native listing to restore or discard explicitly. Quit is a
 //! hot exit: it commits every dirty document's text instead of asking about it,
 //! and asks only when the store cannot protect that text.
@@ -20,23 +16,23 @@
 use crate::app::documents::DocumentDirty;
 use std::{
     cell::RefCell,
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::PathBuf,
     rc::Rc,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use gpui::{App, AppContext as _, AsyncApp, BackgroundExecutor, Global, Task};
+use gpui::{App, AppContext as _, BackgroundExecutor, Global, Task};
 use knot_model::recovery as plain;
+use plain::restore::{RecoveredDocument, RestorePlan, StartupSelection};
+pub(crate) use plain::restore::{RestoreError, RestoreOutcome, RestoredResource, StagedRestore};
 pub(crate) use plain::{SnapshotDraft, SnapshotKind, SnapshotState, StoredSnapshot};
 
 use super::{
-    documents::{ApplicationDocuments, Document, DocumentId, DocumentState},
-    filesystem::{FileSystemProviderRegistry, ResourceKind, ResourceVersion},
+    documents::{ApplicationDocuments, Document, DocumentCollection, DocumentId},
+    filesystem::FileSystemProviderRegistry,
     model::{Buffer, BufferModel},
-    open::{OpenResource, OpenResourceError, load_resource_kind},
-    resource::ResourceUri,
 };
 
 /// Application-owned recovery persistence boundary: the plain
@@ -229,60 +225,6 @@ pub(crate) fn forget_document(identity: uuid::Uuid, cx: &mut App) {
     service.store.retire_automatic(identity);
 }
 
-/// How a restored document relates to its resource at restore time.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RestoredResource {
-    /// No resource: an untitled document.
-    Untitled,
-    /// The resource is as it was captured, or the destination is still absent.
-    Unchanged,
-    /// The persisted resource no longer exists; the document targets it as a
-    /// destination that a save creates.
-    Missing,
-    /// The resource changed or appeared after capture. The recovered text sits
-    /// dirty on top of the current content and the capture-time version is kept,
-    /// so a later save reaches the ordinary conflict handling.
-    Changed,
-}
-
-/// Committed result of one restore.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum RestoreOutcome {
-    Restored {
-        document: DocumentId,
-        resource: RestoredResource,
-    },
-    /// The snapshot is the automatic protection of a document that is open.
-    AlreadyOpen { document: DocumentId },
-    /// A live document already owns the identity or URI. It is left untouched and
-    /// the recovered text opens as a separate untitled document.
-    Preserved {
-        owner: DocumentId,
-        document: DocumentId,
-    },
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum RestoreError {
-    /// The snapshot was discarded, released, or restored elsewhere.
-    Unavailable,
-    /// The resource baseline could not be read; the snapshot is kept.
-    Resource(OpenResourceError),
-    Store(String),
-}
-
-impl std::fmt::Display for RestoreError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Unavailable => {
-                formatter.write_str("the recovered document is no longer available")
-            }
-            Self::Resource(error) => error.fmt(formatter),
-            Self::Store(message) => formatter.write_str(message),
-        }
-    }
-}
-
 fn service(cx: &App) -> Option<RecoveryService> {
     cx.try_global::<ApplicationRecovery>()
         .map(|global| global.0.clone())
@@ -299,15 +241,7 @@ pub(crate) fn recoverable(cx: &mut App) -> Task<Result<Vec<StoredSnapshot>, Stri
         let snapshots = listing.await?;
         Ok(cx.update(|cx| {
             let documents = cx.global::<ApplicationDocuments>().0.read(cx);
-            snapshots
-                .into_iter()
-                .filter(|snapshot| {
-                    snapshot.kind == SnapshotKind::Retained
-                        || documents
-                            .document_by_identity(snapshot.document_id)
-                            .is_none()
-                })
-                .collect()
+            plain::restore::recoverable(snapshots, documents)
         }))
     })
 }
@@ -357,7 +291,8 @@ fn restore_owned(
             .map_err(RestoreError::Store)?
             .filter(|snapshot| owner.is_none() || snapshot.owner == owner)
             .ok_or(RestoreError::Unavailable)?;
-        restore_snapshot(&service, snapshot, providers, cx).await
+        let staged = StagedRestore::load(snapshot, providers).await?;
+        Ok(cx.update(|cx| commit_restore(&service, staged, cx)))
     })
 }
 
@@ -515,26 +450,16 @@ pub(crate) fn restore_at_startup(
                 return recovery;
             }
         };
-        let mut claimed = HashSet::new();
-        for snapshot in snapshots {
-            // A retained capture belongs to its owner's session, not to startup.
-            if snapshot.kind == SnapshotKind::Retained {
-                continue;
-            }
-            if snapshot
-                .resource_uri
-                .as_ref()
-                .is_some_and(|uri| !claimed.insert(uri.clone()))
-            {
-                recovery.remaining += 1;
-                continue;
-            }
-            match restore_snapshot(&service, snapshot, providers.clone(), cx).await {
-                Ok(RestoreOutcome::Restored { document, .. }) => recovery.restored.push(document),
+        let StartupSelection { restore, remaining } = plain::restore::startup_selection(snapshots);
+        recovery.remaining = remaining;
+        for snapshot in restore {
+            let staged = StagedRestore::load(snapshot, providers.clone()).await;
+            match staged.map(|staged| cx.update(|cx| commit_restore(&service, staged, cx))) {
+                Ok(
+                    RestoreOutcome::Restored { document, .. }
+                    | RestoreOutcome::Preserved { document, .. },
+                ) => recovery.restored.push(document),
                 Ok(RestoreOutcome::AlreadyOpen { .. }) => {}
-                Ok(RestoreOutcome::Preserved { document, .. }) => {
-                    recovery.restored.push(document);
-                }
                 Err(error) => {
                     tracing::error!(target: "knot::recovery", "restore failed: {error}");
                     recovery.remaining += 1;
@@ -543,13 +468,6 @@ pub(crate) fn restore_at_startup(
         }
         recovery
     })
-}
-
-/// A retained capture whose text and resource baseline were read off the
-/// foreground. Committing it creates the live document in one foreground turn.
-pub(crate) struct StagedRestore {
-    snapshot: StoredSnapshot,
-    loaded: Option<OpenResource>,
 }
 
 /// Read one of `owner`'s retained captures and load its resource baseline
@@ -570,7 +488,7 @@ pub(crate) fn stage_retained(
             .map_err(RestoreError::Store)?
             .filter(|snapshot| snapshot.owner.as_deref() == Some(owner.as_str()))
             .ok_or(RestoreError::Unavailable)?;
-        stage_snapshot(snapshot, providers).await
+        StagedRestore::load(snapshot, providers).await
     })
 }
 
@@ -584,7 +502,7 @@ pub(crate) fn commit_staged(
     let Some(service) = service(cx) else {
         return Err(RestoreError::Store("recovery is unavailable".into()));
     };
-    commit_restore(&service, staged.snapshot, staged.loaded, cx)
+    Ok(commit_restore(&service, staged, cx))
 }
 
 /// Drain pending automatic captures so every dirty document is durably
@@ -596,144 +514,65 @@ pub(crate) fn drain(cx: &App) -> Task<Result<(), String>> {
     }
 }
 
-async fn stage_snapshot(
-    snapshot: StoredSnapshot,
-    providers: Arc<FileSystemProviderRegistry>,
-) -> Result<StagedRestore, RestoreError> {
-    let loaded = match (&snapshot.resource_uri, snapshot.state) {
-        (_, SnapshotState::Untitled) => None,
-        (Some(uri), _) => {
-            let uri = ResourceUri::parse(uri)
-                .map_err(|error| RestoreError::Store(format!("invalid recovered URI: {error}")))?;
-            Some(
-                load_resource_kind(providers, uri, Some(ResourceKind::File))
-                    .await
-                    .map_err(RestoreError::Resource)?,
-            )
-        }
-        (None, _) => {
-            return Err(RestoreError::Store(
-                "recovered document has no resource".into(),
-            ));
-        }
-    };
-    Ok(StagedRestore { snapshot, loaded })
-}
-
-async fn restore_snapshot(
-    service: &RecoveryService,
-    snapshot: StoredSnapshot,
-    providers: Arc<FileSystemProviderRegistry>,
-    cx: &mut AsyncApp,
-) -> Result<RestoreOutcome, RestoreError> {
-    let StagedRestore { snapshot, loaded } = stage_snapshot(snapshot, providers).await?;
-    let service = service.clone();
-    cx.update(|cx| commit_restore(&service, snapshot, loaded, cx))
-}
-
 fn commit_restore(
     service: &RecoveryService,
-    snapshot: StoredSnapshot,
-    loaded: Option<OpenResource>,
+    staged: StagedRestore,
     cx: &mut App,
-) -> Result<RestoreOutcome, RestoreError> {
+) -> RestoreOutcome {
     let documents = cx.global::<ApplicationDocuments>().0.clone();
-    let (baseline, state, resource) = match (snapshot.state, loaded) {
-        (SnapshotState::Untitled, _) => (
-            String::new(),
-            DocumentState::Untitled { clean_revision: 0 },
-            RestoredResource::Untitled,
-        ),
-        (state, Some(OpenResource::Missing(uri))) => (
-            String::new(),
-            DocumentState::Destination { uri },
-            if state == SnapshotState::Persisted {
-                RestoredResource::Missing
-            } else {
-                RestoredResource::Unchanged
-            },
-        ),
-        (SnapshotState::Destination, Some(OpenResource::File { uri, text, .. })) => (
-            text,
-            DocumentState::Destination { uri },
-            RestoredResource::Changed,
-        ),
-        (SnapshotState::Persisted, Some(OpenResource::File { uri, text, version })) => {
-            let captured =
-                ResourceVersion::new(snapshot.provider_version.clone().unwrap_or_default());
-            let resource = if version == captured {
-                RestoredResource::Unchanged
-            } else {
-                RestoredResource::Changed
-            };
-            (
-                text,
-                DocumentState::Persisted {
-                    uri,
-                    persisted_revision: 0,
-                    version: captured,
-                },
+    let plan = staged.plan(documents.read(cx));
+    documents.update(cx, |documents, cx| match plan {
+        RestorePlan::AlreadyOpen { document } => RestoreOutcome::AlreadyOpen { document },
+        RestorePlan::Preserve {
+            owner,
+            copy,
+            protection,
+        } => {
+            let id = create(documents, copy, cx);
+            let document = documents.get(id).unwrap();
+            match (protection, gather(document, cx)) {
+                // The separate copy now carries the automatic protection.
+                (Some(from), Some(draft)) => {
+                    service.store.transfer_automatic(from, draft).detach();
+                }
+                _ => publish(document, cx),
+            }
+            RestoreOutcome::Preserved {
+                owner,
+                document: id,
+            }
+        }
+        RestorePlan::Restore { document, resource } => {
+            let id = create(documents, document, cx);
+            publish(documents.get(id).unwrap(), cx);
+            RestoreOutcome::Restored {
+                document: id,
                 resource,
-            )
+            }
         }
-        (_, Some(OpenResource::Directory(_))) | (_, None) => {
-            unreachable!("file loads reject directories and only untitled snapshots skip loading")
-        }
-    };
-    let (by_identity, by_resource) = {
-        let documents = documents.read(cx);
-        (
-            documents
-                .document_by_identity(snapshot.document_id)
-                .map(Document::id),
-            state
-                .resource_uri()
-                .and_then(|uri| documents.document_for_resource(uri)),
-        )
-    };
-    if snapshot.kind == SnapshotKind::Automatic
-        && let Some(document) = by_identity
-    {
-        return Ok(RestoreOutcome::AlreadyOpen { document });
-    }
-    if let Some(owner) = by_resource.or(by_identity) {
-        let model = cx.new(|_| Buffer::new(BufferModel::from_recovered_text("", &snapshot.text)));
-        let document = documents.update(cx, |documents, cx| {
-            documents
-                .create_recovered(
-                    format!("{} (Recovered)", snapshot.title),
-                    model,
-                    DocumentState::Untitled { clean_revision: 0 },
-                    None,
-                    cx,
-                )
-                .expect("a fresh untitled identity is never live")
-        });
-        let draft = gather(documents.read(cx).get(document).unwrap(), cx);
-        match (snapshot.kind, draft) {
-            // The separate copy now carries the automatic protection.
-            (SnapshotKind::Automatic, Some(draft)) => service
-                .store
-                .transfer_automatic(snapshot.document_id, draft)
-                .detach(),
-            _ => documents.update(cx, |documents, cx| {
-                publish(documents.get(document).unwrap(), cx);
-            }),
-        }
-        return Ok(RestoreOutcome::Preserved { owner, document });
-    }
-    // Retained captures restore under a fresh identity: the automatic role may
-    // still protect newer text for the original one.
-    let identity = (snapshot.kind == SnapshotKind::Automatic).then_some(snapshot.document_id);
-    let model = cx.new(|_| Buffer::new(BufferModel::from_recovered_text(baseline, &snapshot.text)));
-    let document = documents.update(cx, |documents, cx| {
-        let document = documents
-            .create_recovered(snapshot.title.clone(), model, state, identity, cx)
-            .expect("ownership was checked in this turn");
-        publish(documents.get(document).unwrap(), cx);
-        document
+    })
+}
+
+fn create(
+    documents: &mut DocumentCollection,
+    recovered: RecoveredDocument,
+    cx: &mut App,
+) -> DocumentId {
+    let model = cx.new(|_| {
+        Buffer::new(BufferModel::from_recovered_text(
+            recovered.baseline,
+            &recovered.text,
+        ))
     });
-    Ok(RestoreOutcome::Restored { document, resource })
+    documents
+        .create_recovered(
+            recovered.title,
+            model,
+            recovered.state,
+            recovered.identity,
+            cx,
+        )
+        .expect("the plan checked ownership in this turn")
 }
 
 fn gather(document: &Document, cx: &App) -> Option<SnapshotDraft> {
@@ -741,24 +580,7 @@ fn gather(document: &Document, cx: &App) -> Option<SnapshotDraft> {
 }
 
 fn capture(document: &Document, cx: &App) -> SnapshotDraft {
-    let (state, provider_version) = match document.state() {
-        DocumentState::Untitled { .. } => (SnapshotState::Untitled, None),
-        DocumentState::Destination { .. } => (SnapshotState::Destination, None),
-        DocumentState::Persisted { version, .. } => {
-            (SnapshotState::Persisted, Some(version.as_bytes().to_vec()))
-        }
-    };
-    SnapshotDraft {
-        document_id: document.identity(),
-        title: document.title().to_string(),
-        resource_uri: document
-            .resource_uri()
-            .map(|uri| uri.as_url().as_str().to_owned()),
-        state,
-        provider_version,
-        text: document.model().read(cx).text(),
-        captured_at_ms: now_ms(),
-    }
+    SnapshotDraft::capture(document, document.model().read(cx).text(), now_ms())
 }
 
 pub(crate) fn now_ms() -> i64 {

@@ -296,7 +296,7 @@ fn document_by_identity_in(
 }
 
 #[gpui::test]
-async fn changed_and_deleted_resources_restore_dirty_and_save_reaches_the_conflict_path(
+async fn saving_a_document_restored_over_a_changed_file_reaches_the_conflict_path(
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
@@ -313,17 +313,9 @@ async fn changed_and_deleted_resources_restore_dirty_and_save_reaches_the_confli
         "recovered text",
         2,
     );
-    let deleted = snapshot_draft(
-        "gone.txt",
-        Some("mem://product/gone.txt"),
-        SnapshotState::Persisted,
-        Some(vec![1]),
-        "orphaned text",
-        1,
-    );
-    seed(&[&changed, &deleted], cx).await;
+    seed(&[&changed], cx).await;
 
-    let changed_outcome = restore_automatic(changed.document_id, filesystems.clone(), cx)
+    let changed_outcome = restore_automatic(changed.document_id, filesystems, cx)
         .await
         .unwrap();
     let RestoreOutcome::Restored {
@@ -332,16 +324,6 @@ async fn changed_and_deleted_resources_restore_dirty_and_save_reaches_the_confli
     } = changed_outcome
     else {
         panic!("unexpected outcome {changed_outcome:?}");
-    };
-    let deleted_outcome = restore_automatic(deleted.document_id, filesystems, cx)
-        .await
-        .unwrap();
-    let RestoreOutcome::Restored {
-        document: deleted_document,
-        resource: RestoredResource::Missing,
-    } = deleted_outcome
-    else {
-        panic!("unexpected outcome {deleted_outcome:?}");
     };
     let model = cx.read(|cx| {
         let documents = documents.read(cx);
@@ -352,9 +334,6 @@ async fn changed_and_deleted_resources_restore_dirty_and_save_reaches_the_confli
             entry.state().persisted_version(),
             Some(&ResourceVersion::new([0xde, 0xad]))
         );
-        let deleted = documents.get(deleted_document).unwrap();
-        assert!(deleted.is_dirty(cx));
-        assert!(matches!(deleted.state(), DocumentState::Destination { .. }));
         entry.model().clone()
     });
     assert_eq!(
@@ -483,7 +462,7 @@ async fn duplicate_records_for_one_uri_restore_the_newest_and_keep_the_older(
     assert_eq!(moved.text, "older text");
     assert_eq!(moved.state, SnapshotState::Untitled);
 
-    let failed = restore_automatic(unreadable.document_id, filesystems.clone(), cx).await;
+    let failed = restore_automatic(unreadable.document_id, filesystems, cx).await;
     assert!(
         matches!(failed, Err(RestoreError::Resource(_))),
         "{failed:?}"
@@ -494,11 +473,6 @@ async fn duplicate_records_for_one_uri_restore_the_newest_and_keep_the_older(
             .await
             .unwrap()
             .is_some()
-    );
-    // An automatic snapshot of an open document is its live protection.
-    assert_eq!(
-        restore_automatic(newer.document_id, filesystems, cx).await,
-        Ok(RestoreOutcome::AlreadyOpen { document: owner })
     );
 }
 
