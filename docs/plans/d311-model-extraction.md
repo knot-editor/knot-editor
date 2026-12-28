@@ -18,12 +18,8 @@ Every checkpoint ends with `just check`, and updates the docs that link a moved 
 
 ## Checkpoints
 
-### 1. Extension record storage 🚧
-- Move `StorageOwner`, `StorageError`, the schema, connections, admission, and shutdown draining. The shell keeps a wrapper that spawns.
-- Admission stays synchronous at the call. Draining stays an executor-free future, since blocking would deadlock gpui's single-threaded test dispatcher. The shell detaches it so connections close even if the waiter is dropped.
-- **Implementation context:** `src/app/extensions/storage.rs` → `crates/knot-model/src/extensions/storage.rs`. Callers: `extensions/host.rs`, `host/handlers.rs`, `product/driver/application.rs`. The process test names itself by module path in `--exact`; update it. Fix the links in `extension-host.md` and `package-manager.md`.
-- **Review gate:** remembered projects and bookmarks survive a restart.
-- **Model:** Sonnet. A close precedent exists.
+### 1. Extension record storage ✅
+Done: see [extension record storage](../architecture/extension-host.md#extension-record-storage).
 
 ### 2. Recovery store
 - Move snapshot types, schema, queries, debounce and coalescing, retry after failure, and flush. Scheduling a capture returns a write with a delay, like `DebouncedWrite`.
