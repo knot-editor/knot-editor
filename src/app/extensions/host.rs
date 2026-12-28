@@ -180,6 +180,45 @@ fn contract_packages(packages: &[InstalledPackage]) -> BTreeMap<String, Installe
         .collect()
 }
 
+fn compile_declarative_language(
+    language: crate::app::languages::LanguageDefinition,
+) -> Result<crate::app::languages::CompiledLanguage, String> {
+    let id = language.info.id.clone();
+    let grammar = language.info.grammar.clone();
+    language.compile().map_err(|error| match error {
+        knot_model::syntax::SyntaxLanguageError::UnknownGrammar => {
+            format!("language {id}: no compiled-in grammar is named {grammar}")
+        }
+        knot_model::syntax::SyntaxLanguageError::InvalidQuery {
+            query,
+            message,
+            row,
+            column,
+        } => {
+            let query = match query {
+                knot_model::syntax::SyntaxQuery::Highlights => "highlights",
+                knot_model::syntax::SyntaxQuery::Injections => "injections",
+                knot_model::syntax::SyntaxQuery::Indents => "indents",
+                knot_model::syntax::SyntaxQuery::Folds => "folds",
+                knot_model::syntax::SyntaxQuery::Symbols => "symbols",
+                knot_model::syntax::SyntaxQuery::TextObjects => "textobjects",
+            };
+            format!("language {id}: invalid {query} query at {row}:{column}: {message}")
+        }
+    })
+}
+
+async fn compile_package_languages(
+    languages: Vec<crate::app::languages::LanguageDefinition>,
+    executor: &gpui::BackgroundExecutor,
+) -> Result<Vec<crate::app::languages::CompiledLanguage>, String> {
+    let tasks = languages
+        .into_iter()
+        .map(|language| executor.spawn(async move { compile_declarative_language(language) }))
+        .collect::<Vec<_>>();
+    futures::future::join_all(tasks).await.into_iter().collect()
+}
+
 pub(crate) struct ApplicationExtensionHost {
     _host: Entity<ProductExtensionHost>,
 }
@@ -1268,9 +1307,16 @@ impl ProductExtensionHost {
             if let Some(drain) = host.shutdown_storage() {
                 drain.detach();
             }
-            let lifecycles = host.lifecycles.iter().copied().collect::<Vec<_>>();
-            for key in lifecycles {
-                let _ = host.pool.unload(key);
+            let keys = host
+                .lifecycles
+                .iter()
+                .copied()
+                .chain(host.package_keys.values().copied())
+                .collect::<HashSet<_>>();
+            for key in keys {
+                if host.lifecycles.contains(&key) {
+                    let _ = host.pool.unload(key);
+                }
                 host.remove_foreground_lifecycle(key, cx);
             }
         });
@@ -1430,13 +1476,13 @@ impl ProductExtensionHost {
             .lifecycles
             .iter()
             .copied()
+            .chain(self.package_keys.values().copied())
             .filter(|key| {
                 Some(*key) != self.personal_config_key && self.folder_config_root(*key).is_none()
             })
-            .collect::<Vec<_>>();
+            .collect::<HashSet<_>>();
         for key in previous {
-            let _ = self.pool.unload(key);
-            self.remove_lifecycle(key, cx);
+            self.unload_lifecycle(key, cx);
         }
         self.startup_report = Some(StartupReportSnapshot {
             root: root.clone(),
@@ -1472,6 +1518,38 @@ impl ProductExtensionHost {
                 }
                 cx.notify();
             });
+            let executor = cx.background_executor().clone();
+            let compile_jobs = discovered
+                .packages
+                .iter()
+                .filter(|package| {
+                    !not_loaded.contains_key(&package.manifest.name)
+                        && !package.contributions.languages.is_empty()
+                })
+                .map(|package| {
+                    let name = package.manifest.name.clone();
+                    let tasks = package
+                        .contributions
+                        .languages
+                        .iter()
+                        .cloned()
+                        .map(|language| {
+                            executor.spawn(async move { compile_declarative_language(language) })
+                        })
+                        .collect::<Vec<_>>();
+                    async move {
+                        let compiled = futures::future::join_all(tasks)
+                            .await
+                            .into_iter()
+                            .collect::<Result<Vec<_>, String>>();
+                        (name, compiled)
+                    }
+                })
+                .collect::<Vec<_>>();
+            let mut compiled_languages = futures::future::join_all(compile_jobs)
+                .await
+                .into_iter()
+                .collect::<HashMap<_, _>>();
             let report_host = this.clone();
             let mut report_cx = cx.clone();
             let contracts = contract_packages(&discovered.packages);
@@ -1484,27 +1562,33 @@ impl ProductExtensionHost {
                         assert_ne!(id, u64::MAX, "extension identity exhausted");
                         let key =
                             ExtensionKey::new(ExtensionId::new(id), ExtensionLifecycleId::new(1));
-                        let graph = graph_for_package(package, &contracts);
-                        let execution = graph.and_then(|graph| {
-                            this.update(cx, |host, _| {
-                                let owner = package_owner(package)?;
-                                host.admit_package(key, package);
-                                host.load_package(key, graph, Some(owner))
+                        let has_main = package.manifest.main.is_some();
+                        let languages = compiled_languages
+                            .remove(&package.manifest.name)
+                            .unwrap_or_else(|| Ok(Vec::new()));
+                        let activation = this
+                            .update(cx, |host, cx| {
+                                host.activate_package(key, package, &contracts, languages, cx)
                             })
-                            .map_err(|error| error.to_string())?
-                        });
+                            .map_err(|error| error.to_string())
+                            .and_then(|loaded| loaded);
                         let rollback_pool = pool.clone();
                         let rollback_host = this.clone();
                         let mut rollback_cx = cx.clone();
                         StartupAttempt::new(
                             async move {
-                                execution?
-                                    .await
-                                    .map(|_| ())
-                                    .map_err(|error| error.to_string())
+                                match activation? {
+                                    Some(execution) => execution
+                                        .await
+                                        .map(|_| ())
+                                        .map_err(|error| error.to_string()),
+                                    None => Ok(()),
+                                }
                             },
                             move || {
-                                let _ = rollback_pool.unload(key);
+                                if has_main {
+                                    let _ = rollback_pool.unload(key);
+                                }
                                 let _ = rollback_host.update(&mut rollback_cx, |host, cx| {
                                     host.remove_lifecycle(key, cx);
                                 });
@@ -1633,8 +1717,7 @@ impl ProductExtensionHost {
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn unload_package_for_test(&mut self, name: &str, cx: &mut Context<Self>) {
         if let Some(key) = self.package_keys.get(name).copied() {
-            let _ = self.pool.unload(key);
-            self.remove_lifecycle(key, cx);
+            self.unload_lifecycle(key, cx);
         }
     }
 
@@ -1666,8 +1749,7 @@ impl ProductExtensionHost {
             });
         };
         if let Some(key) = self.package_keys.get(&name).copied() {
-            let _ = self.pool.unload(key);
-            self.remove_lifecycle(key, cx);
+            self.unload_lifecycle(key, cx);
         }
         let bundled = self.bundled;
         let discovery = cx.background_executor().spawn(async move {
@@ -1702,11 +1784,17 @@ impl ProductExtensionHost {
                     result: LoadResult::NotLoaded(blocked.unwrap()),
                 },
                 Some(package) => {
+                    let languages = compile_package_languages(
+                        package.contributions.languages.clone(),
+                        cx.background_executor(),
+                    )
+                    .await;
                     let id = next_extension_id.fetch_add(1, Ordering::Relaxed);
                     assert_ne!(id, u64::MAX, "extension identity exhausted");
                     let key = ExtensionKey::new(ExtensionId::new(id), ExtensionLifecycleId::new(1));
-                    let execution = this
-                        .update(cx, |host, _| {
+                    let has_main = package.manifest.main.is_some();
+                    let activation = this
+                        .update(cx, |host, cx| {
                             if let Some(missing) = package
                                 .manifest
                                 .requires
@@ -1715,23 +1803,48 @@ impl ProductExtensionHost {
                             {
                                 return Err(format!("missing required extension {missing}"));
                             }
-                            let graph = graph_for_package(&package, &contracts)?;
-                            let owner = package_owner(&package)?;
-                            host.admit_package(key, &package);
-                            host.load_package(key, graph, Some(owner))
+                            host.activate_package(key, &package, &contracts, languages, cx)
                         })
                         .map_err(|error| error.to_string())
                         .and_then(|loaded| loaded);
-                    let result = match execution {
-                        Ok(execution) => execution
+                    let result = match activation {
+                        Ok(Some(execution)) => execution
                             .await
                             .map(|_| ())
                             .map_err(|error| error.to_string()),
+                        Ok(None) => Ok(()),
                         Err(cause) => Err(cause),
                     };
-                    if result.is_err() {
-                        let _ = pool.unload(key);
-                        let _ = this.update(cx, |host, cx| host.remove_lifecycle(key, cx));
+                    match &result {
+                        Ok(()) => {
+                            let reselect_theme = !package.contributions.colors.is_empty()
+                                || !package.contributions.themes.is_empty();
+                            let reselect_preset = !package.contributions.keymap_presets.is_empty();
+                            let _ = this.update(cx, |_, cx| {
+                                if reselect_theme
+                                    || cx
+                                        .try_global::<crate::app::themes::ApplicationThemes>()
+                                        .is_some_and(|themes| themes.0.has_applied())
+                                {
+                                    crate::app::themes::reapply(cx);
+                                }
+                                if reselect_preset
+                                    || cx
+                                        .try_global::<
+                                            crate::app::commands::keymaps::ApplicationKeymapPresets,
+                                        >()
+                                        .is_some_and(|presets| presets.0.has_applied())
+                                {
+                                    crate::app::commands::keymaps::reapply(cx);
+                                }
+                            });
+                        }
+                        Err(_) => {
+                            if has_main {
+                                let _ = pool.unload(key);
+                            }
+                            let _ = this.update(cx, |host, cx| host.remove_lifecycle(key, cx));
+                        }
                     }
                     LoadEntry {
                         directory: package.directory,
@@ -2008,8 +2121,7 @@ impl ProductExtensionHost {
                     cx,
                 );
                 if let Some(key) = host.package_keys.get(&name).copied() {
-                    let _ = host.pool.unload(key);
-                    host.remove_lifecycle(key, cx);
+                    host.unload_lifecycle(key, cx);
                 }
                 let cause =
                     entitlement_policy::not_loaded_cause(&package, &entitlements::grants(cx))
@@ -2343,11 +2455,22 @@ impl ProductExtensionHost {
             .map_err(|error| error.to_string())
     }
 
-    fn abort_product_startup(&mut self, cx: &mut Context<Self>) {
-        let lifecycles = self.lifecycles.iter().copied().collect::<Vec<_>>();
-        for key in lifecycles {
+    fn unload_lifecycle(&mut self, key: ExtensionKey, cx: &mut Context<Self>) {
+        if self.lifecycles.contains(&key) {
             let _ = self.pool.unload(key);
-            self.remove_lifecycle(key, cx);
+        }
+        self.remove_lifecycle(key, cx);
+    }
+
+    fn abort_product_startup(&mut self, cx: &mut Context<Self>) {
+        let keys = self
+            .lifecycles
+            .iter()
+            .copied()
+            .chain(self.package_keys.values().copied())
+            .collect::<HashSet<_>>();
+        for key in keys {
+            self.unload_lifecycle(key, cx);
         }
         self.personal_config_key = None;
     }
@@ -2384,6 +2507,118 @@ impl ProductExtensionHost {
         self.declared_entitlements
             .insert(key, package.manifest.entitlements.clone());
         self.package_assets.insert(key, package.assets.clone());
+    }
+
+    /// Admit `package` under `key`, commit its declarative contributions on
+    /// the foreground, and — when `manifest.main` is present — start its
+    /// runtime lifecycle. Callers unload `key` (when it started an isolate)
+    /// and call `remove_lifecycle(key, cx)` on failure.
+    fn activate_package(
+        &mut self,
+        key: ExtensionKey,
+        package: &InstalledPackage,
+        contracts: &BTreeMap<String, InstalledPackage>,
+        compiled_languages: Result<Vec<crate::app::languages::CompiledLanguage>, String>,
+        cx: &mut Context<Self>,
+    ) -> Result<Option<ExtensionExecution>, String> {
+        crate::app::extensions::package::validate_package_api(&package.manifest)?;
+        let compiled_languages = compiled_languages?;
+        let main_bundle = if package.manifest.main.is_some() {
+            let graph = graph_for_package(package, contracts)?;
+            let owner = package_owner(package)?;
+            Some((graph, owner))
+        } else {
+            None
+        };
+        self.admit_package(key, package);
+        self.register_package_contributions(key, &package.contributions, compiled_languages, cx)?;
+        match main_bundle {
+            Some((graph, owner)) => self.load_package(key, graph, Some(owner)).map(Some),
+            None => Ok(None),
+        }
+    }
+
+    fn register_package_contributions(
+        &mut self,
+        key: ExtensionKey,
+        contributions: &crate::app::extensions::package::PackageContributions,
+        compiled_languages: Vec<crate::app::languages::CompiledLanguage>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let theme_owner = crate::app::themes::ThemeOwner {
+            extension: key.extension,
+            lifecycle: key.lifecycle,
+        };
+        for color in &contributions.colors {
+            let color_key = color.key.clone();
+            cx.default_global::<crate::app::themes::ApplicationThemes>()
+                .0
+                .define_color(theme_owner, color.clone())
+                .map_err(|_| format!("color {color_key} is already defined"))?;
+        }
+
+        if !contributions.icons.is_empty() {
+            let icon_owner = knot_model::icons::IconOwner {
+                extension: key.extension,
+                lifecycle: key.lifecycle,
+            };
+            for (name, definition) in &contributions.icons {
+                if let knot_model::icons::IconSource::Lucide(glyph) = &definition.source
+                    && !crate::app::icons::glyph_exists(glyph)
+                {
+                    return Err(format!("icon {name}: unknown Lucide icon {glyph}"));
+                }
+                cx.default_global::<crate::app::icons::ApplicationIcons>()
+                    .0
+                    .define(icon_owner, name, definition.clone())
+                    .map_err(|_| format!("icon {name} already has a default icon"))?;
+            }
+            crate::app::icons::refresh_icons(cx);
+        }
+
+        let language_owner = crate::app::languages::LanguageOwner {
+            extension: key.extension,
+            lifecycle: key.lifecycle,
+        };
+        for language in compiled_languages {
+            let definition = language.definition();
+            let id = definition.info.id.clone();
+            let settings: Vec<_> = definition.settings.clone().into_iter().collect();
+            cx.default_global::<crate::app::settings::ApplicationSettings>()
+                .0
+                .check_language_defaults(&settings)
+                .map_err(|(setting_key, error)| match error {
+                    knot_model::settings::SettingsError::TypeMismatch { expected } => format!(
+                        "language {id}: language setting {setting_key} requires a value of type {}",
+                        expected.name()
+                    ),
+                    _ => format!(
+                        "language {id}: language settings name {setting_key}, which no package or native code defines"
+                    ),
+                })?;
+            crate::app::languages::register(language_owner, language, cx);
+        }
+
+        for theme in &contributions.themes {
+            cx.default_global::<crate::app::themes::ApplicationThemes>()
+                .0
+                .register(theme_owner, theme.clone());
+        }
+
+        if !contributions.keymap_presets.is_empty() {
+            let preset_owner = crate::app::commands::keymaps::PresetOwner {
+                extension: key.extension,
+                lifecycle: key.lifecycle,
+            };
+            let presets = &mut cx
+                .default_global::<crate::app::commands::keymaps::ApplicationKeymapPresets>()
+                .0;
+            for spec in &contributions.keymap_presets {
+                presets.register_spec(preset_owner, spec);
+            }
+        }
+
+        Ok(())
     }
 
     /// Whether the lifecycle may use `entitlement`: the personal config and
@@ -5132,13 +5367,14 @@ impl ProductExtensionHost {
         key: ExtensionKey,
         cx: &mut App,
     ) -> Vec<knot_model::providers::ProviderRegistration> {
-        if !self.lifecycles.remove(&key) {
+        let had_runtime = self.lifecycles.remove(&key);
+        let had_package = self.package_display_names.remove(&key).is_some();
+        if !had_runtime && !had_package {
             return Vec::new();
         }
         self.release_extension_buffers_of(key, cx);
         self.release_web_views_of(key, cx);
         self.package_keys.retain(|_, live| *live != key);
-        self.package_display_names.remove(&key);
         self.declared_entitlements.remove(&key);
         self.package_assets.remove(&key);
         self.processes.kill_owned_by(key);

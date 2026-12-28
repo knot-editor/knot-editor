@@ -55,6 +55,11 @@ pub(crate) fn selection_changed(cx: &mut App) {
     apply(cx, false);
 }
 
+/// Resolve and install the selected theme again after a package restarts.
+pub(crate) fn reapply(cx: &mut App) {
+    apply(cx, true);
+}
+
 fn apply(cx: &mut App, force: bool) {
     let selection = selection(cx);
     let registry = &mut cx.default_global::<ApplicationThemes>().0;

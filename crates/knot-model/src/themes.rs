@@ -252,6 +252,11 @@ impl ThemeRegistry {
             .collect()
     }
 
+    /// Whether a theme selection has been installed.
+    pub fn has_applied(&self) -> bool {
+        self.applied.is_some()
+    }
+
     /// Record `selection` as the one the installed theme follows and return
     /// the theme to install, or `None` when it is already installed and
     /// `force` is not set.

@@ -333,6 +333,13 @@ impl PresetRegistry {
         self.next_id
     }
 
+    /// Resolve `spec` against this registry's native Knot preset and platform,
+    /// and register it.
+    pub fn register_spec(&mut self, owner: PresetOwner, spec: &KeymapPresetSpec) -> u64 {
+        let preset = spec.resolve(&self.knot, self.platform);
+        self.register(owner, preset)
+    }
+
     /// Remove an owned registration; false when it is not live.
     pub fn unregister(&mut self, owner: PresetOwner, id: u64) -> bool {
         let before = self.registrations.len();
@@ -387,6 +394,11 @@ impl PresetRegistry {
             .or_else(|| self.get(KNOT_PRESET))
             .map(|preset| preset.title)
             .unwrap_or_default()
+    }
+
+    /// Whether a preset selection has been installed.
+    pub fn has_applied(&self) -> bool {
+        self.applied.is_some()
     }
 
     /// Select `selection` and return the bindings it names, falling back to

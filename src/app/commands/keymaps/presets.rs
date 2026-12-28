@@ -61,6 +61,11 @@ pub(crate) fn apply_at_startup(cx: &mut App) {
         .detach();
 }
 
+/// Resolve and install the selected preset again after a package restarts.
+pub(crate) fn reapply(cx: &mut App) {
+    apply(cx, true);
+}
+
 fn apply(cx: &mut App, force: bool) {
     let selection = settings::text(KEYMAP_PRESET, cx);
     let Some(bindings) = cx
