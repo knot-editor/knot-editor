@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - D310 — Modularize the extension API boundary and explore a single schema.
-- D314 — Declarative manifest contributions and code-free packages.
 - D311 — Move non-UI persistence and state machines from `src/app` into `knot-model`.
 - D307 — System notifications.
 - D232 — Multi-file diff view.
@@ -180,18 +179,8 @@ hold the analyses that support some items.
     `knot-core` buffer, transaction, and anchored-range operations, and run
     bounded fuzz sessions in a scheduled workflow.
 
-- **D314 — Declarative manifest contributions and code-free packages** 🚧
-  - Depends on: none
-  - Description: Every bundled package boots a V8 isolate eagerly at launch
-    (580–710 ms of cold start), including 23 `language-*` packages that only
-    register static language definitions, queries, icons, and icon color keys.
-    Let `knot.jsonc` omit `main` and declare static contributions (`colors`,
-    `icons`, `languages`, `themes`, and `keymapPresets` with `"base"`) backed
-    by package-local `.scm` and `.jsonc` files so Knot registers them natively
-    without an isolate ([plan](plans/d314-declarative-manifest-contributions.md)).
-
 - **D317 — Lazy package activation**
-  - Depends on: D314
+  - Depends on: none
   - Description: Packages with runtime JavaScript still boot a V8 isolate
     eagerly at launch even when nothing uses them yet (`@knot/find`,
     `@knot/search`, `@knot/diff`, `@knot/language-markdown`, and — once D290
