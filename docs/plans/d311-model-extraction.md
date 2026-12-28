@@ -27,12 +27,8 @@ Done: see [durable unsaved-document recovery](../architecture/documents-and-pers
 ### 3. Recovery restore decisions ✅
 Done: see [durable unsaved-document recovery](../architecture/documents-and-persistence.md#durable-unsaved-document-recovery).
 
-### 4. Window layouts 🚧
-- Move the layout types, decode, plan, and `fit_to_displays` with their tests. Capture walks the model `Workbench` and asks a closure for each tab's record, so document, editor, and terminal lookups stay in the shell.
-- Add plain tests for capture: unrecorded tabs leave no gap in the selection, and focus counts container panes.
-- **Implementation context:** `src/app/window_layout.rs` → `crates/knot-model/src/window_layout.rs`. Callers: `window_record.rs`, and `launch`, `sessions`, `reopen`, and `view_state` under `product/`.
-- **Review gate:** quit with splits, a pinned tab, and a terminal; relaunch restores them.
-- **Model:** Sonnet. Mostly a move; only capture changes shape.
+### 4. Window layouts ✅
+Done: see [window layouts](../architecture/workbench-and-lifecycle.md#window-layouts).
 
 ### 5. Picker list
 - Move entries, sections, tabs, matching, displayed lines, and selection into a `PickerList`. Completion styles come in as an argument.
