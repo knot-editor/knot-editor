@@ -172,10 +172,35 @@ input fails the batch. Bindings sit above the selected keymap preset and the
 latest write wins, so personal overrides of package bindings belong in
 `post-init`. Show Keybindings lists every binding with its owner.
 
+### Keymap presets
+
 A preset is a named set of default bindings that replaces Knot's when the
 `keymap.preset` [setting](settings.md#read-and-write-settings) selects it; every
-`keymaps.bind` still wins over it. Presets are code, so derive one by
-spreading another and branch on `platform` for OS-specific keys:
+`keymaps.bind` still wins over it. Declare one as a JSONC file listed in the
+manifest's [`contributes.keymapPresets`](README.md#contribute-without-code):
+
+```jsonc
+{
+  "name": "mine",
+  "title": "Mine",
+  "base": "knot",
+  "bindings": [
+    { "key": "secondary-shift-d", "command": "me.insert-date", "view": "editor" },
+    { "key": "secondary-k down", "command": null },
+  ],
+  "macos": [{ "key": "ctrl-d", "command": null, "view": "editor" }],
+}
+```
+
+`secondary` is cmd on macOS and ctrl elsewhere. `macos`, `windows`, and `linux`
+hold bindings for one platform, applied after `bindings`. With
+`"base": "knot"`, the only base there is, the file changes Knot's preset: an
+entry replaces the binding with the same key, `view`, and `context`, and a
+`null` command removes it. Without `base` the file is the whole preset and
+`null` is an error.
+
+To derive a preset from any other, register it from code, spreading
+`getPreset` and branching on `platform` for OS-specific keys:
 
 ```js
 import { keymaps, platform, settings } from "knot";
@@ -197,9 +222,9 @@ await settings.set("keymap.preset", "mine");
 A binding needs `command`, which is a name, a `{ name, arguments }` object, or
 `null` to unbind. The latest registration of a name wins and teardown reveals
 the previous one; `"knot"` cannot be replaced. Knot resolves the selection
-when startup completes and again whenever the setting changes, so registering
-the selected preset later takes effect at the next change, and an unregistered
-name selects Knot.
+when startup completes, whenever the setting changes, and when a package
+restarts, so registering the selected preset later takes effect at the next of
+these, and an unregistered name selects Knot.
 
 Two top-level facts describe the environment beside the namespaces above.
 `platform` is `"macos"`, `"windows"`, or `"linux"`, for OS-specific

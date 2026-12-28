@@ -104,9 +104,11 @@ Terminal work from a terminal. Go to File keeps ctrl-p in terminals, as in
 VS Code, so the file finder opens from every surface. On every platform Shift+F10, which opens the
 focused tree row's or editor's context menu, is unbound in terminals, whose
 programs read function keys.
-Extensions register further presets by name, lifecycle-owned like themes. The
-`keymap.preset` setting selects one when startup completes and whenever the
-setting changes; an unregistered name selects Knot, and installing a preset
+Extensions register further presets by name, lifecycle-owned like themes, from
+code or as [manifest](extension-host.md#declarative-contributions) files, which
+`KeymapPresetSpec` resolves for the platform, over the Knot preset when they
+name it as `base`. The `keymap.preset` setting selects one when startup
+completes, whenever the setting changes, and when a package restarts; an unregistered name selects Knot, and installing a preset
 replaces the whole slot. A preset binding for an undeclared view kind is
 skipped.
 

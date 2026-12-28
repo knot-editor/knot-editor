@@ -32,15 +32,16 @@ application registries and models
 
 ## Package admission and startup
 
-Installed packages provide a manifest and immutable package-local source graph.
+Installed packages provide a manifest and an immutable package-local source
+graph, static [contributions](#declarative-contributions), or both.
 The application validates the supported API version before capturing/evaluating
 an entry, retaining recoverable package identity even on validation failure so
 duplicates and rejected dependencies remain diagnosable. Discovery runs on gpui's
 background executor; the foreground admits valid packages in dependency order
 and awaits entry completion before loading dependents.
 
-Bundled packages are written in TypeScript, compiled by the `knot-ext-*` group crates (through the `knot-bundled` build helper) into the
-binary, and merged into the same discovery result, without reading sources from
+Bundled packages are written in TypeScript or as data alone, compiled by the `knot-ext-*` group crates (through the `knot-bundled` build helper) into the
+binary with their data files, and merged into the same discovery result, without reading sources from
 disk. They use canonical `@knot/...`
 identities, the same manifest, API-version, dependency, and rollback rules, and a
 synthetic module root instead of a captured directory. The reserved scope cannot
@@ -94,6 +95,30 @@ dependents fail; Restart Extension reads the list again. A config failure
 unloads every startup lifecycle; installed-package failures do not stop post-init.
 Window admission and fatal diagnostics belong to
 [product launch](workbench-and-lifecycle.md#product-application-launch).
+
+### Declarative contributions
+
+A manifest's `contributes` holds static color keys, icons, languages, themes,
+and keymap presets, with queries, themes, and presets in package-relative files.
+A manifest without `main` is a code-free package: it gets a lifecycle that owns
+its registrations but no isolate, storage owner, contract, or entitlements, so
+it is absent from Show Extension Memory.
+
+```text
+discovery (background): parse and validate files --> PackageContributions
+                                                            |
+startup (background): compile every package's queries in parallel
+                                                            |
+foreground, per package in dependency order:                v
+  colors, icons, languages, themes, keymap presets --> main, if any
+```
+
+`knot_model::extensions::package` resolves and checks the files, so a malformed
+one is a discovery diagnostic. Checks against live state run as the package
+registers: a duplicate color key or default icon, an unknown Lucide glyph, and
+language defaults for undefined settings. Contributions enter the same
+registries as the JavaScript calls, under the package's lifecycle, so a failure
+there or in `main` removes them all, and they precede `post-init`.
 
 ### Folder configuration
 
@@ -195,7 +220,8 @@ stuck turn stops and its queued commands cancel, and runs the shared foreground
 cleanup. It then rediscovers the package (bundled sources, or its installed
 directory re-read from disk), revalidates its manifest, API version, and that its
 dependencies are loaded, and activates a fresh lifecycle under the same storage
-and recovery owner. The outcome replaces that package's report entry and is shown
+and recovery owner. A successful restart resolves the selected theme and keymap
+preset again, so an edited data file shows at once. The outcome replaces that package's report entry and is shown
 in a message. Dependents keep running: packages share only the global command
 namespace, so a dependent's own registrations never depended on the restarted
 lifecycle. Developer: Reload Personal Config unloads the personal-config

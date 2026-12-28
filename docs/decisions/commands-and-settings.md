@@ -33,12 +33,18 @@ Default bindings are a preset beneath every write, like Zed's base keymap, so
 switching presets never overrides extension or personal bindings. Presets follow
 the theme rule: the Knot preset is native data, because typing and saving must
 work before packages start and when they fail, and other presets are
-registrations with no `extends`. The selection resolves at startup completion
+registrations. The selection resolves at startup completion
 and on change rather than on registration, which keeps package load order out of
-the first keystroke. Extensions branch on the platform in code rather than
-registrations carrying per-platform fields. On Windows and Linux terminals
+the first keystroke. On Windows and Linux terminals
 follow VS Code and Zed in leaving plain ctrl chords to the shell; on macOS editors
 take the Cocoa Emacs keys every native text field accepts.
+
+A preset file may patch the Knot preset with `"base": "knot"`, because another
+editor's preset is mostly Knot's with some keys changed, and a full copy would
+miss every later binding. Knot is the only base: chains between registered
+presets would make the result depend on package load order. A file cannot branch
+on the platform, so it carries per-platform lists; registrations from code
+branch themselves.
 
 Modal editing keeps its grammar in JavaScript over three generic primitives: key
 contexts, context-scoped bindings, and text bindings. Counts, operators, and

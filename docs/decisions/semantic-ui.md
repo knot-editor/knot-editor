@@ -10,7 +10,7 @@ Parse natively with tree-sitter over grammars compiled into the binary, while
 extensions contribute language definitions as data. Running a grammar is a
 mechanic like shaping: the tree must follow every commit synchronously and
 painting never calls JavaScript, while the definition is data that personal
-config and packages replace through the same API the bundled packages use.
+config and packages can replace.
 Grammars are vendored upstream C sources compiled by `knot-grammars` over the
 `tree-sitter` crate, so no grammar crate pins the build's `cc` version; this
 rather than arborium, whose whole-string highlighter has no tree editing,
@@ -23,8 +23,7 @@ token types map onto the same names. Adopting Neovim's published capture list
 lets adapted upstream queries keep their names and stops a missing leaf from
 falling back to the wrong parent; Zed, Helix, and Neovim all resolve dotted
 names by longest prefix. Decoration names stay outside the capture vocabulary
-so a query cannot draw a diagnostic. Queries ship as TypeScript string modules,
-so packages stay JavaScript-only.
+so a query cannot draw a diagnostic.
 
 The 1 ms foreground budget comes from measurement. On Apple M1 Pro/macOS release
 builds, a 3,500-line, 96 KiB Rust file parsed initially in 10.5 ms and reparsed
@@ -85,7 +84,7 @@ definition and editing data change independently of the others. Packages cannot
 import each other, so languages that compose one query family share a package:
 TypeScript and JavaScript share the ECMAScript and JSX queries, as VS Code ships
 them as one extension, and JSONC reuses JSON's query. One package per language
-ID was rejected because those languages would copy their family's queries. The cost is about 1.2 MiB resident per isolate.
+ID was rejected because those languages would copy their family's queries.
 A package is named after its primary language ID.
 
 Package IDs stay flat `@scope/name`, as in npm, VS Code, and Zed, rather than
@@ -104,9 +103,10 @@ and [languages](../architecture/editor-and-languages.md#syntax-highlighting-and-
 ## Themes
 
 Themes are contributions registered like languages, so personal config and
-packages replace them through the API the bundled `@knot/themes` package uses.
-There is no `extends`: themes are code, so a derived theme spreads `themes.get`
-and changes a few keys, and theme families are just several registrations.
+packages replace the bundled `@knot/themes` ones by registering the same name.
+Theme files have no `extends`: each is a complete theme, a derived one spreads
+`themes.get` in code and changes a few keys, and theme families are just several
+registrations.
 
 Native color keys and their defaults live in one Rust table rather than a
 package, because native surfaces paint before packages start and when they fail;

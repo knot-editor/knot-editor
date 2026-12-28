@@ -504,12 +504,14 @@ host, clipped to its included ranges.
 Grammars are compiled in from the vendored sources of `knot-grammars` and named by stable native grammar IDs. Language
 definitions are contributed data: extensions and personal config register an
 LSP language ID, the grammar it parses with, the file names, extensions, and
-shebang interpreters it claims, and its highlight, injection, and indent queries, through
-the same `languages` API the bundled `@knot/language-*` packages use. An
+shebang interpreters it claims, and its queries. Packages declare them in their
+[manifest](extension-host.md#declarative-contributions), as the bundled
+`@knot/language-*` packages do, or call the `languages` API. An
 association claims patterns for an ID without defining the language, so
 personal config redirects detection without replacing a package's language.
 
 ```text
+contributes.languages
 languages.register --> background query compilation --> LanguageRegistry
                                                             |
 Open / Save As / restore / registration change --> detection
@@ -531,7 +533,7 @@ documents.setLanguage / Set Language Mode --> explicit ID   |
   keep tabs against a global spaces default. See
   [Setting defaults](../extension-api/languages-and-themes.md#setting-defaults).
 - Queries compile on the background executor at registration, so a bad query
-  rejects with its location and a package's registrations compile in
+  is reported with its location and registrations compile in
   parallel; only the insertion runs on the foreground.
 - Detection tries exact file names, then extensions, then the shebang
   interpreter. It runs when a document enters the collection and when
@@ -543,9 +545,8 @@ documents.setLanguage / Set Language Mode --> explicit ID   |
   reattaches syntax wherever the resolved language changed; a language that
   injects reparses too, since its injections may resolve differently.
   Injections resolve by language ID, its lowercase, or a registered extension.
-- Startup awaits every package entry before restoring windows, and the bundled
-  package awaits its registrations in `start()`, so restored documents paint
-  highlighted from their first frame.
+- Startup registers every package's languages before restoring windows, so
+  restored documents paint highlighted from their first frame.
 - A registration's editing data, its comment tokens and bracket pairs, is
   resolved with its defaults at registration and travels with its compiled
   syntax language, so native editing code reads it without calling

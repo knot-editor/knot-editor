@@ -8,7 +8,7 @@ A package offers a feature to others through a contract defined once in code:
 the provider publishes a schema-built contract, a consumer imports it and calls
 typed functions that run in the provider's package, and the host validates
 every argument and result against the schemas. The contract module is named by
-`contract` in the manifest, next to `main`. It is pure schema code: it may
+`contract` in the manifest, next to `main`, which it requires. It is pure schema code: it may
 import only `"knot/contract"` and its own relative modules, so a consumer can
 evaluate it without running the provider.
 

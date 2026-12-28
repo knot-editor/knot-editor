@@ -2,6 +2,12 @@
 
 Part of the [extension guide](README.md).
 
+Languages, themes, color keys, and default icons that need no code can be
+declared in the manifest's
+[`contributes`](README.md#contribute-without-code); the calls below register
+the same data from JavaScript, for personal config and values computed at
+runtime.
+
 ## Register a language
 
 Knot parses with tree-sitter grammars compiled into the binary;
@@ -38,8 +44,7 @@ Queries compile before `register` resolves: an unknown grammar rejects
 `UnknownGrammar` and a bad query `InvalidQuery`, with the query, message, row,
 and column in `details`. Register in activation so restored documents highlight
 from their first frame. The latest registration of an ID or file pattern
-wins, so personal config replaces a package's language from `post-init`. The
-bundled `@knot/language-*` packages, one per language, are complete examples.
+wins, so personal config replaces a package's language from `post-init`.
 
 A registration also carries the data native editing commands read: comment
 tokens, bracket pairs, and the characters before which pairs auto-close.
@@ -73,6 +78,29 @@ a selection wraps it, including pairs that do not auto-close, and matching
 pairs in the syntax tree highlight their partner and drive Jump to Matching
 Bracket. The `editor.autoClosingBrackets` and `editor.autoSurround` settings,
 scoped by language, turn closing and wrapping off.
+
+### Declare a language
+
+An entry of `contributes.languages` has the fields of `languages.register`,
+except that each query is a `.scm` file, or a list of files joined in order.
+A list lets languages share fragments; later patterns win, so put the more
+specific file last:
+
+```jsonc
+"languages": [
+  {
+    "id": "typescript", "name": "TypeScript", "grammar": "typescript",
+    "fileExtensions": ["ts", "mts", "cts"],
+    "queries": {
+      "highlights": ["queries/ecma/highlights.scm", "queries/typescript/highlights.scm"],
+      "folds": "queries/typescript/folds.scm",
+    },
+  },
+],
+```
+
+The bundled `@knot/language-*` packages, one per language, are complete
+examples.
 
 ## Setting defaults
 
@@ -214,8 +242,9 @@ range, and a value a theme leaves out keeps its Islands default.
 
 `syntax` keys are capture names or a dotted prefix of them, such as `markup`;
 a capture takes its longest styled prefix, and an unknown name rejects
-`UnknownCapture`. Themes are code, so derive one by spreading a registered
-theme:
+`UnknownCapture`. A file listed in `contributes.themes` holds one such
+definition as JSONC. To derive a theme from a registered one, spread it in
+code:
 
 ```js
 const base = await themes.get("One Dark");
@@ -229,8 +258,8 @@ await themes.register({
 The `theme.mode` (`dark`, `light`, or `system`), `theme.dark`, and
 `theme.light` [settings](settings.md#read-and-write-settings) select the theme. Knot
 resolves it when startup completes and again whenever the selection changes,
-so register themes in activation; a theme registered or disposed later shows
-at the next selection change. The latest registration of a name wins.
+and when a package restarts, so register themes in activation; a theme
+registered or disposed later shows at the next of these. The latest registration of a name wins.
 
 The bundled [`@knot/themes`](../../extensions/@knot/themes/) package registers
 the default themes and the `themes.select` command, which remembers its choice

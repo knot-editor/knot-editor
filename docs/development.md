@@ -185,12 +185,14 @@ than `package-lock.json`, and CI installs it after `actions/setup-node`).
 Bundled packages are compiled by the domain group crates
 `knot-ext-languages`, `knot-ext-vcs`, `knot-ext-vim`, and `knot-ext-workbench`,
 whose `build.rs` files call the `knot-bundled` helper. It verifies the
-installed toolchain without mutating the source checkout, compiles all of a
-crate's packages under `extensions/@knot` in one `tsc -b` pass (calling the
+installed toolchain without mutating the source checkout, compiles a
+crate's packages under `extensions/@knot` that have a `tsconfig.json` in one `tsc -b` pass (calling the
 lockfile-pinned native TypeScript 7 binary directly, with a Node wrapper
 fallback) through generated wrapper configs in Cargo's output directory, and
-embeds the emitted modules. It skips `tsc -b` when the crate's combined input
-fingerprint (its package sources, `tsconfig.json` files, included shared
+embeds the emitted modules with every package's `.scm` and `.jsonc` data files.
+A code-free package, such as most `language-*` ones, is only a manifest,
+`queries/`, and `test/`. The helper skips `tsc -b` when the crate's combined input
+fingerprint (its package sources, manifests, data and `tsconfig.json` files, included shared
 sources, the lockfile, `tsconfig.base.json`, and `knot.d.ts`) is unchanged, and
 wipes the generated output directory before rebuilding so removed sources never
 linger. Source shared between bundled

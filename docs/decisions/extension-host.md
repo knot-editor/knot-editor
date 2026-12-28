@@ -117,6 +117,28 @@ missing dependency.
 
 Reference: [extension host](../architecture/extension-host.md#package-admission-and-startup).
 
+## Declarative contributions
+
+Languages, themes, keymap presets, icons, and color keys are data, so a manifest
+can declare them and Knot registers them natively. Registering them from
+JavaScript cost an isolate per package, 23 of the 44 bundled ones at startup, to
+hand over constants. A package with only data runs none.
+
+The manifest points at files rather than embedding queries and themes, which
+keeps upstream `.scm` files close to their source and editable without a build.
+A query may list several files, joined in order, because languages of one family
+share fragments; extracting them from TypeScript at build time was rejected
+because installed packages would then need that build too.
+
+Contributions stay a second way into the same registries, not a replacement for
+the API: personal config and derived definitions still need code. Views are
+excluded, because a declared shell with a provider bound later would split one
+view's lifecycle between the manifest and JavaScript. Commands, key bindings,
+menus, and settings are deferred with lazy activation (D317), since their
+handlers still need JavaScript.
+
+Reference: [extension host](../architecture/extension-host.md#declarative-contributions).
+
 ## Bundled extension packages
 
 Bundled packages compile into the binary rather than installing beside it or

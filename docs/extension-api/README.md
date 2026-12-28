@@ -17,8 +17,8 @@ is the recommended authoring language and compiles before installation.
 
 ## Package and check your code
 
-Install a directory containing `knot.jsonc` and built `.js`/`.mjs` sources under
-the platform's local application-data `Knot/extensions` root. For example:
+Install a directory containing `knot.jsonc` and its built `.js`/`.mjs` sources or
+data files under the platform's local application-data `Knot/extensions` root. For example:
 
 ```json
 {
@@ -35,6 +35,43 @@ accepts API version 1 before evaluation; package version and dependency ordering
 are separate. Static relative imports stay inside captured package sources;
 dynamic imports reject. Startup diagnostics report rejected or failed packages
 while independent packages continue.
+
+### Contribute without code
+
+`contributes` declares color keys, icons, languages, themes, and keymap presets
+as data. A package that needs nothing else omits `main` and runs no JavaScript:
+
+```jsonc
+{
+  "name": "@example/language-foo",
+  "apiVersion": 1,
+  "version": "1.0.0",
+  "contributes": {
+    "colors": [
+      { "key": "icon.foo", "description": "The foo file icon",
+        "defaults": { "dark": "#5aa0e6", "light": "#3178c6" } },
+    ],
+    "icons": { "file.foo": { "lucide": "file-code", "color": "icon.foo" } },
+    "languages": [
+      { "id": "foo", "name": "Foo", "grammar": "rust", "fileExtensions": ["foo"],
+        "queries": { "highlights": "queries/highlights.scm" } },
+    ],
+    "themes": ["themes/ember.jsonc"],
+    "keymapPresets": ["presets/mine.jsonc"],
+  },
+}
+```
+
+Paths are relative to the package and stay inside it. See
+[languages](languages-and-themes.md#declare-a-language),
+[themes](languages-and-themes.md#register-a-theme-and-define-colors), and
+[keymap presets](commands-and-keys.md#keymap-presets) for the files. Knot
+registers the contributions before it runs `main`, which may be present too,
+and a mistake in any of them fails the package with the entry or file named in
+the startup report. `contract` and `entitlements` need `main`. After editing a
+file, run **Developer: Restart Extension…** to load it again.
+
+### Entitlements and personal config
 
 A package that needs a capability beyond the editor API lists it in
 `"entitlements"`; `"process"` lets the package

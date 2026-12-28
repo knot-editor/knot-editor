@@ -147,7 +147,8 @@ touches.
 ## [Commands and settings](decisions/commands-and-settings.md)
 
 - [Commands and keymaps](decisions/commands-and-settings.md#commands-and-keymaps):
-  one command namespace, Knot-side key matching, latest-write-wins keymaps.
+  one command namespace, Knot-side key matching, latest-write-wins keymaps;
+  preset files patch only the Knot preset.
 - [Application settings](decisions/commands-and-settings.md#application-settings):
   Emacs-like variables in one store rebuilt at launch; scopes as fact sets.
 - [Project settings](decisions/commands-and-settings.md#project-settings):
@@ -170,6 +171,9 @@ touches.
 - [Installed extension directories](decisions/extension-host.md#installed-extension-directories):
   inspectable built JavaScript with a JSONC manifest; isolates never share
   modules.
+- [Declarative contributions](decisions/extension-host.md#declarative-contributions):
+  static data declared in the manifest needs no isolate; `.scm` file lists, not
+  build-time extraction; no declarative views.
 - [Bundled extension packages](decisions/extension-host.md#bundled-extension-packages):
   compiled into the binary under the reserved `@knot` scope.
 - [Extension authoring and tests](decisions/extension-host.md#extension-authoring-and-tests):

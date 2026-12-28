@@ -111,7 +111,9 @@ Native surfaces and contributions paint with color keys rather than colors.
 A color definition gives a key a description and a default per appearance,
 either a color or another key; native keys are defined in one table beside the
 code that paints them, because native surfaces paint before packages start and
-when they fail, and extensions define more through `themes.defineColor`. A
+when they fail, and extensions define more in their
+[manifest](extension-host.md#declarative-contributions) or through
+`themes.defineColor`. A
 registered theme sets values for any keys, including ones nobody has defined
 yet, and styles capture names or their dotted prefixes. The native table
 includes `diff.added`, `diff.modified`, and `diff.removed`, which the change
@@ -127,8 +129,8 @@ unregistered selection resolves the defaults alone, so the native defaults are
 also the fallback when the theme package fails; they match the bundled
 Knot Islands Dark and Light themes, the default selection. Resolution happens once when
 startup completes and again when the selection settings or, in `system` mode,
-the system appearance change; registering or removing a theme later takes
-effect at the next selection change rather than repainting mid-session.
+the system appearance change, or a package restarts; registering or removing a theme later takes
+effect at the next of these rather than repainting mid-session.
 
 A theme also sets the chrome's shape and weight: `Chrome` (`CHROME_KEYS` in
 `theme.rs`) holds the card radius, gap, window inset, and border width, the
@@ -152,7 +154,7 @@ sizes, and opacities, and per-component tokens built on them, so a piece looks
 the same wherever it appears. A test in `theme.rs` fails on a literal color in
 `src/app` outside the theme.
 
-The bundled `@knot/themes` package registers the themes the native selection
+The bundled `@knot/themes` package declares the themes the native selection
 defaults name and owns Select Theme. It keeps the settings it wrote in its own
 storage and writes them again at start, as any settings UI does, so personal
 `post-init` still overrides the choice.
