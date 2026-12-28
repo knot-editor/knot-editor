@@ -396,11 +396,6 @@ impl PresetRegistry {
             .unwrap_or_default()
     }
 
-    /// Whether a preset selection has been installed.
-    pub fn has_applied(&self) -> bool {
-        self.applied.is_some()
-    }
-
     /// Select `selection` and return the bindings it names, falling back to
     /// Knot, with the platform's terminal pass-through; nothing when it is already selected and `force` is false.
     pub fn select(&mut self, selection: String, force: bool) -> Option<Vec<PresetBinding>> {

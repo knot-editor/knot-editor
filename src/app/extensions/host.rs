@@ -1817,26 +1817,9 @@ impl ProductExtensionHost {
                     };
                     match &result {
                         Ok(()) => {
-                            let reselect_theme = !package.contributions.colors.is_empty()
-                                || !package.contributions.themes.is_empty();
-                            let reselect_preset = !package.contributions.keymap_presets.is_empty();
                             let _ = this.update(cx, |_, cx| {
-                                if reselect_theme
-                                    || cx
-                                        .try_global::<crate::app::themes::ApplicationThemes>()
-                                        .is_some_and(|themes| themes.0.has_applied())
-                                {
-                                    crate::app::themes::reapply(cx);
-                                }
-                                if reselect_preset
-                                    || cx
-                                        .try_global::<
-                                            crate::app::commands::keymaps::ApplicationKeymapPresets,
-                                        >()
-                                        .is_some_and(|presets| presets.0.has_applied())
-                                {
-                                    crate::app::commands::keymaps::reapply(cx);
-                                }
+                                crate::app::themes::reapply(cx);
+                                crate::app::commands::keymaps::reapply(cx);
                             });
                         }
                         Err(_) => {

@@ -1635,7 +1635,6 @@ fn preset_spec_validates_base_null_commands_keys_and_required_fields() {
         vec![PresetBinding::new("cmd-s".into(), Some("file.save"), None)],
         Platform::MacOs,
     );
-    assert!(!registry.has_applied());
     let derived: KeymapPresetSpec = serde_json::from_str(
         r#"{
             "name": "derived",
@@ -1652,5 +1651,4 @@ fn preset_spec_validates_base_null_commands_keys_and_required_fields() {
     registry.register_spec(owner, &derived);
     assert_eq!(registry.get("derived").unwrap().bindings.len(), 2);
     assert!(registry.select("derived".into(), false).is_some());
-    assert!(registry.has_applied());
 }

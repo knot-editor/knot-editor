@@ -1,8 +1,9 @@
 //! The Knot preset's bindings and the application's preset registry.
 //!
 //! The `keymap.preset` setting selects the preset. It is resolved when startup
-//! completes and again whenever the setting changes. Registering or removing a
-//! preset later changes nothing until the next selection change.
+//! completes, whenever the setting changes, and after a package restarts.
+//! Registering or removing a preset at any other time changes nothing until
+//! then.
 
 use gpui::{App, Global};
 
