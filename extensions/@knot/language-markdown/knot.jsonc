@@ -11,4 +11,68 @@
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0 AND MIT",
   "entitlements": ["network"],
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.markdown",
+        "description": "The markdown file icon",
+        "defaults": { "dark": "#6cb6ff", "light": "#0969da" },
+      },
+    ],
+    "icons": {
+      "file.markdown": { "lucide": "file-text", "color": "icon.markdown" },
+      "markdown.preview": { "lucide": "scan-text" },
+    },
+    "languages": [
+      {
+        "id": "markdown",
+        "name": "Markdown",
+        "grammar": "markdown",
+        "fileExtensions": ["md", "markdown", "mkd", "mdown", "mkdn"],
+        "queries": {
+          "highlights": "queries/markdown/highlights.scm",
+          "injections": "queries/markdown/injections.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+        },
+        // Comments and brackets apply with the language at the cursor, which
+        // inside a paragraph is Markdown Inline.
+        "comments": { "block": ["<!--", "-->"] },
+        // Prose: Enter never opens a middle line, and quotes only surround,
+        // since apostrophes would auto-close.
+        "brackets": [
+          { "open": "{", "close": "}", "newline": false },
+          { "open": "[", "close": "]", "newline": false },
+          { "open": "(", "close": ")", "newline": false },
+          { "open": "<", "close": ">", "newline": false },
+          { "open": "`", "close": "`" },
+          { "open": "\"", "close": "\"", "autoClose": false },
+          { "open": "'", "close": "'", "autoClose": false },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+        "settings": { "editor.softWrap": true },
+      },
+      // Markdown's inline syntax, which Markdown injects into each paragraph.
+      {
+        "id": "markdown_inline",
+        "name": "Markdown Inline",
+        "grammar": "markdown_inline",
+        "queries": {
+          "highlights": "queries/markdown_inline/highlights.scm",
+          "injections": "queries/markdown_inline/injections.scm",
+        },
+        "comments": { "block": ["<!--", "-->"] },
+        "brackets": [
+          { "open": "{", "close": "}", "newline": false },
+          { "open": "[", "close": "]", "newline": false },
+          { "open": "(", "close": ")", "newline": false },
+          { "open": "<", "close": ">", "newline": false },
+          { "open": "`", "close": "`" },
+          { "open": "\"", "close": "\"", "autoClose": false },
+          { "open": "'", "close": "'", "autoClose": false },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

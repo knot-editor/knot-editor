@@ -18,43 +18,22 @@ pub fn rust_document() -> String {
     text
 }
 
-/// The query between the `String.raw` backticks of a bundled query file.
-pub fn raw_query(source: &str) -> &str {
-    let marker = "String.raw`";
-    let start = source
-        .find(marker)
-        .map(|index| index + marker.len())
-        .expect("a String.raw query");
-    let end = source[start..]
-        .find("`;")
-        .map(|index| start + index)
-        .expect("a closed query");
-    &source[start..end]
+/// A query file of a bundled language package.
+pub fn query(package: &str, path: &str) -> String {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../extensions/@knot");
+    std::fs::read_to_string(format!("{root}/{package}/queries/{path}.scm")).unwrap()
 }
 
 /// The bundled Rust language, with the queries its package registers.
 pub fn rust_language() -> Arc<SyntaxLanguage> {
-    let queries = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../extensions/@knot/language-rust/src/queries/"
-    );
-    let language = SyntaxLanguage::new(
-        "rust",
-        raw_query(&std::fs::read_to_string(format!("{queries}rust.ts")).unwrap()),
-        raw_query(&std::fs::read_to_string(format!("{queries}injections.ts")).unwrap()),
-    )
-    .unwrap()
-    .with_indents(raw_query(
-        &std::fs::read_to_string(format!("{queries}indents.ts")).unwrap(),
-    ))
-    .unwrap()
-    .with_folds(raw_query(
-        &std::fs::read_to_string(format!("{queries}folds.ts")).unwrap(),
-    ))
-    .unwrap()
-    .with_symbols(raw_query(
-        &std::fs::read_to_string(format!("{queries}symbols.ts")).unwrap(),
-    ))
-    .unwrap();
+    let read = |name: &str| query("language-rust", name);
+    let language = SyntaxLanguage::new("rust", &read("highlights"), &read("injections"))
+        .unwrap()
+        .with_indents(&read("indents"))
+        .unwrap()
+        .with_folds(&read("folds"))
+        .unwrap()
+        .with_symbols(&read("symbols"))
+        .unwrap();
     Arc::new(language)
 }

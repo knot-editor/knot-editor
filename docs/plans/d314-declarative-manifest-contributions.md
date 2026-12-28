@@ -174,7 +174,7 @@ stepping `DependencyPlan`. Every successful package restart reapplies the
 selected theme and keymap preset, so edited files show at once. The
 architecture docs are updated in Checkpoint 5.
 
-### 3. Migrate the 24 bundled `language-*` packages to declarative manifests and `.scm` files
+### 3. 🚧 Migrate the 24 bundled `language-*` packages to declarative manifests and `.scm` files
 
 Convert the 23 pure `@knot/language-*` packages to code-free packages with real
 `.scm` query files, move `@knot/language-markdown`'s static definitions into

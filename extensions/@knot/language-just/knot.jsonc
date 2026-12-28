@@ -3,9 +3,44 @@
   "name": "@knot/language-just",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "just",
   "description": "Syntax highlighting and editing for justfiles.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.just",
+        "description": "The just file icon",
+        "defaults": { "dark": "#e0a458", "light": "#8a5a12" },
+      },
+    ],
+    "icons": { "file.just": { "lucide": "square-terminal", "color": "icon.just" } },
+    "languages": [
+      {
+        "id": "just",
+        "name": "Justfile",
+        "grammar": "just",
+        "fileExtensions": ["just"],
+        "fileNames": ["justfile", ".justfile"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "injections": "queries/injections.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+        },
+        "comments": { "line": ["#"] },
+        "brackets": [
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "{", "close": "}" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+          { "open": "`", "close": "`", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ",;:)}]",
+      },
+    ],
+  },
 }

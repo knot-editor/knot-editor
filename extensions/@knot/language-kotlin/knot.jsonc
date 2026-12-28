@@ -3,9 +3,42 @@
   "name": "@knot/language-kotlin",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "Kotlin",
   "description": "Syntax highlighting and editing for Kotlin.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.kotlin",
+        "description": "The kotlin file icon",
+        "defaults": { "dark": "#c4a8ff", "light": "#7f52ff" },
+      },
+    ],
+    "icons": { "file.kotlin": { "lucide": "file-code", "color": "icon.kotlin" } },
+    "languages": [
+      {
+        "id": "kotlin",
+        "name": "Kotlin",
+        "grammar": "kotlin",
+        "fileExtensions": ["kt", "kts"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        "comments": { "line": ["//"], "block": ["/*", "*/"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

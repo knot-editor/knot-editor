@@ -3,9 +3,163 @@
   "name": "@knot/language-typescript",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "TypeScript and JavaScript",
   "description": "Syntax highlighting for TypeScript, JavaScript, and their JSX variants.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.typescript",
+        "description": "The typescript file icon",
+        "defaults": { "dark": "#5aa0e6", "light": "#3178c6" },
+      },
+      {
+        "key": "icon.typescriptreact",
+        "description": "The typescriptreact file icon",
+        "defaults": { "dark": "#4bc0d9", "light": "#1f7a99" },
+      },
+      {
+        "key": "icon.javascript",
+        "description": "The javascript file icon",
+        "defaults": { "dark": "#e5c84b", "light": "#a58a00" },
+      },
+      {
+        "key": "icon.javascriptreact",
+        "description": "The javascriptreact file icon",
+        "defaults": { "dark": "#4bc0d9", "light": "#1f7a99" },
+      },
+    ],
+    "icons": {
+      "file.typescript": { "lucide": "file-code", "color": "icon.typescript" },
+      "file.typescriptreact": { "lucide": "file-code", "color": "icon.typescriptreact" },
+      "file.javascript": { "lucide": "file-code", "color": "icon.javascript" },
+      "file.javascriptreact": { "lucide": "file-code", "color": "icon.javascriptreact" },
+    },
+    "languages": [
+      {
+        "id": "javascript",
+        "name": "JavaScript",
+        "grammar": "javascript",
+        "fileExtensions": ["js", "mjs", "cjs"],
+        "interpreters": ["node"],
+        // Queries compose the way nvim-treesitter's `; inherits:` does: the
+        // inherited query comes first, so the more specific patterns after it win.
+        "queries": {
+          "highlights": [
+            "queries/ecma/highlights.scm",
+            "queries/jsx/highlights.scm",
+            "queries/javascript/highlights.scm",
+          ],
+          "indents": ["queries/ecma/indents.scm", "queries/jsx/indents.scm"],
+          "folds": ["queries/ecma/folds.scm", "queries/jsx/folds.scm"],
+          "symbols": ["queries/ecma/symbols.scm", "queries/javascript/symbols.scm"],
+          "textobjects": ["queries/ecma/textobjects.scm", "queries/jsx/textobjects.scm"],
+        },
+        // JSX children comment with `{/* */}`, which needs syntax-scoped
+        // configuration.
+        "comments": { "line": ["//"], "block": ["/*", "*/"] },
+        // No angle brackets: comparisons and arrows would mismatch.
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+          { "open": "`", "close": "`", "notIn": ["string"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+      {
+        "id": "javascriptreact",
+        "name": "JavaScript JSX",
+        "grammar": "javascript",
+        "fileExtensions": ["jsx"],
+        "queries": {
+          "highlights": [
+            "queries/ecma/highlights.scm",
+            "queries/jsx/highlights.scm",
+            "queries/javascript/highlights.scm",
+          ],
+          "indents": ["queries/ecma/indents.scm", "queries/jsx/indents.scm"],
+          "folds": ["queries/ecma/folds.scm", "queries/jsx/folds.scm"],
+          "symbols": ["queries/ecma/symbols.scm", "queries/javascript/symbols.scm"],
+          "textobjects": ["queries/ecma/textobjects.scm", "queries/jsx/textobjects.scm"],
+        },
+        "comments": { "line": ["//"], "block": ["/*", "*/"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+          { "open": "`", "close": "`", "notIn": ["string"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+      {
+        "id": "typescript",
+        "name": "TypeScript",
+        "grammar": "typescript",
+        "fileExtensions": ["ts", "mts", "cts"],
+        "interpreters": ["deno", "ts-node"],
+        "queries": {
+          "highlights": ["queries/ecma/highlights.scm", "queries/typescript/highlights.scm"],
+          "indents": ["queries/ecma/indents.scm", "queries/typescript/indents.scm"],
+          "folds": ["queries/ecma/folds.scm", "queries/typescript/folds.scm"],
+          "symbols": ["queries/ecma/symbols.scm", "queries/typescript/symbols.scm"],
+          "textobjects": ["queries/ecma/textobjects.scm", "queries/typescript/textobjects.scm"],
+        },
+        "comments": { "line": ["//"], "block": ["/*", "*/"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+          { "open": "`", "close": "`", "notIn": ["string"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+      {
+        "id": "typescriptreact",
+        "name": "TypeScript JSX",
+        "grammar": "tsx",
+        "fileExtensions": ["tsx"],
+        "queries": {
+          "highlights": [
+            "queries/ecma/highlights.scm",
+            "queries/typescript/highlights.scm",
+            "queries/jsx/highlights.scm",
+          ],
+          "indents": [
+            "queries/ecma/indents.scm",
+            "queries/typescript/indents.scm",
+            "queries/jsx/indents.scm",
+          ],
+          "folds": [
+            "queries/ecma/folds.scm",
+            "queries/typescript/folds.scm",
+            "queries/jsx/folds.scm",
+          ],
+          "symbols": ["queries/ecma/symbols.scm", "queries/typescript/symbols.scm"],
+          "textobjects": [
+            "queries/ecma/textobjects.scm",
+            "queries/typescript/textobjects.scm",
+            "queries/jsx/textobjects.scm",
+          ],
+        },
+        "comments": { "line": ["//"], "block": ["/*", "*/"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+          { "open": "`", "close": "`", "notIn": ["string"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

@@ -3,9 +3,43 @@
   "name": "@knot/language-toml",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "TOML",
   "description": "Syntax highlighting for TOML.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.toml",
+        "description": "The toml file icon",
+        "defaults": { "dark": "#c8845a", "light": "#9c4221" },
+      },
+    ],
+    "icons": { "file.toml": { "lucide": "file-cog", "color": "icon.toml" } },
+    "languages": [
+      {
+        "id": "toml",
+        "name": "TOML",
+        "grammar": "toml",
+        "fileExtensions": ["toml"],
+        "fileNames": ["Cargo.lock", "Pipfile", "poetry.lock", "uv.lock", "rust-toolchain"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        "comments": { "line": ["#"] },
+        // Inline tables stay on one line.
+        "brackets": [
+          { "open": "{", "close": "}", "newline": false },
+          { "open": "[", "close": "]" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ",]}",
+      },
+    ],
+  },
 }

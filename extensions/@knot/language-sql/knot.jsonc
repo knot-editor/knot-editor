@@ -3,9 +3,39 @@
   "name": "@knot/language-sql",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "SQL",
   "description": "Syntax highlighting for SQL.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.sql",
+        "description": "The sql file icon",
+        "defaults": { "dark": "#e3b341", "light": "#9a6700" },
+      },
+    ],
+    "icons": { "file.sql": { "lucide": "database", "color": "icon.sql" } },
+    "languages": [
+      {
+        "id": "sql",
+        "name": "SQL",
+        "grammar": "sql",
+        "fileExtensions": ["sql"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+        },
+        "comments": { "line": ["--"], "block": ["/*", "*/"] },
+        "brackets": [
+          { "open": "(", "close": ")" },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";,)",
+      },
+    ],
+  },
 }

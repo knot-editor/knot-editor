@@ -3,9 +3,45 @@
   "name": "@knot/language-ruby",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "Ruby",
   "description": "Syntax highlighting and editing for Ruby.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.ruby",
+        "description": "The ruby file icon",
+        "defaults": { "dark": "#e59090", "light": "#cc0000" },
+      },
+    ],
+    "icons": { "file.ruby": { "lucide": "file-code", "color": "icon.ruby" } },
+    "languages": [
+      {
+        "id": "ruby",
+        "name": "Ruby",
+        "grammar": "ruby",
+        "fileExtensions": ["rb", "gemspec", "rake"],
+        "fileNames": ["Gemfile", "Rakefile"],
+        "interpreters": ["ruby"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        "settings": { "editor.tabSize": 2 },
+        "comments": { "line": ["#"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

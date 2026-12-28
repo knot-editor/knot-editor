@@ -3,9 +3,42 @@
   "name": "@knot/language-css",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "CSS",
   "description": "Syntax highlighting for CSS.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.css",
+        "description": "The css file icon",
+        "defaults": { "dark": "#a37de0", "light": "#7a3fc4" },
+      },
+    ],
+    "icons": { "file.css": { "lucide": "file-code", "color": "icon.css" } },
+    "languages": [
+      {
+        "id": "css",
+        "name": "CSS",
+        "grammar": "css",
+        "fileExtensions": ["css"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        "comments": { "block": ["/*", "*/"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

@@ -3,9 +3,45 @@
   "name": "@knot/language-go",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "Go",
   "description": "Syntax highlighting for Go.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.go",
+        "description": "The go file icon",
+        "defaults": { "dark": "#4dc9e6", "light": "#007d9c" },
+      },
+    ],
+    "icons": { "file.go": { "lucide": "file-code", "color": "icon.go" } },
+    "languages": [
+      {
+        "id": "go",
+        "name": "Go",
+        "grammar": "go",
+        "fileExtensions": ["go"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        // gofmt indents with tabs.
+        "settings": { "editor.insertSpaces": false },
+        "comments": { "line": ["//"], "block": ["/*", "*/"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+          { "open": "`", "close": "`", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

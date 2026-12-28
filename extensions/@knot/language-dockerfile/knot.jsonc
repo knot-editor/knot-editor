@@ -3,9 +3,41 @@
   "name": "@knot/language-dockerfile",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "Dockerfile",
   "description": "Syntax highlighting and editing for Dockerfiles.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.dockerfile",
+        "description": "The dockerfile file icon",
+        "defaults": { "dark": "#4aa3df", "light": "#1b6ca8" },
+      },
+    ],
+    "icons": { "file.dockerfile": { "lucide": "container", "color": "icon.dockerfile" } },
+    "languages": [
+      {
+        "id": "dockerfile",
+        "name": "Dockerfile",
+        "grammar": "dockerfile",
+        "fileExtensions": ["dockerfile", "containerfile"],
+        "fileNames": ["Dockerfile", "Containerfile"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "injections": "queries/injections.scm",
+          "symbols": "queries/symbols.scm",
+        },
+        "comments": { "line": ["#"] },
+        "brackets": [
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "{", "close": "}" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ",;:)}]",
+      },
+    ],
+  },
 }

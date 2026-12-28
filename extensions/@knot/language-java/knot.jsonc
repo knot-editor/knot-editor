@@ -3,9 +3,42 @@
   "name": "@knot/language-java",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "Java",
   "description": "Syntax highlighting for Java.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.java",
+        "description": "The java file icon",
+        "defaults": { "dark": "#e0a05a", "light": "#b0450f" },
+      },
+    ],
+    "icons": { "file.java": { "lucide": "file-code", "color": "icon.java" } },
+    "languages": [
+      {
+        "id": "java",
+        "name": "Java",
+        "grammar": "java",
+        "fileExtensions": ["java"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        "comments": { "line": ["//"], "block": ["/*", "*/"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

@@ -3,9 +3,35 @@
   "name": "@knot/language-ini",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "INI",
   "description": "Syntax highlighting for INI-style config files.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.ini",
+        "description": "The ini file icon",
+        "defaults": { "dark": "#9aa0a6", "light": "#5f6368" },
+      },
+    ],
+    "icons": { "file.ini": { "lucide": "file-cog", "color": "icon.ini" } },
+    "languages": [
+      {
+        "id": "ini",
+        "name": "INI",
+        "grammar": "ini",
+        "fileExtensions": ["ini", "cfg"],
+        "fileNames": [".editorconfig", ".npmrc", "setup.cfg", "tox.ini"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+        },
+        "comments": { "line": [";", "#"] },
+        "brackets": [{ "open": "[", "close": "]" }],
+        "autoCloseBefore": ",;:)}]",
+      },
+    ],
+  },
 }

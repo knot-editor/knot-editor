@@ -3,9 +3,42 @@
   "name": "@knot/language-cpp",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "C++",
   "description": "Syntax highlighting and editing for C++.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.cpp",
+        "description": "The cpp file icon",
+        "defaults": { "dark": "#7aa2d9", "light": "#2f5e9e" },
+      },
+    ],
+    "icons": { "file.cpp": { "lucide": "file-code", "color": "icon.cpp" } },
+    "languages": [
+      {
+        "id": "cpp",
+        "name": "C++",
+        "grammar": "cpp",
+        "fileExtensions": ["cpp", "cc", "cxx", "hpp", "hh", "hxx"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        "comments": { "line": ["//"], "block": ["/*", "*/"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

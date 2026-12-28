@@ -3,9 +3,44 @@
   "name": "@knot/language-rust",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "Rust",
   "description": "Syntax highlighting for Rust.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.rust",
+        "description": "The rust file icon",
+        "defaults": { "dark": "#dea584", "light": "#b7410e" },
+      },
+    ],
+    "icons": { "file.rust": { "lucide": "file-code", "color": "icon.rust" } },
+    "languages": [
+      {
+        "id": "rust",
+        "name": "Rust",
+        "grammar": "rust",
+        "fileExtensions": ["rs"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "injections": "queries/injections.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        "comments": { "line": ["//", "///", "//!"], "block": ["/*", "*/"] },
+        // No single quote: lifetimes and labels outnumber character literals.
+        // No angle brackets: comparisons, shifts, and arrows would mismatch.
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

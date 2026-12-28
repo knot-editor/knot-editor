@@ -14,7 +14,7 @@ use knot_protocol::{ByteRange, TextEdit};
 
 mod common;
 
-use common::{raw_query, rust_document, rust_language};
+use common::{query, rust_document, rust_language};
 
 /// Run background parses until the tree is current.
 fn settle(buffer: &mut BufferModel) {
@@ -45,21 +45,17 @@ fn markdown_document() -> String {
 
 /// Markdown with its inline grammar and Rust injected into fences.
 fn markdown_buffer() -> BufferModel {
-    let queries = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../extensions/@knot/language-markdown/src/queries/"
-    );
-    let read = |name: &str| std::fs::read_to_string(format!("{queries}{name}.ts")).unwrap();
+    let read = |name: &str| query("language-markdown", name);
     let markdown = Arc::new(
         SyntaxLanguage::new(
             "markdown",
-            raw_query(&read("markdown")),
-            raw_query(&read("injections")),
+            &read("markdown/highlights"),
+            &read("markdown/injections"),
         )
         .unwrap(),
     );
     let inline = Arc::new(
-        SyntaxLanguage::new("markdown_inline", raw_query(&read("markdown_inline")), "").unwrap(),
+        SyntaxLanguage::new("markdown_inline", &read("markdown_inline/highlights"), "").unwrap(),
     );
     let by_name: HashMap<&str, Arc<SyntaxLanguage>> =
         [("rust", rust_language()), ("markdown_inline", inline)].into();

@@ -1,0 +1,17 @@
+; Adapted from nvim-treesitter (Apache-2.0); see extensions/@knot/LICENSE-APACHE.
+(section_name
+  (text) @markup.heading)
+
+(comment) @comment
+
+[
+  "["
+  "]"
+] @punctuation.bracket
+
+"=" @operator
+
+(setting
+  (setting_name) @property)
+
+(setting_value) @string

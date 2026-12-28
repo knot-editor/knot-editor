@@ -3,9 +3,89 @@
   "name": "@knot/language-json",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "JSON",
   "description": "Syntax highlighting for JSON and JSON with Comments.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.json",
+        "description": "The json file icon",
+        "defaults": { "dark": "#e5c07b", "light": "#a07400" },
+      },
+      {
+        "key": "icon.jsonc",
+        "description": "The jsonc file icon",
+        "defaults": { "dark": "#e5c07b", "light": "#a07400" },
+      },
+    ],
+    "icons": {
+      "file.json": { "lucide": "file-braces", "color": "icon.json" },
+      "file.jsonc": { "lucide": "file-braces", "color": "icon.jsonc" },
+    },
+    "languages": [
+      {
+        "id": "json",
+        "name": "JSON",
+        "grammar": "json",
+        "fileExtensions": ["json", "webmanifest", "geojson"],
+        "fileNames": [
+          ".prettierrc",
+          ".babelrc",
+          "composer.lock",
+          "flake.lock",
+          ".watchmanconfig",
+        ],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        // JSON's convention is two spaces.
+        "settings": { "editor.tabSize": 2 },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+      {
+        "id": "jsonc",
+        "name": "JSON with Comments",
+        "grammar": "json",
+        "fileExtensions": ["jsonc", "code-workspace"],
+        "fileNames": [
+          "tsconfig.json",
+          "jsconfig.json",
+          ".eslintrc.json",
+          "devcontainer.json",
+          ".eslintrc",
+          ".jshintrc",
+          ".swcrc",
+          ".devcontainer.json",
+          "tsconfig.base.json",
+        ],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        "comments": { "line": ["//"], "block": ["/*", "*/"] },
+        // JSON's convention is two spaces.
+        "settings": { "editor.tabSize": 2 },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

@@ -3,9 +3,47 @@
   "name": "@knot/language-html",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "HTML",
   "description": "Syntax highlighting for HTML.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.html",
+        "description": "The html file icon",
+        "defaults": { "dark": "#e8774f", "light": "#c2410c" },
+      },
+    ],
+    "icons": { "file.html": { "lucide": "file-code", "color": "icon.html" } },
+    "languages": [
+      {
+        "id": "html",
+        "name": "HTML",
+        "grammar": "html",
+        "fileExtensions": ["html", "htm", "xhtml"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "injections": "queries/injections.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        // Two spaces is the common convention for markup.
+        "settings": { "editor.tabSize": 2, "editor.insertSpaces": true },
+        // Markdown injects HTML into its HTML blocks, so a commented Markdown
+        // line toggles with these.
+        "comments": { "block": ["<!--", "-->"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>\"'<",
+      },
+    ],
+  },
 }

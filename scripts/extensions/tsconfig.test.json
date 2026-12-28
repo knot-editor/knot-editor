@@ -8,8 +8,7 @@
     "types": ["node"],
     "paths": {
       "knot:bootstrap": ["../../crates/knot-host/src/js/bootstrap.ts"],
-      "knot/testing": ["./testing/host.ts"],
-      "knot/testing/languages": ["./testing/languages.ts"]
+      "knot/testing": ["./testing/host.ts"]
     }
   },
   "include": [

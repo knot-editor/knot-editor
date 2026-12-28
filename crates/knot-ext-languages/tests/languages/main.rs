@@ -1,6 +1,7 @@
 //! The bundled language packages, run in the real editor.
 
 mod brackets;
+mod definitions;
 mod editing;
 mod folds;
 mod highlights;
@@ -14,6 +15,16 @@ mod textobjects;
 #[gpui::test]
 fn bundled_language_cases_run_on_their_registered_languages(cx: &mut gpui::TestAppContext) {
     let product = knot::test_support::TestProduct::start(bundled::PACKAGES, cx);
+    // Only Markdown has code to run, so only it has an isolate.
+    let memory = product.memory_report(cx);
+    let isolates = memory
+        .lines()
+        .filter(|line| line.starts_with("- @knot/"))
+        .collect::<Vec<_>>();
+    assert!(
+        matches!(isolates[..], [line] if line.starts_with("- @knot/language-markdown:")),
+        "{memory}"
+    );
     brackets::check(&product, cx);
     editing::check(&product, cx);
     folds::check(&product, cx);

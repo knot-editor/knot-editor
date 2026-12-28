@@ -4,7 +4,7 @@
 // preview showing the last text until the document's file is opened again,
 // which the preview follows anew. The page and the last focused editor on the document follow
 // each other's scrolling.
-import { commands, documents, icons, web, windows, workbench, workspaces } from "knot";
+import { commands, documents, web, windows, workbench, workspaces } from "knot";
 import type {
   Buffer, CommandContext, CompositeInstance, Disposable, DocumentId, DocumentInfo, EditorHandle, ExtensionWebView, JsonValue,
   ViewNodeTarget, Viewport, WindowTarget,
@@ -148,7 +148,6 @@ async function quietly(work: PromiseLike<unknown> | undefined) {
 
 /** Registers the preview composite and its commands; disposing ends every preview. */
 export async function startPreviews(): Promise<AsyncDisposable> {
-  await icons.define("markdown.preview", { lucide: "scan-text" });
   const registration = await workbench.registerComposite({ id: "markdown.preview" });
   const previews = new Map<DocumentId, Preview>();
   /** Previews whose document closed, waiting for its file to open again. */

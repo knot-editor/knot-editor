@@ -3,9 +3,43 @@
   "name": "@knot/language-lua",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "Lua",
   "description": "Syntax highlighting and editing for Lua.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.lua",
+        "description": "The lua file icon",
+        "defaults": { "dark": "#8b9bd5", "light": "#000080" },
+      },
+    ],
+    "icons": { "file.lua": { "lucide": "file-code", "color": "icon.lua" } },
+    "languages": [
+      {
+        "id": "lua",
+        "name": "Lua",
+        "grammar": "lua",
+        "fileExtensions": ["lua"],
+        "interpreters": ["lua"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        "comments": { "line": ["--"], "block": ["--[[", "]]"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "(", "close": ")" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

@@ -3,9 +3,44 @@
   "name": "@knot/language-yaml",
   "apiVersion": 1,
   "version": "0.1.0",
-  "main": "dist/main.js",
   "displayName": "YAML",
   "description": "Syntax highlighting for YAML.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND Apache-2.0",
+  "contributes": {
+    "colors": [
+      {
+        "key": "icon.yaml",
+        "description": "The yaml file icon",
+        "defaults": { "dark": "#e06c75", "light": "#b8323f" },
+      },
+    ],
+    "icons": { "file.yaml": { "lucide": "file-cog", "color": "icon.yaml" } },
+    "languages": [
+      {
+        "id": "yaml",
+        "name": "YAML",
+        "grammar": "yaml",
+        "fileExtensions": ["yaml", "yml"],
+        "fileNames": [".clang-format", ".clang-tidy", ".clangd", ".yamllint"],
+        "queries": {
+          "highlights": "queries/highlights.scm",
+          "indents": "queries/indents.scm",
+          "folds": "queries/folds.scm",
+          "symbols": "queries/symbols.scm",
+          "textobjects": "queries/textobjects.scm",
+        },
+        // YAML forbids tab indentation; its convention is two spaces.
+        "settings": { "editor.tabSize": 2, "editor.insertSpaces": true },
+        "comments": { "line": ["#"] },
+        "brackets": [
+          { "open": "{", "close": "}" },
+          { "open": "[", "close": "]" },
+          { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+          { "open": "'", "close": "'", "notIn": ["string", "comment"] },
+        ],
+        "autoCloseBefore": ";:.,=}])>",
+      },
+    ],
+  },
 }

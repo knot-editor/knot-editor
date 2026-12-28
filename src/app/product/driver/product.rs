@@ -280,6 +280,11 @@ impl TestProduct {
         })
     }
 
+    /// What Show Extension Memory reports.
+    pub fn memory_report(&self, cx: &mut TestAppContext) -> String {
+        cx.read(crate::app::extensions::host::memory_report)
+    }
+
     /// The grammars compiled into the product, sorted.
     pub fn grammar_ids() -> Vec<&'static str> {
         crate::app::syntax::grammars::grammar_ids().collect()
