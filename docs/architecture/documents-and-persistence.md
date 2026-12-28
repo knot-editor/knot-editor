@@ -466,7 +466,9 @@ and presents the document in the caller's destination; the capture stays in
 place until released.
 
 Contracts live in [knot.d.ts](../../crates/knot-host/src/js/knot.d.ts); implementation and
-physical schema live in [recovery.rs](../../src/app/recovery.rs).
+physical schema live in the model's
+[recovery.rs](../../crates/knot-model/src/recovery.rs), and capture and restore in
+the application's [recovery.rs](../../src/app/recovery.rs).
 
 ## Observation
 

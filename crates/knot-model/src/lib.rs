@@ -5,7 +5,8 @@
 //!
 //! - Text: [`buffer`], [`editor`], [`history`], [`indentation`], [`editing`],
 //!   [`diff`], and [`syntax`].
-//! - Resources: [`resource`], [`filesystem`], [`open`], and [`workspace`].
+//! - Resources: [`resource`], [`filesystem`], [`open`], [`workspace`], and
+//!   [`recovery`].
 //! - Input: [`keys`], [`commands`], [`completion`], and [`matching`].
 //! - Presentation values: [`style`] and [`theme`].
 //! - Packages: [`extensions`] and [`contracts`].
@@ -50,6 +51,7 @@ pub mod picker_queries;
 pub mod popup_list;
 pub mod program_status;
 pub mod providers;
+pub mod recovery;
 pub mod reload;
 pub mod resource;
 pub mod resource_decorations;

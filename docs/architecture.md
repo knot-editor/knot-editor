@@ -47,10 +47,10 @@ build with `knot-bundled`.
   catalog, menus, and keymaps; the workbench layout over tab identities,
   launches, and protected-closure decisions; extension-API semantics such as
   providers, completion sessions, checked ranges, and atomic setting writes;
-  the state database, and extension record storage. Its policy functions take plain data and the models
+  the state database, the recovery store, and extension record storage. Its policy functions take plain data and the models
   they change and return results or effects as data; application globals and
   entities wrap its state. The native I/O it owns (providers, watching, the
-  state database, record storage) runs off the foreground.
+  state database, recovery store, record storage) runs off the foreground.
 - `knot-bundled` owns the `BundledSource` type and the build-script helper
   that compiles bundled TypeScript packages. The `knot-ext-*` group crates
   (languages, vcs, vim, workbench) compile and expose the packages of one

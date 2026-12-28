@@ -21,7 +21,7 @@ Every checkpoint ends with `just check`, and updates the docs that link a moved 
 ### 1. Extension record storage ✅
 Done: see [extension record storage](../architecture/extension-host.md#extension-record-storage).
 
-### 2. Recovery store
+### 2. Recovery store 🚧
 - Move snapshot types, schema, queries, debounce and coalescing, retry after failure, and flush. Scheduling a capture returns a write with a delay, like `DebouncedWrite`.
 - Test coalescing and retry by passing instants, without a fake clock. Keep one gpui test that a capture is written after its delay.
 - **Implementation context:** `src/app/recovery.rs` lines 56–829 and `recovery/tests.rs` → `crates/knot-model/src/recovery.rs`. `RecoveryService`, its globals, and `ApplicationRecovery` stay. Move `rusqlite` to root's dev-dependencies. Fix the link in `documents-and-persistence.md`.
