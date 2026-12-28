@@ -182,40 +182,14 @@ Complete. The 23 pure
 checks are in
 [`definitions.rs`](../../crates/knot-ext-languages/tests/languages/definitions.rs).
 
-### 4. 🚧 Migrate `@knot/themes` and `@knot/keymaps` static definitions to `.jsonc` files
+### 4. ✅ Migrate `@knot/themes` and `@knot/keymaps` static definitions to `.jsonc` files
 
-Move the 10 bundled themes and 2 derived keymap presets (`vscode`, `intellij`)
-out of TypeScript into declarative `.jsonc` files, keeping their `main` modules
-solely for selection commands and pre-[D290](../roadmap.md) storage restoration.
-
-- **Model:** Gemini Helium — focused data extraction for two packages with clear parity checks in `knot-ext-workbench`.
-- **Implementation context:**
-  - In [`extensions/@knot/themes`](../../extensions/@knot/themes):
-    - Convert `src/themes/*.ts` into `themes/*.jsonc` (10 theme files) listed
-      under `contributes.themes` in `knot.jsonc`; remove `themes.register` loop,
-      `src/themes/`, and `src/themes.ts` from `src/extension.ts`, keeping
-      `restore()`, `restorePack()`, `themes.select`, and `themes.selectIconPack`.
-    - Port the static theme assertions from `test/themes.test.ts` (all 10 themes
-      registered with appearances, complete native color keys, valid captures and
-      hex colors, complete chrome keys, Islands defaults) to
-      [`crates/knot-ext-workbench/tests/workbench/themes.rs`](../../crates/knot-ext-workbench/tests/workbench/themes.rs),
-      and delete `test/themes.test.ts` (keeping `selection.test.ts` and
-      `icon-pack.test.ts`).
-  - In [`extensions/@knot/keymaps`](../../extensions/@knot/keymaps):
-    - Convert `src/vscode.ts` and `src/intellij.ts` into `presets/vscode.jsonc`
-      and `presets/intellij.jsonc` (`"base": "knot"`) listed under
-      `contributes.keymapPresets` in `knot.jsonc`; remove preset derivation and
-      registration (`src/preset.ts`, `src/vscode.ts`, `src/intellij.ts`) from
-      `src/extension.ts`, keeping `restore()` and `keymaps.select-preset`.
-    - Port the per-platform `vscode` and `intellij` binding parity assertions
-      from `test/vscode.test.ts` and `test/intellij.test.ts` into Rust tests
-      ([`crates/knot-ext-workbench/tests/workbench/keymaps.rs`](../../crates/knot-ext-workbench/tests/workbench/keymaps.rs)
-      or `knot-model` preset tests), keeping the picker and storage-record tests
-      in `extensions/@knot/keymaps/test/`.
-- **Validation:** `cargo nextest run -p knot-ext-workbench -p knot-model` and
-  `just check`.
-- **Review gate:** Run `Select Theme…` and `Select Keymap Preset…` (switching
-  between Knot, VS Code, and IntelliJ presets) in the running app.
+Complete. The themes and the `vscode` and `intellij` presets are data files in
+[`@knot/themes`](../../extensions/@knot/themes) and
+[`@knot/keymaps`](../../extensions/@knot/keymaps); their `main` modules keep
+only selection and restoration. Static checks are in
+[`themes.rs`](../../crates/knot-ext-workbench/tests/workbench/themes.rs) and
+[`keymaps.rs`](../../crates/knot-ext-workbench/tests/workbench/keymaps.rs).
 
 ### 5. Update manifest schema, documentation, and cold-start measurements
 
