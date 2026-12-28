@@ -1183,3 +1183,695 @@ await settings.set("extensions.disabled", ["@knot/disabled", "@example/entitled"
     wait_for_api_condition(cx, |_| restarted.lock().unwrap().is_some());
     assert_eq!(restarted.lock().unwrap().take().unwrap().result, disabled);
 }
+
+#[gpui::test]
+fn code_free_packages_register_declarative_contributions_without_isolates(cx: &mut TestAppContext) {
+    use crate::app::convert::ThemePaint as _;
+    use crate::app::icons::file_definition;
+    use crate::app::settings::{
+        ApplicationSettings, KEYMAP_PRESET, SettingsScope, THEME_DARK, editor_tab_size,
+    };
+    use crate::app::theme::{color, theme};
+    use knot_model::icons::{IconColor, IconDefinition, IconSource};
+
+    let config = tempfile::tempdir().unwrap();
+    let extensions = tempfile::tempdir().unwrap();
+    install_declarative_package(
+        extensions.path(),
+        serde_json::json!({
+            "name": "@example/declarative",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "colors": [
+                    {
+                        "key": "icon.rust",
+                        "description": "Rust file icon",
+                        "defaults": { "dark": "#dea584", "light": "#b7410e" }
+                    }
+                ],
+                "icons": {
+                    "file.rust": { "lucide": "file-code", "color": "icon.rust" }
+                },
+                "languages": [
+                    {
+                        "id": "rust",
+                        "name": "Rust",
+                        "grammar": "rust",
+                        "fileExtensions": ["rs"],
+                        "queries": {
+                            "highlights": ["queries/base.scm", "queries/extra.scm"]
+                        },
+                        "comments": { "line": ["//"] },
+                        "settings": { "editor.tabSize": 2 }
+                    }
+                ],
+                "themes": ["themes/ocean.jsonc"],
+                "keymapPresets": ["presets/derived.jsonc"]
+            }
+        }),
+        &[
+            ("queries/base.scm", "(identifier) @variable"),
+            ("queries/extra.scm", "\"fn\" @keyword"),
+            (
+                "themes/ocean.jsonc",
+                r##"{
+                    // Code-free dark theme
+                    "name": "Ocean",
+                    "appearance": "dark",
+                    "colors": { "background": "#123456" },
+                    "syntax": { "keyword": { "color": "#abcdef" } }
+                }"##,
+            ),
+            (
+                "presets/derived.jsonc",
+                r#"{
+                    "name": "derived",
+                    "title": "Derived",
+                    "base": "knot",
+                    "bindings": [
+                        { "key": "secondary-d", "command": null, "view": "editor" },
+                        { "key": "secondary-u", "command": "file.new", "view": "editor" }
+                    ]
+                }"#,
+            ),
+        ],
+    );
+
+    install_globals(cx);
+    cx.update(super::super::bind_product_keys);
+    install_launch_gate(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    host.update(cx, |host, cx| {
+        host.start_product_startup(
+            Ok(config.path().to_path_buf()),
+            Ok(extensions.path().to_path_buf()),
+            cx,
+        )
+    });
+    assert!(wait_for_product_startup(cx));
+
+    // Code-free packages create zero V8 isolates while reporting Loaded.
+    cx.read(|cx| {
+        assert_eq!(host.read(cx).lifecycle_count(), 0);
+        let memory = crate::app::extensions::host::memory_report(cx);
+        assert!(!memory.contains("@example/declarative"), "{memory}");
+        assert!(
+            !memory.lines().any(|line| line.starts_with("- ")),
+            "{memory}"
+        );
+        let report = crate::app::extensions::host::startup_report_text(cx);
+        assert!(report.contains("## Loaded"), "{report}");
+        assert!(report.contains("- `@example/declarative`"), "{report}");
+
+        let rust = crate::app::languages::get("rust", cx).expect("registered rust");
+        assert_eq!(
+            rust.queries.highlights,
+            "(identifier) @variable\n\"fn\" @keyword"
+        );
+        assert_eq!(
+            crate::app::languages::for_file(
+                &ResourceUri::parse("file:///src/lib.rs").unwrap(),
+                cx,
+            ),
+            "rust"
+        );
+        assert_eq!(
+            crate::app::languages::editing_configuration("rust", cx)
+                .unwrap()
+                .line_comments,
+            ["//"]
+        );
+        assert_eq!(
+            editor_tab_size(
+                &SettingsScope {
+                    language: Some("rust".into()),
+                    ..Default::default()
+                },
+                cx,
+            ),
+            2
+        );
+        assert_eq!(
+            file_definition(Some("lib.rs"), Some("rust"), false, cx),
+            IconDefinition {
+                source: IconSource::Lucide("file-code".into()),
+                color: IconColor::Key("icon.rust".into()),
+            }
+        );
+        assert_eq!(
+            theme(cx).paint_color("icon.rust"),
+            gpui::rgb(0xdea584).into()
+        );
+    });
+
+    cx.update(|cx| {
+        cx.global_mut::<ApplicationSettings>()
+            .0
+            .set(THEME_DARK, "Ocean".into(), SettingsScope::default())
+            .unwrap();
+        cx.global_mut::<ApplicationSettings>()
+            .0
+            .set(KEYMAP_PRESET, "derived".into(), SettingsScope::default())
+            .unwrap();
+    });
+    settle(cx);
+
+    let secondary = if cfg!(target_os = "macos") {
+        "cmd"
+    } else {
+        "ctrl"
+    };
+    cx.read(|cx| {
+        assert_eq!(
+            theme(cx).paint_color(color::BACKGROUND),
+            gpui::rgb(0x123456).into()
+        );
+        assert_eq!(
+            keymap_command(cx, &format!("{secondary}-u"), Some("editor")).as_deref(),
+            Some("file.new")
+        );
+        assert_eq!(
+            keymap_command(cx, &format!("{secondary}-d"), Some("editor")),
+            None
+        );
+        assert_eq!(
+            keymap_command(cx, &format!("{secondary}-s"), None).as_deref(),
+            Some("file.save")
+        );
+    });
+}
+
+#[gpui::test]
+fn hybrid_packages_and_post_init_layer_over_declarative_contributions(cx: &mut TestAppContext) {
+    use crate::app::convert::ThemePaint as _;
+    use crate::app::icons::icon_definition;
+    use crate::app::settings::{SettingsScope, editor_tab_size};
+    use crate::app::theme::{color, theme};
+    use knot_model::icons::IconDefinition;
+
+    let config = tempfile::tempdir().unwrap();
+    let extensions = tempfile::tempdir().unwrap();
+    install_declarative_package(
+        extensions.path(),
+        serde_json::json!({
+            "name": "@example/base-lang",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "icons": {
+                    "file.python": { "lucide": "file-code" }
+                },
+                "languages": [
+                    {
+                        "id": "python",
+                        "name": "Python",
+                        "grammar": "python",
+                        "fileExtensions": ["py"],
+                        "queries": { "highlights": "queries/highlights.scm" },
+                        "settings": { "editor.tabSize": 2 }
+                    }
+                ],
+                "themes": ["themes/custom.jsonc"],
+                "keymapPresets": ["presets/custom.jsonc"]
+            }
+        }),
+        &[
+            ("queries/highlights.scm", "(identifier) @variable"),
+            (
+                "themes/custom.jsonc",
+                r##"{ "name": "Custom", "appearance": "dark", "colors": { "background": "#111111" } }"##,
+            ),
+            (
+                "presets/custom.jsonc",
+                r#"{ "name": "custom-preset", "title": "Declarative", "bindings": [{ "key": "ctrl-alt-k", "command": "file.open" }] }"#,
+            ),
+        ],
+    );
+    install_declarative_package(
+        extensions.path(),
+        serde_json::json!({
+            "name": "@example/hybrid",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "main": "main.js",
+            "requires": ["@example/base-lang"],
+            "contributes": {
+                "colors": [
+                    {
+                        "key": "hybrid.accent",
+                        "description": "Hybrid accent",
+                        "defaults": { "dark": "#224466", "light": "#664422" }
+                    }
+                ],
+                "icons": {
+                    "hybrid.badge": { "lucide": "star", "color": "hybrid.accent" }
+                },
+                "languages": [
+                    {
+                        "id": "rust",
+                        "name": "Rust",
+                        "grammar": "rust",
+                        "fileExtensions": ["rs"],
+                        "queries": { "highlights": "queries/highlights.scm" }
+                    }
+                ]
+            }
+        }),
+        &[
+            ("queries/highlights.scm", "(identifier) @variable"),
+            (
+                "main.js",
+                r#"
+                import { commands, languages } from "knot";
+                const rust = await languages.get("rust");
+                const python = await languages.get("python");
+                if (rust?.name !== "Rust" || python?.name !== "Python") {
+                    throw new Error("declarative languages were not committed before main");
+                }
+                await commands.register("hybrid.check", () => {});
+                "#,
+            ),
+        ],
+    );
+    std::fs::write(
+        config.path().join("post-init.js"),
+        r##"
+        import { icons, keymaps, languages, settings, themes } from "knot";
+        await languages.register({
+            id: "python",
+            name: "Python Custom",
+            grammar: "python",
+            fileExtensions: ["py"],
+            queries: { highlights: "" },
+            settings: { "editor.tabSize": 8 },
+        });
+        await themes.register({
+            name: "Custom",
+            appearance: "dark",
+            colors: { background: "#654321" },
+        });
+        await keymaps.registerPreset({
+            name: "custom-preset",
+            title: "Post-Init Preset",
+            bindings: [{ key: "ctrl-alt-k", command: "hybrid.check" }],
+        });
+        await icons.override("file.python", { lucide: "bookmark" });
+        await settings.set("theme.dark", "Custom");
+        await settings.set("keymap.preset", "custom-preset");
+        "##,
+    )
+    .unwrap();
+
+    install_globals(cx);
+    cx.update(super::super::bind_product_keys);
+    install_launch_gate(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    host.update(cx, |host, cx| {
+        host.start_product_startup(
+            Ok(config.path().to_path_buf()),
+            Ok(extensions.path().to_path_buf()),
+            cx,
+        )
+    });
+    assert!(wait_for_product_startup(cx));
+
+    cx.read(|cx| {
+        // Only the hybrid package and personal config hold V8 isolates.
+        assert_eq!(host.read(cx).lifecycle_count(), 2);
+        let memory = crate::app::extensions::host::memory_report(cx);
+        assert!(!memory.contains("@example/base-lang"), "{memory}");
+        assert!(memory.contains("- @example/hybrid:"), "{memory}");
+        assert!(memory.contains("- personal config:"), "{memory}");
+
+        assert!(
+            cx.global::<ApplicationProductCommands>()
+                .0
+                .read(cx)
+                .catalog()
+                .borrow()
+                .resolve("hybrid.check")
+                .is_ok()
+        );
+        assert_eq!(
+            crate::app::languages::get("python", cx).unwrap().info.name,
+            "Python Custom"
+        );
+        assert_eq!(
+            editor_tab_size(
+                &SettingsScope {
+                    language: Some("python".into()),
+                    ..Default::default()
+                },
+                cx,
+            ),
+            8
+        );
+        assert_eq!(
+            theme(cx).paint_color(color::BACKGROUND),
+            gpui::rgb(0x654321).into()
+        );
+        assert_eq!(
+            theme(cx).paint_color("hybrid.accent"),
+            gpui::rgb(0x224466).into()
+        );
+        assert_eq!(
+            keymap_command(cx, "ctrl-alt-k", None).as_deref(),
+            Some("hybrid.check")
+        );
+        assert_eq!(
+            icon_definition("file.python", cx),
+            IconDefinition::lucide("bookmark")
+        );
+    });
+}
+
+#[gpui::test]
+fn declarative_validation_and_hybrid_failures_roll_back_atomically_and_block_dependents(
+    cx: &mut TestAppContext,
+) {
+    use crate::app::extensions::load::LoadResult;
+    use crate::app::icons::defined_icon;
+    use crate::app::theme::{ColorDefault, ColorDefinition};
+    use crate::app::themes::{ApplicationThemes, ThemeOwner};
+
+    let root = tempfile::tempdir().unwrap();
+    let blocked_main = "throw new Error('dependent of failed declarative package must not run');";
+
+    // 1. Bad tree-sitter query after earlier valid color and icon declarations.
+    install_declarative_package(
+        root.path(),
+        serde_json::json!({
+            "name": "@example/bad-query",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "colors": [{ "key": "bad.query.color", "description": "x", "defaults": { "dark": "#111111", "light": "#eeeeee" } }],
+                "icons": { "bad.query.icon": { "lucide": "star" } },
+                "languages": [{
+                    "id": "rust",
+                    "name": "Rust",
+                    "grammar": "rust",
+                    "queries": { "highlights": "queries/highlights.scm" }
+                }]
+            }
+        }),
+        &[("queries/highlights.scm", "(not_a_rust_node) @keyword")],
+    );
+    install_extension(
+        root.path(),
+        "@example/dep-bad-query",
+        &["@example/bad-query"],
+        &[("main.js", blocked_main)],
+    );
+
+    // 2. Duplicate color key (colliding with native `background`) after an earlier color.
+    install_declarative_package(
+        root.path(),
+        serde_json::json!({
+            "name": "@example/dup-color",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "colors": [
+                    { "key": "dup.color.first", "description": "x", "defaults": { "dark": "#111111", "light": "#eeeeee" } },
+                    { "key": "background", "description": "dup", "defaults": { "dark": "#000000", "light": "#ffffff" } }
+                ]
+            }
+        }),
+        &[],
+    );
+    install_extension(
+        root.path(),
+        "@example/dep-dup-color",
+        &["@example/dup-color"],
+        &[("main.js", blocked_main)],
+    );
+
+    // 3. Duplicate default icon (colliding with native `file`) after a valid color.
+    install_declarative_package(
+        root.path(),
+        serde_json::json!({
+            "name": "@example/dup-icon",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "colors": [{ "key": "dup.icon.color", "description": "x", "defaults": { "dark": "#111111", "light": "#eeeeee" } }],
+                "icons": { "file": { "lucide": "star" } }
+            }
+        }),
+        &[],
+    );
+    install_extension(
+        root.path(),
+        "@example/dep-dup-icon",
+        &["@example/dup-icon"],
+        &[("main.js", blocked_main)],
+    );
+
+    // 4. Unknown Lucide glyph after a valid color and icon.
+    install_declarative_package(
+        root.path(),
+        serde_json::json!({
+            "name": "@example/bad-glyph",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "colors": [{ "key": "bad.glyph.color", "description": "x", "defaults": { "dark": "#111111", "light": "#eeeeee" } }],
+                "icons": {
+                    "a.bad.glyph.first": { "lucide": "star" },
+                    "z.bad.glyph": { "lucide": "no-such-lucide-glyph" }
+                }
+            }
+        }),
+        &[],
+    );
+    install_extension(
+        root.path(),
+        "@example/dep-bad-glyph",
+        &["@example/bad-glyph"],
+        &[("main.js", blocked_main)],
+    );
+
+    // 5. Undefined setting in language defaults after valid color, icon, and first language.
+    install_declarative_package(
+        root.path(),
+        serde_json::json!({
+            "name": "@example/bad-setting",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "colors": [{ "key": "bad.setting.color", "description": "x", "defaults": { "dark": "#111111", "light": "#eeeeee" } }],
+                "icons": { "bad.setting.icon": { "lucide": "star" } },
+                "languages": [
+                    {
+                        "id": "ini",
+                        "name": "INI",
+                        "grammar": "ini",
+                        "queries": { "highlights": "queries/empty.scm" }
+                    },
+                    {
+                        "id": "rust",
+                        "name": "Rust",
+                        "grammar": "rust",
+                        "queries": { "highlights": "queries/empty.scm" },
+                        "settings": { "undefined.setting.key": true }
+                    }
+                ]
+            }
+        }),
+        &[("queries/empty.scm", "")],
+    );
+    install_extension(
+        root.path(),
+        "@example/dep-bad-setting",
+        &["@example/bad-setting"],
+        &[("main.js", blocked_main)],
+    );
+
+    // 6. Hybrid package whose declarative contributions succeed, then `main.js` throws.
+    install_declarative_package(
+        root.path(),
+        serde_json::json!({
+            "name": "@example/bad-hybrid",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "main": "main.js",
+            "contributes": {
+                "colors": [{ "key": "bad.hybrid.color", "description": "x", "defaults": { "dark": "#111111", "light": "#eeeeee" } }],
+                "icons": { "bad.hybrid.icon": { "lucide": "star" } },
+                "languages": [{
+                    "id": "toml",
+                    "name": "TOML",
+                    "grammar": "toml",
+                    "queries": { "highlights": "queries/empty.scm" }
+                }]
+            }
+        }),
+        &[
+            ("queries/empty.scm", ""),
+            (
+                "main.js",
+                r#"
+                import { commands } from "knot";
+                await commands.register("bad.hybrid.cmd", () => {});
+                throw new Error("hybrid main threw");
+                "#,
+            ),
+        ],
+    );
+    install_extension(
+        root.path(),
+        "@example/dep-bad-hybrid",
+        &["@example/bad-hybrid"],
+        &[("main.js", blocked_main)],
+    );
+
+    // 7. Independent valid code-free package loads despite neighbor failures.
+    install_declarative_package(
+        root.path(),
+        serde_json::json!({
+            "name": "@example/healthy",
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "colors": [{ "key": "healthy.color", "description": "x", "defaults": { "dark": "#228844", "light": "#228844" } }],
+                "icons": { "healthy.icon": { "lucide": "box", "color": "healthy.color" } },
+                "languages": [{
+                    "id": "json",
+                    "name": "JSON",
+                    "grammar": "json",
+                    "fileExtensions": ["json"],
+                    "queries": { "highlights": "queries/empty.scm" }
+                }]
+            }
+        }),
+        &[("queries/empty.scm", "")],
+    );
+
+    install_globals(cx);
+    let host = cx.update(super::super::super::extensions::host::install);
+    host.update(cx, |host, cx| {
+        host.start_installed_extensions(root.path().to_path_buf(), cx)
+    });
+    let report = wait_for_extension_report(&host, cx);
+
+    let result = |name: &str| {
+        report
+            .report
+            .entries
+            .iter()
+            .find(|entry| entry.name.as_deref() == Some(name))
+            .unwrap_or_else(|| panic!("missing report entry for {name}"))
+            .result
+            .clone()
+    };
+
+    for (failed, dependent, expected_cause) in [
+        (
+            "@example/bad-query",
+            "@example/dep-bad-query",
+            "invalid highlights query",
+        ),
+        (
+            "@example/dup-color",
+            "@example/dep-dup-color",
+            "color background is already defined",
+        ),
+        (
+            "@example/dup-icon",
+            "@example/dep-dup-icon",
+            "icon file already has a default icon",
+        ),
+        (
+            "@example/bad-glyph",
+            "@example/dep-bad-glyph",
+            "unknown Lucide icon no-such-lucide-glyph",
+        ),
+        (
+            "@example/bad-setting",
+            "@example/dep-bad-setting",
+            "undefined.setting.key",
+        ),
+        (
+            "@example/bad-hybrid",
+            "@example/dep-bad-hybrid",
+            "hybrid main threw",
+        ),
+    ] {
+        assert!(
+            matches!(result(failed), LoadResult::Failed(ref cause) if cause.contains(expected_cause)),
+            "{failed}: {:?}",
+            result(failed)
+        );
+        assert!(
+            matches!(result(dependent), LoadResult::Failed(ref cause) if cause.contains(failed) && !cause.contains("must not run")),
+            "{dependent}: {:?}",
+            result(dependent)
+        );
+    }
+    assert_eq!(result("@example/healthy"), LoadResult::Loaded);
+
+    // Every partial registration of the failed packages was rolled back.
+    cx.update(|cx| {
+        assert_eq!(host.read(cx).lifecycle_count(), 0);
+        for icon in [
+            "bad.query.icon",
+            "a.bad.glyph.first",
+            "z.bad.glyph",
+            "bad.setting.icon",
+            "bad.hybrid.icon",
+        ] {
+            assert_eq!(defined_icon(icon, cx), None, "leaked icon {icon}");
+        }
+        assert!(defined_icon("healthy.icon", cx).is_some());
+
+        for language in ["rust", "ini", "toml"] {
+            assert_eq!(
+                crate::app::languages::get(language, cx),
+                None,
+                "leaked language {language}"
+            );
+        }
+        assert!(crate::app::languages::get("json", cx).is_some());
+
+        assert!(
+            cx.global::<ApplicationProductCommands>()
+                .0
+                .read(cx)
+                .catalog()
+                .borrow()
+                .resolve("bad.hybrid.cmd")
+                .is_err()
+        );
+
+        let probe_owner = ThemeOwner {
+            extension: ExtensionId::new(9999),
+            lifecycle: ExtensionLifecycleId::new(1),
+        };
+        for color_key in [
+            "bad.query.color",
+            "dup.color.first",
+            "dup.icon.color",
+            "bad.glyph.color",
+            "bad.setting.color",
+            "bad.hybrid.color",
+        ] {
+            assert!(
+                cx.default_global::<ApplicationThemes>()
+                    .0
+                    .define_color(
+                        probe_owner,
+                        ColorDefinition {
+                            key: color_key.into(),
+                            description: "probe".into(),
+                            dark: ColorDefault::Key("text".into()),
+                            light: ColorDefault::Key("text".into()),
+                        },
+                    )
+                    .is_ok(),
+                "leaked color {color_key}"
+            );
+        }
+    });
+}

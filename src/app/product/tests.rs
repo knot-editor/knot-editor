@@ -515,6 +515,18 @@ fn install_extension(root: &Path, name: &str, requires: &[&str], files: &[(&str,
     install_package(root, name, requires, None, files);
 }
 
+fn install_declarative_package(root: &Path, manifest: serde_json::Value, files: &[(&str, &str)]) {
+    let name = manifest["name"].as_str().expect("package name");
+    let directory = root.join(name);
+    std::fs::create_dir_all(&directory).unwrap();
+    std::fs::write(directory.join("knot.jsonc"), manifest.to_string()).unwrap();
+    for (path, source) in files {
+        let destination = directory.join(path);
+        std::fs::create_dir_all(destination.parent().unwrap()).unwrap();
+        std::fs::write(destination, source).unwrap();
+    }
+}
+
 /// Installs a package whose main module is the first of `files` and whose
 /// contract module, when given, is another of them.
 fn install_package(

@@ -165,7 +165,7 @@ packages with a `tsconfig.json`. `Keystroke::parse` now rejects a trailing
 empty key (`cmd-`). The host still reads only `main` packages; registering
 contributions is Checkpoint 2.
 
-### 2. Foreground native registration, rollback, and restart for declarative packages
+### 2. 🚧 Foreground native registration, rollback, and restart for declarative packages
 
 Register admitted packages' declarative contributions natively on the
 foreground in dependency order, skip V8 isolate creation for code-free

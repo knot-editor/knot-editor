@@ -626,3 +626,108 @@ fn reload_personal_config_reruns_the_edited_file(cx: &mut TestAppContext) {
     assert!(!resolves("config.ping", cx));
     *crate::app::personal_config::TEST_ROOT.lock().unwrap() = None;
 }
+
+#[gpui::test]
+fn restart_reloads_the_edited_files_of_a_code_free_package(cx: &mut TestAppContext) {
+    use crate::app::convert::ThemePaint as _;
+    use crate::app::settings::{ApplicationSettings, KEYMAP_PRESET, SettingsScope, THEME_DARK};
+    use crate::app::theme::{color, theme};
+
+    const NAME: &str = "@example/declarative";
+    const HIGHLIGHTS: &str = "queries/highlights.scm";
+    let theme_file = |background: &str| {
+        serde_json::json!({
+            "name": "Ocean",
+            "appearance": "dark",
+            "colors": { "background": background },
+        })
+        .to_string()
+    };
+    let preset_file = |command: &str| {
+        serde_json::json!({
+            "name": "derived",
+            "title": "Derived",
+            "base": "knot",
+            "bindings": [{ "key": "ctrl-alt-k", "command": command }],
+        })
+        .to_string()
+    };
+
+    let extensions = tempfile::tempdir().unwrap();
+    install_declarative_package(
+        extensions.path(),
+        serde_json::json!({
+            "name": NAME,
+            "apiVersion": 1,
+            "version": "1.0.0",
+            "contributes": {
+                "languages": [{
+                    "id": "rust",
+                    "name": "Rust",
+                    "grammar": "rust",
+                    "queries": { "highlights": HIGHLIGHTS },
+                }],
+                "themes": ["themes/ocean.jsonc"],
+                "keymapPresets": ["presets/derived.jsonc"],
+            },
+        }),
+        &[
+            (HIGHLIGHTS, "(identifier) @variable"),
+            ("themes/ocean.jsonc", &theme_file("#111111")),
+            ("presets/derived.jsonc", &preset_file("file.open")),
+        ],
+    );
+    let fixture = start_installed(extensions, cx);
+    cx.update(super::super::bind_product_keys);
+    wait_for_extension_report(&fixture.host, cx);
+    assert_eq!(fixture.report_entry(NAME, cx), LoadResult::Loaded);
+    cx.update(|cx| {
+        let settings = &mut cx.global_mut::<ApplicationSettings>().0;
+        settings
+            .set(THEME_DARK, "Ocean".into(), SettingsScope::default())
+            .unwrap();
+        settings
+            .set(KEYMAP_PRESET, "derived".into(), SettingsScope::default())
+            .unwrap();
+    });
+
+    let highlights = |cx: &TestAppContext| {
+        cx.read(|cx| {
+            crate::app::languages::get("rust", cx).map(|language| language.queries.highlights)
+        })
+    };
+
+    fixture.rewrite_file(NAME, HIGHLIGHTS, "(type_identifier) @type");
+    fixture.rewrite_file(NAME, "themes/ocean.jsonc", &theme_file("#654321"));
+    fixture.rewrite_file(NAME, "presets/derived.jsonc", &preset_file("file.new"));
+    let (title, _) = fixture.restart(NAME, cx);
+    assert_eq!(title, format!("Restarted {NAME}"));
+    assert_eq!(highlights(cx).as_deref(), Some("(type_identifier) @type"));
+    cx.read(|cx| {
+        assert_eq!(
+            theme(cx).paint_color(color::BACKGROUND),
+            gpui::rgb(0x654321).into()
+        );
+        assert_eq!(
+            keymap_command(cx, "ctrl-alt-k", None).as_deref(),
+            Some("file.new")
+        );
+        assert_eq!(fixture.host.read(cx).lifecycle_count(), 0);
+    });
+
+    // A query that no longer compiles leaves nothing registered, and fixing
+    // it makes the next restart succeed.
+    fixture.rewrite_file(NAME, HIGHLIGHTS, "(not_a_rust_node) @type");
+    let (_, message) = fixture.restart(NAME, cx);
+    assert!(message.contains("invalid highlights query"), "{message}");
+    assert!(matches!(
+        fixture.report_entry(NAME, cx),
+        LoadResult::Failed(_)
+    ));
+    assert_eq!(highlights(cx), None);
+
+    fixture.rewrite_file(NAME, HIGHLIGHTS, "(identifier) @variable");
+    let (title, _) = fixture.restart(NAME, cx);
+    assert_eq!(title, format!("Restarted {NAME}"));
+    assert_eq!(highlights(cx).as_deref(), Some("(identifier) @variable"));
+}
