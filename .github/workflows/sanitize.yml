@@ -125,6 +125,8 @@ jobs:
         run: |
           KNOT_LIBGHOSTTY_DIR="$RUNNER_TEMP/libghostty" \
             cargo +nightly test --locked --target x86_64-unknown-linux-gnu -p knot-terminal
+      - name: Report memory protection key support
+        run: grep -m1 -owE 'pku|ospke' /proc/cpuinfo || echo "no pku"
       - name: Test knot-host with AddressSanitizer
         env:
           ASAN_OPTIONS: detect_leaks=0:allocator_may_return_null=1

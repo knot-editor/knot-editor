@@ -81,7 +81,15 @@ type ResultReceiver<T> = tokio::sync::oneshot::Receiver<Result<T, RuntimeError>>
 /// Initializes V8 before any extension worker thread is created.
 pub fn initialize() {
     V8_INITIALIZATION.call_once(|| {
-        let platform = v8::new_default_platform(0, false).make_shared();
+        // With memory protection keys, only threads descending from the one that
+        // initializes V8 may run JavaScript. Parallel tests initialize it from
+        // whichever test thread comes first, so they opt out of the keys.
+        let platform = if cfg!(test) {
+            v8::new_unprotected_default_platform(0, false)
+        } else {
+            v8::new_default_platform(0, false)
+        }
+        .make_shared();
         v8::V8::initialize_platform(platform);
         v8::V8::initialize();
     });
