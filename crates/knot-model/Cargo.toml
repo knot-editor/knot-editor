@@ -13,6 +13,7 @@ workspace = true
 bench = false
 
 [dependencies]
+anyhow = { workspace = true }
 directories = { workspace = true }
 interprocess = { workspace = true }
 tracing = { workspace = true }

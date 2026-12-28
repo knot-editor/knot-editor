@@ -232,7 +232,7 @@ commits. Together the items should read as, at most:
   version-constrained resolution and drift diagnostics.
 - `src/app/extensions/host.rs` and `host/` — existing per-package restart and
   unload are the activation path for install, update, and uninstall.
-- `src/app/extensions/storage.rs` — durable ownership by identity that must
+- `crates/knot-model/src/extensions/storage.rs` — durable ownership by identity that must
   survive replaces; the lockfile is an inspectable JSON file in the user
   extensions root, not SQLite.
 - `src/app/product/commands.rs` and `src/app/commands/` — package manager

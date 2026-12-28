@@ -36,7 +36,7 @@ build with `knot-bundled`.
 - The root `knot` package (`src/app`) owns the gpui application, foreground
   editor state as gpui entities and globals, native views and their leaf
   widgets, command dispatch, startup,
-  extension storage, and language registrations and document language
+  and language registrations and document language
   detection over the model's registry.
 - `knot-protocol` owns the Knot-owned serde transport types and the typed
   operation declarations, and depends on neither V8 nor gpui.
@@ -47,10 +47,10 @@ build with `knot-bundled`.
   catalog, menus, and keymaps; the workbench layout over tab identities,
   launches, and protected-closure decisions; extension-API semantics such as
   providers, completion sessions, checked ranges, and atomic setting writes;
-  and the state database. Its policy functions take plain data and the models
+  the state database, and extension record storage. Its policy functions take plain data and the models
   they change and return results or effects as data; application globals and
   entities wrap its state. The native I/O it owns (providers, watching, the
-  state database) runs off the foreground.
+  state database, record storage) runs off the foreground.
 - `knot-bundled` owns the `BundledSource` type and the build-script helper
   that compiles bundled TypeScript packages. The `knot-ext-*` group crates
   (languages, vcs, vim, workbench) compile and expose the packages of one

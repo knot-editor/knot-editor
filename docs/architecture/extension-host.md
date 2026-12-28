@@ -576,7 +576,7 @@ Opens and watch batches run one at a time so these writes never interleave.
 
 ## Extension record storage
 
-`app::extensions::storage` owns separate SQLite databases selected by canonical
+`knot_model::extensions::storage` owns separate SQLite databases selected by canonical
 package identity or personal config, independently of lifecycle IDs and installation
 paths. Built-in `@knot/...` identities are accepted only for bundled packages;
 installed packages cannot use the reserved scope. Admission binds the owner
@@ -594,7 +594,8 @@ await. Caller lifetime is checked before database work starts; once started,
 work finishes normally even if its caller disappears. Failures preserve damaged
 or incompatible databases. Public value, ordering, and error contracts live in
 [knot.d.ts](../../crates/knot-host/src/js/knot.d.ts); implementation and physical schema live in
-[extensions/storage.rs](../../src/app/extensions/storage.rs).
+[extensions/storage.rs](../../crates/knot-model/src/extensions/storage.rs);
+`app::extensions::storage` runs its operations on the background executor.
 
 ### Extension buffers
 
