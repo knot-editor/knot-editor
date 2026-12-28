@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D318**, and for bugs **B007**; take it for a new item and bump this line.
+The next unused ID is **D318**, and for bugs **B008**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -78,6 +78,16 @@ hold the analyses that support some items.
     `../gpui-dialog-parent.md`, outside this repository); once released,
     pass the modal's window and drop the main-window check in
     `src/app/product/modal.rs`.
+
+- **B007 — `KNOT_PERF_QUIT` never quits a launch with a restored window**
+  - Depends on: none
+  - Description: Launching twice in one profile with `KNOT_PERF_QUIT=1` hangs
+    the second launch: `first frame painted` is never logged. Probably the
+    restored window's native window attaches (`perf::window_attached`) before
+    launch calls `perf::after_first_frame`, so nothing awaits it. A launch
+    naming a file hung too, even in an empty profile, with the cause not
+    investigated. Until it is fixed, time only empty sessions, each in an
+    empty profile.
 
 ## Architecture and technical debt
 
