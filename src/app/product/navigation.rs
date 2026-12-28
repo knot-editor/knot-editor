@@ -12,9 +12,9 @@
 
 use super::relocate::TabRelocationDestination;
 use super::*;
-use crate::app::window_layout::Rect;
 use crate::app::workbench::{SplitEdge, TabMoveDestination, TabMovePlacement};
 use knot_model::workbench::RecentWalk;
+use knot_model::workbench::Rect;
 use knot_protocol::CommandOutcome;
 
 impl KnotWindow {

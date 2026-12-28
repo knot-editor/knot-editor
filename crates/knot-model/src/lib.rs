@@ -10,7 +10,7 @@
 //! - Input: [`keys`], [`commands`], [`completion`], and [`matching`].
 //! - Presentation values: [`style`] and [`theme`].
 //! - Packages: [`extensions`] and [`contracts`].
-//! - Layout: [`workbench`].
+//! - Layout: [`workbench`] and [`window_layout`].
 
 pub mod breadcrumbs;
 pub mod buffer;
@@ -65,6 +65,7 @@ pub mod themes;
 pub mod typography;
 pub mod watch;
 pub mod web;
+pub mod window_layout;
 pub mod window_title;
 pub mod workbench;
 pub mod workspace;

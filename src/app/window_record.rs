@@ -12,12 +12,12 @@
 use std::{cell::Cell, time::Duration};
 
 use gpui::{App, Global, Subscription, Task};
+use knot_model::window_layout::WindowLayout;
 use serde::{Deserialize, Serialize};
 
 use super::{
     product::KnotWindow,
     record_store::{RecordStore, StateDatabase},
-    window_layout::WindowLayout,
 };
 
 pub(crate) const WINDOW_RECORD_VERSION: u32 = 1;

@@ -36,6 +36,7 @@ mod launch;
 mod messages;
 mod modal;
 pub(crate) use modal::{ModalClose, ModalRejection, ModalSpec, ModalUpdate};
+mod capture;
 mod navigation;
 mod notifications;
 mod open;
@@ -1619,20 +1620,6 @@ impl KnotWindow {
             .cloned();
         if let Some(session) = session {
             session.update(cx, |session, _| session.rename(name));
-        }
-    }
-
-    fn terminal_facts(id: TerminalSessionId, cx: &App) -> crate::app::window_layout::TerminalFacts {
-        crate::app::window_layout::TerminalFacts {
-            directory: Self::terminal_session_directory(id, cx),
-            name: Self::terminal_session_explicit_name(id, cx),
-            command: cx
-                .global::<ApplicationTerminalSessions>()
-                .0
-                .borrow()
-                .sessions
-                .get(&id)
-                .is_some_and(|session| session.read(cx).runs_command()),
         }
     }
 

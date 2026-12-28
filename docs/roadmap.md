@@ -158,8 +158,7 @@ hold the analyses that support some items.
 - **D311 — Move non-UI persistence and state machines from `src/app` into `knot-model`** 🚧
   - Depends on: none
   - Description: Non-UI persistence (`src/app/recovery.rs`,
-    `src/app/extensions/storage.rs`), layout planning
-    (`src/app/window_layout.rs`), and the picker and tree state machines
+    `src/app/extensions/storage.rs`), layout planning, and the picker and tree state machines
     (`picker.rs`, `tree_view.rs`) live in the gpui shell. That keeps
     `rusqlite` in root `knot` and pushes tests into slow gpui harnesses. Move
     them into `knot-model` behind plain data boundaries so they run as fast

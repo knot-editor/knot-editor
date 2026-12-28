@@ -185,7 +185,7 @@ pub(super) fn open_tab_transfer_window_with_bounds(
 /// session replacement presents its documents in the same turn. Saved
 /// geometry is fitted to the connected displays.
 pub(super) fn open_blank_window(
-    geometry: Option<&crate::app::window_layout::WindowGeometry>,
+    geometry: Option<&knot_model::window_layout::WindowGeometry>,
     cx: &mut App,
 ) -> Entity<KnotWindow> {
     let (window_bounds, display_id) = match geometry {
@@ -214,10 +214,11 @@ pub(super) fn open_blank_window(
 
 /// Saved geometry fitted to the connected displays, as window options.
 fn restored_bounds(
-    geometry: &crate::app::window_layout::WindowGeometry,
+    geometry: &knot_model::window_layout::WindowGeometry,
     cx: &App,
 ) -> (WindowBounds, Option<DisplayId>) {
-    use crate::app::window_layout::{DisplayArea, Rect, WindowState, fit_to_displays};
+    use knot_model::window_layout::{DisplayArea, WindowState, fit_to_displays};
+    use knot_model::workbench::Rect;
     let displays = cx.displays();
     let primary = cx.primary_display().map(|display| display.id());
     let areas = displays

@@ -6,8 +6,8 @@
 //! not kept because hiding one already remembers where it was.
 
 use super::*;
-use crate::app::window_layout::{LayoutTab, WindowLayout};
 use crate::app::workbench::ArrangedTab;
+use knot_model::window_layout::LayoutTab;
 use knot_protocol::CommandOutcome;
 
 pub(super) const CLOSED_TAB_LIMIT: usize = 20;
@@ -28,13 +28,7 @@ impl KnotWindow {
         let Some(index) = group.tabs().iter().position(|item| item.id() == tab) else {
             return;
         };
-        let Some(tab) = WindowLayout::capture_tab(
-            workbench,
-            &group.tabs()[index],
-            Self::documents(cx).read(cx),
-            &|id| Self::terminal_facts(id, cx),
-            cx,
-        ) else {
+        let Some(tab) = Self::capture_tab(workbench, &group.tabs()[index], cx) else {
             return;
         };
         let kept = match &tab {

@@ -15,52 +15,58 @@
 //! window does not allow, and repeated documents within a pane are dropped,
 //! then empty panes and one-child splits collapse.
 
-use gpui::App;
 use serde::{Deserialize, Serialize};
 
-use super::{
-    documents::DocumentCollection,
+use crate::{
     editor::EditorViewState,
     workbench::{
-        Area, Slot, SplitDirection, TabSurfaceId, TerminalSessionId, ToolFrameId, ToolKind,
-        Workbench, WorkbenchLayout, WorkbenchTab,
+        Area, Arrangement, PlanNode, Rect, Slot, SplitDirection, ToolArrangement, ToolFrameId,
+        ToolKind, Workbench, WorkbenchLayout, WorkbenchTab,
     },
 };
-pub(crate) use knot_model::workbench::{Arrangement, PlanNode, Rect, ToolArrangement};
 
-pub(crate) const WINDOW_LAYOUT_VERSION: u32 = 5;
+pub const WINDOW_LAYOUT_VERSION: u32 = 5;
 
 /// Maps a document tab's identity and URI to a live document.
 type Resolve<'a, D> = dyn FnMut(Option<&str>, Option<&str>) -> Option<D> + 'a;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct WindowLayout {
-    pub(crate) version: u32,
-    pub(crate) geometry: Option<WindowGeometry>,
-    pub(crate) center: Option<LayoutNode>,
-    pub(crate) tools: Vec<LayoutTool>,
+pub struct WindowLayout {
+    pub version: u32,
+    pub geometry: Option<WindowGeometry>,
+    pub center: Option<LayoutNode>,
+    pub tools: Vec<LayoutTool>,
     /// Index of the focused pane among the center's panes and the container
     /// tool windows' panes, in layout order.
-    pub(crate) focused: Option<usize>,
+    pub focused: Option<usize>,
+}
+
+impl knot_protocol::declarations::HostSuccess for WindowLayout {
+    fn encode(
+        self,
+    ) -> Result<knot_protocol::declarations::EncodedValue, knot_protocol::declarations::DecodeError>
+    {
+        knot_protocol::declarations::encode_json(self)
+    }
 }
 
 /// One tool window: where it docks, whether it shows and has a stripe
 /// button, its size and share of its side, and a container's split tree.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub(crate) struct LayoutTool {
-    pub(crate) tool: String,
-    pub(crate) slot: Slot,
-    pub(crate) shown: bool,
-    pub(crate) sidebar: bool,
-    pub(crate) size: f32,
-    pub(crate) share: f32,
-    pub(crate) root: Option<LayoutNode>,
+pub struct LayoutTool {
+    pub tool: String,
+    pub slot: Slot,
+    pub shown: bool,
+    pub sidebar: bool,
+    pub size: f32,
+    pub share: f32,
+    pub root: Option<LayoutNode>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub(crate) enum LayoutNode {
+pub enum LayoutNode {
     Pane {
         selected: usize,
         tabs: Vec<LayoutTab>,
@@ -88,7 +94,7 @@ impl LayoutNode {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub(crate) enum LayoutTab {
+pub enum LayoutTab {
     Document {
         document: Option<String>,
         uri: Option<String>,
@@ -120,7 +126,7 @@ fn is_false(value: &bool) -> bool {
 }
 
 impl LayoutTab {
-    pub(crate) fn is_pinned(&self) -> bool {
+    pub fn is_pinned(&self) -> bool {
         match self {
             Self::Document { pinned, .. } | Self::Terminal { pinned, .. } => *pinned,
         }
@@ -129,7 +135,7 @@ impl LayoutTab {
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) enum WindowState {
+pub enum WindowState {
     Windowed,
     Maximized,
     Fullscreen,
@@ -137,17 +143,17 @@ pub(crate) enum WindowState {
 
 /// Logical window bounds, presentation state, and the display it was on.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
-pub(crate) struct WindowGeometry {
-    pub(crate) x: f32,
-    pub(crate) y: f32,
-    pub(crate) width: f32,
-    pub(crate) height: f32,
-    pub(crate) state: WindowState,
-    pub(crate) display: Option<String>,
+pub struct WindowGeometry {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub state: WindowState,
+    pub display: Option<String>,
 }
 
 impl WindowGeometry {
-    pub(crate) fn rect(&self) -> Rect {
+    pub fn rect(&self) -> Rect {
         Rect {
             x: self.x,
             y: self.y,
@@ -182,7 +188,7 @@ fn integral(value: serde_json::Value) -> serde_json::Value {
 impl WindowLayout {
     /// Decode a stored layout. An unsupported version or invalid shape yields
     /// `None`, so callers fall back to their layout-free arrangement.
-    pub(crate) fn decode(value: &serde_json::Value) -> Option<Self> {
+    pub fn decode(value: &serde_json::Value) -> Option<Self> {
         let value = integral(value.clone());
         if value.get("version").and_then(serde_json::Value::as_u64)
             != Some(u64::from(WINDOW_LAYOUT_VERSION))
@@ -204,21 +210,17 @@ impl WindowLayout {
         (sizes_valid && geometry).then_some(layout)
     }
 
-    /// Capture a workbench with its window geometry. `terminal_directory`
-    /// reports a terminal session's working directory.
-    pub(crate) fn capture(
+    /// Capture a workbench with its window geometry. `record` reports what
+    /// recreates a tab, or `None` for a tab that is not recorded.
+    pub fn capture(
         workbench: &Workbench,
         geometry: Option<WindowGeometry>,
-        documents: &DocumentCollection,
-        terminal_directory: &dyn Fn(TerminalSessionId) -> TerminalFacts,
-        cx: &App,
+        mut record: impl FnMut(&WorkbenchTab) -> Option<LayoutTab>,
     ) -> Self {
         fn node(
             layout: &WorkbenchLayout,
             workbench: &Workbench,
-            documents: &DocumentCollection,
-            terminal_directory: &dyn Fn(TerminalSessionId) -> TerminalFacts,
-            cx: &App,
+            record: &mut dyn FnMut(&WorkbenchTab) -> Option<LayoutTab>,
         ) -> LayoutNode {
             match layout {
                 WorkbenchLayout::Pane(id) => {
@@ -228,16 +230,7 @@ impl WindowLayout {
                     let (ids, tabs): (Vec<_>, Vec<_>) = pane
                         .tabs()
                         .iter()
-                        .filter_map(|tab| {
-                            WindowLayout::capture_tab(
-                                workbench,
-                                tab,
-                                documents,
-                                terminal_directory,
-                                cx,
-                            )
-                            .map(|captured| (tab.id(), captured))
-                        })
+                        .filter_map(|tab| record(tab).map(|recorded| (tab.id(), recorded)))
                         .unzip();
                     LayoutNode::Pane {
                         selected: ids
@@ -255,8 +248,8 @@ impl WindowLayout {
                 } => LayoutNode::Split {
                     direction: *direction,
                     ratio: *ratio,
-                    first: Box::new(node(first, workbench, documents, terminal_directory, cx)),
-                    second: Box::new(node(second, workbench, documents, terminal_directory, cx)),
+                    first: Box::new(node(first, workbench, record)),
+                    second: Box::new(node(second, workbench, record)),
                 },
             }
         }
@@ -276,9 +269,9 @@ impl WindowLayout {
                 share: tool.share(),
                 root: (tool.kind() == ToolKind::Container)
                     .then(|| {
-                        workbench.area_layout(Area::Tool(tool.id)).map(|layout| {
-                            node(layout, workbench, documents, terminal_directory, cx)
-                        })
+                        workbench
+                            .area_layout(Area::Tool(tool.id))
+                            .map(|layout| node(layout, workbench, &mut record))
                     })
                     .flatten(),
             })
@@ -299,67 +292,12 @@ impl WindowLayout {
             geometry,
             center: workbench
                 .area_layout(Area::Center)
-                .map(|layout| node(layout, workbench, documents, terminal_directory, cx)),
+                .map(|layout| node(layout, workbench, &mut record)),
             tools,
             focused: workbench
                 .focused_pane_id()
                 .and_then(|focused| recorded.iter().position(|pane| *pane == focused)),
         }
-    }
-
-    /// Capture what recreates one tab in place.
-    pub(crate) fn capture_tab(
-        workbench: &Workbench,
-        tab: &WorkbenchTab,
-        documents: &DocumentCollection,
-        terminal_directory: &dyn Fn(TerminalSessionId) -> TerminalFacts,
-        cx: &App,
-    ) -> Option<LayoutTab> {
-        Some(match tab.surface_id() {
-            TabSurfaceId::Document(id) => {
-                let document = documents.get(id);
-                let model = document.map(|document| document.model().read(cx));
-                LayoutTab::Document {
-                    document: document.map(|document| document.identity().to_string()),
-                    uri: document
-                        .and_then(|document| document.resource_uri())
-                        .map(ToString::to_string),
-                    view: workbench
-                        .editor(tab)
-                        .map(|editor| editor.read(cx).editor().read(cx).view_state(cx))
-                        .unwrap_or_default(),
-                    language: model
-                        .filter(|model| model.language_is_explicit())
-                        .and_then(|model| model.language())
-                        .map(ToString::to_string),
-                    settings: document
-                        .map(|document| {
-                            crate::app::settings::document_values(document.identity(), cx)
-                                .into_iter()
-                                .collect()
-                        })
-                        .unwrap_or_default(),
-                    pinned: tab.is_pinned(),
-                }
-            }
-            TabSurfaceId::Tool(_) | TabSurfaceId::Composite(_) => {
-                return None;
-            }
-            TabSurfaceId::Terminal(id) => {
-                let facts = terminal_directory(id);
-                if facts.command {
-                    return None;
-                }
-                LayoutTab::Terminal {
-                    directory: facts
-                        .directory
-                        .and_then(|path| url::Url::from_directory_path(path).ok())
-                        .map(String::from),
-                    name: facts.name,
-                    pinned: tab.is_pinned(),
-                }
-            }
-        })
     }
 
     /// The roots of the center and the container tool windows.
@@ -371,7 +309,7 @@ impl WindowLayout {
 
     /// Distinct document references of this layout's document tabs, as
     /// identity and URI, in layout order.
-    pub(crate) fn documents(&self) -> Vec<(Option<String>, Option<String>)> {
+    pub fn documents(&self) -> Vec<(Option<String>, Option<String>)> {
         let mut documents = Vec::new();
         for root in self.roots() {
             root.tabs(&mut |tab| {
@@ -390,7 +328,7 @@ impl WindowLayout {
     /// tab's identity and URI to a live document; `tool` maps a stable tool
     /// ID to the tool window registered in the destination window and its
     /// kind.
-    pub(crate) fn plan<D: Copy + PartialEq>(
+    pub fn plan<D: Copy + PartialEq>(
         &self,
         mut resolve: impl FnMut(Option<&str>, Option<&str>) -> Option<D>,
         tool: impl Fn(&str) -> Option<(ToolFrameId, ToolKind)>,
@@ -533,7 +471,7 @@ impl WindowLayout {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum PlannedTab<D> {
+pub enum PlannedTab<D> {
     Document {
         document: D,
         view: EditorViewState,
@@ -548,19 +486,11 @@ pub(crate) enum PlannedTab<D> {
     },
 }
 
-/// What a window layout records of a terminal session.
-pub(crate) struct TerminalFacts {
-    pub(crate) directory: Option<std::path::PathBuf>,
-    pub(crate) name: Option<String>,
-    /// Whether the session runs a command, which a layout does not keep.
-    pub(crate) command: bool,
-}
-
 /// A connected display: its persisted identity and logical bounds.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct DisplayArea {
-    pub(crate) uuid: Option<String>,
-    pub(crate) bounds: Rect,
+pub struct DisplayArea {
+    pub uuid: Option<String>,
+    pub bounds: Rect,
 }
 
 /// Height of the strip a window must keep on a display so its title bar can
@@ -572,7 +502,7 @@ const TITLE_BAR_REACH: f32 = 80.;
 /// their title bar lies on some display; otherwise the window is sized to fit
 /// and centered on its saved display, or else on the primary display. Returns
 /// the bounds and the index of the display they were fitted to, if any.
-pub(crate) fn fit_to_displays(
+pub fn fit_to_displays(
     saved: &WindowGeometry,
     displays: &[DisplayArea],
     primary: Option<usize>,
@@ -621,6 +551,7 @@ pub(crate) fn fit_to_displays(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::workbench::{DocumentId, TerminalSessionId};
     use serde_json::json;
 
     fn view(caret: usize) -> EditorViewState {
@@ -678,11 +609,8 @@ mod tests {
 
     /// Fixed tool windows are `ToolFrameId`s the test registers; containers
     /// are the tool IDs ending in `.terminal`.
-    fn tool_ids() -> (
-        knot_model::workbench::Workbench,
-        impl Fn(&str) -> Option<(ToolFrameId, ToolKind)>,
-    ) {
-        let mut workbench = knot_model::workbench::Workbench::empty();
+    fn tool_ids() -> (Workbench, impl Fn(&str) -> Option<(ToolFrameId, ToolKind)>) {
+        let mut workbench = Workbench::empty();
         let ids = [
             ("knot.explorer", ToolKind::Fixed),
             ("knot.other", ToolKind::Fixed),
@@ -938,6 +866,52 @@ mod tests {
             })
         );
         assert!(plan.tools.is_empty());
+    }
+
+    #[test]
+    fn capture_leaves_no_selection_gap_for_unrecorded_tabs() {
+        let mut workbench = Workbench::empty();
+        let (pane, _) = workbench.open_document_in_center(DocumentId::new(1));
+        workbench.open_tab_for_document(pane, DocumentId::new(2));
+        let last = workbench
+            .open_tab_for_document(pane, DocumentId::new(3))
+            .unwrap();
+        workbench.activate_tab(pane, last);
+        let captured = WindowLayout::capture(&workbench, None, |tab| {
+            (tab.document_id() != Some(DocumentId::new(2))).then(terminal)
+        });
+        assert_eq!(
+            captured.center,
+            Some(LayoutNode::Pane {
+                selected: 1,
+                tabs: vec![terminal(), terminal()],
+            })
+        );
+    }
+
+    #[test]
+    fn captured_focus_counts_container_panes() {
+        let mut workbench = Workbench::empty();
+        workbench.open_document_in_center(DocumentId::new(1));
+        workbench.register_tool("fixed", "Fixed", Slot::LeftTop, ToolKind::Fixed);
+        let container =
+            workbench.register_tool("shells", "Shells", Slot::BottomLeft, ToolKind::Container);
+        let (pane, _) = workbench
+            .open_terminal_in_tool(container, TerminalSessionId(1))
+            .unwrap();
+        workbench.focus_pane(pane);
+        let captured = WindowLayout::capture(&workbench, None, |_| Some(terminal()));
+        assert_eq!(captured.focused, Some(1));
+        assert_eq!(captured.tools[0].root, None);
+        assert!(captured.tools[1].root.is_some());
+    }
+
+    fn terminal() -> LayoutTab {
+        LayoutTab::Terminal {
+            directory: None,
+            name: None,
+            pinned: false,
+        }
     }
 
     fn display(uuid: &str, x: f32, y: f32, width: f32, height: f32) -> DisplayArea {

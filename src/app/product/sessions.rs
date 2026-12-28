@@ -15,8 +15,8 @@ use super::super::extensions::host::handlers::{AccessError, OpenError, ReplaceEr
 use super::*;
 use crate::app::documents::DocumentDirty;
 use crate::app::recovery::{RestoreOutcome, RestoredResource, StagedRestore};
-use crate::app::window_layout::{PlannedTab, WindowLayout};
 use crate::app::workbench::ArrangedTab;
+use knot_model::window_layout::{PlannedTab, WindowLayout};
 use knot_protocol::WindowTarget;
 use knot_protocol::declarations::HostError as _;
 
@@ -690,11 +690,9 @@ impl KnotWindow {
     /// Capture the window's layout with the geometry of `native_window`, the
     /// window it is shown in.
     pub(crate) fn capture_layout(&self, window: Option<&Window>, cx: &App) -> WindowLayout {
-        WindowLayout::capture(
+        Self::capture_workbench(
             self.workbench.read(cx),
             window.map(|window| window_geometry(window, cx)),
-            Self::documents(cx).read(cx),
-            &|id| Self::terminal_facts(id, cx),
             cx,
         )
     }
@@ -708,14 +706,7 @@ impl KnotWindow {
                 })
                 .ok()
         });
-        let window = window.read(cx);
-        WindowLayout::capture(
-            window.workbench.read(cx),
-            geometry,
-            Self::documents(cx).read(cx),
-            &|id| Self::terminal_facts(id, cx),
-            cx,
-        )
+        Self::capture_workbench(window.read(cx).workbench.read(cx), geometry, cx)
     }
 
     /// Arrange this fresh window from a layout. Document tabs resolve to the
@@ -955,8 +946,8 @@ pub(crate) fn set_window_accent(
 }
 
 /// The bounds, state, and display of `window`, as a layout records them.
-fn window_geometry(window: &Window, cx: &App) -> crate::app::window_layout::WindowGeometry {
-    use crate::app::window_layout::{WindowGeometry, WindowState};
+fn window_geometry(window: &Window, cx: &App) -> knot_model::window_layout::WindowGeometry {
+    use knot_model::window_layout::{WindowGeometry, WindowState};
     let (state, bounds) = match window.window_bounds() {
         WindowBounds::Windowed(bounds) => (WindowState::Windowed, bounds),
         WindowBounds::Maximized(bounds) => (WindowState::Maximized, bounds),

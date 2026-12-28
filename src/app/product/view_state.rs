@@ -10,7 +10,7 @@ use crate::app::documents::DocumentDirty;
 use std::time::Duration;
 
 use super::*;
-use crate::app::window_layout::WindowLayout;
+use knot_model::window_layout::WindowLayout;
 
 /// Trailing-edge debounce before a window reports a settled view state.
 pub(super) const VIEW_STATE_DEBOUNCE: Duration = Duration::from_secs(1);
