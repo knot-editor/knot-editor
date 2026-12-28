@@ -151,59 +151,19 @@ the 24 bundled [`@knot/language-*`](../../extensions/@knot) packages,
 
 ## Checkpoints
 
-### 1. 🚧 Manifest `contributes` model, preset derivation, and `knot-bundled` data files
+### 1. ✅ Manifest `contributes` model, preset derivation, and `knot-bundled` data files
 
-Make `main` optional, parse and validate declarative `contributes` and
-`"base": "knot"` keymap presets in `knot-model`, and teach `knot-bundled` to
-embed package data files and skip `tsc -b` for code-free packages.
-
-- **Model:** Gemini Carbon — cross-crate manifest schema, path-containment validation, preset derivation, and `build.rs` bundling changes.
-- **Implementation context:**
-  - ✅ Modify [`crates/knot-model/src/extensions/package.rs`](../../crates/knot-model/src/extensions/package.rs)
-    (splitting a submodule under `extensions/package/` if helpful):
-    - Change `Manifest.main` to `Option<String>`. Reject manifests where both
-      `main` is `None` and `contributes` is empty, and reject `contract.is_some()`
-      or `!entitlements.is_empty()` when `main` is `None`.
-    - Add `Contributes` (`colors`, `icons`, `languages`, `themes`,
-      `keymap_presets`) and resolved data on `InstalledPackage` (`ColorDefinition`s,
-      `(String, IconDefinition)`s, `LanguageDefinition`s, `ThemeDefinition`s,
-      `KeymapPresetSpec`s).
-    - Resolve `.scm` paths (single string or non-empty `Vec<String>` joined with
-      `"\n"`) and `.jsonc` theme/preset paths via `read_contained_file` for
-      installed packages and an embedded `data: &BTreeMap<String, Arc<str>>` map
-      for `bundled_package`, validating relative paths (`Component::Normal`, no
-      `\`, non-empty segments) and reporting file-attributed errors.
-  - ✅ Modify [`crates/knot-model/src/commands/keymaps/presets.rs`](../../crates/knot-model/src/commands/keymaps/presets.rs):
-    - Add `KeymapPresetSpec` (`name`, `title`, `base: Option<String>`,
-      `bindings`, `macos`, `windows`, `linux`) with `Deserialize`, validation
-      (`base` only `"knot"`, non-empty name not `"knot"`, valid keystrokes after
-      `secondary-` expansion, `command: null` allowed only when `base.is_some()`),
-      and `resolve(&self, knot: &[PresetBinding], platform: Platform) -> KeymapPreset`
-      mirroring `derive` in
-      [`extensions/@knot/keymaps/src/preset.ts`](../../extensions/@knot/keymaps/src/preset.ts).
-  - ✅ Modify [`crates/knot-bundled/src/lib.rs`](../../crates/knot-bundled/src/lib.rs),
-    [`crates/knot-bundled/src/build.rs`](../../crates/knot-bundled/src/build.rs),
-    and [`src/app/extensions/bundled.rs`](../../src/app/extensions/bundled.rs):
-    - Add `pub data: &'static [(&'static str, &'static str)]` to `BundledSource`,
-      collecting `.scm` and `.jsonc` files inside the package directory outside
-      `knot.jsonc`, `tsconfig.json`, `assets/`, `src/`, `dist/`, and `test/`.
-    - Fingerprint `knot.jsonc` and collected data files; include a package in
-      the `tsc -b` wrapper solution only when `package.join("tsconfig.json").is_file()`,
-      and run `tsc -b` only when at least one package in the crate has a
-      `tsconfig.json`.
-    - Adapt `graph_for_package` callers in
-      [`src/app/extensions/host.rs`](../../src/app/extensions/host.rs) to read
-      `package.manifest.main.as_deref()` so the workspace compiles cleanly
-      before Checkpoint 2 wires native contribution commit.
-- **Validation:** Unit tests in `knot-model` (`extensions::package::tests` for
-  optional `main`, `contract`/`entitlements` rejection without `main`, path
-  traversal/symlink rejection on `.scm`/`.jsonc` files, multi-file `.scm`
-  concatenation, invalid theme/color/icon/preset diagnostics; `commands::keymaps::tests`
-  for `"base": "knot"` per-platform resolution and `secondary-` expansion) and
-  `knot-bundled` (`build::tests` for code-free packages skipping `tsc` and
-  embedding data files); `just check`.
-- **Review gate:** Review the `knot.jsonc` `contributes` and `KeymapPresetSpec`
-  shapes before wiring foreground registration.
+Complete. `Manifest.main` is optional; `contributes` is parsed and resolved
+during discovery in
+[`extensions/package/contributes.rs`](../../crates/knot-model/src/extensions/package/contributes.rs)
+onto `InstalledPackage::contributions`. `KeymapPresetSpec` lives in
+[`presets.rs`](../../crates/knot-model/src/commands/keymaps/presets.rs);
+preset binding commands accept a name, `{ name, arguments? }`, or `null`.
+`BundledSource::data` embeds package `.scm`/`.jsonc` files, and
+[`build.rs`](../../crates/knot-bundled/src/build.rs) runs `tsc -b` only for
+packages with a `tsconfig.json`. `Keystroke::parse` now rejects a trailing
+empty key (`cmd-`). The host still reads only `main` packages; registering
+contributions is Checkpoint 2.
 
 ### 2. Foreground native registration, rollback, and restart for declarative packages
 
