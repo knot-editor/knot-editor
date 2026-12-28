@@ -162,58 +162,17 @@ preset binding commands accept a name, `{ name, arguments? }`, or `null`.
 `BundledSource::data` embeds package `.scm`/`.jsonc` files, and
 [`build.rs`](../../crates/knot-bundled/src/build.rs) runs `tsc -b` only for
 packages with a `tsconfig.json`. `Keystroke::parse` now rejects a trailing
-empty key (`cmd-`). The host still reads only `main` packages; registering
-contributions is Checkpoint 2.
+empty key (`cmd-`).
 
-### 2. 🚧 Foreground native registration, rollback, and restart for declarative packages
+### 2. ✅ Foreground native registration, rollback, and restart for declarative packages
 
-Register admitted packages' declarative contributions natively on the
-foreground in dependency order, skip V8 isolate creation for code-free
-packages, and support atomic rollback and `Developer: Restart Extension…`.
-
-- **Model:** Gemini Carbon — foreground lifecycle ownership, background query compilation, rollback, and restart flows in `ProductExtensionHost`.
-- **Implementation context:**
-  - Modify [`src/app/extensions/host.rs`](../../src/app/extensions/host.rs):
-    - Pre-compile declarative `LanguageDefinition`s of enabled, granted
-      packages in parallel on `cx.background_executor()` before stepping
-      `DependencyPlan`.
-    - In startup admission and `restart_package`, allocate `ExtensionKey` and
-      call `admit_package(key, package)` for code-free and `main` packages
-      alike. Commit declarative contributions on the foreground under `key` in
-      order: `ApplicationThemes::define_color`, `ApplicationIcons` (`glyph_exists`
-      check + `define`), `ApplicationLanguages` (`check_language_defaults` +
-      `register`), `ApplicationThemes::register`, and
-      `ApplicationKeymapPresets::register` (resolving each `KeymapPresetSpec`
-      against the platform's native Knot preset, and calling
-      `keymaps::apply_at_startup`-compatible re-selection on restart when
-      needed).
-    - When `package.manifest.main` is `None`, skip `graph_for_package`,
-      `package_owner` storage binding, and `load_package` (no `ExtensionPool`
-      capsule is created); return an immediate ready `StartupAttempt` (or roll
-      back via `remove_lifecycle(key, cx)` if compilation or foreground
-      validation failed).
-    - When `package.manifest.main` is `Some`, run `load_package` after
-      committing declarative contributions; if `load_package` or `main`
-      evaluation fails, the existing `StartupAttempt` rollback calls
-      `pool.unload(key)` and `remove_lifecycle(key, cx)`, tearing down both
-      declarative and imperative registrations together.
-    - Guard `pool.unload(key)` on unload/restart/entitlement toggle so unloading
-      a code-free `key` (not present in `self.lifecycles` / `pool`) cleanly
-      removes only its foreground registrations and `package_keys` entry.
-- **Validation:** Headless product tests in
-  [`src/app/product/tests/startup.rs`](../../src/app/product/tests/startup.rs)
-  and
-  [`src/app/product/tests/extension_restart.rs`](../../src/app/product/tests/extension_restart.rs)
-  covering: a code-free installed package registering languages, icons, colors,
-  themes, and derived presets with zero entries in `memory_report`; a hybrid
-  (`contributes` + `main`) package; `post-init.js` overriding declarative
-  registrations; atomic rollback and dependent failure when a declarative
-  contribution fails foreground checks (duplicate color/icon, unknown Lucide
-  glyph, undefined setting in language defaults, bad tree-sitter query); and
-  `Developer: Restart Extension…` live-reloading edited `.scm` / `.jsonc` files
-  of an installed code-free package; `just check`.
-- **Review gate:** Run `Developer: Show Extension Startup Report` and
-  `Developer: Show Extension Memory` in the built app.
+Complete. `ProductExtensionHost::activate_package` in
+[`host.rs`](../../src/app/extensions/host.rs) commits a package's declarative
+contributions before its `main`, if any, starts; code-free packages create no
+isolate. Startup compiles declarative languages in the background before
+stepping `DependencyPlan`. Every successful package restart reapplies the
+selected theme and keymap preset, so edited files show at once. The
+architecture docs are updated in Checkpoint 5.
 
 ### 3. Migrate the 24 bundled `language-*` packages to declarative manifests and `.scm` files
 
