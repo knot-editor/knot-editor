@@ -1,26 +1,15 @@
 //! The native picker shared by the command palette, native pickers, and
 //! extension pickers.
 //!
-//! A picker owns its query field, matching, highlighting, selection, and
-//! rows. Items are matched with the shared [`knot_model::matching`] matcher
-//! in the styles of the `completion.styles` setting, in tiers: label matches
-//! rank above description matches, which rank above matches in an item's
-//! hidden match text. Within a tier the matcher's order applies, and ties keep
-//! the caller's order, as does an empty query. Events name items by their index in
-//! the list the picker was created with. The picker reports the highlighted
-//! item whenever it changes, so a consumer can preview it.
+//! A picker owns its query field and paints the rows of a
+//! [`knot_model::picker::PickerList`], which matches, orders, and selects
+//! them. Events name items by their index in the list the picker was created
+//! with. The picker reports the highlighted item whenever it changes, so a
+//! consumer can preview it.
 //!
-//! A picker may show scope tabs under its field. The first tab is active
-//! initially, and cycling wraps. A local row tagged with tab ids shows only
-//! in those tabs, and an untagged row shows in all of them. A picker whose
-//! rows are supplied reports the active tab with each query and a tab change
-//! asks for new rows like a query change.
-//!
-//! A picker may group its rows into sections. Rows group by section in the
-//! declared order (a row naming none belongs to the first section), matching
-//! and ranking happen inside each section, and a section with a label shows a
-//! header row the highlight skips. Supplied rows keep their order and get a
-//! header wherever the section changes.
+//! A picker may show scope tabs under its field; cycling them wraps. A picker
+//! whose rows are supplied reports the active tab with each query and a tab
+//! change asks for new rows like a query change. Supplied rows show as given.
 
 use crate::app::convert::ThemePaint as _;
 use std::{cell::Cell, ops::Range, rc::Rc};
@@ -31,7 +20,9 @@ use super::icons::{AppIcon, ref_definition};
 use super::keys::Keystroke;
 use super::{design_system, scrollbar, zoom};
 use knot_model::icons::IconDefinition;
-use knot_model::matching::{Matcher, Query, styles_from_names};
+use knot_model::matching::{MatchStyle, styles_from_names};
+use knot_model::picker::{ListLine, PickerList};
+pub(crate) use knot_model::picker::{PickerEntry, PickerSection, PickerTab};
 
 use super::{
     text_input::{TextInput, TextInputEvent},
@@ -45,70 +36,6 @@ const ROW_PADDING: f32 = 4.;
 /// The text size of a compact row's detail line, at 100% zoom.
 const COMPACT_DETAIL_SIZE: f32 = 11.;
 const PAGE_ROWS: isize = 10;
-
-/// One row offered to a picker.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct PickerEntry {
-    pub(crate) label: String,
-    /// Muted text beside the label.
-    pub(crate) description: Option<String>,
-    /// A muted second line.
-    pub(crate) detail: Option<String>,
-    /// Right-aligned text, such as a keybinding.
-    pub(crate) hint: Option<String>,
-    /// Painted before the label.
-    pub(crate) icon: Option<knot_protocol::IconRef>,
-    /// Matched after the label and description but never displayed.
-    pub(crate) match_text: Option<String>,
-    /// Names the row to an owner that supplies the rows.
-    pub(crate) id: Option<String>,
-    /// The picker opens with this row highlighted.
-    pub(crate) selected: bool,
-    /// The tabs the row belongs to; it shows in every tab when empty.
-    pub(crate) tabs: Vec<String>,
-    /// The ID of the section the row belongs to; the first when absent.
-    pub(crate) section: Option<String>,
-    /// Painted in place of the icon.
-    pub(crate) badge: Option<knot_protocol::PickerBadge>,
-    /// Struck through and dimmed; accepting the row does nothing.
-    pub(crate) disabled: bool,
-    /// The IDs of the picker's actions the row offers, in order.
-    pub(crate) actions: Vec<String>,
-    /// Accepting the row opens a nested list of its own.
-    pub(crate) opens: bool,
-    /// Byte ranges of the label and description a supplied row highlights.
-    pub(crate) label_matches: Vec<Range<usize>>,
-    pub(crate) description_matches: Vec<Range<usize>>,
-}
-
-impl From<knot_protocol::PickerItem> for PickerEntry {
-    fn from(item: knot_protocol::PickerItem) -> Self {
-        Self {
-            id: Some(item.id),
-            description: item.description,
-            detail: item.detail,
-            hint: item.hint,
-            icon: item.icon,
-            selected: item.selected,
-            tabs: item.tabs,
-            section: item.section,
-            badge: item.badge,
-            disabled: item.disabled,
-            actions: item.actions,
-            opens: item.opens,
-            ..Self::new(item.label)
-        }
-    }
-}
-
-impl PickerEntry {
-    pub(crate) fn new(label: impl Into<String>) -> Self {
-        Self {
-            label: label.into(),
-            ..Self::default()
-        }
-    }
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum PickerEvent {
@@ -215,22 +142,6 @@ impl From<knot_protocol::PickerLevel> for PickerLevel {
     }
 }
 
-/// One scope tab of a picker.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct PickerTab {
-    pub(crate) id: String,
-    pub(crate) label: String,
-    /// Replaces the picker title in the empty query field while active.
-    pub(crate) placeholder: Option<String>,
-}
-
-/// One section of a picker.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct PickerSection {
-    pub(crate) id: String,
-    pub(crate) label: Option<String>,
-}
-
 /// One action a picker offers on its rows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PickerAction {
@@ -247,24 +158,11 @@ struct SavedRows {
     title: Option<SharedString>,
     actions: Vec<PickerAction>,
     query: String,
-    entries: Vec<PickerEntry>,
-    matches: Vec<PickerMatch>,
-    lines: Vec<ListLine>,
-    sections: Vec<PickerSection>,
-    tabs: Vec<PickerTab>,
-    active_tab: usize,
-    selected: usize,
+    list: PickerList,
     supplied: bool,
     answered: Option<PickerAsk>,
     more: bool,
     footer: Option<String>,
-}
-
-/// One line of the list: a section header or the match at that index.
-#[derive(Clone, Debug, PartialEq)]
-enum ListLine {
-    Header(String),
-    Match(usize),
 }
 
 /// What supplied rows answer: the query, the active tab's ID, and the IDs of
@@ -318,24 +216,9 @@ pub(crate) struct PickerToggle {
     pub(crate) on: bool,
 }
 
-/// One visible row: the entry index and its highlighted byte ranges.
-#[derive(Clone, Debug, PartialEq)]
-struct PickerMatch {
-    entry: usize,
-    label: Vec<Range<usize>>,
-    description: Vec<Range<usize>>,
-}
-
 pub(crate) struct Picker {
     title: Option<SharedString>,
-    entries: Vec<PickerEntry>,
-    matches: Vec<PickerMatch>,
-    sections: Vec<PickerSection>,
-    /// The list as shown: the matches with headers between sections.
-    lines: Vec<ListLine>,
-    tabs: Vec<PickerTab>,
-    active_tab: usize,
-    selected: usize,
+    list: PickerList,
     /// The actions rows may offer.
     actions: Vec<PickerAction>,
     /// The rows set aside while the list shows one row's actions.
@@ -358,7 +241,6 @@ pub(crate) struct Picker {
     /// Scrolls the plain column a sectioned picker shows.
     section_scroll: ScrollHandle,
     scrollbar_drag: Rc<Cell<Option<scrollbar::Drag>>>,
-    matcher: Matcher,
     key_context: &'static str,
     /// Whether the owner supplies the rows for each query, shown as given,
     /// instead of the picker matching its entries.
@@ -426,13 +308,7 @@ impl Picker {
         );
         let mut this = Self {
             title: title.map(Into::into),
-            entries,
-            matches: Vec::new(),
-            sections: Vec::new(),
-            lines: Vec::new(),
-            tabs: Vec::new(),
-            active_tab: 0,
-            selected: 0,
+            list: PickerList::new(entries),
             actions: Vec::new(),
             in_actions: None,
             levels: Vec::new(),
@@ -444,7 +320,6 @@ impl Picker {
             scroll: UniformListScrollHandle::new(),
             section_scroll: ScrollHandle::new(),
             scrollbar_drag: Rc::default(),
-            matcher: Matcher::new(),
             key_context,
             supplied,
             toggles: Vec::new(),
@@ -458,12 +333,7 @@ impl Picker {
         };
         this.update_placeholder(cx);
         this.refilter("", cx);
-        if let Some(row) = this
-            .matches
-            .iter()
-            .position(|found| this.entries[found.entry].selected)
-        {
-            this.selected = row;
+        if this.list.select_marked() {
             this.scroll_to_selected(ScrollStrategy::Center);
         }
         this.highlighted = this.selected_entry();
@@ -482,8 +352,7 @@ impl Picker {
         initial: usize,
         cx: &mut Context<Self>,
     ) {
-        self.active_tab = if initial < tabs.len() { initial } else { 0 };
-        self.tabs = tabs;
+        self.list.set_tabs(tabs, initial);
         self.update_placeholder(cx);
         let query = self.query(cx);
         self.refilter(&query, cx);
@@ -493,7 +362,7 @@ impl Picker {
 
     /// Group the rows into `sections`, in order.
     pub(crate) fn set_sections(&mut self, sections: Vec<PickerSection>, cx: &mut Context<Self>) {
-        self.sections = sections;
+        self.list.set_sections(sections);
         let query = self.query(cx);
         self.refilter(&query, cx);
         self.highlighted = self.selected_entry();
@@ -509,13 +378,8 @@ impl Picker {
     }
 
     fn mark_actions(&mut self) {
-        if self.actions.is_empty() {
-            return;
-        }
-        for entry in &mut self.entries {
-            if !entry.actions.is_empty() && entry.hint.is_none() {
-                entry.hint = Some("→".to_owned());
-            }
+        if !self.actions.is_empty() {
+            self.list.hint_actions();
         }
     }
 
@@ -532,11 +396,11 @@ impl Picker {
         let Some(entry) = self.selected_entry() else {
             return false;
         };
-        if only_at_end && self.entries[entry].opens {
+        if only_at_end && self.list.entry(entry).opens {
             self.confirm_entry(entry, cx);
             return true;
         }
-        let item = &self.entries[entry];
+        let item = self.list.entry(entry);
         let offered: Vec<PickerEntry> = item
             .actions
             .iter()
@@ -570,13 +434,7 @@ impl Picker {
             title: self.title.clone(),
             actions: self.actions.clone(),
             query: self.query(cx),
-            entries: std::mem::replace(&mut self.entries, entries),
-            matches: std::mem::take(&mut self.matches),
-            lines: std::mem::take(&mut self.lines),
-            sections: std::mem::take(&mut self.sections),
-            tabs: std::mem::take(&mut self.tabs),
-            active_tab: std::mem::take(&mut self.active_tab),
-            selected: self.selected,
+            list: std::mem::replace(&mut self.list, PickerList::new(entries)),
             supplied: std::mem::take(&mut self.supplied),
             answered: self.answered.take(),
             more: std::mem::take(&mut self.more),
@@ -588,13 +446,7 @@ impl Picker {
     fn restore(&mut self, saved: SavedRows, cx: &mut Context<Self>) {
         self.title = saved.title;
         self.actions = saved.actions;
-        self.entries = saved.entries;
-        self.matches = saved.matches;
-        self.lines = saved.lines;
-        self.sections = saved.sections;
-        self.tabs = saved.tabs;
-        self.active_tab = saved.active_tab;
-        self.selected = saved.selected;
+        self.list = saved.list;
         self.supplied = saved.supplied;
         self.answered = saved.answered;
         self.more = saved.more;
@@ -711,37 +563,21 @@ impl Picker {
             sections,
             actions,
         } = level;
-        if let Some(row) = self
-            .matches
-            .iter()
-            .position(|found| self.entries[found.entry].id.as_deref() == Some(item.as_str()))
-        {
-            self.selected = row;
-        }
+        self.list.select_id(&item);
         let supplied = entries.is_none();
         let saved = self.set_aside(item, entries.unwrap_or_default(), cx);
         self.levels.push(saved);
         self.title = Some(title.into());
         self.supplied = supplied;
         self.actions = actions;
-        self.sections = sections;
-        self.tabs = tabs;
-        self.active_tab = if initial_tab < self.tabs.len() {
-            initial_tab
-        } else {
-            0
-        };
+        self.list.set_sections(sections);
+        self.list.set_tabs(tabs, initial_tab);
         self.input
             .update(cx, |input, cx| input.set_text_quietly("", cx));
         self.update_placeholder(cx);
         self.mark_actions();
         self.refilter("", cx);
-        if let Some(row) = self
-            .matches
-            .iter()
-            .position(|found| self.entries[found.entry].selected)
-        {
-            self.selected = row;
+        if self.list.select_marked() {
             self.scroll_to_selected(ScrollStrategy::Center);
         }
         if self.supplied {
@@ -790,7 +626,7 @@ impl Picker {
         if self.in_actions.is_some() || self.frozen() {
             return false;
         }
-        let Some(entry) = self.selected_entry().map(|entry| &self.entries[entry]) else {
+        let Some(entry) = self.selected_entry().map(|entry| self.list.entry(entry)) else {
             return false;
         };
         let Some(id) = entry
@@ -829,7 +665,7 @@ impl Picker {
         }
         let entry = self
             .selected_entry()
-            .filter(|&entry| !self.entries[entry].disabled)
+            .filter(|&entry| !self.list.entry(entry).disabled)
             .filter(|_| !self.supplied || self.answered.as_ref() == Some(&self.ask(cx)));
         if self.accepts_query {
             cx.emit(PickerEvent::QueryAccepted(self.ask(cx), entry));
@@ -842,17 +678,17 @@ impl Picker {
     fn confirm_entry(&mut self, entry: usize, cx: &mut Context<Self>) {
         match &self.in_actions {
             Some(saved) => {
-                let action = self.entries[entry].id.clone().unwrap_or_default();
+                let action = self.list.entry(entry).id.clone().unwrap_or_default();
                 cx.emit(PickerEvent::Action(
                     saved.item.clone(),
                     action,
                     saved.query.clone(),
                 ));
             }
-            None if self.entries[entry].disabled => {}
-            None if self.entries[entry].opens => {
+            None if self.list.entry(entry).disabled => {}
+            None if self.list.entry(entry).opens => {
                 let mut path = self.path();
-                path.extend(self.entries[entry].id.clone());
+                path.extend(self.list.entry(entry).id.clone());
                 self.opens += 1;
                 let open = PickerOpen {
                     id: self.opens,
@@ -865,36 +701,9 @@ impl Picker {
         }
     }
 
-    /// The index of the section an entry belongs to.
-    fn section_of(&self, entry: &PickerEntry) -> usize {
-        entry
-            .section
-            .as_ref()
-            .and_then(|id| self.sections.iter().position(|section| &section.id == id))
-            .unwrap_or(0)
-    }
-
-    /// Rebuild the shown lines from the matches, with a header wherever a
-    /// labeled section starts.
-    fn rebuild_lines(&mut self) {
-        let mut lines = Vec::new();
-        let mut current = None;
-        for (index, found) in self.matches.iter().enumerate() {
-            let section = self.section_of(&self.entries[found.entry]);
-            if !self.sections.is_empty() && current != Some(section) {
-                current = Some(section);
-                if let Some(label) = &self.sections[section].label {
-                    lines.push(ListLine::Header(label.clone()));
-                }
-            }
-            lines.push(ListLine::Match(index));
-        }
-        self.lines = lines;
-    }
-
     /// The scroll position of the list as it is laid out.
     pub(crate) fn scroll_handle(&self) -> ScrollHandle {
-        if self.sections.is_empty() {
+        if !self.list.sectioned() {
             self.scroll.0.borrow().base_handle.clone()
         } else {
             self.section_scroll.clone()
@@ -903,11 +712,7 @@ impl Picker {
 
     /// Scroll the selected match into view.
     fn scroll_to_selected(&self, strategy: ScrollStrategy) {
-        let line = self
-            .lines
-            .iter()
-            .position(|line| *line == ListLine::Match(self.selected))
-            .unwrap_or(self.selected);
+        let line = self.list.selected_line();
         self.scroll.scroll_to_item(line, strategy);
         self.section_scroll.scroll_to_item(line);
     }
@@ -915,11 +720,15 @@ impl Picker {
     /// The shown lines, headers as `# label`.
     #[cfg(test)]
     pub(crate) fn shown_lines(&self) -> Vec<String> {
-        self.lines
+        self.list
+            .lines()
             .iter()
             .map(|line| match line {
                 ListLine::Header(label) => format!("# {label}"),
-                ListLine::Match(index) => self.entries[self.matches[*index].entry].label.clone(),
+                ListLine::Match(index) => {
+                    let found = &self.list.matches()[*index];
+                    self.list.entry(found.entry).label.clone()
+                }
             })
             .collect()
     }
@@ -932,8 +741,8 @@ impl Picker {
     /// Show the active tab's placeholder in the query field, or the title.
     fn update_placeholder(&mut self, cx: &mut Context<Self>) {
         let placeholder = self
-            .tabs
-            .get(self.active_tab)
+            .list
+            .active_tab()
             .and_then(|tab| tab.placeholder.clone().map(SharedString::from))
             .or_else(|| self.title.clone())
             .unwrap_or_default();
@@ -952,34 +761,30 @@ impl Picker {
             && !self.frozen()
             && self.input.read(cx).caret_at_end()
             && self.selected_entry().is_some_and(|entry| {
-                !self.entries[entry].actions.is_empty() || self.entries[entry].opens
+                let entry = self.list.entry(entry);
+                !entry.actions.is_empty() || entry.opens
             })
     }
 
     /// The active tab's ID, when the picker has tabs.
     pub(crate) fn active_tab_id(&self) -> Option<String> {
-        self.tabs.get(self.active_tab).map(|tab| tab.id.clone())
+        self.list.active_tab().map(|tab| tab.id.clone())
     }
 
     /// Make the tab `delta` places from the active one active, wrapping.
     /// False when the picker has fewer than two tabs.
     pub(crate) fn cycle_tab(&mut self, delta: isize, cx: &mut Context<Self>) -> bool {
-        let count = self.tabs.len();
-        if count < 2 {
+        let Some(next) = self.list.tab_after(delta) else {
             return false;
-        }
-        if !self.frozen() {
-            let next = (self.active_tab as isize + delta).rem_euclid(count as isize);
-            self.select_tab(next as usize, cx);
-        }
+        };
+        self.select_tab(next, cx);
         true
     }
 
     fn select_tab(&mut self, tab: usize, cx: &mut Context<Self>) {
-        if tab >= self.tabs.len() || tab == self.active_tab || self.frozen() {
+        if self.frozen() || !self.list.activate_tab(tab) {
             return;
         }
-        self.active_tab = tab;
         self.update_placeholder(cx);
         let query = self.query(cx);
         if self.supplied {
@@ -994,26 +799,31 @@ impl Picker {
 
     /// The entry index of the selected row.
     pub(crate) fn selected_entry(&self) -> Option<usize> {
-        self.matches.get(self.selected).map(|found| found.entry)
+        self.list.selected_entry()
     }
 
     /// Entry indices of the visible rows, best first.
     #[cfg(test)]
     pub(crate) fn visible_entries(&self) -> Vec<usize> {
-        self.matches.iter().map(|found| found.entry).collect()
+        self.list
+            .matches()
+            .iter()
+            .map(|found| found.entry)
+            .collect()
     }
 
     /// Labels of the visible rows, best first.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn visible_labels(&self) -> Vec<String> {
-        self.matches
+        self.list
+            .matches()
             .iter()
-            .map(|found| self.entries[found.entry].label.clone())
+            .map(|found| self.list.entry(found.entry).label.clone())
             .collect()
     }
 
     pub(crate) fn entry(&self, index: usize) -> &PickerEntry {
-        &self.entries[index]
+        self.list.entry(index)
     }
 
     /// Replace the field's text and filter the rows by it.
@@ -1136,39 +946,17 @@ impl Picker {
             footer,
             more,
         } = rows;
-        let kept = self
-            .selected_entry()
-            .filter(|_| self.answered.as_ref() == Some(ask))
-            .and_then(|entry| self.entries[entry].id.clone())
-            .and_then(|id| {
-                entries
-                    .iter()
-                    .position(|entry| entry.id.as_ref() == Some(&id))
-            });
-        self.matches = entries
-            .iter()
-            .enumerate()
-            .map(|(entry, item)| PickerMatch {
-                entry,
-                label: item.label_matches.clone(),
-                description: item.description_matches.clone(),
-            })
-            .collect();
-        self.entries = entries;
-        if let Some(sections) = sections {
-            self.sections = sections;
-        }
+        let keep = self.answered.as_ref() == Some(ask);
+        let kept = self.list.supply(entries, sections, keep);
         self.footer = footer;
         self.mark_actions();
         self.answered = Some(ask.clone());
         self.more = more;
-        self.rebuild_lines();
-        match kept {
-            Some(row) => self.selected = row,
-            None => self.select_first(),
+        if !kept {
+            self.scroll_to_top();
         }
         self.highlighted = self.selected_entry();
-        if kept.is_none() {
+        if !kept {
             cx.emit(PickerEvent::Highlighted(self.highlighted));
         }
         cx.notify();
@@ -1190,7 +978,7 @@ impl Picker {
     fn awaits_rows(&self, cx: &App) -> bool {
         self.supplied
             && (self.answered.as_ref() != Some(&self.ask(cx))
-                || (self.more && self.matches.is_empty()))
+                || (self.more && self.list.matches().is_empty()))
     }
 
     #[cfg(test)]
@@ -1208,7 +996,11 @@ impl Picker {
 
     /// Highlight the first row and scroll to it.
     fn select_first(&mut self) {
-        self.selected = 0;
+        self.list.select_first();
+        self.scroll_to_top();
+    }
+
+    fn scroll_to_top(&self) {
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         self.section_scroll.scroll_to_item(0);
     }
@@ -1217,105 +1009,30 @@ impl Picker {
     /// already answer it, so nothing is asked again. Nothing changes for an
     /// ID that names no tab.
     pub(crate) fn show_tab(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(tab) = self.tabs.iter().position(|tab| tab.id == id) else {
+        let Some(tab) = self.list.tab_index(id) else {
             return;
         };
-        if tab == self.active_tab {
+        if !self.list.activate_tab(tab) {
             return;
         }
-        self.active_tab = tab;
         self.update_placeholder(cx);
         self.answered = Some(self.ask(cx));
         cx.notify();
     }
 
+    /// Show the rows that pass `query`, highlighting the first. Supplied rows
+    /// show as given.
     fn refilter(&mut self, query: &str, cx: &App) {
-        self.select_first();
         if self.supplied {
+            self.select_first();
             return;
         }
-        self.filter(query, cx);
-        if self.sections.len() > 1 {
-            // A stable sort keeps each section's own order.
-            let order: Vec<usize> = self
-                .matches
-                .iter()
-                .map(|found| self.section_of(&self.entries[found.entry]))
-                .collect();
-            let mut indexed: Vec<_> = order.into_iter().zip(self.matches.drain(..)).collect();
-            indexed.sort_by_key(|(section, _)| *section);
-            self.matches = indexed.into_iter().map(|(_, found)| found).collect();
-        }
-        self.rebuild_lines();
-    }
-
-    /// Match the entries in the active tab against `query`.
-    fn filter(&mut self, query: &str, cx: &App) {
-        let tab = self.active_tab_id();
-        let in_tab = |item: &PickerEntry| {
-            item.tabs.is_empty() || tab.as_ref().is_none_or(|tab| item.tabs.contains(tab))
-        };
-        if query.trim().is_empty() {
-            self.matches = (0..self.entries.len())
-                .filter(|entry| in_tab(&self.entries[*entry]))
-                .map(|entry| PickerMatch {
-                    entry,
-                    label: Vec::new(),
-                    description: Vec::new(),
-                })
-                .collect();
-            return;
-        }
-        let styles = styles_from_names(&crate::app::settings::strings(
-            crate::app::settings::COMPLETION_STYLES,
-            cx,
-        ));
-        let query = Query::new(query, &styles);
-        let mut scored = Vec::new();
-        for (entry, item) in self.entries.iter().enumerate() {
-            if !in_tab(item) {
-                continue;
-            }
-            let fields = [
-                Some(item.label.as_str()),
-                item.description.as_deref(),
-                item.match_text.as_deref(),
-            ];
-            let found = fields
-                .iter()
-                .enumerate()
-                .find_map(|(tier, text)| Some((tier, self.matcher.find(&query, (*text)?)?)));
-            if let Some((tier, found)) = found {
-                let mut row = PickerMatch {
-                    entry,
-                    label: Vec::new(),
-                    description: Vec::new(),
-                };
-                match tier {
-                    0 => row.label = found.ranges,
-                    1 => row.description = found.ranges,
-                    _ => {}
-                }
-                scored.push((tier, found.style, std::cmp::Reverse(found.score), row));
-            }
-        }
-        // A stable sort keeps the caller's order among equal scores.
-        scored.sort_by_key(|(tier, style, score, _)| (*tier, *style, *score));
-        self.matches = scored.into_iter().map(|(.., row)| row).collect();
+        self.list.filter(query, &completion_styles(cx));
+        self.scroll_to_top();
     }
 
     pub(crate) fn move_selection(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let count = self.matches.len();
-        self.selected = if count == 0 {
-            0
-        } else if delta.abs() == 1 {
-            // Single steps wrap around; page jumps stop at the ends.
-            (self.selected as isize + delta).rem_euclid(count as isize) as usize
-        } else {
-            self.selected
-                .saturating_add_signed(delta)
-                .min(count.saturating_sub(1))
-        };
+        self.list.move_selection(delta);
         self.scroll_to_selected(ScrollStrategy::Center);
         self.report_highlight(cx);
         cx.notify();
@@ -1380,12 +1097,20 @@ impl Picker {
 
     #[cfg(test)]
     fn highlights(&self, entry: usize) -> (Vec<Range<usize>>, Vec<Range<usize>>) {
-        self.matches
+        self.list
+            .matches()
             .iter()
             .find(|found| found.entry == entry)
             .map(|found| (found.label.clone(), found.description.clone()))
             .unwrap_or_default()
     }
+}
+
+fn completion_styles(cx: &App) -> Vec<MatchStyle> {
+    styles_from_names(&crate::app::settings::strings(
+        crate::app::settings::COMPLETION_STYLES,
+        cx,
+    ))
 }
 
 impl EventEmitter<PickerEvent> for Picker {}
@@ -1676,18 +1401,18 @@ impl Picker {
         entity: &Entity<Self>,
         cx: &App,
     ) -> Div {
-        let index = match &self.lines[line] {
+        let index = match &self.list.lines()[line] {
             ListLine::Header(label) => {
                 return picker_header(label.clone(), line, cx);
             }
             ListLine::Match(index) => *index,
         };
-        let found = &self.matches[index];
+        let found = &self.list.matches()[index];
         let confirmed = found.entry;
         let entity = entity.clone();
         picker_row(
             PickerRowContent {
-                entry: &self.entries[found.entry],
+                entry: self.list.entry(found.entry),
                 label_matches: &found.label,
                 description_matches: &found.description,
                 badge_slot,
@@ -1695,7 +1420,7 @@ impl Picker {
                 compact: false,
             },
             index,
-            index == self.selected,
+            index == self.list.selected(),
             row_height,
             move |_, _, cx| {
                 entity.update(cx, |picker, cx| picker.confirm_entry(confirmed, cx));
@@ -1716,8 +1441,8 @@ impl Picker {
             .gap(zoom::rems(design_system::space::XS))
             .border_b_1()
             .border_color(theme.paint_color(color::BORDER))
-            .children(self.tabs.iter().enumerate().map(|(index, tab)| {
-                let active = index == self.active_tab;
+            .children(self.list.tabs().iter().enumerate().map(|(index, tab)| {
+                let active = index == self.list.active_tab_index();
                 let entity = entity.clone();
                 div()
                     .id(("picker-tab", index))
@@ -1748,12 +1473,20 @@ impl Render for Picker {
         let entity = cx.entity();
         let back_entity = entity.clone();
         let toggle_entity = entity.clone();
-        let has_detail = self.entries.iter().any(|entry| entry.detail.is_some());
+        let has_detail = self
+            .list
+            .entries()
+            .iter()
+            .any(|entry| entry.detail.is_some());
         let zoom = zoom::factor(cx);
         let row_height = row_height(has_detail, zoom);
-        let rows = self.matches.len();
-        let badge_slot = self.entries.iter().any(|entry| entry.badge.is_some());
-        let content_height = self.lines.len() as f32 * row_height;
+        let rows = self.list.matches().len();
+        let badge_slot = self
+            .list
+            .entries()
+            .iter()
+            .any(|entry| entry.badge.is_some());
+        let content_height = self.list.lines().len() as f32 * row_height;
         let max_height = PANEL_MAX_HEIGHT * zoom;
         let list_height = content_height.min(max_height);
         // Section headers are about as tall as rows.
@@ -1769,13 +1502,17 @@ impl Render for Picker {
             .map(|title| title.as_ref())
             .collect::<Vec<_>>()
             .join(" › ");
-        let list = if self.sections.is_empty() {
-            uniform_list("picker-rows", self.lines.len(), move |range, _, cx| {
-                let picker = entity.read(cx);
-                range
-                    .map(|line| picker.line_element(line, row_height, badge_slot, &entity, cx))
-                    .collect()
-            })
+        let list = if !self.list.sectioned() {
+            uniform_list(
+                "picker-rows",
+                self.list.lines().len(),
+                move |range, _, cx| {
+                    let picker = entity.read(cx);
+                    range
+                        .map(|line| picker.line_element(line, row_height, badge_slot, &entity, cx))
+                        .collect()
+                },
+            )
             .track_scroll(&self.scroll)
             .h(px(list_height))
             .pr(scrollbar_padding)
@@ -1790,7 +1527,7 @@ impl Render for Picker {
                 .overflow_y_scroll()
                 .track_scroll(&self.section_scroll)
                 .children(
-                    (0..self.lines.len())
+                    (0..self.list.lines().len())
                         .map(|line| self.line_element(line, row_height, badge_slot, &entity, cx)),
                 )
                 .into_any_element()
@@ -1875,7 +1612,7 @@ impl Render for Picker {
                         .child("← back"),
                 )
             })
-            .when(self.tabs.len() > 1, |panel| {
+            .when(self.list.tabs().len() > 1, |panel| {
                 panel.child(self.render_tabs(cx))
             })
             .when(rows == 0, |panel| {
@@ -1919,7 +1656,7 @@ mod tests {
 
     use super::{
         Picker, PickerAction, PickerAsk, PickerEntry, PickerEvent, PickerLevel, PickerOpen,
-        PickerSection, PickerTab, PickerToggle, SuppliedRows,
+        PickerTab, PickerToggle, SuppliedRows,
     };
 
     fn entry(label: &str, description: Option<&str>) -> PickerEntry {
@@ -1937,57 +1674,8 @@ mod tests {
         picker
             .visible_entries()
             .into_iter()
-            .map(|entry| picker.entries[entry].label.as_str())
+            .map(|entry| picker.entry(entry).label.as_str())
             .collect()
-    }
-
-    const COMMANDS: &[&str] = &[
-        "Close Tab",
-        "Close Window",
-        "Copy",
-        "Cut",
-        "New Document",
-        "New Terminal",
-        "New Window",
-        "Open…",
-        "Paste",
-        "Recover Unsaved Documents…",
-        "Restart Extension…",
-        "Save",
-        "Save As…",
-        "Set Language Mode…",
-        "Show Command Palette",
-        "Split Down",
-        "Split Right",
-        "Toggle Terminal Mouse Reporting",
-    ];
-
-    #[gpui::test]
-    fn ranks_the_expected_command_first(cx: &mut TestAppContext) {
-        let picker = picker(
-            COMMANDS.iter().map(|label| entry(label, None)).collect(),
-            cx,
-        );
-        for (query, expected) in [
-            ("save", "Save"),
-            ("saveas", "Save As…"),
-            ("sa a", "Save As…"),
-            ("nt", "New Terminal"),
-            ("new term", "New Terminal"),
-            ("nw", "New Window"),
-            ("copy", "Copy"),
-            ("spr", "Split Right"),
-            ("sd", "Split Down"),
-            ("lang", "Set Language Mode…"),
-            ("palette", "Show Command Palette"),
-            ("rest", "Restart Extension…"),
-            ("tmr", "Toggle Terminal Mouse Reporting"),
-        ] {
-            picker.update(cx, |picker, cx| {
-                picker.set_query(query, cx);
-                assert_eq!(labels(picker).first(), Some(&expected), "query {query:?}");
-            });
-        }
     }
 
     #[gpui::test]
@@ -2031,83 +1719,6 @@ mod tests {
             query("set", serde_json::json!(["prefix", "substring"]), cx),
             ["set", "xset", "reset"]
         );
-    }
-
-    #[gpui::test]
-    fn ranks_paths_by_their_file_name(cx: &mut TestAppContext) {
-        let paths = [
-            "src/app/product/commands.rs",
-            "src/app/commands/catalog.rs",
-            "src/app/command_palette.rs",
-            "docs/architecture/commands.md",
-        ];
-        let picker = picker(paths.iter().map(|path| entry(path, None)).collect(), cx);
-        picker.update(cx, |picker, cx| {
-            picker.set_query("catalog", cx);
-            assert_eq!(labels(picker), ["src/app/commands/catalog.rs"]);
-            picker.set_query("cmdpal", cx);
-            assert_eq!(labels(picker).first(), Some(&"src/app/command_palette.rs"));
-        });
-    }
-
-    #[gpui::test]
-    fn empty_query_and_ties_keep_the_callers_order(cx: &mut TestAppContext) {
-        let picker = picker(
-            vec![
-                entry("beta", None),
-                entry("alpha", None),
-                entry("alpha", None),
-            ],
-            cx,
-        );
-        picker.update(cx, |picker, cx| {
-            assert_eq!(picker.visible_entries(), [0, 1, 2]);
-            picker.set_query("alpha", cx);
-            assert_eq!(picker.visible_entries(), [1, 2]);
-            picker.set_query("   ", cx);
-            assert_eq!(picker.visible_entries(), [0, 1, 2]);
-        });
-    }
-
-    #[gpui::test]
-    fn label_matches_rank_above_description_and_hidden_text(cx: &mut TestAppContext) {
-        let hidden = PickerEntry {
-            match_text: Some("files.recent".into()),
-            ..PickerEntry::new("Open Recent")
-        };
-        let picker = picker(
-            vec![
-                hidden,
-                entry("Projects", Some("recent folders")),
-                entry("Recent Files", None),
-            ],
-            cx,
-        );
-        picker.update(cx, |picker, cx| {
-            picker.set_query("recent", cx);
-            // Label matches rank above the description match, and the prefix
-            // match leads the other label match.
-            assert_eq!(labels(picker), ["Recent Files", "Open Recent", "Projects"]);
-            picker.set_query("files.rec", cx);
-            assert_eq!(labels(picker), ["Open Recent"]);
-            assert_eq!(picker.highlights(0), (Vec::new(), Vec::new()));
-        });
-    }
-
-    #[gpui::test]
-    #[allow(clippy::single_range_in_vec_init)]
-    fn highlights_cover_matched_bytes_in_multibyte_text(cx: &mut TestAppContext) {
-        let picker = picker(vec![entry("Café crème", Some("naïve 日本語"))], cx);
-        picker.update(cx, |picker, cx| {
-            picker.set_query("cafe", cx);
-            assert_eq!(picker.highlights(0).0, [0..5]);
-            picker.set_query("cre", cx);
-            assert_eq!(picker.highlights(0).0, [6..10]);
-            picker.set_query("日本", cx);
-            let (label, description) = picker.highlights(0);
-            assert!(label.is_empty());
-            assert_eq!(description, [7..13]);
-        });
     }
 
     #[gpui::test]
@@ -2293,40 +1904,6 @@ mod tests {
     }
 
     #[gpui::test]
-    fn opens_on_the_entry_marked_selected(cx: &mut TestAppContext) {
-        let marked = PickerEntry {
-            selected: true,
-            ..entry("Beta", None)
-        };
-        let picker = picker(vec![entry("Alpha", None), marked, entry("Gamma", None)], cx);
-        picker.read_with(cx, |picker, _| {
-            assert_eq!(picker.selected_entry(), Some(1));
-        });
-    }
-
-    #[gpui::test]
-    fn single_steps_wrap_while_page_jumps_stop_at_the_ends(cx: &mut TestAppContext) {
-        let picker = picker(
-            vec![
-                entry("Alpha", None),
-                entry("Beta", None),
-                entry("Gamma", None),
-            ],
-            cx,
-        );
-        picker.update(cx, |picker, cx| {
-            picker.move_selection(-1, cx);
-            assert_eq!(picker.selected, 2);
-            picker.move_selection(1, cx);
-            assert_eq!(picker.selected, 0);
-            picker.move_selection(10, cx);
-            assert_eq!(picker.selected, 2);
-            picker.move_selection(-10, cx);
-            assert_eq!(picker.selected, 0);
-        });
-    }
-
-    #[gpui::test]
     fn confirms_the_selection_and_blocks_without_matches(cx: &mut TestAppContext) {
         let picker = picker(
             vec![entry("Alpha", Some("first")), entry("Beta", Some("second"))],
@@ -2349,7 +1926,7 @@ mod tests {
             assert_eq!(picker.selected_entry(), None);
             picker.confirm(cx);
             picker.move_selection(1, cx);
-            assert_eq!(picker.selected, 0);
+            assert_eq!(picker.list.selected(), 0);
         });
         assert_eq!(
             *events.borrow(),
@@ -2413,31 +1990,6 @@ mod tests {
             .into()
     }
 
-    fn tagged(label: &str, tabs: &[&str]) -> PickerEntry {
-        PickerEntry {
-            tabs: tabs.iter().map(|tab| (*tab).to_owned()).collect(),
-            ..PickerEntry::new(label)
-        }
-    }
-
-    fn section(id: &str, label: Option<&str>) -> PickerSection {
-        PickerSection {
-            id: id.into(),
-            label: label.map(str::to_owned),
-        }
-    }
-
-    fn in_section(label: &str, section: Option<&str>) -> PickerEntry {
-        PickerEntry {
-            section: section.map(str::to_owned),
-            ..PickerEntry::new(label)
-        }
-    }
-
-    fn shown(picker: &Picker) -> Vec<String> {
-        picker.shown_lines()
-    }
-
     #[gpui::test]
     fn a_toggle_asks_again_and_drops_rows_for_the_old_toggles(cx: &mut TestAppContext) {
         let picker = cx.new(|cx| Picker::supplied(Some("Pick".into()), "picker", cx));
@@ -2478,61 +2030,6 @@ mod tests {
     }
 
     #[gpui::test]
-    fn sections_group_rows_match_within_each_and_hide_when_empty(cx: &mut TestAppContext) {
-        let picker = picker(
-            vec![
-                in_section("Recent one", Some("recent")),
-                in_section("Open one", Some("open")),
-                in_section("Folder", Some("tail")),
-                in_section("Open two", None),
-                in_section("Recent two", Some("recent")),
-            ],
-            cx,
-        );
-        picker.update(cx, |picker, cx| {
-            picker.set_sections(
-                vec![
-                    section("open", Some("Open")),
-                    section("recent", Some("Recent")),
-                    section("tail", None),
-                ],
-                cx,
-            );
-            // A row with no section is in the first one; a section without a
-            // label has no header.
-            assert_eq!(
-                shown(picker),
-                [
-                    "# Open",
-                    "Open one",
-                    "Open two",
-                    "# Recent",
-                    "Recent one",
-                    "Recent two",
-                    "Folder"
-                ]
-            );
-            // The highlight never lands on a header.
-            assert_eq!(picker.selected_entry(), Some(1));
-            picker.move_selection(1, cx);
-            picker.move_selection(1, cx);
-            assert_eq!(picker.selected_entry(), Some(0));
-            picker.move_selection(-1, cx);
-            assert_eq!(picker.selected_entry(), Some(3));
-            // Sections without a match disappear.
-            picker.set_query("two", cx);
-            assert_eq!(
-                shown(picker),
-                ["# Open", "Open two", "# Recent", "Recent two"]
-            );
-            picker.set_query("folder", cx);
-            assert_eq!(shown(picker), ["Folder"]);
-            picker.set_query("zzz", cx);
-            assert!(shown(picker).is_empty());
-        });
-    }
-
-    #[gpui::test]
     fn supplied_rows_can_switch_the_tab_without_asking_again(cx: &mut TestAppContext) {
         let picker = cx.new(|cx| Picker::supplied(Some("Pick".into()), "picker", cx));
         let events = Rc::new(RefCell::new(Vec::new()));
@@ -2567,58 +2064,6 @@ mod tests {
                 .iter()
                 .any(|event| matches!(event, PickerEvent::Queried(_)))
         );
-    }
-
-    #[gpui::test]
-    fn sections_combine_with_tabs(cx: &mut TestAppContext) {
-        let picker = picker(
-            vec![
-                PickerEntry {
-                    section: Some("b".into()),
-                    ..tagged("Save", &["all", "actions"])
-                },
-                PickerEntry {
-                    section: Some("a".into()),
-                    ..tagged("main.rs", &["all", "files"])
-                },
-                PickerEntry {
-                    section: Some("a".into()),
-                    ..tagged("Save As", &["actions"])
-                },
-            ],
-            cx,
-        );
-        picker.update(cx, |picker, cx| {
-            picker.set_tabs(tabs(), 0, cx);
-            picker.set_sections(vec![section("a", Some("A")), section("b", Some("B"))], cx);
-            assert_eq!(shown(picker), ["# A", "main.rs", "# B", "Save"]);
-            picker.cycle_tab(2, cx);
-            assert_eq!(picker.active_tab_id().as_deref(), Some("actions"));
-            assert_eq!(shown(picker), ["# A", "Save As", "# B", "Save"]);
-        });
-    }
-
-    #[gpui::test]
-    fn supplied_rows_keep_their_order_with_a_header_where_the_section_changes(
-        cx: &mut TestAppContext,
-    ) {
-        let picker = cx.new(|cx| Picker::supplied(Some("Pick".into()), "picker", cx));
-        picker.update(cx, |picker, cx| {
-            picker.set_sections(vec![section("a", Some("A")), section("b", Some("B"))], cx);
-            picker.supply(
-                &[],
-                &PickerAsk::new("", None),
-                vec![
-                    in_section("one", Some("b")),
-                    in_section("two", Some("b")),
-                    in_section("three", Some("a")),
-                ]
-                .into(),
-                cx,
-            );
-            assert_eq!(shown(picker), ["# B", "one", "two", "# A", "three"]);
-            assert_eq!(picker.selected_entry(), Some(0));
-        });
     }
 
     fn with_actions(label: &str, actions: &[&str]) -> PickerEntry {
@@ -2696,45 +2141,6 @@ mod tests {
                 PickerEvent::Action("one".into(), "rename".into(), String::new()),
             ]
         );
-    }
-
-    #[gpui::test]
-    fn the_active_tab_filters_rows_before_matching_and_cycling_wraps(cx: &mut TestAppContext) {
-        let picker = picker(
-            vec![
-                tagged("main.rs", &["all", "files"]),
-                tagged("Save", &["all", "actions"]),
-                tagged("Save File", &["actions"]),
-                entry("Everywhere", None),
-            ],
-            cx,
-        );
-        picker.update(cx, |picker, cx| {
-            // A picker without tabs shows every row.
-            assert!(!picker.cycle_tab(1, cx));
-            assert_eq!(picker.visible_entries(), [0, 1, 2, 3]);
-            picker.set_tabs(tabs(), 0, cx);
-            assert_eq!(picker.active_tab_id().as_deref(), Some("all"));
-            // Untagged rows show in every tab.
-            assert_eq!(picker.visible_entries(), [0, 1, 3]);
-            assert!(picker.cycle_tab(1, cx));
-            assert_eq!(picker.visible_entries(), [0, 3]);
-            assert!(picker.cycle_tab(1, cx));
-            assert_eq!(picker.visible_entries(), [1, 2, 3]);
-            picker.set_query("save", cx);
-            assert_eq!(picker.visible_entries(), [1, 2]);
-            assert!(picker.cycle_tab(1, cx));
-            assert_eq!(picker.active_tab_id().as_deref(), Some("all"));
-            assert_eq!(picker.visible_entries(), [1]);
-            assert!(picker.cycle_tab(-1, cx));
-            assert_eq!(picker.active_tab_id().as_deref(), Some("actions"));
-            assert_eq!(picker.visible_entries(), [1, 2]);
-            // The initial tab starts active; one out of range falls back to the first.
-            picker.set_tabs(tabs(), 1, cx);
-            assert_eq!(picker.active_tab_id().as_deref(), Some("files"));
-            picker.set_tabs(tabs(), 9, cx);
-            assert_eq!(picker.active_tab_id().as_deref(), Some("all"));
-        });
     }
 
     #[gpui::test]

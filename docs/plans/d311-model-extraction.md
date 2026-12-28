@@ -30,7 +30,7 @@ Done: see [durable unsaved-document recovery](../architecture/documents-and-pers
 ### 4. Window layouts ✅
 Done: see [window layouts](../architecture/workbench-and-lifecycle.md#window-layouts).
 
-### 5. Picker list
+### 5. Picker list 🚧
 - Move entries, sections, tabs, matching, displayed lines, and selection into a `PickerList`. Completion styles come in as an argument.
 - **Implementation context:** `src/app/picker.rs`: `PickerEntry`, `PickerSection`, `PickerTab`, `ListLine`, `filter`, `refilter`, `rebuild_lines`, `move_selection`. Mirror `popup_list.rs`. New `crates/knot-model/src/picker.rs`.
 - **Review gate:** Search Everywhere filters, switches tabs, and wraps the selection.

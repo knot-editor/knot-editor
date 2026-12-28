@@ -9,6 +9,7 @@
 //!   [`recovery`].
 //! - Input: [`keys`], [`commands`], [`completion`], and [`matching`].
 //! - Presentation values: [`style`] and [`theme`].
+//! - View state: [`picker`] and [`popup_list`].
 //! - Packages: [`extensions`] and [`contracts`].
 //! - Layout: [`workbench`] and [`window_layout`].
 
@@ -47,6 +48,7 @@ pub mod notifications;
 pub mod observation;
 pub mod open;
 pub mod perf;
+pub mod picker;
 pub mod picker_queries;
 pub mod popup_list;
 pub mod program_status;
