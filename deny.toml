@@ -10,9 +10,7 @@ targets = [
 
 [advisories]
 yanked = "deny"
-ignore = [
-    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.0 is required transitively by gpui_platform_linux 0.3.0 (accesskit_unix, ashpd 0.13.13, atspi); zbus 6.x is updated to 6.9.0" },
-]
+ignore = []
 
 [licenses]
 confidence-threshold = 0.8
@@ -84,8 +82,8 @@ skip = [
     { crate = "windows-sys@0.61.2" },
     { crate = "winnow@0.7.15" },
     { crate = "winreg@0.10.1" },
-    { crate = "zbus@5.19.0" },
-    { crate = "zbus_macros@5.19.0" },
+    { crate = "zbus@5.19.1" },
+    { crate = "zbus_macros@5.19.1" },
 ]
 
 [sources]
