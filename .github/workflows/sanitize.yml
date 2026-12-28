@@ -109,6 +109,11 @@ jobs:
             exit 1
           fi
           test -f "$out/include/ghostty/vt.h"
+      - name: Install the LLVM symbolizer
+        run: |
+          sudo apt-get install --no-install-recommends -y llvm
+          symbolizer=$(command -v llvm-symbolizer)
+          echo "ASAN_SYMBOLIZER_PATH=$symbolizer" >> "$GITHUB_ENV"
       - name: Install nightly Rust toolchain
         run: |
           rustup toolchain install nightly --profile minimal
