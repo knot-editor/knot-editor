@@ -8,4 +8,7 @@
   "description": "Keymap presets that bind other editors' default keys to Knot's commands.",
   "author": "Knot",
   "license": "GPL-3.0-or-later",
+  "contributes": {
+    "keymapPresets": ["presets/vscode.jsonc", "presets/intellij.jsonc"],
+  },
 }

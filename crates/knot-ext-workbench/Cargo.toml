@@ -17,6 +17,7 @@ knot-bundled = { path = "../knot-bundled" }
 [dev-dependencies]
 knot = { path = "../..", features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
+knot-model = { path = "../knot-model" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }

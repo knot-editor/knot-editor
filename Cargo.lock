@@ -3852,6 +3852,7 @@ dependencies = [
  "gpui",
  "knot",
  "knot-bundled",
+ "knot-model",
  "serde",
  "serde_json",
  "tempfile",

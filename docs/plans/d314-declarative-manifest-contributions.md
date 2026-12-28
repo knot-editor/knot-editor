@@ -182,7 +182,7 @@ Complete. The 23 pure
 checks are in
 [`definitions.rs`](../../crates/knot-ext-languages/tests/languages/definitions.rs).
 
-### 4. Migrate `@knot/themes` and `@knot/keymaps` static definitions to `.jsonc` files
+### 4. 🚧 Migrate `@knot/themes` and `@knot/keymaps` static definitions to `.jsonc` files
 
 Move the 10 bundled themes and 2 derived keymap presets (`vscode`, `intellij`)
 out of TypeScript into declarative `.jsonc` files, keeping their `main` modules

@@ -1,9 +1,23 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { settings } from "knot";
+import { settings, themes } from "knot";
 import * as host from "knot/testing";
-import { start } from "../src/extension.js";
+import { start as startPackage } from "../src/extension.js";
 import { RECORD_KEY } from "../src/selection.js";
+
+/** Registers the themes these tests choose from, then starts the package. */
+async function start() {
+  for (const [name, appearance] of [
+    ["Knot Islands Dark", "dark"],
+    ["Knot Islands Light", "light"],
+    ["One Light", "light"],
+    ["Solarized Dark", "dark"],
+    ["Solarized Light", "light"],
+  ] as const) {
+    await themes.register({ name, appearance });
+  }
+  await startPackage();
+}
 
 beforeEach(() => {
   host.reset();

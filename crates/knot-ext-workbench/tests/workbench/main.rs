@@ -20,6 +20,11 @@ mod word_highlight;
 mod words;
 
 mod bundled {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+
+    use knot_model::extensions::package::{PackageContributions, bundled_package};
+
     pub const PACKAGES: &[knot_bundled::BundledSource] = knot_ext_workbench::PACKAGES;
 
     /// The packages named `names`, for a test that exercises only those.
@@ -35,5 +40,19 @@ mod bundled {
             .collect();
         assert_eq!(chosen.len(), names.len(), "unknown package in {names:?}");
         Box::leak(chosen.into_boxed_slice())
+    }
+
+    /// What the package `name` contributes declaratively.
+    pub fn contributions(name: &str) -> PackageContributions {
+        let source = only(&[name])[0];
+        let files = |files: &[(&str, &str)]| {
+            files
+                .iter()
+                .map(|(path, text)| ((*path).to_owned(), Arc::from(*text)))
+                .collect::<BTreeMap<_, _>>()
+        };
+        bundled_package(source.manifest, files(source.sources), &files(source.data))
+            .unwrap()
+            .contributions
     }
 }

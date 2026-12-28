@@ -8,4 +8,18 @@
   "description": "Color themes ported from popular editor themes, and theme selection.",
   "author": "Knot",
   "license": "GPL-3.0-or-later AND MIT",
+  "contributes": {
+    "themes": [
+      "themes/islands-dark.jsonc",
+      "themes/islands-light.jsonc",
+      "themes/one-dark.jsonc",
+      "themes/one-light.jsonc",
+      "themes/catppuccin-mocha.jsonc",
+      "themes/catppuccin-latte.jsonc",
+      "themes/tokyo-night.jsonc",
+      "themes/tokyo-night-light.jsonc",
+      "themes/solarized-dark.jsonc",
+      "themes/solarized-light.jsonc",
+    ],
+  },
 }
