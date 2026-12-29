@@ -595,7 +595,10 @@ state, which the window calls whether or not a native window shows it (see
 prompt's.
 
 One native `Picker` serves the command palette, native pickers, and extension
-pickers. Its `knot_model::picker::PickerList` matches the supplied item list
+pickers. Its `knot_model::picker::PickerSession` holds the query, the lists
+and actions shown, and what keys decide, and returns effects the view applies:
+events, scrolling, and the field's text and placeholder. The session's
+`PickerList` matches the supplied item list
 locally through the shared `knot_model::matching` matcher, ranking label matches above description
 matches above an item's hidden match text, and keeps the caller's order for an
 empty query and equal scores; no provider, scheduler, or event bus is added.

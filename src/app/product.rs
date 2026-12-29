@@ -3290,7 +3290,7 @@ impl KnotWindow {
         if let Some(queries) = queries.as_ref().filter(|_| view.read(cx).is_supplied()) {
             let picker = view.read(cx);
             queries.send_replace(Some(PickerRequest::Rows {
-                ask: picker.ask(cx),
+                ask: picker.ask(),
                 path: picker.path(),
             }));
         }
@@ -3364,7 +3364,7 @@ impl KnotWindow {
                     .zip(picker_title.as_deref())
                     .filter(|_| restore_query)
                 {
-                    let held = view.read(cx).rows_query(cx);
+                    let held = view.read(cx).rows_query().to_owned();
                     super::picker_queries::remember(workspace, title, &held, cx);
                 }
                 this.finish_transient(outcome, cx);

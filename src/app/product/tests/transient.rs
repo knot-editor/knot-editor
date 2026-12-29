@@ -715,34 +715,34 @@ fn a_picker_reopens_with_its_last_query_selected_in_the_same_workspace(cx: &mut 
     install_root(&window, "mem://one/", cx);
 
     let (picker, completion) = reopen_preview(&window, native_window, cx);
-    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    picker.read_with(cx, |picker, _| assert_eq!(picker.query(), ""));
     picker.update(cx, |picker, cx| picker.set_query("bet", cx));
     dismiss_picker(&window, native_window, completion, cx);
 
     let (picker, completion) = reopen_preview(&window, native_window, cx);
-    picker.read_with(cx, |picker, cx| {
-        assert_eq!(picker.query(cx), "bet");
+    picker.read_with(cx, |picker, _| {
+        assert_eq!(picker.query(), "bet");
         assert_eq!(picker.visible_labels(), ["Beta"]);
     });
     // The restored text is selected, so typing replaces it.
     picker.update(cx, |picker, cx| picker.insert_text("g", cx));
-    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), "g"));
+    picker.read_with(cx, |picker, _| assert_eq!(picker.query(), "g"));
     dismiss_picker(&window, native_window, completion, cx);
 
     // Another workspace has its own queries.
     install_root(&window, "mem://two/", cx);
     let (picker, completion) = reopen_preview(&window, native_window, cx);
-    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    picker.read_with(cx, |picker, _| assert_eq!(picker.query(), ""));
     dismiss_picker(&window, native_window, completion, cx);
 
     // Clearing the query forgets it.
     install_root(&window, "mem://one/", cx);
     let (picker, completion) = reopen_preview(&window, native_window, cx);
-    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), "g"));
+    picker.read_with(cx, |picker, _| assert_eq!(picker.query(), "g"));
     picker.update(cx, |picker, cx| picker.set_query("", cx));
     dismiss_picker(&window, native_window, completion, cx);
     let (picker, completion) = reopen_preview(&window, native_window, cx);
-    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    picker.read_with(cx, |picker, _| assert_eq!(picker.query(), ""));
     dismiss_picker(&window, native_window, completion, cx);
 }
 
@@ -759,7 +759,7 @@ fn pickers_open_empty_when_restoring_queries_is_off(cx: &mut TestAppContext) {
     picker.update(cx, |picker, cx| picker.set_query("bet", cx));
     dismiss_picker(&window, native_window, completion, cx);
     let (picker, completion) = reopen_preview(&window, native_window, cx);
-    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    picker.read_with(cx, |picker, _| assert_eq!(picker.query(), ""));
     dismiss_picker(&window, native_window, completion, cx);
 
     // Nothing was stored while it was off.
@@ -767,7 +767,7 @@ fn pickers_open_empty_when_restoring_queries_is_off(cx: &mut TestAppContext) {
         crate::app::settings::set_boolean(crate::app::settings::PICKER_RESTORE_QUERY, true, cx)
     });
     let (picker, completion) = reopen_preview(&window, native_window, cx);
-    picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+    picker.read_with(cx, |picker, _| assert_eq!(picker.query(), ""));
     dismiss_picker(&window, native_window, completion, cx);
 }
 
@@ -780,7 +780,7 @@ fn a_picker_that_does_not_opt_in_opens_empty(cx: &mut TestAppContext) {
         let completion = dispatch_product_command(&window, native_window, "transient.plain", cx);
         wait_for_api_condition(cx, |cx| window.read(cx).transient.is_some());
         let picker = transient_picker(&window, cx);
-        picker.read_with(cx, |picker, cx| assert_eq!(picker.query(cx), ""));
+        picker.read_with(cx, |picker, _| assert_eq!(picker.query(), ""));
         picker.update(cx, |picker, cx| picker.set_query("al", cx));
         dismiss_picker(&window, native_window, completion, cx);
     }
@@ -1748,7 +1748,7 @@ fn streamed_picker(
         picker.update(cx, |picker, cx| picker.set_query(query, cx));
     }
     wait_for_api_condition(cx, |cx| {
-        !picker.read(cx).awaits_first_answer(cx) && picker_labels(&picker, cx) == rows
+        !picker.read(cx).awaits_first_answer() && picker_labels(&picker, cx) == rows
     });
     (window, picker, completion)
 }
@@ -1880,7 +1880,7 @@ fn a_nested_list_streams_and_going_back_asks_the_unfinished_list_again(cx: &mut 
     });
     release(cx);
     wait_for_api_condition(cx, |cx| picker_labels(&picker, cx).len() == 4);
-    picker.update(cx, |picker, cx| assert!(picker.pop_level(cx)));
+    picker.update(cx, |picker, cx| assert!(picker.go_back(cx)));
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["open open"]);
     crate::test_support::settle(cx);
     release(cx);
@@ -2170,7 +2170,10 @@ fn going_back_from_the_actions_restores_the_rows_query_and_highlight(cx: &mut Te
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["Rename"]);
     cx.simulate_keystrokes(native_window, "end backspace backspace backspace left");
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha", "beta"]);
-    assert_eq!(cx.read(|cx| picker.read(cx).query(cx)), "a");
+    assert_eq!(
+        picker.read_with(cx, |picker, _| picker.query().to_owned()),
+        "a"
+    );
     cx.simulate_keystrokes(native_window, "secondary-k escape");
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["alpha", "beta"]);
     // Esc left the actions without dismissing the picker.
@@ -2320,7 +2323,10 @@ fn a_picker_starts_with_its_query_filtering_the_rows(cx: &mut TestAppContext) {
     let (_host, _key, window, native_window, completion) =
         start_live_input("transient.initial-query", cx);
     let picker = transient_picker(&window, cx);
-    assert_eq!(cx.read(|cx| picker.read(cx).query(cx)), "be");
+    assert_eq!(
+        picker.read_with(cx, |picker, _| picker.query().to_owned()),
+        "be"
+    );
     assert_eq!(cx.read(|cx| picker_labels(&picker, cx)), ["beta"]);
     cx.simulate_keystrokes(native_window, "enter");
     settled_with(r#"|{"kind":"selected","id":"b","path":[]}"#, cx);
@@ -2480,7 +2486,7 @@ fn a_command_row_whose_command_shows_no_picker_leaves_the_picker(cx: &mut TestAp
     assert_eq!(transient_picker(&window, cx), top);
     // The field takes keys again.
     cx.simulate_input(native_window, "al");
-    wait_for_api_condition(cx, |cx| top.read(cx).query(cx) == "al");
+    wait_for_api_condition(cx, |cx| top.read(cx).query() == "al");
 }
 
 #[gpui::test]

@@ -1,5 +1,7 @@
-//! The rows of a picker: matching, section and tab scoping, the lines shown,
-//! and the selection. The application paints them and owns the query field.
+//! The state of a picker. [`PickerSession`] owns the query, nested lists, row
+//! actions, and what keys decide; each list it shows is a [`PickerList`]: the
+//! rows with matching, section and tab scoping, the lines shown, and the
+//! selection. The application paints them and owns the query field.
 //!
 //! Rows are matched with the shared [`crate::matching`] matcher in tiers:
 //! label matches rank above description matches, which rank above matches in
@@ -18,6 +20,12 @@
 use std::{cmp::Reverse, ops::Range};
 
 use crate::matching::{MatchStyle, Matcher, Query};
+
+mod session;
+pub use session::{
+    PickerAction, PickerAsk, PickerEffect, PickerEvent, PickerHighlight, PickerLevel, PickerOpen,
+    PickerRequest, PickerSession, PickerToggle, SuppliedRows,
+};
 
 /// One row offered to a picker.
 #[derive(Clone, Debug, Default, PartialEq)]
