@@ -1,6 +1,7 @@
 // The "knot" module seen by extension code under test. Tests control it
 // through "knot/testing".
-import { api, homeUri } from "./host.js";
+import { api } from "./host/api.js";
+import { homeUri } from "./host/state.js";
 
 // `homeUri` re-exports the fake's binding rather than a snapshot, so tests
 // that set it after extension modules load still change what extensions see.

@@ -696,7 +696,7 @@ mod tests {
     /// The in-memory extension test host checks queries against the same names.
     #[test]
     fn fake_host_lists_every_capture_name() {
-        let fake = include_str!("../../../scripts/extensions/testing/host.ts")
+        let fake = include_str!("../../../scripts/extensions/testing/host/native.ts")
             .split("export const CAPTURE_NAMES: readonly string[] = [")
             .nth(1)
             .unwrap()
@@ -729,7 +729,7 @@ mod tests {
             .map(|definition| definition.key)
             .collect::<Vec<_>>();
         native.sort_unstable();
-        let fake = include_str!("../../../scripts/extensions/testing/host.ts")
+        let fake = include_str!("../../../scripts/extensions/testing/host/native.ts")
             .split("export const NATIVE_COLOR_KEYS: readonly string[] = [")
             .nth(1)
             .unwrap()

@@ -68,7 +68,7 @@ mod tests {
     /// The in-memory extension test host lists the same grammars.
     #[test]
     fn fake_host_lists_every_grammar() {
-        let fake = include_str!("../../../../scripts/extensions/testing/host.ts")
+        let fake = include_str!("../../../../scripts/extensions/testing/host/native.ts")
             .split("const GRAMMARS = [")
             .nth(1)
             .unwrap()
