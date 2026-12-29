@@ -117,12 +117,9 @@ These checkpoints change only tests, so none waits for a manual review. When a c
 
 Moves only: no renames or behavior changes, so each diff reviews as moved code. The domains are the same in every file: documents and windows, files, buffers, editor, views (trees, composites, modals), transient, commands and keymaps, contracts, languages, settings, appearance (themes, icons), chrome (status, menus, notices, decorations), storage and recovery.
 
-#### 6. 🚧 `handlers.rs`
+#### 6. ✅ `handlers.rs`
 
-- One module per domain under `src/app/extensions/host/handlers/`. `handlers.rs` keeps `HostContext` and the shared errors.
-- **Implementation context:** follow the existing `handlers/{process,text_search,web}.rs`. Handlers register through `inventory`, so no list changes; `tests/handler_linking.rs` proves none was lost.
-- **Review gate:** `git diff --color-moved` shows moves only.
-- **Model:** Sonnet 5.6; mechanical.
+- **Done.** One module per domain under [`handlers/`](../../src/app/extensions/host/handlers/); `handlers.rs` keeps `HostContext`, the shared errors, and the tests that span domains.
 
 #### 7. `host.rs`
 
