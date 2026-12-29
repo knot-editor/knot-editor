@@ -372,11 +372,12 @@ native cached presentation
 ```
 
 `knot_model::tree::TreeState` owns the provider, the loaded items with
-per-parent loading, error, and generation, expansion, selection, and reveals.
-Its transitions return effects (a request for children, a selection change, a
-revealed row) that `TreeView` applies. The view owns focus, scrolling, speed
-search, actions, and the inline edit field, and renders and handles input from
-that foreground state only.
+per-parent loading, error, and generation, expansion, selection, reveals,
+speed search, action focus, and running rows. Its transitions, keys and
+activation included, return effects (a request for children, a selection
+change, a command to run, a row to scroll to) that `TreeView` applies. The view
+owns focus, scrolling, the context menu, and the inline edit field, and renders
+and handles input from that foreground state only.
 Each window owns at most one instance of a contributed view, or one for each
 layout member that shows an embedded view, told apart by the member's key. The
 foreground semantic bridge retains weak references to live instances, accepts

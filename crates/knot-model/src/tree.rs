@@ -1,6 +1,7 @@
 //! The state of an extension tree: the provider it asks, the children loaded
 //! under each parent, what is expanded and selected, and a reveal waiting for
-//! rows to load. [`Rows`] are the flat rows it shows.
+//! rows to load. [`Rows`] are the flat rows it shows, and `keyboard` is what
+//! keys and clicks do: speed search, navigation, actions, and activation.
 //!
 //! Each request for children carries a generation, and only the answer to a
 //! parent's latest request applies. Methods return the effects for the view
@@ -12,10 +13,13 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use knot_protocol::{
-    ExtensionId, ExtensionLifecycleId, IconRef, TreeChildrenRequest, TreeChildrenResponse,
-    TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderRegistrationId, ViewId,
+    CommandArgumentValue, ExtensionId, ExtensionLifecycleId, IconRef, TreeAction,
+    TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind,
+    TreeProviderRegistrationId, TreeResource, ViewId,
 };
 
+mod keyboard;
+pub use keyboard::{ActionFocus, SpeedSearch, TreeGesture, typed_character};
 mod rows;
 pub use rows::{Rows, VisibleRow};
 
@@ -51,6 +55,18 @@ pub enum TreeEffect {
     /// A reveal selected the row at this index, which may be new: bring it
     /// into view.
     Revealed(usize),
+    /// Scroll just far enough to show the row at this index.
+    Scroll(usize),
+    /// Run a command of the provider on behalf of the tree.
+    Invoke {
+        provider: TreeProviderIdentity,
+        command: String,
+        arguments: CommandArgumentValue,
+        /// The resource of the row the command was invoked on.
+        resource: Option<TreeResource>,
+        /// The row to show running the command until it completes.
+        row: Option<String>,
+    },
 }
 
 /// What an inline edit changes.
@@ -105,6 +121,11 @@ pub struct TreeState {
     /// The ID path of a reveal waiting for rows to load.
     pending_reveal: Option<Vec<String>>,
     edit: Option<RowEdit>,
+    frame_actions: Vec<TreeAction>,
+    search: Option<SpeedSearch>,
+    action_focus: Option<ActionFocus>,
+    /// The command each row is running, by row ID.
+    running: HashMap<String, String>,
     /// The rows as flattened last; none once something they show changed.
     rows: RefCell<Option<Rc<Rows>>>,
 }
@@ -125,6 +146,10 @@ impl TreeState {
             reported_selection: None,
             pending_reveal: None,
             edit: None,
+            frame_actions: Vec::new(),
+            search: None,
+            action_focus: None,
+            running: HashMap::new(),
             rows: RefCell::default(),
         }
     }
@@ -205,6 +230,9 @@ impl TreeState {
         self.reported_selection = None;
         self.pending_reveal = None;
         self.edit = None;
+        self.frame_actions.clear();
+        self.search = None;
+        self.action_focus = None;
         self.rows_changed();
     }
 
@@ -225,6 +253,9 @@ impl TreeState {
         parent_id: Option<String>,
     ) -> Result<TreeEffect, TreeRegistrationError> {
         let provider = self.registered(registration)?;
+        if parent_id.is_none() {
+            self.action_focus = None;
+        }
         Ok(self.request_children(provider, parent_id, false))
     }
 
@@ -360,6 +391,7 @@ impl TreeState {
         effects.extend(self.advance_reveal());
         let present = self.selected.clone().filter(|id| self.is_loaded(id));
         effects.extend(self.report_selection(present));
+        self.refresh_search(true);
         Some(effects)
     }
 
@@ -491,7 +523,10 @@ impl TreeState {
             }
             if index + 1 == path.len() {
                 let mut effects = Vec::from_iter(self.select(Some(id.clone())));
-                effects.extend(self.rows().position(id).map(TreeEffect::Revealed));
+                if let Some(flat) = self.rows().position(id) {
+                    self.action_focus = None;
+                    effects.push(TreeEffect::Revealed(flat));
+                }
                 return effects;
             }
             self.expanded.insert(id.clone());

@@ -15,7 +15,7 @@ use crate::app::design_system;
 use crate::app::keys::Keystroke;
 use crate::app::text_input::{TextInput, TextInputEvent};
 use crate::app::transient::TransientOutcome;
-use knot_model::tree::{EditTarget, VisibleRow};
+use knot_model::tree::{EditTarget, VisibleRow, typed_character};
 
 /// The field of an inline edit. The tree's state holds its target and the
 /// caller's message about the answered text.
@@ -258,7 +258,7 @@ impl TreeView {
                 if input.update(cx, |input, cx| input.key_down(keystroke, cx)) {
                     return true;
                 }
-                match super::typed_character(keystroke) {
+                match typed_character(keystroke) {
                     Some(character) => self.edit_insert_text(&character.to_string(), cx),
                     None => return false,
                 }

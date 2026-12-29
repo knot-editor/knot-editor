@@ -39,7 +39,7 @@ Done: see [semantic UI](../architecture/semantic-ui.md).
 ### 7. Tree loading and rows ✅
 Done: see [extension trees](../architecture/semantic-ui.md#extension-trees). `TreeState` also holds the inline edit's target and message.
 
-### 8. Tree keyboard and actions
+### 8. Tree keyboard and actions 🚧
 - Move speed search, arrow navigation, action focus, running rows, and activation.
 - **Implementation context:** `key_down`, `search_key`, `refresh_search`, `activate`, `wait_for_more`, `select_edge`, and `invoke_action` in `tree_view.rs`. `Keystroke` is already a model type.
 - **Review gate:** in the explorer, type to search, move between matches, and run a row action from the keyboard.

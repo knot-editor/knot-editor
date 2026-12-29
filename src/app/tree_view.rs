@@ -2,7 +2,6 @@
 
 use crate::app::convert::ThemePaint as _;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -11,7 +10,6 @@ use crate::app::prepaint::PrepaintExt as _;
 use gpui::{prelude::FluentBuilder, *};
 
 use super::keys::Keystroke;
-use knot_model::matching::{MatchStyle, Matcher, Query};
 
 use knot_protocol::{
     Command, CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction,
@@ -41,6 +39,7 @@ use super::theme::{color, theme};
 use super::tooltip::tooltip;
 use super::view_layout::toolbar_button_face;
 use knot_model::icons::IconDefinition;
+pub(crate) use knot_model::tree::TreeGesture;
 use knot_model::tree::{
     Rows, TreeEffect, TreeProviderIdentity, TreeRegistrationError, TreeState, VisibleRow,
 };
@@ -217,33 +216,6 @@ const STATUS_INSET: f32 = 14.;
 /// The most rows between the top of the screen and one still near it.
 const NEAR_ROWS: usize = 200;
 
-/// How a row was activated.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum TreeGesture {
-    Click,
-    DoubleClick,
-    MiddleClick,
-    RightClick,
-    Enter,
-}
-
-impl TreeGesture {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Click => "click",
-            Self::DoubleClick => "doubleClick",
-            Self::MiddleClick => "middleClick",
-            Self::RightClick => "rightClick",
-            Self::Enter => "enter",
-        }
-    }
-
-    /// Whether the gesture expands or collapses an expandable row.
-    fn toggles(self) -> bool {
-        matches!(self, Self::Click | Self::Enter)
-    }
-}
-
 #[derive(Clone)]
 pub(crate) enum TreeViewEvent {
     RequestChildren {
@@ -279,41 +251,6 @@ pub(crate) enum TreeViewEvent {
     ContextMenuClosed,
 }
 
-/// Keyboard action mode: the row whose actions are being navigated, or frame
-/// actions when no row qualifies.
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct ActionFocus {
-    row: Option<String>,
-    index: usize,
-}
-
-/// Typeahead over the loaded rows: the typed query, the rows it matches in
-/// display order with the label ranges to highlight, and the current match.
-struct SpeedSearch {
-    query: String,
-    matches: Vec<String>,
-    ranges: HashMap<String, Vec<Range<usize>>>,
-    current: usize,
-}
-
-/// The character a key types into a search, if it types one.
-fn typed_character(keystroke: &Keystroke) -> Option<char> {
-    let modifiers = &keystroke.modifiers;
-    if modifiers.control || modifiers.alt || modifiers.platform || modifiers.function {
-        return None;
-    }
-    let text = match (&keystroke.key_char, keystroke.key.as_str()) {
-        (Some(text), _) => text.clone(),
-        (None, "space") => " ".to_owned(),
-        (None, key) if key.chars().count() == 1 && modifiers.shift => key.to_uppercase(),
-        (None, key) if key.chars().count() == 1 => key.to_owned(),
-        _ => return None,
-    };
-    let mut chars = text.chars();
-    let character = chars.next()?;
-    (chars.next().is_none() && !character.is_control()).then_some(character)
-}
-
 /// A row's ID and its bounds when last painted.
 type RowBounds = Option<(String, Bounds<Pixels>)>;
 
@@ -321,15 +258,9 @@ type RowBounds = Option<(String, Bounds<Pixels>)>;
 /// applies, with the tree's focus, scrolling, search, actions, and menu.
 pub(crate) struct TreeView {
     state: TreeState,
-    frame_actions: Vec<TreeAction>,
-    search: Option<SpeedSearch>,
     edit: Option<TreeEdit>,
-    action_focus: Option<ActionFocus>,
     /// The row under the pointer, whose hover-only actions show.
     hovered: Option<String>,
-    /// The command each row is running, by row ID and command name; the
-    /// row's other actions wait for it.
-    running: HashMap<String, String>,
     context_menu: Option<crate::app::popup_menu::PopupMenu>,
     /// The selected row and its bounds when last painted.
     selected_bounds: Rc<RefCell<RowBounds>>,
@@ -367,12 +298,8 @@ impl TreeView {
                 window.into(),
                 ViewId::new(NEXT_VIEW_ID.fetch_add(1, Ordering::Relaxed)),
             ),
-            frame_actions: Vec::new(),
-            search: None,
             edit: None,
-            action_focus: None,
             hovered: None,
-            running: HashMap::new(),
             context_menu: None,
             selected_bounds: Rc::default(),
             focus: cx.focus_handle(),
@@ -479,11 +406,27 @@ impl TreeView {
                         selected,
                     });
                 }
-                TreeEffect::Revealed(flat) => {
-                    self.action_focus = None;
-                    // The revealed row may be new, so the list scrolls once
-                    // it knows the rows.
-                    self.pending_scroll = Some(flat);
+                // The revealed row may be new, so the list scrolls once it
+                // knows the rows.
+                TreeEffect::Revealed(flat) => self.pending_scroll = Some(flat),
+                TreeEffect::Scroll(flat) => self.scroll_to_row(flat),
+                TreeEffect::Invoke {
+                    provider,
+                    command,
+                    arguments,
+                    resource,
+                    row,
+                } => {
+                    let started = row.map(|row| Self::track_row(row, command.clone(), cx));
+                    cx.emit(TreeViewEvent::InvokeCommand {
+                        provider,
+                        command,
+                        arguments,
+                        window: self.state.window().to_owned(),
+                        view: self.state.view(),
+                        resource,
+                        started,
+                    });
                 }
             }
             cx.notify();
@@ -586,22 +529,15 @@ impl TreeView {
         cx: &mut Context<Self>,
     ) -> Result<(), TreeRegistrationError> {
         let effect = self.state.register_provider(view_id, provider)?;
-        self.frame_actions = frame_actions;
-        self.action_focus = None;
+        self.state.set_frame_actions(frame_actions);
+        self.state.clear_action_focus();
         self.apply([effect], cx);
         Ok(())
     }
 
     /// Replace the toolbar actions; the window's header repaints.
     pub(crate) fn set_frame_actions(&mut self, actions: Vec<TreeAction>, cx: &mut Context<Self>) {
-        self.frame_actions = actions;
-        if self
-            .action_focus
-            .as_ref()
-            .is_some_and(|focus| focus.row.is_none() && focus.index >= self.frame_actions.len())
-        {
-            self.action_focus = None;
-        }
+        self.state.set_frame_actions(actions);
         cx.notify();
     }
 
@@ -611,11 +547,7 @@ impl TreeView {
         parent_id: Option<String>,
         cx: &mut Context<Self>,
     ) -> Result<(), TreeRegistrationError> {
-        let root = parent_id.is_none();
         let effect = self.state.invalidate(registration, parent_id)?;
-        if root {
-            self.action_focus = None;
-        }
         self.apply([effect], cx);
         Ok(())
     }
@@ -693,148 +625,9 @@ impl TreeView {
 
     /// Drop what belonged to the provider the state just dropped.
     fn provider_cleared(&mut self, cx: &mut Context<Self>) {
-        self.frame_actions.clear();
         self.drag = DragState::default();
-        self.search = None;
         self.edit = None;
-        self.action_focus = None;
         cx.notify();
-    }
-
-    /// Match the query against the visible rows and move to the best match,
-    /// or keep the current one when `keep_current` and it still matches.
-    fn refresh_search(&mut self, keep_current: bool) {
-        let Some(search) = self.search.take() else {
-            return;
-        };
-        let rows = self.state.rows();
-        let labels = rows
-            .items()
-            .filter(|(_, item)| item.selectable)
-            .map(|(_, item)| (&item.id, &item.label))
-            .collect::<Vec<_>>();
-        let styles = [MatchStyle::Substring, MatchStyle::Flex];
-        // Speed search ignores case, so the query is never smart-cased.
-        let query = Query::new(&search.query.to_lowercase(), &styles);
-        let ranked = Matcher::new().rank(
-            &query,
-            &labels
-                .iter()
-                .map(|(_, label)| label.as_str())
-                .collect::<Vec<_>>(),
-        );
-        let best = ranked.first().map(|(index, _)| labels[*index].0.clone());
-        let mut found = ranked.iter().map(|(index, _)| *index).collect::<Vec<_>>();
-        found.sort_unstable();
-        let matches = found
-            .iter()
-            .map(|index| labels[*index].0.clone())
-            .collect::<Vec<_>>();
-        let ranges = ranked
-            .into_iter()
-            .map(|(index, found)| (labels[index].0.clone(), found.ranges))
-            .collect();
-        let previous = keep_current
-            .then(|| search.matches.get(search.current))
-            .flatten()
-            .filter(|id| matches.contains(id))
-            .cloned();
-        let current = previous
-            .or(best)
-            .and_then(|id| matches.iter().position(|candidate| *candidate == id))
-            .unwrap_or(0);
-        self.search = Some(SpeedSearch {
-            query: search.query,
-            matches,
-            ranges,
-            current,
-        });
-    }
-
-    /// Select the current search match and scroll it into view.
-    fn select_search_match(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self
-            .search
-            .as_ref()
-            .and_then(|search| search.matches.get(search.current).cloned())
-        else {
-            return;
-        };
-        let position = self.state.rows().position(&id);
-        self.select(Some(id), cx);
-        if let Some(flat) = position {
-            self.scroll_to_row(flat);
-        }
-    }
-
-    /// Handle a key while the search is active or starting; false when the
-    /// key belongs to ordinary navigation.
-    fn search_key(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
-        let key = keystroke.key.to_lowercase();
-        if self.search.is_some() {
-            match key.as_str() {
-                "escape" => {
-                    self.search = None;
-                }
-                "backspace" => {
-                    let search = self.search.as_mut().expect("search is active");
-                    search.query.pop();
-                    if search.query.is_empty() {
-                        self.search = None;
-                    } else {
-                        self.refresh_search(false);
-                        self.select_search_match(cx);
-                    }
-                }
-                "up" | "down" => {
-                    let search = self.search.as_mut().expect("search is active");
-                    let count = search.matches.len();
-                    if count > 0 {
-                        search.current = if key == "down" {
-                            (search.current + 1) % count
-                        } else {
-                            (search.current + count - 1) % count
-                        };
-                        self.select_search_match(cx);
-                    }
-                }
-                // Enter and the other navigation keys act on the selected row
-                // and end the search.
-                "enter" | "left" | "right" | "home" | "end" | "pageup" | "pagedown" | "tab" => {
-                    self.search = None;
-                    return false;
-                }
-                _ => {
-                    let Some(character) = typed_character(keystroke) else {
-                        return false;
-                    };
-                    self.search
-                        .as_mut()
-                        .expect("search is active")
-                        .query
-                        .push(character);
-                    self.refresh_search(false);
-                    self.select_search_match(cx);
-                }
-            }
-            cx.notify();
-            return true;
-        }
-        match typed_character(keystroke) {
-            Some(character) if !character.is_whitespace() => {
-                self.search = Some(SpeedSearch {
-                    query: character.to_string(),
-                    matches: Vec::new(),
-                    ranges: HashMap::new(),
-                    current: 0,
-                });
-                self.refresh_search(false);
-                self.select_search_match(cx);
-                cx.notify();
-                true
-            }
-            _ => false,
-        }
     }
 
     /// Expand each ancestor named by `path`, wait for its children, then
@@ -856,7 +649,6 @@ impl TreeView {
             return false;
         };
         self.apply(effects, cx);
-        self.refresh_search(true);
         self.drop_orphaned_edit(cx);
         cx.notify();
         true
@@ -870,50 +662,8 @@ impl TreeView {
     }
 
     fn activate(&mut self, id: &str, gesture: TreeGesture, cx: &mut Context<Self>) {
-        let Some(item) = self.state.item(id).cloned() else {
-            return;
-        };
-        if item.selectable {
-            self.select(Some(id.to_owned()), cx);
-        }
-        // A group header organizes rows and exposes actions; it only
-        // toggles when it is collapsible.
-        if item.kind == TreeItemKind::Group && item.collapsible_state == TreeCollapsibleState::None
-        {
-            cx.notify();
-            return;
-        }
-        match item.collapsible_state {
-            TreeCollapsibleState::None => {
-                if let (Some(provider), Some(command)) = (self.state.provider(), item.command) {
-                    let arguments = CommandArgumentValue::Object(
-                        [
-                            (
-                                "gesture".to_owned(),
-                                CommandArgumentValue::String(gesture.name().to_owned()),
-                            ),
-                            ("arguments".to_owned(), item.arguments),
-                        ]
-                        .into(),
-                    );
-                    cx.emit(TreeViewEvent::InvokeCommand {
-                        provider,
-                        command,
-                        arguments,
-                        window: self.state.window().to_owned(),
-                        view: self.state.view(),
-                        resource: item.resource,
-                        started: None,
-                    });
-                }
-            }
-            _ if !gesture.toggles() => {}
-            _ if self.state.collapse(id) => {}
-            _ => {
-                self.expand(id, cx);
-            }
-        }
-        self.refresh_search(true);
+        let effects = self.state.activate(id, gesture);
+        self.apply(effects, cx);
         cx.notify();
     }
 
@@ -980,12 +730,12 @@ impl TreeView {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn actions_for_row_for_test(&self, id: &str) -> Vec<TreeAction> {
-        self.actions_for_row(id)
+        self.state.actions_for_row(id)
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn frame_actions_for_test(&self) -> Vec<TreeAction> {
-        self.frame_actions.clone()
+        self.state.frame_actions().to_vec()
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -1020,77 +770,13 @@ impl TreeView {
     /// The command row `row` is running.
     #[cfg(test)]
     pub(crate) fn running_for_test(&self, row: &str) -> Option<String> {
-        self.running.get(row).cloned()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn action_focus_for_test(&self) -> Option<(Option<String>, usize)> {
-        self.action_focus
-            .as_ref()
-            .map(|focus| (focus.row.clone(), focus.index))
-    }
-
-    /// Every action of a row, for its context menu.
-    fn actions_for_row(&self, id: &str) -> Vec<TreeAction> {
-        self.state
-            .item(id)
-            .map(|item| item.actions.clone())
-            .unwrap_or_default()
-    }
-
-    /// The actions a row shows as buttons.
-    fn inline_actions_for_row(&self, id: &str) -> Vec<TreeAction> {
-        let mut actions = self.actions_for_row(id);
-        actions.retain(|action| !action.menu_only);
-        actions
-    }
-
-    /// The frame actions the toolbar shows as buttons.
-    fn frame_bar_actions(&self) -> Vec<TreeAction> {
-        let mut actions = self.frame_actions.clone();
-        actions.retain(|action| !action.menu_only);
-        actions
+        self.state.running(row).map(str::to_owned)
     }
 
     /// The frame actions the options menu of the pane showing this tree
     /// lists.
     pub(crate) fn frame_menu_actions(&self) -> Vec<TreeAction> {
-        let mut actions = self.frame_actions.clone();
-        actions.retain(|action| action.menu_only);
-        actions
-    }
-
-    fn focused_actions(&self) -> Vec<TreeAction> {
-        let Some(focus) = &self.action_focus else {
-            return Vec::new();
-        };
-        match &focus.row {
-            Some(row) => self.inline_actions_for_row(row),
-            None => self.frame_bar_actions(),
-        }
-    }
-
-    /// Enter keyboard action mode for the current row, falling back to the
-    /// frame's toolbar when that row exposes no actions.
-    fn enter_action_focus(&mut self, cx: &mut Context<Self>) {
-        if let Some(selected) = self.selected_item_id()
-            && !self.running.contains_key(&selected)
-            && !self.inline_actions_for_row(&selected).is_empty()
-        {
-            self.action_focus = Some(ActionFocus {
-                row: Some(selected),
-                index: 0,
-            });
-            cx.notify();
-            return;
-        }
-        if !self.frame_bar_actions().is_empty() {
-            self.action_focus = Some(ActionFocus {
-                row: None,
-                index: 0,
-            });
-            cx.notify();
-        }
+        self.state.frame_menu_actions()
     }
 
     /// The frame's action buttons for the header of the pane showing this
@@ -1104,13 +790,13 @@ impl TreeView {
         cx: &App,
     ) -> Option<Stateful<Div>> {
         let tree = entity.read(cx);
-        let actions = tree.frame_bar_actions();
+        let actions = tree.state.frame_bar_actions();
         if actions.is_empty() {
             return None;
         }
         let focused_index = tree
-            .action_focus
-            .as_ref()
+            .state
+            .action_focus()
             .filter(|focus| focus.row.is_none())
             .map(|focus| focus.index);
         let mut bar = div()
@@ -1160,55 +846,41 @@ impl TreeView {
     }
 
     /// Run `action`, which belongs to the row `row`, or to the frame when
-    /// none. The row shows the action running until its command completes,
-    /// and runs nothing else meanwhile.
+    /// none.
     pub(crate) fn invoke_action(
         &mut self,
         row: Option<String>,
         action: TreeAction,
         cx: &mut Context<Self>,
     ) {
-        let Some(provider) = self.state.provider() else {
-            return;
-        };
-        if row
-            .as_ref()
-            .is_some_and(|row| self.running.contains_key(row))
-        {
-            return;
-        }
-        let resource = row
-            .as_deref()
-            .and_then(|row| self.state.item(row)?.resource.clone());
-        let started = row.map(|row| {
-            let tree = cx.weak_entity();
-            let command = action.command.clone();
-            Rc::new(move |completion, cx: &mut App| {
-                let (begin, end) = ((row.clone(), command.clone()), row.clone());
-                crate::app::running::track(
-                    tree.clone(),
-                    Some(completion),
-                    move |this: &mut Self, cx| {
-                        this.running.insert(begin.0, begin.1);
-                        cx.notify();
-                    },
-                    move |this, cx| {
-                        this.running.remove(&end);
-                        cx.notify();
-                    },
-                    cx,
-                );
-            }) as crate::app::running::Started
-        });
-        cx.emit(TreeViewEvent::InvokeCommand {
-            provider,
-            command: action.command,
-            arguments: action.arguments,
-            window: self.state.window().to_owned(),
-            view: self.state.view(),
-            resource,
-            started,
-        });
+        let effect = self.state.invoke_action(row, action);
+        self.apply(effect, cx);
+    }
+
+    /// Shows row `row` running `command` from when it starts until it
+    /// completes.
+    fn track_row(
+        row: String,
+        command: String,
+        cx: &mut Context<Self>,
+    ) -> crate::app::running::Started {
+        let tree = cx.weak_entity();
+        Rc::new(move |completion, cx: &mut App| {
+            let (begin, end) = ((row.clone(), command.clone()), row.clone());
+            crate::app::running::track(
+                tree.clone(),
+                Some(completion),
+                move |this: &mut Self, cx| {
+                    this.state.start_running(begin.0, begin.1);
+                    cx.notify();
+                },
+                move |this, cx| {
+                    this.state.finish_running(&end);
+                    cx.notify();
+                },
+                cx,
+            );
+        })
     }
 
     /// Select row `id` and open its context menu. A row with neither actions
@@ -1238,7 +910,7 @@ impl TreeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let actions = self.actions_for_row(id);
+        let actions = self.state.actions_for_row(id);
         let (resource_groups, unavailable) = match self
             .state
             .item(id)
@@ -1263,9 +935,9 @@ impl TreeView {
         if actions.is_empty() && resource_groups.is_empty() {
             return false;
         }
-        let running = self.running.get(id).cloned();
+        let running = self.state.running(id).map(str::to_owned);
         self.select(Some(id.to_owned()), cx);
-        self.action_focus = None;
+        self.state.clear_action_focus();
         let mut groups = Self::action_menu(
             cx.entity().downgrade(),
             self.state.kind(),
@@ -1408,147 +1080,12 @@ impl TreeView {
         if self.edit_key(keystroke, cx) {
             return true;
         }
-        let key = keystroke.key.to_lowercase();
-        if let Some(focus) = self.action_focus.clone() {
-            let actions = self.focused_actions();
-            // A running row's actions are all disabled: there is nothing to
-            // move to or run.
-            let busy = focus
-                .row
-                .as_ref()
-                .is_some_and(|row| self.running.contains_key(row));
-            if !actions.is_empty() {
-                match key.as_str() {
-                    "up" | "down" | "enter" | "space" if busy => {}
-                    "up" => {
-                        self.action_focus = Some(ActionFocus {
-                            row: focus.row,
-                            index: focus.index.saturating_sub(1),
-                        });
-                        cx.notify();
-                    }
-                    "down" => {
-                        self.action_focus = Some(ActionFocus {
-                            row: focus.row,
-                            index: (focus.index + 1).min(actions.len() - 1),
-                        });
-                        cx.notify();
-                    }
-                    "enter" | "space" => {
-                        let action = actions[focus.index.min(actions.len() - 1)].clone();
-                        self.invoke_action(focus.row, action, cx);
-                    }
-                    "escape" | "left" => {
-                        self.action_focus = None;
-                        cx.notify();
-                    }
-                    _ => return false,
-                }
-                return true;
-            }
-            // The focused row disappeared (for example after a refresh); fall
-            // through so the arrow still moves the row cursor.
-            self.action_focus = None;
-        }
-
-        if self.search_key(keystroke, cx) {
-            return true;
-        }
-        let rows = self.state.rows();
-        let Some(first) = rows.selectable(0..rows.len()).next() else {
+        let Some(effects) = self.state.key_down(keystroke) else {
             return false;
         };
-        let current = self
-            .state
-            .selected()
-            .and_then(|selected| rows.position(selected))
-            .filter(|flat| rows.selectable(*flat..*flat + 1).next().is_some());
-        let row = |flat: usize| match &rows[flat] {
-            VisibleRow::Item {
-                item, parent_id, ..
-            } => (item, parent_id),
-            _ => unreachable!("only items are selectable"),
-        };
-        let flat = match key.as_str() {
-            "up" => match current {
-                None => first,
-                Some(flat) => match rows.selectable(0..flat).next_back() {
-                    Some(previous) => previous,
-                    // Past the first or last row the key belongs to the
-                    // tree's parent.
-                    None => return false,
-                },
-            },
-            "down" => match current {
-                None => first,
-                Some(flat) => match rows.selectable(flat + 1..rows.len()).next() {
-                    Some(next) => next,
-                    None => return self.wait_for_more(flat, cx),
-                },
-            },
-            "home" => first,
-            "end" => rows
-                .selectable(first..rows.len())
-                .next_back()
-                .unwrap_or(first),
-            "left" => {
-                let Some(flat) = current else {
-                    return false;
-                };
-                let (item, parent) = row(flat);
-                if self.state.collapse(&item.id) {
-                    self.refresh_search(true);
-                    cx.notify();
-                } else if let Some(parent) = parent.as_deref()
-                    && self.state.item(parent).is_some_and(|item| item.selectable)
-                {
-                    let parent = parent.to_owned();
-                    self.select(Some(parent), cx);
-                }
-                return true;
-            }
-            "right" => {
-                let Some(flat) = current else {
-                    // With no row cursor, enter the frame's own actions.
-                    self.enter_action_focus(cx);
-                    return true;
-                };
-                let (item, _) = row(flat);
-                if item.collapsible_state != TreeCollapsibleState::None {
-                    self.activate(&item.id, TreeGesture::Enter, cx);
-                } else {
-                    self.enter_action_focus(cx);
-                }
-                return true;
-            }
-            "enter" => {
-                self.activate(&row(current.unwrap_or(first)).0.id, TreeGesture::Enter, cx);
-                return true;
-            }
-            _ => return false,
-        };
-        let id = row(flat).0.id.clone();
-        self.select(Some(id), cx);
-        self.action_focus = None;
-        self.scroll_to_row(flat);
+        self.apply(effects, cx);
         cx.notify();
         true
-    }
-
-    /// Whether Down on the last selectable row, `flat`, stays in the tree
-    /// because more rows are to come after it; retries the ones that failed.
-    fn wait_for_more(&mut self, flat: usize, cx: &mut Context<Self>) -> bool {
-        let rows = self.state.rows();
-        let mut waits = false;
-        for row in &rows[flat + 1..] {
-            if let VisibleRow::End { parent_id, .. } = row
-                && self.state.has_more(parent_id)
-            {
-                waits = true;
-                self.retry(parent_id, cx);
-            }
-        }
-        waits
     }
 
     /// Bring the `flat`th row into view.
@@ -1579,28 +1116,18 @@ impl TreeView {
     /// entering the tree from a neighbor do; false when no row can take the
     /// selection.
     pub(crate) fn select_edge(&mut self, last: bool, cx: &mut Context<Self>) -> bool {
-        let rows = self.state.rows();
-        let mut found = rows.selectable(0..rows.len());
-        let Some(flat) = (if last {
-            found.next_back()
-        } else {
-            found.next()
-        }) else {
+        let Some(effects) = self.state.select_edge(last) else {
             return false;
         };
-        self.select(rows.item(flat).map(|item| item.id.clone()), cx);
-        self.action_focus = None;
-        self.search = None;
-        self.scroll_to_row(flat);
+        self.apply(effects, cx);
         cx.notify();
         true
     }
 
     /// Select no row, as when arrows leave the tree for a neighbor.
     pub(crate) fn clear_selection(&mut self, cx: &mut Context<Self>) {
-        self.select(None, cx);
-        self.action_focus = None;
-        self.search = None;
+        let effect = self.state.clear_selection();
+        self.apply(effect, cx);
         cx.notify();
     }
 
@@ -1728,7 +1255,7 @@ impl TreeView {
 impl Render for TreeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rows = self.state.rows();
-        let search_bar = self.search.as_ref().map(|search| {
+        let search_bar = self.state.search().map(|search| {
             (
                 search.query.clone(),
                 search.matches.len(),
@@ -1800,10 +1327,10 @@ impl Render for TreeView {
                     // A bold title's count gives way to its actions while
                     // they show.
                     let mut actions_show = false;
-                    let row_action_focus = tree.action_focus.as_ref().and_then(|focus| {
+                    let row_action_focus = tree.state.action_focus().and_then(|focus| {
                         (focus.row.as_deref() == Some(item.id.as_str())).then_some(focus.index)
                     });
-                    let row_running = tree.running.get(&item.id);
+                    let row_running = tree.state.running(&item.id);
                     let row_hovered = tree.hovered.as_deref() == Some(item.id.as_str());
                     // On a row with detail text, the buttons sit under the text as
                     // in a notification popup; hover-only ones stay at the top right.
@@ -1816,7 +1343,7 @@ impl Render for TreeView {
                         .enumerate()
                     {
                         let focused = row_action_focus == Some(action_index);
-                        let started = row_running == Some(&action.command);
+                        let started = row_running == Some(action.command.as_str());
                         let blocked = unavailable.contains(&action.command);
                         let waiting = (row_running.is_some() && !started) || blocked;
                         let target = action.clone();
@@ -2028,8 +1555,8 @@ impl Render for TreeView {
                                 .child(
                                     match (
                                         tree.label_input(&item.id),
-                                        tree.search
-                                            .as_ref()
+                                        tree.state
+                                            .search()
                                             .and_then(|search| search.ranges.get(&item.id)),
                                     ) {
                                         (Some(input), _) => Self::edit_field(input, cx),

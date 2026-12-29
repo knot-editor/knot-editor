@@ -1,4 +1,5 @@
 use super::*;
+use crate::keys::Keystroke;
 use knot_protocol::{CommandArgumentValue, TreeChildrenPage, TreeGroupStyle, TreeProviderError};
 
 const OWNER: TreeProviderIdentity = TreeProviderIdentity {
@@ -501,4 +502,351 @@ fn rows_flatten_again_only_when_they_change() {
     assert!(Rc::ptr_eq(&before, &tree.rows()));
     tree.expand("a");
     assert!(!Rc::ptr_eq(&before, &tree.rows()));
+}
+
+fn press(tree: &mut TreeState, key: &str) -> Option<Vec<TreeEffect>> {
+    tree.key_down(&Keystroke::parse(key).unwrap())
+}
+
+/// A tree whose root has loaded `rows`.
+fn loaded(rows: Vec<TreeItem>) -> TreeState {
+    let mut tree = tree();
+    answer(&mut tree, None, rows);
+    tree
+}
+
+fn action(command: &str) -> TreeAction {
+    TreeAction {
+        label: command.into(),
+        command: command.into(),
+        arguments: CommandArgumentValue::String(command.into()),
+        icon: None,
+        menu_only: false,
+        group: None,
+        order: 0.0,
+        show_on_hover: false,
+        toggled: false,
+    }
+}
+
+/// The commands among `effects`, as `(command, arguments, row)`.
+fn invoked(effects: &[TreeEffect]) -> Vec<(String, CommandArgumentValue, Option<String>)> {
+    effects
+        .iter()
+        .filter_map(|effect| match effect {
+            TreeEffect::Invoke {
+                command,
+                arguments,
+                row,
+                ..
+            } => Some((command.clone(), arguments.clone(), row.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+fn gesture_arguments(gesture: &str, arguments: CommandArgumentValue) -> CommandArgumentValue {
+    CommandArgumentValue::Object(
+        [
+            (
+                "gesture".to_owned(),
+                CommandArgumentValue::String(gesture.to_owned()),
+            ),
+            ("arguments".to_owned(), arguments),
+        ]
+        .into(),
+    )
+}
+
+fn focused(tree: &TreeState) -> Option<(Option<String>, usize)> {
+    tree.action_focus()
+        .map(|focus| (focus.row.clone(), focus.index))
+}
+
+#[test]
+fn a_row_command_receives_the_gesture_and_the_row_arguments() {
+    let mut tree = loaded(vec![
+        TreeItem {
+            command: Some("example.activate".into()),
+            arguments: CommandArgumentValue::String("payload".into()),
+            ..item("file")
+        },
+        TreeItem {
+            command: Some("example.activate".into()),
+            ..folder("folder")
+        },
+    ]);
+    for (gesture, name) in [
+        (TreeGesture::Click, "click"),
+        (TreeGesture::DoubleClick, "doubleClick"),
+        (TreeGesture::MiddleClick, "middleClick"),
+        (TreeGesture::RightClick, "rightClick"),
+        (TreeGesture::Enter, "enter"),
+    ] {
+        assert_eq!(
+            invoked(&tree.activate("file", gesture)),
+            [(
+                "example.activate".to_owned(),
+                gesture_arguments(name, CommandArgumentValue::String("payload".into())),
+                None
+            )]
+        );
+    }
+
+    // An expandable row toggles on click and Enter only, and runs nothing.
+    for (gesture, toggled) in [
+        (TreeGesture::DoubleClick, false),
+        (TreeGesture::MiddleClick, false),
+        (TreeGesture::RightClick, false),
+        (TreeGesture::Click, true),
+        (TreeGesture::Enter, false),
+    ] {
+        assert!(invoked(&tree.activate("folder", gesture)).is_empty());
+        assert_eq!(tree.is_expanded("folder"), toggled, "{gesture:?}");
+    }
+}
+
+#[test]
+fn a_group_header_runs_nothing_and_toggles_only_when_collapsible() {
+    let header = |state| TreeItem {
+        collapsible_state: state,
+        command: Some("example.activate".into()),
+        ..group("staged")
+    };
+    let with_child = |state| {
+        let mut tree = loaded(vec![header(state), item("notes")]);
+        answer(&mut tree, Some("staged"), vec![item("file")]);
+        tree
+    };
+
+    let mut tree = with_child(TreeCollapsibleState::Expanded);
+    assert!(invoked(&tree.activate("staged", TreeGesture::Click)).is_empty());
+    assert_eq!(labels(&tree), ["staged", "notes"]);
+    tree.activate("staged", TreeGesture::Click);
+    assert_eq!(labels(&tree), ["staged", "file", "notes"]);
+
+    let mut tree = with_child(TreeCollapsibleState::None);
+    assert!(invoked(&tree.activate("staged", TreeGesture::Click)).is_empty());
+    assert_eq!(labels(&tree), ["staged", "file", "notes"]);
+}
+
+#[test]
+fn right_left_and_enter_toggle_a_collapsible_group() {
+    let mut tree = loaded(vec![
+        TreeItem {
+            collapsible_state: TreeCollapsibleState::Collapsed,
+            ..group("staged")
+        },
+        item("notes"),
+    ]);
+    answer(&mut tree, Some("staged"), vec![item("file")]);
+    press(&mut tree, "down").unwrap();
+    assert_eq!(tree.selected(), Some("staged"));
+    press(&mut tree, "right").unwrap();
+    assert_eq!(labels(&tree), ["staged", "file", "notes"]);
+    press(&mut tree, "left").unwrap();
+    assert_eq!(labels(&tree), ["staged", "notes"]);
+    press(&mut tree, "enter").unwrap();
+    assert_eq!(labels(&tree), ["staged", "file", "notes"]);
+}
+
+#[test]
+fn arrows_skip_unselectable_rows_and_hand_back_the_edges() {
+    let unselectable = |id: &str| TreeItem {
+        selectable: false,
+        ..item(id)
+    };
+    let mut tree = loaded(vec![
+        unselectable("title"),
+        item("a"),
+        unselectable("gap"),
+        item("b"),
+    ]);
+    press(&mut tree, "down").unwrap();
+    assert_eq!(tree.selected(), Some("a"));
+    assert!(
+        press(&mut tree, "down")
+            .unwrap()
+            .contains(&TreeEffect::Scroll(3))
+    );
+    assert_eq!(tree.selected(), Some("b"));
+    assert!(
+        press(&mut tree, "down").is_none(),
+        "the last row hands Down back"
+    );
+    press(&mut tree, "up").unwrap();
+    assert!(
+        press(&mut tree, "up").is_none(),
+        "the first row hands Up back"
+    );
+    assert_eq!(tree.selected(), Some("a"));
+
+    // Clicking an unselectable row selects nothing.
+    tree.activate("title", TreeGesture::Click);
+    assert_eq!(tree.selected(), Some("a"));
+
+    // Entering from a neighbor selects the last or first selectable row.
+    tree.select_edge(true).unwrap();
+    assert_eq!(tree.selected(), Some("b"));
+    tree.select_edge(false).unwrap();
+    assert_eq!(tree.selected(), Some("a"));
+    tree.clear_selection();
+    assert_eq!(tree.selected(), None);
+    assert!(loaded(Vec::new()).select_edge(false).is_none());
+}
+
+#[test]
+fn stale_rows_stay_navigable_during_a_refresh() {
+    let mut tree = loaded(vec![item("a"), item("b")]);
+    press(&mut tree, "end").unwrap();
+    refresh(&mut tree);
+    press(&mut tree, "up").unwrap();
+    assert_eq!(tree.selected(), Some("a"));
+}
+
+#[test]
+fn down_on_the_last_row_waits_for_more_and_retries_a_failure() {
+    let mut tree = tree();
+    answer_page(&mut tree, None, items(0..1), true);
+    press(&mut tree, "down").unwrap();
+    assert_eq!(press(&mut tree, "down"), Some(Vec::new()));
+    tree.load_more(&None);
+    fail(&mut tree, None, "offline");
+    let effects = press(&mut tree, "down").unwrap();
+    assert_eq!(requests(&effects), [(None, some("r0"), 0)]);
+}
+
+#[test]
+fn action_focus_moves_between_actions_and_runs_one() {
+    let mut tree = loaded(vec![TreeItem {
+        actions: vec![action("stage"), action("discard")],
+        ..item("notes")
+    }]);
+    tree.set_frame_actions(vec![action("refresh")]);
+    press(&mut tree, "down").unwrap();
+    press(&mut tree, "right").unwrap();
+    assert_eq!(focused(&tree), Some((some("notes"), 0)));
+    press(&mut tree, "down").unwrap();
+    press(&mut tree, "down").unwrap();
+    assert_eq!(focused(&tree), Some((some("notes"), 1)));
+    assert!(
+        press(&mut tree, "a").is_none(),
+        "other keys are not claimed"
+    );
+    assert_eq!(
+        invoked(&press(&mut tree, "enter").unwrap()),
+        [(
+            "discard".to_owned(),
+            CommandArgumentValue::String("discard".into()),
+            some("notes")
+        )]
+    );
+
+    // A running row takes no other action.
+    tree.start_running("notes".into(), "discard".into());
+    assert_eq!(tree.running("notes"), Some("discard"));
+    assert_eq!(press(&mut tree, "enter"), Some(Vec::new()));
+    assert!(tree.invoke_action(some("notes"), action("stage")).is_none());
+    press(&mut tree, "escape").unwrap();
+    assert_eq!(focused(&tree), None);
+    press(&mut tree, "right").unwrap();
+    assert_eq!(focused(&tree), Some((None, 0)), "falls back to the frame");
+    tree.finish_running("notes");
+    assert_eq!(tree.running("notes"), None);
+}
+
+#[test]
+fn replacing_frame_actions_drops_a_stale_focus() {
+    let mut tree = tree();
+    tree.set_frame_actions(vec![action("a"), action("b")]);
+    tree.enter_action_focus();
+    assert_eq!(focused(&tree), Some((None, 0)));
+    tree.set_frame_actions(vec![action("c")]);
+    assert_eq!(focused(&tree), Some((None, 0)));
+    tree.set_frame_actions(Vec::new());
+    assert_eq!(focused(&tree), None);
+}
+
+fn matches(tree: &TreeState) -> (&str, Vec<&str>) {
+    let search = tree.search().expect("a search is active");
+    (
+        &search.query,
+        search.matches.iter().map(String::as_str).collect(),
+    )
+}
+
+#[test]
+fn speed_search_jumps_to_the_best_match_and_moves_between_matches() {
+    let mut tree = loaded(
+        ["f-alpha", "f-banana", "f-bandana", "f-cherry"]
+            .map(item)
+            .into(),
+    );
+    press(&mut tree, "b").unwrap();
+    assert_eq!(tree.selected(), Some("f-banana"));
+    for key in ["a", "n", "d"] {
+        press(&mut tree, key).unwrap();
+    }
+    assert_eq!(tree.selected(), Some("f-bandana"));
+    assert_eq!(matches(&tree), ("band", vec!["f-bandana"]));
+    // The matched text is what the row highlights.
+    let ranges = &tree.search().unwrap().ranges["f-bandana"];
+    assert_eq!(ranges.as_slice(), std::slice::from_ref(&(2..6)));
+
+    press(&mut tree, "backspace").unwrap();
+    press(&mut tree, "backspace").unwrap();
+    assert_eq!(matches(&tree), ("ba", vec!["f-banana", "f-bandana"]));
+    for (key, selected) in [
+        ("down", "f-bandana"),
+        ("down", "f-banana"),
+        ("up", "f-bandana"),
+    ] {
+        press(&mut tree, key).unwrap();
+        assert_eq!(tree.selected(), Some(selected));
+    }
+    // Rows are highlighted, not filtered out.
+    assert_eq!(labels(&tree).len(), 4);
+}
+
+#[test]
+fn speed_search_ends_on_escape_enter_and_an_empty_query() {
+    let mut tree = loaded(vec![
+        item("f-alpha"),
+        TreeItem {
+            command: Some("example.activate".into()),
+            ..item("f-beta")
+        },
+    ]);
+    press(&mut tree, "z").unwrap();
+    assert!(
+        tree.search().is_some(),
+        "a query without matches stays open"
+    );
+    assert_eq!(tree.selected(), None);
+    press(&mut tree, "escape").unwrap();
+    assert!(tree.search().is_none());
+
+    press(&mut tree, "B").unwrap();
+    assert_eq!(tree.selected(), Some("f-beta"));
+    press(&mut tree, "backspace").unwrap();
+    assert!(tree.search().is_none());
+
+    // Enter ends the search and activates the selected row.
+    press(&mut tree, "b").unwrap();
+    assert_eq!(invoked(&press(&mut tree, "enter").unwrap()).len(), 1);
+    assert!(tree.search().is_none());
+
+    // Modified keys and a lone space do not start a search.
+    assert!(press(&mut tree, "ctrl-a").is_none());
+    assert!(press(&mut tree, "space").is_none());
+    assert!(tree.search().is_none());
+}
+
+#[test]
+fn speed_search_follows_rows_that_load_later() {
+    let mut tree = loaded(vec![folder("a"), item("f-zebra")]);
+    press(&mut tree, "z").unwrap();
+    tree.activate("a", TreeGesture::Click);
+    answer(&mut tree, Some("a"), vec![item("f-zoo")]);
+    assert_eq!(matches(&tree).1, ["f-zoo", "f-zebra"]);
 }
