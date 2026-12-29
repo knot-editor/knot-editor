@@ -2,7 +2,7 @@
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::{TestEditor, TestProduct, wait_until, wait_until_eq};
+use knot::test_support::{CommandOutcome, TestEditor, TestProduct, wait_until, wait_until_eq};
 
 const FIND: &str = if cfg!(target_os = "macos") {
     "<d-f>"
@@ -171,6 +171,8 @@ fn more_than_a_thousand_matches_highlight_a_thousand(cx: &mut TestAppContext) {
     editor.select(2 * 1100, 2 * 1100, cx);
     editor.press_unsettled(NEXT, cx);
     wait_until_eq(cx, |cx| editor.caret(cx), 2 * 1100 + 1);
+    editor.press_unsettled(PREVIOUS, cx);
+    wait_until_eq(cx, |cx| editor.caret(cx), 2 * 1099 + 1);
 }
 
 #[gpui::test]
@@ -210,12 +212,14 @@ fn the_toggle_keys_switch_case_and_whole_word_in_the_bar(cx: &mut TestAppContext
     wait_for_message(&editor, "1 of 2", cx);
     editor.press_unsettled(word, cx);
     wait_for_message(&editor, "1 of 1", cx);
+    assert_eq!(editor.active_bar_toggles(cx), ["case", "word"]);
     // The keys went to the bar, not the text, and toggling back restores
     // the matches.
     assert_eq!(editor.marked(cx).replace('‸', ""), "foo foobar Foo\n");
     editor.press_unsettled(case, cx);
     editor.press_unsettled(word, cx);
     wait_for_message(&editor, "1 of 3", cx);
+    assert!(editor.active_bar_toggles(cx).is_empty());
 }
 
 const REPLACE: &str = if cfg!(target_os = "macos") {
@@ -336,6 +340,11 @@ fn an_invalid_pattern_shows_the_parsers_message_and_escape_closes_both_bars(
         message(&editor, cx).is_some_and(|message| message.contains("unclosed group"))
     });
     assert!(editor.decorations(cx).is_empty());
+    // Stepping and replacing do nothing and keep the message.
+    editor.run_command("editor.find-next", cx);
+    editor.run_command("editor.replace-all", cx);
+    assert_eq!(editor.marked(cx), "‸foo (bar\n");
+    assert!(message(&editor, cx).unwrap().contains("unclosed group"));
 
     editor.press_unsettled("<tab>", cx);
     editor.press_unsettled("<esc>", cx);
@@ -349,6 +358,16 @@ const SCOPE: &str = if cfg!(target_os = "macos") {
 };
 const SCOPE_COLOR: &str = "editor.findScope";
 
+/// The scope's highlight, one span per line as the editor draws it.
+fn scope(editor: &TestEditor, cx: &mut TestAppContext) -> Vec<(usize, usize)> {
+    editor
+        .decorations(cx)
+        .into_iter()
+        .filter(|(_, _, color)| color == SCOPE_COLOR)
+        .map(|(start, end, _)| (start, end))
+        .collect()
+}
+
 #[gpui::test]
 fn a_multi_line_selection_scopes_find_and_replace_all_in_one_undo_step(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/find"]), cx);
@@ -360,16 +379,7 @@ fn a_multi_line_selection_scopes_find_and_replace_all_in_one_undo_step(cx: &mut 
     wait_until_eq(cx, |cx| editor.bars(cx).len(), 2);
     editor.type_input("ab", cx);
     wait_for_message(&editor, "1 of 3", cx);
-    let scope = |cx: &mut TestAppContext| {
-        editor
-            .decorations(cx)
-            .into_iter()
-            .filter(|(_, _, color)| color == SCOPE_COLOR)
-            .map(|(start, end, _)| (start, end))
-            .collect::<Vec<_>>()
-    };
-    // One span per line, as the editor draws them.
-    assert_eq!(scope(cx), [(3, 8), (9, 11)]);
+    assert_eq!(scope(&editor, cx), [(3, 8), (9, 11)]);
 
     // Replace All reaches only the scope, which grows with the text.
     editor.press_unsettled("<tab>", cx);
@@ -379,14 +389,201 @@ fn a_multi_line_selection_scopes_find_and_replace_all_in_one_undo_step(cx: &mut 
         replace_message(&editor, cx).as_deref() == Some("Replaced 3")
     });
     assert_eq!(editor.marked(cx).replace('‸', ""), "ab\nxyz xyz\nxyz\n");
-    wait_until_eq(cx, |cx| scope(cx), [(3, 10), (11, 14)]);
+    wait_until_eq(cx, |cx| scope(&editor, cx), [(3, 10), (11, 14)]);
 
     // Undo restores the text, and the scope follows it.
     editor.run_command("editor.undo", cx);
     assert_eq!(editor.marked(cx).replace('‸', ""), "ab\nab ab\nab\n");
-    wait_until_eq(cx, |cx| scope(cx), [(3, 8), (9, 11)]);
+    wait_until_eq(cx, |cx| scope(&editor, cx), [(3, 8), (9, 11)]);
 
     // The key lifts the limit.
     editor.press_unsettled(SCOPE, cx);
-    wait_until(cx, |cx| scope(cx).is_empty());
+    wait_until(cx, |cx| scope(&editor, cx).is_empty());
+}
+
+#[gpui::test]
+fn stepping_and_replacing_stay_inside_the_scope(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("ab\nab ab\nab\nab\n", cx);
+
+    editor.select(3, 11, cx);
+    open_replace(&editor, "ab", "xyz", cx);
+    wait_for_message(&editor, "1 of 3", cx);
+    editor.run_command("editor.find-previous", cx);
+    assert_eq!(message(&editor, cx).as_deref(), Some("3 of 3"));
+    assert_eq!(editor.caret(cx), 11);
+    editor.run_command("editor.find-next", cx);
+    assert_eq!(message(&editor, cx).as_deref(), Some("1 of 3"));
+    assert_eq!(editor.caret(cx), 5);
+
+    // Replacing the last match wraps to the first of the scope, which grew.
+    editor.run_command("editor.find-previous", cx);
+    editor.press_unsettled("<cr>", cx);
+    wait_for_message(&editor, "1 of 2", cx);
+    assert_eq!(editor.marked(cx), "ab\n‸ab‸ ab\nxyz\nab\n");
+    assert_eq!(scope(&editor, cx), [(3, 8), (9, 12)]);
+}
+
+#[gpui::test]
+fn find_in_selection_without_a_selection_scopes_the_carets_line_until_find_closes(
+    cx: &mut TestAppContext,
+) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("ab\nab ab\n", cx);
+
+    editor.select(4, 4, cx);
+    editor.press(FIND, cx);
+    assert!(scope(&editor, cx).is_empty());
+    editor.press(SCOPE, cx);
+    assert_eq!(scope(&editor, cx), [(3, 8)]);
+    assert_eq!(editor.active_bar_toggles(cx), ["scope"]);
+
+    editor.press("<esc>", cx);
+    editor.press(FIND, cx);
+    assert!(editor.first_bar(cx).is_some());
+    assert!(scope(&editor, cx).is_empty());
+    assert!(editor.active_bar_toggles(cx).is_empty());
+}
+
+#[gpui::test]
+fn deleting_the_scoped_text_searches_the_whole_buffer_again(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("ab\nab ab\nab\n", cx);
+
+    editor.select(3, 9, cx);
+    open_with(&editor, "ab", cx);
+    wait_for_message(&editor, "1 of 2", cx);
+    assert_eq!(scope(&editor, cx), [(3, 8)]);
+    editor.select(3, 9, cx);
+    editor.run_command("editor.delete-forward", cx);
+    wait_for_message(&editor, "2 results", cx);
+    assert!(scope(&editor, cx).is_empty());
+    assert!(editor.active_bar_toggles(cx).is_empty());
+}
+
+#[gpui::test]
+fn find_in_selection_opens_a_closed_find_scoped_to_the_selection(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("ab cd\nab\nab\n", cx);
+
+    editor.select(0, 5, cx);
+    editor.run_command("editor.find-toggle-selection", cx);
+    assert_eq!(editor.bars(cx).len(), 1);
+    assert_eq!(scope(&editor, cx), [(0, 5)]);
+
+    // Opening already scopes a multi-line selection; the toggle keeps it.
+    editor.press("<esc>", cx);
+    editor.select(0, 8, cx);
+    editor.run_command("editor.find-toggle-selection", cx);
+    assert_eq!(scope(&editor, cx), [(0, 5), (6, 8)]);
+}
+
+#[gpui::test]
+fn a_query_without_matches_clears_the_highlights_and_steps_nowhere(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("foo bar\n", cx);
+
+    open_with(&editor, "foo", cx);
+    wait_for_message(&editor, "1 of 1", cx);
+    editor.type_input("x", cx);
+    wait_for_message(&editor, "No results", cx);
+    assert!(editor.decorations(cx).is_empty());
+    editor.run_command("editor.find-next", cx);
+    assert_eq!(editor.marked(cx), "‸foo‸ bar\n");
+}
+
+#[gpui::test]
+fn find_is_unavailable_without_an_editor(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(only(&["@knot/find"]), cx);
+    let window = product.active_window(cx);
+    for command in ["editor.find", "editor.find-next"] {
+        assert_eq!(
+            window.run_command(command, cx),
+            CommandOutcome::Unavailable,
+            "{command}"
+        );
+    }
+}
+
+#[gpui::test]
+fn the_bars_buttons_step_replace_and_close(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("ab ab ab\n", cx);
+
+    open_replace(&editor, "ab", "x", cx);
+    wait_for_message(&editor, "1 of 3", cx);
+    editor.click_bar_control("find", "next", cx);
+    assert_eq!(message(&editor, cx).as_deref(), Some("2 of 3"));
+    editor.click_bar_control("find", "previous", cx);
+    assert_eq!(message(&editor, cx).as_deref(), Some("1 of 3"));
+    editor.click_bar_control("replace", "replace", cx);
+    assert_eq!(editor.marked(cx), "x ‸ab‸ ab\n");
+    editor.click_bar_control("replace", "replace-all", cx);
+    assert_eq!(editor.marked(cx).replace('‸', ""), "x x x\n");
+    editor.click_bar_control("find", "close", cx);
+    assert!(editor.bars(cx).is_empty());
+}
+
+#[gpui::test]
+fn find_keeps_an_open_replace_bar_and_opens_alone_after_a_close(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("ab\n", cx);
+
+    editor.press(REPLACE, cx);
+    editor.press(FIND, cx);
+    assert_eq!(editor.bars(cx).len(), 2);
+    editor.press("<esc>", cx);
+    editor.press(FIND, cx);
+    assert_eq!(editor.bars(cx).len(), 1);
+}
+
+#[gpui::test]
+fn replace_with_another_selection_only_moves_to_the_next_match(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("a b a\n", cx);
+
+    open_replace(&editor, "a", "x", cx);
+    wait_for_message(&editor, "1 of 2", cx);
+    editor.select(2, 3, cx);
+    editor.press("<cr>", cx);
+    assert_eq!(editor.marked(cx), "a b ‸a‸\n");
+    // Replacing the last match wraps to the first.
+    editor.press("<cr>", cx);
+    assert_eq!(editor.marked(cx), "‸a‸ b x\n");
+}
+
+#[gpui::test]
+fn the_replace_count_clears_when_the_replacement_changes(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("ab ab\n", cx);
+
+    open_replace(&editor, "ab", "x", cx);
+    // Replace All uses the text the package has heard of.
+    editor.settle(cx);
+    editor.press(REPLACE_ALL, cx);
+    assert_eq!(replace_message(&editor, cx).as_deref(), Some("Replaced 2"));
+    editor.type_input("y", cx);
+    wait_until_eq(cx, |cx| replace_message(&editor, cx), None);
+    editor.press(REPLACE_ALL, cx);
+    assert_eq!(replace_message(&editor, cx).as_deref(), Some("Replaced 0"));
+}
+
+#[gpui::test]
+fn up_recalls_earlier_queries_and_replacements_after_a_restart(cx: &mut TestAppContext) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("ab ab\n", cx);
+
+    open_replace(&editor, "ab", "x", cx);
+    // Replace All uses the text the package has heard of.
+    editor.settle(cx);
+    editor.press(REPLACE_ALL, cx);
+    product.restart_package("@knot/find", cx);
+    wait_until(cx, |cx| editor.bars(cx).is_empty());
+
+    editor.press(REPLACE, cx);
+    assert_eq!(editor.first_bar(cx).unwrap().1, "");
+    editor.press("<up>", cx);
+    assert_eq!(editor.first_bar(cx).unwrap().1, "ab");
+    editor.press("<tab><up>", cx);
+    assert_eq!(editor.bars(cx)[1].2, "x");
 }

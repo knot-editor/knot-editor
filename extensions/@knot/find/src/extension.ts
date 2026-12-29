@@ -5,6 +5,7 @@
 // every match, natively, in one undo step.
 import { commands, icons, keymaps, platform, storage, workbench } from "knot";
 import type { Buffer, ByteRange, CommandContext, Disposable, Editor, EditorHandle, ViewNodeTarget } from "knot";
+import { HISTORY_LIMIT, remembered } from "./history.js";
 import { endOf, highlights, invalidPattern, matchBefore, matchFrom, rebase, sameRange, summary } from "./search.js";
 import type { Options } from "./search.js";
 
@@ -35,7 +36,6 @@ const options: Options = { caseSensitive: false, wholeWord: false, regex: false 
 
 /** The storage record holding the query and replacement histories. */
 export const HISTORY = "history";
-const HISTORY_LIMIT = 100;
 
 // Earlier queries and replacements, newest first, recalled with Up and Down in
 // the bar's fields.
@@ -43,13 +43,11 @@ let queries: string[] = [];
 let replacements: string[] = [];
 let saving = Promise.resolve();
 
-/** Move a non-empty `entry` to the front of `list`, within the cap, and save. */
+/** Record a non-empty `entry` as the newest of `list`, and save. */
 function remember(list: "queries" | "replacements", entry: string) {
   if (entry === "") return;
-  const next = [entry, ...(list === "queries" ? queries : replacements).filter((other) => other !== entry)];
-  next.length = Math.min(next.length, HISTORY_LIMIT);
-  if (list === "queries") queries = next;
-  else replacements = next;
+  if (list === "queries") queries = remembered(queries, entry);
+  else replacements = remembered(replacements, entry);
   const value = { queries, replacements };
   saving = saving.then(() => storage.write(HISTORY, value)).catch(() => {});
 }

@@ -377,6 +377,39 @@ impl TestEditor {
         })
     }
 
+    /// The IDs of the toggles shown as on in the editor's first bar.
+    pub fn active_bar_toggles(&self, cx: &mut TestAppContext) -> Vec<String> {
+        cx.read(|cx| {
+            let editor = self.editor.read(cx);
+            let toggles = editor
+                .bars()
+                .bars()
+                .first()
+                .map(|bar| bar.spec.toggles.iter());
+            toggles
+                .into_iter()
+                .flatten()
+                .filter(|toggle| toggle.active)
+                .map(|toggle| toggle.id.to_string())
+                .collect()
+        })
+    }
+
+    /// Click the toggle or button `control` of the bar `bar`, and settle.
+    pub fn click_bar_control(&self, bar: &str, control: &str, cx: &mut TestAppContext) {
+        let (native_window, _) = self.native_window.as_ref().expect("a native window");
+        let native_window = *native_window;
+        let selector: &'static str = Box::leak(format!("bar-control-{bar}-{control}").into());
+        cx.refresh().unwrap();
+        let mut window_cx = VisualTestContext::from_window(native_window, cx);
+        let center = window_cx
+            .debug_bounds(selector)
+            .expect("the control is laid out")
+            .center();
+        window_cx.simulate_click(center, Modifiers::default());
+        self.settle(cx);
+    }
+
     /// The ranges the editor paints with a decoration, as absolute start,
     /// end, and color key: the buffer's contributions and this view's own.
     pub fn decorations(&self, cx: &mut TestAppContext) -> Vec<(usize, usize, String)> {

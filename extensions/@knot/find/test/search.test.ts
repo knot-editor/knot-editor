@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rebase } from "../src/search.js";
+import { rebase, summary } from "../src/search.js";
 
 const scope = { startByteOffset: 10, endByteOffset: 20 };
 const edit = (start: number, end: number, text: string) => ({
@@ -34,4 +34,18 @@ test("an edit across an end keeps what lies outside it", () => {
 test("an edit that removes the whole scope leaves nothing", () => {
   assert.equal(rebase(scope, [edit(10, 20, "")]), null);
   assert.equal(rebase(scope, [edit(0, 30, "")]), null);
+});
+
+test("the message counts the matches and places the current one", () => {
+  const found = (count: number, more = false) => ({
+    revision: 1,
+    matches: Array.from({ length: count }, (_, index) => range(index * 10, index * 10 + 3)),
+    more,
+  });
+  assert.equal(summary("", found(0), null), null);
+  assert.equal(summary("foo", found(0), null), "No results");
+  assert.equal(summary("foo", found(1), null), "1 result");
+  assert.equal(summary("foo", found(3), null), "3 results");
+  assert.equal(summary("foo", found(3), range(10, 13)), "2 of 3");
+  assert.equal(summary("foo", found(1000, true), range(10, 13)), "1000+");
 });
