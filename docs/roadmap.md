@@ -140,7 +140,7 @@ hold the analyses that support some items.
     binary and archive its dSYM with the nightly release so user backtraces
     stay symbolizable.
 
-- **D310 — Modularize the extension API boundary and explore a single schema**
+- **D310 — Modularize the extension API boundary and explore a single schema** 🚧
   - Depends on: none
   - Description: The extension API passes through five growing single-file
     monoliths changed in lockstep (`src/app/extensions/host/handlers.rs` with
@@ -152,7 +152,8 @@ hold the analyses that support some items.
     a growing slice of the editor. Split these five files by domain, explore a
     single schema that generates both Rust codecs/types and TypeScript
     declarations/facade validators, and keep pure extension tests off the fake
-    host so it stops growing 1:1 with the API.
+    host so it stops growing 1:1 with the API. See the
+    [plan](plans/d310-extension-api-boundary.md).
 
 - **D316 — Coverage-guided fuzzing for terminal, host, and core**
   - Depends on: none
