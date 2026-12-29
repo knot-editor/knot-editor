@@ -80,10 +80,19 @@ These checkpoints change only tests, so none waits for a manual review. When a c
 - **Model:** Opus 5.6; the largest suite, with debounces and ordering.
 - **Done.** TypeScript: 945 → 904 tests (60 fake tests removed, 19 added, 18 of them pure). Rust: 3466 → 3489, median wall time 40.6 s before and 39.9 s after, over three runs each. Hunk and blame tests used no dropped behavior, so they stay.
 
-#### 4. Files, sessions, and matching
+#### 4. ✅ Files, sessions, and matching
 
 - Move the affected tests of `explorer`, `projects`, `project-settings`, and `search-everywhere`.
 - **Implementation context:** `explorer.rs`, `project_sessions.rs`, `projects.rs`, and `search_everywhere.rs` in the workbench suite.
+- **Automatic gate:** as checkpoint 2.
+- **Model:** Sonnet 5.6; follows the same pattern.
+- **Done.** TypeScript: 904 → 874 tests. Rust: 3489 → 3501, median wall time 41.6 s before and 42.6 s after, over three runs each.
+- An empty query matches everything without fuzzy matching, so the fake keeps that case for `completion.match` and `files.search`, and checkpoint 5 does too.
+
+#### 4b. Remaining packages
+
+- Move the affected tests of `chrome`, `outline`, `tasks`, `language-markdown`, and `vcs` (ref, staging, status), which use the fake's editor handles.
+- **Implementation context:** `chrome.rs`, `outline.rs`, and `tasks.rs` in the workbench suite; `crates/knot-ext-vcs/tests/vcs/`. To find the tests, make the dropped behavior throw and run the suite.
 - **Automatic gate:** as checkpoint 2.
 - **Model:** Sonnet 5.6; follows the same pattern.
 
