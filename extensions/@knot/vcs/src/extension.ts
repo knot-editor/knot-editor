@@ -24,14 +24,14 @@ import { colorOf, contributionsOf, SHOW_HUNK, stagedFlags } from "./gutter.js";
 import { baselineText, discardEdit, hunkAt, wordHighlights } from "./hunk.js";
 import { targetLine, type Direction } from "./navigation.js";
 import { TREE_ID } from "./rows.js";
-import { BackendGone, createDiscovery, isGone, type Repository } from "./repositories.js";
+import { BackendGone, createDiscovery, isGone, keyOf, type Repository } from "./repositories.js";
 import { createRefs } from "./ref.js";
 import { layout, registerChanges, TOGGLE_LAYOUT } from "./changes.js";
 import { configuredBase, createFileDiffs, type Base } from "./filediff.js";
 import { createPanel } from "./commit.js";
 import { createLog } from "./log.js";
 import { createOutput } from "./output.js";
-import { createStatuses, defineColors, keyOf } from "./status.js";
+import { createStatuses, defineColors } from "./status.js";
 import { type BlameDeps, createColumn, createCurrentLine, defineColors as defineBlameColors, defineSettings as defineBlameSettings, type Blame } from "./blame.js";
 
 /** Milliseconds after the last edit before the marks are diffed again. */

@@ -7,6 +7,15 @@ import type { Backend } from "./contract.js";
 /** The repository a file belongs to, and the backend that owns it. */
 export type Repository = { readonly backend: string; readonly root: string };
 
+/** Identifies a repository; its root may be spelled with or without a trailing slash. */
+export const keyOf = (repository: Repository) => `${repository.backend}\0${repository.root.replace(/\/+$/, "")}`;
+
+/** The folder name of a repository root URI. */
+export function repositoryName(root: string): string {
+  const trimmed = root.replace(/\/+$/, "");
+  return decodeURIComponent(trimmed.slice(trimmed.lastIndexOf("/") + 1));
+}
+
 /** Whether `file` is `root` or lies below it, at a path boundary. */
 export function contains(root: string, file: string): boolean {
   const base = root.endsWith("/") ? root : `${root}/`;

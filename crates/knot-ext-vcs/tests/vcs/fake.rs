@@ -162,6 +162,29 @@ impl Repository {
         self.recorded("test.vcs.asked", cx)
     }
 
+    /// The names of the files whose baseline the backend was asked for, oldest first.
+    pub(crate) fn fetched(&self, cx: &mut TestAppContext) -> Vec<String> {
+        self.recorded("test.vcs.fetched", cx)
+            .iter()
+            .map(|file| {
+                file.as_str()
+                    .unwrap()
+                    .rsplit('/')
+                    .next()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect()
+    }
+
+    /// Runs the backend's command `test.vcs.{name}`, which takes no arguments.
+    pub(crate) fn run(&self, name: &str, cx: &mut TestAppContext) {
+        assert_eq!(
+            self.window.run_command(&format!("test.vcs.{name}"), cx),
+            CommandOutcome::Completed
+        );
+    }
+
     fn recorded(&self, command: &str, cx: &mut TestAppContext) -> Vec<Value> {
         assert_eq!(
             self.window.run_command(command, cx),

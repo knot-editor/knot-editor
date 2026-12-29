@@ -1,5 +1,6 @@
 // Turning the line hunks of a diff into gutter contributions.
-import type { Buffer, DiffHunk, EditorContribution } from "knot";
+import type { DiffHunk, EditorContribution } from "knot";
+import type { Lines } from "./hunk.js";
 
 export const ADDED = "diff.added";
 export const MODIFIED = "diff.modified";
@@ -21,7 +22,7 @@ export function colorOf({ old, new: now }: DiffHunk, staged = false): string {
   return staged ? `${color}.staged` : color;
 }
 
-type Lines = DiffHunk["new"];
+type Range = DiffHunk["new"];
 
 /** What a hunk's mark says when hovered: the lines it adds, changes, or removes, and whether the index holds it. */
 export function hoverOf({ old, new: now }: DiffHunk, staged = false): string {
@@ -33,7 +34,7 @@ export function hoverOf({ old, new: now }: DiffHunk, staged = false): string {
 }
 
 /** Whether two ranges of new lines share a line, or a removal's boundary lies within or beside the other. */
-function overlap(left: Lines, right: Lines): boolean {
+function overlap(left: Range, right: Range): boolean {
   if (left.start === left.end || right.start === right.end) return left.start <= right.end && right.start <= left.end;
   return left.start < right.end && right.start < left.end;
 }
@@ -49,7 +50,7 @@ export function stagedFlags(hunks: readonly DiffHunk[], unstaged: readonly DiffH
 }
 
 export async function contributionsOf(
-  buffer: Buffer,
+  buffer: Lines,
   hunks: readonly DiffHunk[],
   staged: readonly boolean[] = [],
 ): Promise<EditorContribution[]> {

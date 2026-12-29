@@ -3,22 +3,11 @@
 // its last `LIMIT` characters and showing its end.
 import { buffers, commands, icons, settings, workbench } from "knot";
 import type { Disposable, ViewRegistration } from "knot";
+import { block, stamp, trimmed, type LogEntry } from "./outputText.js";
 
 export const OUTPUT_VIEW = "vcs.output";
 export const SHOW_OUTPUT = "vcs.showOutput";
 export const TOGGLE_OUTPUT = "vcs.toggleOutput";
-
-/** The most text the log keeps. */
-export const LIMIT = 256 * 1024;
-
-/** One command a backend ran. */
-export type LogEntry = {
-  readonly backend: string;
-  readonly repository: string;
-  readonly command: string;
-  readonly output: string;
-  readonly failed: boolean;
-};
 
 export type Output = Disposable & {
   /** Appends the block of a command. */
@@ -35,24 +24,6 @@ declare module "knot" {
 }
 
 export const DEBUG = "vcs.debug";
-
-/** The time of day as `HH:MM:SS.mmm`, for debug lines. */
-export function stamp(date: Date): string {
-  return date.toTimeString().slice(0, 8) + "." + String(date.getMilliseconds()).padStart(3, "0");
-}
-
-/** The text of the block of `entry`. */
-export function block({ backend, repository, command, output, failed }: LogEntry): string {
-  const body = output === "" || output.endsWith("\n") ? output : `${output}\n`;
-  return `[${backend}] ${repository}\n$ ${command}\n${body}${failed ? "Failed" : "Done"}\n\n`;
-}
-
-/** `text` cut to at most `LIMIT` characters, from the start of a line. */
-export function trimmed(text: string): string {
-  if (text.length <= LIMIT) return text;
-  const cut = text.indexOf("\n", text.length - LIMIT);
-  return cut === -1 ? text.slice(text.length - LIMIT) : text.slice(cut + 1);
-}
 
 export async function createOutput(): Promise<Output> {
   let text = "";

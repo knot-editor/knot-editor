@@ -484,6 +484,21 @@ impl TestProduct {
         })
     }
 
+    /// The severity of the last notice, and the command of each of its actions.
+    pub fn last_notice(&self, cx: &mut TestAppContext) -> Option<(String, Vec<String>)> {
+        cx.read(|cx| {
+            let notifications = &cx
+                .try_global::<crate::app::notifications::ApplicationNotifications>()?
+                .0;
+            let notice = notifications.notices().last()?;
+            let actions = notice.actions.iter();
+            Some((
+                format!("{:?}", notice.severity).to_lowercase(),
+                actions.map(|action| action.command.name.clone()).collect(),
+            ))
+        })
+    }
+
     /// Raise a notice for every window, with one action running `action`
     /// when given as a title and a command name, and return its ID.
     pub fn raise_notice(

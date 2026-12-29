@@ -622,10 +622,10 @@ not register.
 
 ## Tests
 
-`extensions/@knot/vcs/test` runs `@knot/vcs` over an in-memory host, including
-moves and saves, which the product harness cannot drive. `crates/knot-ext-vcs/tests`
+`extensions/@knot/vcs/test` tests the pure modules of `@knot/vcs`, and its
+registry and state over an in-memory host. `crates/knot-ext-vcs/tests`
 runs the packages in the launched product in three tiers. `@knot/vcs` behavior
-(gutter, popup, diff toolbar, Changes view, decorations, commit panel) runs
+(gutter, popup, diff toolbar, Changes view, decorations, commit panel, output) runs
 over `fake.js`, an in-memory backend that hidden `test.vcs.*` commands script
 and that records what it is asked to change. `@knot/git` correctness
 (baselines, staging, commits, status, ref, branches, stash, remotes) runs over

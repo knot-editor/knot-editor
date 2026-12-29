@@ -618,7 +618,7 @@ test("the order of a group's files is the one its rows show in either layout, wi
 async function reviewing(names: string[], binary: string[] = []) {
   const window = host.openWindow({ roots: [ROOT] });
   const files = names.map((name) => `${ROOT}/${name}`);
-  const documents = files.map((uri) => host.addDocument({ uri, text: "new\n" }));
+  for (const uri of files) host.addDocument({ uri, text: "new\n" });
   const answers: Answers = {
     groups: [group("staged", "Staged", []), group("unstaged", "Unstaged", files)],
     files: files.map((file) => ({ file, status: "modified" })),
@@ -633,7 +633,7 @@ async function reviewing(names: string[], binary: string[] = []) {
     await (await vcs.client()).changed({ backend: "one", repository: ROOT });
     await settle();
   };
-  return { window, documents, answers, show, step, change };
+  return { window, answers, show, step, change };
 }
 
 /** The files a diff steps to. */
@@ -710,12 +710,11 @@ test("a step skips files without a text diff, and says so where none is left", a
 });
 
 test("the latest way a diff was opened decides whether it steps", async () => {
-  const { documents: [document], show } = await reviewing(["a.txt", "b.txt"]);
+  const { window, show } = await reviewing(["a.txt", "b.txt"]);
   await show("a.txt");
   assert.deepEqual(around(shown[0]!), [undefined, "b.txt"]);
-  // Show Diff, in an editor of the file.
-  const editor = host.openWindow({ roots: [ROOT], documents: [document!] });
-  await host.run("vcs.showChanges", { window: editor });
+  // Asked for outside a group, as Show Diff in an editor of the file does.
+  await host.run("vcs.showFileChanges", { window, arguments: { backend: "one", repository: ROOT, file: `${ROOT}/a.txt` } });
   assert.equal(around(shown[0]!), null);
   await show("a.txt");
   assert.deepEqual([shown.length, around(shown[0]!)], [1, [undefined, "b.txt"]]);

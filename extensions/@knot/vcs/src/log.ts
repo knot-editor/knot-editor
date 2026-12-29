@@ -32,10 +32,8 @@ import { createCommitDiffs, groupOf, shortHash, STEP_COMMIT_CHANGES, type Commit
 import type { Backend } from "./contract.js";
 import { layOut, NO_LANES, type Lanes } from "./lanes.js";
 import { splitMessage } from "./message.js";
-import { repositoryName } from "./ref.js";
-import { isGone, type Repository } from "./repositories.js";
+import { isGone, keyOf, repositoryName, type Repository } from "./repositories.js";
 import { childrenOf, filesBeyond, nameOf, parseId, pathToFile, relative, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
-import { keyOf } from "./status.js";
 
 export const LOG_VIEW = "vcs.log";
 export const LOG_TREE = "vcs.log.tree";

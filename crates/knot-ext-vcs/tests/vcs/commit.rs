@@ -166,7 +166,7 @@ fn sign_off_adds_the_trailer(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn with_nothing_staged_it_asks_to_stage_every_changed_file(cx: &mut TestAppContext) {
-    let (_product, window, _tree, directory) = show(false, cx);
+    let (product, window, _tree, directory) = show(false, cx);
     let root = directory.path();
     write_message(&window, "Everything", cx);
 
@@ -176,6 +176,7 @@ fn with_nothing_staged_it_asks_to_stage_every_changed_file(cx: &mut TestAppConte
     command.finish(cx);
     assert_eq!(subjects(root), ["base"]);
     assert_eq!(window.tool_editors(TOOL, cx).swap_remove(0), "Everything");
+    assert!(product.notice_messages(cx).is_empty());
 
     let command = window.start_command("vcs.commit", cx);
     wait_until(cx, |cx| cx.has_pending_prompt());
@@ -219,6 +220,15 @@ fn a_failing_hook_keeps_the_draft_and_shows_in_the_output(cx: &mut TestAppContex
     });
     assert_eq!(subjects(root), ["base"]);
     assert_eq!(window.tool_editors(TOOL, cx).swap_remove(0), "Rejected");
+    assert_eq!(
+        product.last_notice(cx),
+        Some(("error".to_owned(), vec!["vcs.showOutput".to_owned()]))
+    );
+    // Commit is ready to try again.
+    assert_eq!(
+        window.tool_buttons(TOOL, cx).pop(),
+        Some(("Commit".to_owned(), false))
+    );
     let output = window.tool_text("vcs.output", cx).unwrap();
     assert!(output.contains("message rejected by hook"), "{output}");
     assert!(output.contains("Failed"), "{output}");

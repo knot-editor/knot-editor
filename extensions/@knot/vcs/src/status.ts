@@ -4,7 +4,7 @@
 // takes the color of its most important change, up to the repository root.
 import { decorations, themes } from "knot";
 import type { DecorationSource, JsonValue, ResourceDecoration } from "knot";
-import { contains, directoryOf, type Repository } from "./repositories.js";
+import { contains, directoryOf, keyOf, type Repository } from "./repositories.js";
 
 export type Status = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
 export type Entry = { readonly file: string; readonly status: Status };
@@ -163,9 +163,6 @@ export type Statuses = {
   snapshot(repository: Repository): Snapshot | undefined;
   [Symbol.asyncDispose](): Promise<void>;
 };
-
-/** Identifies a repository; its root may be spelled with or without a trailing slash. */
-export const keyOf = (repository: Repository) => `${repository.backend}\0${repository.root.replace(/\/+$/, "")}`;
 
 /** One repository's pulls: one in flight and at most one more queued. */
 type Slot = { running: boolean; pending: boolean; loop: Promise<void> };

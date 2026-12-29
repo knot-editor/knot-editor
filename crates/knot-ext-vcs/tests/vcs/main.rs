@@ -14,6 +14,7 @@ mod git;
 mod gutter;
 mod log;
 mod log_view;
+mod output;
 mod panel;
 mod popup;
 mod probe;

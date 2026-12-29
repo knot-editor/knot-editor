@@ -1,7 +1,7 @@
 // What a hunk means for the popup: which hunk a line belongs to, its baseline text, and the edit that discards it.
 import type { Buffer, ByteRange, DiffHunk } from "knot";
 
-/** The buffer reads the discard edit needs. */
+/** The buffer reads that find lines. */
 export type Lines = Pick<Buffer, "lineCount" | "lineRange">;
 
 /** The hunk whose new lines contain `line`, else the removal at it. */

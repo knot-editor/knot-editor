@@ -3,7 +3,7 @@
 // its first root when no editor has a file. A window with neither shows nothing.
 import { icons, windows, workbench } from "knot";
 import type { StatusItem, WindowInfo, WindowTarget } from "knot";
-import type { Repository } from "./repositories.js";
+import { repositoryName, type Repository } from "./repositories.js";
 import type { Ref } from "./status.js";
 
 export type RefDeps = {
@@ -30,12 +30,6 @@ export type Refs = {
 const ID = "vcs.ref";
 /** The right end of the bar, after the editor's items, where items that come and go never move it. */
 const PLACE = { text: "", side: "right", priority: -100 } as const;
-
-/** The folder name of a repository root URI. */
-export function repositoryName(root: string): string {
-  const trimmed = root.replace(/\/+$/, "");
-  return decodeURIComponent(trimmed.slice(trimmed.lastIndexOf("/") + 1));
-}
 
 /** The path a file URI names, for display. */
 function pathOf(uri: string): string {

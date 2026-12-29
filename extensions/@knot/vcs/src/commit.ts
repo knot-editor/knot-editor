@@ -1,8 +1,7 @@
-// The Changes tool window and its commit panel: the tree of changes over a
-// header naming the repository and its ref, a message editor, the backend's
-// options as checkboxes, and a Commit button, for the repository the window's
-// last chosen file or the header's dropdown picked (or its first). Each
-// repository has one draft, a persisted buffer cleared by a commit.
+// The Changes tool window and its commit panel: the tree of changes over what
+// commitLayout.ts lays out for the repository the window's last chosen file or
+// the header's dropdown picked (or its first). Each repository has one draft,
+// a persisted buffer cleared by a commit.
 import { buffers, commands, history, homeUri, icons, keymaps, platform, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
@@ -13,22 +12,15 @@ import type {
   WindowInfo,
   WindowTarget,
 } from "knot";
+import { CHOOSE_REPOSITORY, choiceOf, COMMIT, commitArea, MESSAGE_HISTORY, messageKey, TOGGLE_OPTION, type Option } from "./commitLayout.js";
 import type { Backend } from "./contract.js";
 import { OUTPUT_VIEW, SHOW_OUTPUT, TOGGLE_OUTPUT } from "./output.js";
-import { isGone, type Repository } from "./repositories.js";
+import { isGone, keyOf, type Repository } from "./repositories.js";
 import { VIEW_ID } from "./rows.js";
-import { repositoryName } from "./ref.js";
-import { keyOf } from "./status.js";
 
-export const COMMIT = "vcs.commit";
 const COMMIT_FROM_MESSAGE = "vcs.commit.fromMessage";
 export const FOCUS_MESSAGE = "vcs.focusCommitMessage";
-export const MESSAGE_HISTORY = "vcs.commitMessageHistory";
 const MESSAGE_HISTORY_FROM_MESSAGE = "vcs.commitMessageHistory.fromMessage";
-export const TOGGLE_OPTION = "vcs.commit.toggleOption";
-export const CHOOSE_REPOSITORY = "vcs.commit.chooseRepository";
-
-type Option = { readonly id: string; readonly label: string; readonly tooltip?: string };
 
 /** What a repository's commit panel holds. */
 type Draft = {
@@ -77,16 +69,6 @@ const showOutput = { title: "Show Output", command: { name: SHOW_OUTPUT } } as c
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/** A repository's folder as a path, with the home folder shown as `~`. */
-function folderOf(root: string): string {
-  const pathOf = (uri: string) => decodeURI(uri.replace(/\/+$/, "").replace(/^file:\/\//, ""));
-  const folder = pathOf(root);
-  if (homeUri === null) return folder;
-  const home = pathOf(homeUri);
-  if (folder === home) return "~";
-  return folder.startsWith(`${home}/`) ? `~${folder.slice(home.length)}` : folder;
 }
 
 export async function createPanel(deps: PanelDeps): Promise<Panel> {
@@ -147,8 +129,6 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
   /** The repository's earlier messages, newest first, kept by the host. */
   const historyOf = (repository: Repository) => `commit-messages:${keyOf(repository)}`;
 
-  const messageKey = (repository: Repository) => `message:${keyOf(repository)}`;
-
   const labelOf = (repository: Repository) => deps.refLabel(repository).catch(() => null);
 
   /** A repository's ref label, remembered so a change to it lays the panel out again. */
@@ -158,58 +138,9 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     return label;
   }
 
-  /** A repository as a choice of the header's dropdown or the picker. */
-  async function choiceOf(repository: Repository, current: Repository) {
-    const description = await shownLabelOf(repository);
-    return {
-      id: keyOf(repository),
-      label: repositoryName(repository.root),
-      ...(description === null ? {} : { description }),
-      detail: folderOf(repository.root),
-      ...(keyOf(current) === keyOf(repository) ? { selected: true } : {}),
-    };
-  }
-
-  /** "Commit to name on ref", a button for the message history, disabled while it
-   * is empty, and a dropdown of `repositories` when there are several. */
-  async function headerOf(repository: Repository, repositories: readonly Repository[]) {
-    const label = await shownLabelOf(repository);
-    const earlier = await history.recent(historyOf(repository));
-    const strong = { color: "text", fontWeight: 700 } as const;
-    const several = repositories.length > 1;
-    const options = several ? await Promise.all(repositories.map((one) => choiceOf(one, repository))) : [];
-    return {
-      type: "controls",
-      items: [
-        {
-          type: "label" as const,
-          text: [
-            { text: "Commit to " },
-            { text: repositoryName(repository.root), ...strong, ...(several ? { command: CHOOSE_REPOSITORY, options } : {}) },
-            ...(label === null ? [] : [{ text: " on " }, { text: label, color: "text" }]),
-          ],
-        },
-        {
-          type: "button" as const,
-          label: "Commit Message History…",
-          icon: "vcs.commit.history",
-          disabled: earlier.length === 0,
-          command: MESSAGE_HISTORY,
-        },
-        ...(several
-          ? [
-              {
-                type: "dropdown" as const,
-                label: "Choose Repository",
-                icon: "vcs.commit.repository",
-                command: CHOOSE_REPOSITORY,
-                options,
-              },
-            ]
-          : []),
-      ],
-    } as const;
-  }
+  /** The repositories as choices of the header's dropdown or the picker. */
+  const choicesOf = (repositories: readonly Repository[], current: Repository) =>
+    Promise.all(repositories.map(async (one) => choiceOf(one, await shownLabelOf(one), current, homeUri)));
 
   async function layoutOf(window: WindowInfo): Promise<CompositeGroup> {
     const tree = { type: "tree", key: "changes", view: deps.tree } as const;
@@ -217,51 +148,19 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     if (repository === null) return { type: "column", children: [tree] };
     const draft = await draftOf(repository);
     const repositories = await deps.covering(window.workspace.roots.map((root) => root.uri));
-    const key = keyOf(repository);
-    return {
-      type: "column",
-      children: [
-        tree,
-        {
-          type: "column",
-          size: "fit",
-          dividers: false,
-          children: [
-            await headerOf(repository, repositories),
-            {
-              type: "editor",
-              key: messageKey(repository),
-              buffer: draft.buffer,
-              placeholder: `Commit message (${platform === "macos" ? "⌘" : "Ctrl+"}⏎ to commit)`,
-              size: { pixels: 96 },
-              resize: "commit-message",
-              focused: true,
-              frame: true,
-            },
-            {
-              type: "controls",
-              items: [
-                ...draft.available.map((option) => ({
-                  type: "checkbox" as const,
-                  label: option.label,
-                  checked: draft.options.includes(option.id),
-                  command: TOGGLE_OPTION,
-                  arguments: { backend: repository.backend, repository: repository.root, option: option.id },
-                  ...(option.tooltip === undefined ? {} : { tooltip: option.tooltip }),
-                })),
-                {
-                  type: "button" as const,
-                  label: committing.has(key) ? "Committing…" : "Commit",
-                  primary: true,
-                  disabled: committing.has(key) || (draft.empty && !draft.options.includes("amend")),
-                  command: COMMIT,
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    };
+    const area = commitArea({
+      repository,
+      label: await shownLabelOf(repository),
+      choices: await choicesOf(repositories, repository),
+      history: (await history.recent(historyOf(repository))).length > 0,
+      buffer: draft.buffer,
+      empty: draft.empty,
+      available: draft.available,
+      options: draft.options,
+      committing: committing.has(keyOf(repository)),
+      modifier: platform === "macos" ? "⌘" : "Ctrl+",
+    });
+    return { type: "column", children: [tree, area] };
   }
 
   const toolbar = [
@@ -382,7 +281,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     if (repositories.length < 2 || current === null) commands.unavailable();
     let choice = (context.arguments as { choice?: unknown } | null)?.choice;
     if (typeof choice !== "string") {
-      const items = await Promise.all(repositories.map((one) => choiceOf(one, current)));
+      const items = await choicesOf(repositories, current);
       const picked = await workbench.showPicker({ title: "Commit to Repository", items });
       if (picked.kind !== "selected") return;
       choice = picked.id;

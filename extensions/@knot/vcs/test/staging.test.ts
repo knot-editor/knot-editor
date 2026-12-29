@@ -93,20 +93,6 @@ test("Unstage File works while the baseline is being fetched again", async () =>
   await rest();
 });
 
-test("Stage File works while the baseline is being fetched again", async () => {
-  open("a\nB\n");
-  const backend = await serve({ text: "a\nb\n" });
-  await rest();
-  const release = backend.hold();
-  await refetch();
-
-  assert.equal(await host.run("vcs.stageFile"), "completed");
-  assert.deepEqual(backend.calls, ['stage "a\\nB\\n"']);
-  assert.deepEqual(host.messages(), []);
-  release();
-  await rest();
-});
-
 for (const [command, name] of [["vcs.stageFile", "Stage File"], ["vcs.unstageFile", "Unstage File"]]) {
   test(`${name} fails when the backend is gone`, async () => {
     open("a\nB\n");
@@ -119,16 +105,11 @@ for (const [command, name] of [["vcs.stageFile", "Stage File"], ["vcs.unstageFil
   });
 }
 
-for (const [command, name, message] of [
-  ["vcs.stageFile", "Stage File", "Nothing to stage."],
-  ["vcs.unstageFile", "Unstage File", "Nothing to unstage."],
-]) {
-  test(`${name} says so when the backend had nothing to write`, async () => {
-    open("a\nB\n");
-    await serve({ text: "a\nb\n", wrote: false });
-    await rest();
+test("Unstage File says so when the backend had nothing to write", async () => {
+  open("a\nB\n");
+  await serve({ text: "a\nb\n", wrote: false });
+  await rest();
 
-    assert.equal(await host.run(command!), "completed");
-    assert.deepEqual(host.shownMessages().map((shown) => shown.text), [message]);
-  });
-}
+  assert.equal(await host.run("vcs.unstageFile"), "completed");
+  assert.deepEqual(host.shownMessages().map((shown) => shown.text), ["Nothing to unstage."]);
+});
