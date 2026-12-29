@@ -4,7 +4,7 @@ use gpui::TestAppContext;
 
 use super::bundled::only;
 use super::projects::file_uri;
-use knot::test_support::{TestProduct, wait_until, wait_until_eq};
+use knot::test_support::{TestProduct, TestWindow, wait_until, wait_until_eq};
 
 const KEY: &str = if cfg!(target_os = "macos") {
     "secondary-p"
@@ -280,11 +280,7 @@ await commands.register("lists.keyword", async () => {
     Box::leak(packages.into_boxed_slice())
 }
 
-fn rows_of(
-    command: &str,
-    window: &knot::test_support::TestWindow,
-    cx: &mut TestAppContext,
-) -> Vec<serde_json::Value> {
+fn rows_of(command: &str, window: &TestWindow, cx: &mut TestAppContext) -> Vec<serde_json::Value> {
     cx.write_to_clipboard(gpui::ClipboardItem::new_string(String::new()));
     assert_eq!(
         window.run_command(command, cx),
@@ -334,4 +330,225 @@ fn the_lists_are_offered_to_other_packages_with_plain_row_ids(cx: &mut TestAppCo
             .as_array()
             .is_none_or(|ranges| ranges.is_empty())
     );
+}
+
+const EVERYWHERE: &str = "workspace.search-everywhere";
+
+fn packages() -> &'static [knot_bundled::BundledSource] {
+    only(&["@knot/search-everywhere", "@knot/welcome", "@knot/projects"])
+}
+
+/// Wait for the open picker to list `labels`.
+#[track_caller]
+fn wait_for_rows(window: &TestWindow, labels: &[&str], cx: &mut TestAppContext) {
+    wait_until_eq(cx, |cx| window.picker_labels(cx), labels);
+}
+
+/// A tree of `names`, each holding its own name, open as the roots of a new
+/// product's window.
+fn with_files(
+    names: &[&str],
+    post_init: &str,
+    cx: &mut TestAppContext,
+) -> (tempfile::TempDir, TestProduct, TestWindow) {
+    let directory = tempfile::tempdir().unwrap();
+    for name in names {
+        std::fs::write(directory.path().join(name), name).unwrap();
+    }
+    let product = TestProduct::launch_with_post_init(packages(), post_init, cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&file_uri(directory.path())], cx);
+    (directory, product, window)
+}
+
+#[gpui::test]
+fn typing_in_search_everywhere_lists_matching_files_then_actions(cx: &mut TestAppContext) {
+    let post_init = r#"import { commands } from "knot";
+await commands.register("demo.zebra", async () => {}, { title: "Zebra Action" });
+"#;
+    let (_directory, _product, window) = with_files(&["zebra.rs", "other.rs"], post_init, cx);
+    let command = window.start_command(EVERYWHERE, cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    window.type_input("zebra", cx);
+    wait_for_rows(&window, &["zebra.rs", "Zebra Action"], cx);
+    window.press("escape", cx);
+    command.finish(cx);
+}
+
+#[gpui::test]
+fn go_to_buffer_matches_on_the_title_and_enter_shows_the_document(cx: &mut TestAppContext) {
+    let (directory, _product, window) = with_files(&["one.rs", "two.rs"], "", cx);
+    window.open_path(&directory.path().join("one.rs"), cx);
+    window.open_path(&directory.path().join("two.rs"), cx);
+
+    let command = window.start_command("workspace.go-to-buffer", cx);
+    wait_for_rows(&window, &["one.rs", "two.rs"], cx);
+    window.type_input("one", cx);
+    wait_for_rows(&window, &["one.rs"], cx);
+    window.press("enter", cx);
+    command.finish(cx);
+    wait_until(cx, |cx| window.editor_focused(cx));
+    // The first file's document is the current one again, so it is listed last.
+    let command = window.start_command("workspace.go-to-buffer", cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    // The restored query is selected, so this clears it.
+    window.press("backspace", cx);
+    wait_for_rows(&window, &["two.rs", "one.rs"], cx);
+    window.press("escape", cx);
+    command.finish(cx);
+}
+
+#[gpui::test]
+fn the_all_tab_lists_open_buffers_then_the_other_files(cx: &mut TestAppContext) {
+    let (directory, _product, window) = with_files(&["a.rs", "b.rs", "c.rs"], "", cx);
+    window.open_path(&directory.path().join("c.rs"), cx);
+    window.open_path(&directory.path().join("b.rs"), cx);
+
+    let command = window.start_command(EVERYWHERE, cx);
+    wait_for_rows(&window, &["c.rs", "b.rs", "a.rs"], cx);
+    window.press("escape", cx);
+    command.finish(cx);
+}
+
+#[gpui::test]
+fn recent_files_matching_the_query_lead_the_files(cx: &mut TestAppContext) {
+    let (directory, _product, window) = with_files(&["a.rs", "b.rs", "c.rs"], "", cx);
+    window.open_path(&directory.path().join("b.rs"), cx);
+    window.open_path(&directory.path().join("c.rs"), cx);
+
+    window.press(KEY, cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    window.type_input("rs", cx);
+    wait_for_rows(&window, &["b.rs", "a.rs", "c.rs"], cx);
+}
+
+#[gpui::test]
+fn choosing_a_buffer_or_file_with_a_line_goes_there_clamped_to_the_text(cx: &mut TestAppContext) {
+    let product = TestProduct::start(packages(), cx);
+    let editor = product.windowed_editor("ab\ncd\nef", cx);
+    let window = editor.window(cx);
+
+    let command = window.start_command(EVERYWHERE, cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    window.type_input(":2", cx);
+    wait_until_eq(cx, |cx| editor.caret(cx), 3);
+    window.press("escape", cx);
+    command.finish(cx);
+    assert_eq!(editor.caret(cx), 0);
+
+    let title = editor.active_title(cx);
+    let command = window.start_command(EVERYWHERE, cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    window.type_input(&format!("{title}:99"), cx);
+    wait_for_rows(&window, &[&title], cx);
+    window.press("enter", cx);
+    command.finish(cx);
+    wait_until_eq(cx, |cx| editor.caret(cx), 6);
+}
+
+#[gpui::test]
+fn go_to_line_clamps_a_line_past_the_end(cx: &mut TestAppContext) {
+    let product = TestProduct::start(packages(), cx);
+    let editor = product.windowed_editor("one\ntwo\n", cx);
+    let window = editor.window(cx);
+
+    let command = window.start_command("editor.go-to-line", cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    window.type_input("99:2", cx);
+    wait_for_rows(&window, &["Go to line 3, character 1"], cx);
+    window.press("enter", cx);
+    command.finish(cx);
+    wait_until_eq(cx, |cx| editor.caret(cx), "one\ntwo\n".len());
+}
+
+#[gpui::test]
+fn a_query_that_is_not_a_location_restores_the_caret_and_shows_the_usage(cx: &mut TestAppContext) {
+    let product = TestProduct::start(packages(), cx);
+    let editor = product.windowed_editor("one\ntwo\nthree\n", cx);
+    let window = editor.window(cx);
+
+    let command = window.start_command("editor.go-to-line", cx);
+    wait_for_rows(&window, &["1 of 4 lines"], cx);
+    window.type_input("3", cx);
+    wait_until_eq(cx, |cx| editor.caret(cx), "one\ntwo\n".len());
+    window.type_input("x", cx);
+    wait_for_rows(&window, &["1 of 4 lines"], cx);
+    assert_eq!(editor.caret(cx), 0);
+    window.press("escape", cx);
+    command.finish(cx);
+}
+
+#[gpui::test]
+fn deleting_the_colon_of_a_typed_line_goes_back_to_the_files(cx: &mut TestAppContext) {
+    let (_directory, _product, window) = with_files(&["a.rs"], "", cx);
+    window.new_document(cx);
+    let command = window.start_command("workspace.go-to-file", cx);
+    wait_for_rows(&window, &["a.rs"], cx);
+    window.type_input(":1", cx);
+    wait_for_rows(&window, &["Go to line 1"], cx);
+    window.press("backspace", cx);
+    window.press("backspace", cx);
+    wait_for_rows(&window, &["a.rs"], cx);
+    window.press("escape", cx);
+    command.finish(cx);
+}
+
+const SYMBOLS: &str = r#"import { languages } from "knot";
+await languages.register({
+  id: "rust",
+  name: "Rust",
+  grammar: "rust",
+  queries: {
+    highlights: "",
+    symbols: "(function_item name: (identifier) @name) @definition.function",
+  },
+});
+"#;
+
+const FUNCTIONS: &str = "fn area() {}\nfn name() {}\nfn main() {}\n";
+
+#[gpui::test]
+fn symbols_match_on_their_names_and_an_at_sign_lists_them_from_any_tab(cx: &mut TestAppContext) {
+    let product = TestProduct::start_with_post_init(packages(), Some(SYMBOLS), cx);
+    let editor = product.windowed_editor(FUNCTIONS, cx);
+    editor.set_language("rust", cx);
+    let window = editor.window(cx);
+
+    let command = window.start_command("editor.go-to-symbol", cx);
+    wait_for_rows(&window, &["area", "name", "main"], cx);
+    window.type_input("are", cx);
+    wait_for_rows(&window, &["area"], cx);
+    window.press("escape", cx);
+    command.finish(cx);
+
+    let command = window.start_command("workspace.go-to-buffer", cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    window.type_input("@mai", cx);
+    wait_for_rows(&window, &["main"], cx);
+    window.press("escape", cx);
+    command.finish(cx);
+}
+
+#[gpui::test]
+fn a_highlighted_symbol_is_previewed_and_enter_keeps_it(cx: &mut TestAppContext) {
+    let product = TestProduct::start_with_post_init(packages(), Some(SYMBOLS), cx);
+    let editor = product.windowed_editor(FUNCTIONS, cx);
+    editor.set_language("rust", cx);
+    let window = editor.window(cx);
+    let name = FUNCTIONS.find("name").unwrap();
+
+    let command = window.start_command("editor.go-to-symbol", cx);
+    wait_for_rows(&window, &["area", "name", "main"], cx);
+    window.press("down", cx);
+    wait_until_eq(cx, |cx| editor.caret(cx), name);
+    window.press("escape", cx);
+    command.finish(cx);
+    wait_until_eq(cx, |cx| editor.caret(cx), 0);
+
+    let command = window.start_command("editor.go-to-symbol", cx);
+    wait_for_rows(&window, &["area", "name", "main"], cx);
+    window.press("down", cx);
+    window.press("enter", cx);
+    command.finish(cx);
+    wait_until_eq(cx, |cx| editor.caret(cx), name);
 }

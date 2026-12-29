@@ -4,11 +4,9 @@
 import { commands, completion, documents, history, windows, workspaces } from "knot";
 import type { ContractCallContext } from "knot/contract";
 import type { Buffer, CommandInfo, DocumentInfo, PickerRow, ViewNodeTarget, ViewTarget, WindowTarget } from "knot";
+import { candidates, offered, rankedRows } from "./actions.js";
 import { fileRows } from "./fileRows.js";
 import { ACTION_HISTORY, BUFFER_HISTORY, documentOf } from "./recent.js";
-
-/** The commands that open the picker; running one from inside it would nest it. */
-const PICKER_COMMANDS = new Set(["workspace.search-everywhere", "workspace.go-to-file", "editor.go-to-line", "editor.go-to-symbol", "workbench.show-command-palette"]);
 
 /** What a window offers the lists. */
 export interface WindowLists {
@@ -37,9 +35,7 @@ export async function windowLists(window: WindowTarget): Promise<WindowLists> {
     shown,
     shownView,
     current: shownView === null ? null : await documentOf(shownView),
-    available: (await commands.list(info?.currentTarget ?? shown ?? undefined)).filter(
-      (command) => !PICKER_COMMANDS.has(command.name),
-    ),
+    available: offered(await commands.list(info?.currentTarget ?? shown ?? undefined)),
     hasEditor: location !== null,
     editorBuffer: location?.view.buffer ?? null,
   };
@@ -75,38 +71,10 @@ export async function buffersRows(lists: WindowLists, text: string): Promise<Pic
   }));
 }
 
-/**
- * The actions matching `query` on their title, name, or keywords, best first, recently
- * run ones first among equals. Only a title match has ranges to highlight.
- */
+/** The actions matching `query`, best first, recently run ones first among equals. */
 export async function actionRows(all: readonly CommandInfo[], query: string): Promise<PickerRow[]> {
   const ordered = await history.order(ACTION_HISTORY, all, (command) => command.name);
-  // Titles, then names, then keywords, as one candidate list: the first hit of
-  // a command is its best, and the shared matcher ranks all three the way it
-  // ranks everything.
-  const count = ordered.length;
-  const keywords = ordered.flatMap((command, at) => command.keywords.map((keyword) => ({ at, keyword })));
-  const found = await completion.match(query, [
-    ...ordered.map((command) => command.title),
-    ...ordered.map((command) => command.name),
-    ...keywords.map(({ keyword }) => keyword),
-  ]);
-  const rows: PickerRow[] = [];
-  const seen = new Set<number>();
-  for (const { index, ranges } of found) {
-    const at = index < 2 * count ? index % count : keywords[index - 2 * count]!.at;
-    if (seen.has(at)) continue;
-    seen.add(at);
-    const command = ordered[at]!;
-    rows.push({
-      id: command.name,
-      label: command.title,
-      description: command.description,
-      hint: command.key,
-      labelMatches: index < count ? ranges : [],
-    });
-  }
-  return rows;
+  return rankedRows(ordered, await completion.match(query, candidates(ordered)));
 }
 
 /** The `workspace` contract's methods: each answers the rows of one list for a

@@ -34,3 +34,15 @@ export function columnOffset(line: TextSnapshot, column: number): number {
 export function columnAt(line: TextSnapshot, offset: number): number {
   return [...line.text.slice(0, line.utf16OffsetAtByte(offset))].length + 1;
 }
+
+/**
+ * A query split into the text to match and the line after its last `:`. A
+ * query of `:`, a line, and an optional `:` column is a jump: it lists nothing
+ * but its line row, and `location` is what follows the first `:`.
+ */
+export function parseQuery(query: string): { text: string; line: number | null; jump: boolean; location: string } {
+  const jump = /^:\d*(?::\d*)?$/.test(query);
+  const found = /^([^]*):(\d*)$/.exec(query);
+  if (found === null) return { text: query, line: null, jump, location: "" };
+  return { text: found[1]!, line: found[2] === "" ? null : Number(found[2]), jump, location: jump ? query.slice(1) : "" };
+}

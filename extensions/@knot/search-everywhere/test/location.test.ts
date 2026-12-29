@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TextSnapshot } from "knot";
-import { columnAt, columnOffset, parseLocation } from "../src/location.js";
+import { columnAt, columnOffset, parseLocation, parseQuery } from "../src/location.js";
 
 test("lines, compiler locations, and whitespace parse", () => {
   assert.deepEqual(parseLocation("120"), { line: 120, column: null });
@@ -46,4 +46,12 @@ test("columns count scalar values, with a tab as one, and clamp to the end", () 
   assert.equal(columnOffset(text, 5), 8);
   assert.equal(columnOffset(text, 99), 8);
   assert.deepEqual([0, 1, 3, 7, 8].map((offset) => columnAt(text, offset)), [1, 2, 3, 4, 5]);
+});
+
+test("a query splits at its last colon, and a leading colon is a jump", () => {
+  assert.deepEqual(parseQuery("butt"), { text: "butt", line: null, jump: false, location: "" });
+  assert.deepEqual(parseQuery("butt:3"), { text: "butt", line: 3, jump: false, location: "" });
+  assert.deepEqual(parseQuery("butt:"), { text: "butt", line: null, jump: false, location: "" });
+  assert.deepEqual(parseQuery(":2"), { text: "", line: 2, jump: true, location: "2" });
+  assert.deepEqual(parseQuery(":2:1"), { text: ":2", line: 1, jump: true, location: "2:1" });
 });
