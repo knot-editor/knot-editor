@@ -29,7 +29,6 @@ point.
 ## Next up
 
 - D310 — Modularize the extension API boundary and explore a single schema.
-- D311 — Move non-UI persistence and state machines from `src/app` into `knot-model`.
 - D307 — System notifications.
 - D232 — Multi-file diff view.
 - D293 — Push approval dialog.
@@ -154,15 +153,6 @@ hold the analyses that support some items.
     single schema that generates both Rust codecs/types and TypeScript
     declarations/facade validators, and keep pure extension tests off the fake
     host so it stops growing 1:1 with the API.
-
-- **D311 — Move non-UI persistence and state machines from `src/app` into `knot-model`** 🚧
-  - Depends on: none
-  - Description: Non-UI persistence (`src/app/recovery.rs`,
-    `src/app/extensions/storage.rs`), layout planning, and the picker and tree state machines
-    (`picker.rs`, `tree_view.rs`) live in the gpui shell. That keeps
-    `rusqlite` in root `knot` and pushes tests into slow gpui harnesses. Move
-    them into `knot-model` behind plain data boundaries so they run as fast
-    headless unit tests. See the [plan](plans/d311-model-extraction.md).
 
 - **D316 — Coverage-guided fuzzing for terminal, host, and core**
   - Depends on: none
