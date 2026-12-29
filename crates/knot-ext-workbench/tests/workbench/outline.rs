@@ -2,9 +2,10 @@
 use gpui::TestAppContext;
 
 use super::bundled::only;
-use knot::test_support::{TestProduct, wait_until, wait_until_eq};
+use knot::test_support::{TestProduct, advance, wait_until, wait_until_eq};
 
 const VIEW: &str = "builtin.outline";
+const DELAY: std::time::Duration = std::time::Duration::from_millis(200);
 
 const LANGUAGE_FIXTURE: &str = r#"import { languages } from "knot";
 await languages.register({
@@ -50,4 +51,27 @@ fn enter_and_a_double_click_move_the_focus_to_the_editor(cx: &mut TestAppContext
         });
         assert!(!tree.is_focused(cx), "{gesture} leaves the outline");
     }
+}
+
+#[gpui::test]
+fn the_outline_follows_the_caret_and_the_text(cx: &mut TestAppContext) {
+    let product =
+        TestProduct::start_with_post_init(only(&["@knot/outline"]), Some(LANGUAGE_FIXTURE), cx);
+    let editor = product.editor("fn first() {}\nfn second() {}\n", Some("rust"), (0, 0), cx);
+    let window = editor.window(cx);
+    let tree = window.tree(VIEW, cx);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["first", "second"]);
+
+    // The outline waits for changes to rest before it follows them.
+    editor.select(17, 17, cx);
+    wait_until(cx, |cx| {
+        advance(cx, DELAY);
+        tree.selected(cx).as_deref() == Some("second")
+    });
+
+    window.append("fn third() {}\n", cx);
+    wait_until(cx, |cx| {
+        advance(cx, DELAY);
+        tree.labels(cx) == ["first", "second", "third"]
+    });
 }
