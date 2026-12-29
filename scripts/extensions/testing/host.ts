@@ -3,9 +3,10 @@
 // "knot/testing" to arrange windows and documents, script prompt answers, run
 // commands, emit application events, and inspect what the extension did.
 //
-// The fake implements behavior, not mocks, but only as much as tests need:
-// anything else throws `not faked`. It does not reproduce host validation,
-// scheduling, or durability; product tests cover the real boundary.
+// The fake holds state and records calls. It never computes what native code
+// computes, such as edits, matches, diffs, or a restored session: an
+// unsupported call throws `not faked`, and a product test covers the behavior.
+// It does not reproduce host validation, scheduling, or durability either.
 import type * as Knot from "knot";
 
 type HostErrorCode = Knot.HostErrorCode;
@@ -22,14 +23,9 @@ export type FakeDocument = {
   resourceUri: string | null;
   dirty: boolean;
   revision: number;
+  /** The text it was given; the fake edits none. */
   text: string;
   language: string;
-  /** What `setSymbols` seeded; the fake parses nothing. */
-  symbols?: readonly Knot.DocumentSymbol[];
-  /** What `documents.onDidChangeSymbols` registered; `setSymbols` calls them. */
-  symbolListeners?: Set<() => void | Promise<void>>;
-  /** What `setTextObjects` seeded, by object. */
-  textObjects?: Map<Knot.TextObjectKind, readonly Knot.TextObjectMatch[]>;
 };
 
 type FakeTab = {
@@ -38,60 +34,6 @@ type FakeTab = {
   /** For a composite view's tab, the target of its root; its editor shows
    * the extension buffer `document` names. */
   composite?: Knot.ViewNodeTarget;
-  view: Knot.EditorViewState;
-  /** How the last `setSelection` revealed the caret, if any did. */
-  reveal: "nearest" | "center" | "always-center" | "top" | "bottom" | null;
-  /** Whether the last `setSelection` asked to record a jump. */
-  jumped: boolean;
-  keyContexts: Set<string>;
-  /** The folds. The fake keeps them but still counts rows as lines. */
-  folds: Knot.Fold[];
-  /** Fold listeners of the long-lived handles bound to this tab. */
-  foldListeners: Set<(folds: readonly Knot.Fold[]) => void | Promise<void>>;
-  viewportListeners: Set<(viewport: Knot.Viewport) => void | Promise<void>>;
-  /** Lines the viewport shows; the view's `top` is its first line. */
-  viewportLines: number;
-  /** The caret style the extension chose, or null for the default bar. */
-  cursorStyle: Knot.CursorStyle | null;
-  decorations: readonly Knot.ViewDecoration[];
-  /** The block rows the package set. */
-  blocks: readonly Knot.EditorBlockRows[];
-  /** The annotations the package set, as given; the fake does not move them
-   * with edits. */
-  annotations: readonly Knot.EditorAnnotation[];
-  /** Close listeners of the long-lived handles bound to this tab. */
-  closeListeners: Set<() => void | Promise<void>>;
-  /** Selection listeners of the long-lived handles bound to this tab. The
-   * fake runs each one per change; the host's coalescing is covered by
-   * product tests. */
-  selectionListeners: Map<(selection: Knot.EditorSelectionWithLines) => void | Promise<void>, number | null>;
-  /** The open bars, top to bottom, and the field with the editor's focus. */
-  bars: FakeBar[];
-  /** The open popovers, bottom to top. */
-  popovers: { id: string; anchor: { start: number; end: number } }[];
-  barFocus: { bar: string; field: string } | null;
-  /** How many times an extension called `focus` on the editor. */
-  focusCount: number;
-  /** Bar edit listeners of the long-lived handles bound to this tab, run
-   * once per `typeInBar`. */
-  barListeners: Set<(edit: Knot.EditorBarEdit) => void | Promise<void>>;
-  /** Popover close listeners of the long-lived handles bound to this tab,
-   * run once per `dismissPopover`. */
-  popoverListeners: Set<(close: Knot.EditorPopoverClose) => void | Promise<void>>;
-  /** The open zones, in the order they opened. */
-  zones: { id: string; line: number }[];
-  /** Zone close listeners of the long-lived handles bound to this tab, run
-   * once per `dismissZone`. */
-  zoneListeners: Set<(close: Knot.EditorZoneClose) => void | Promise<void>>;
-};
-
-/** An open bar as the fake keeps it, with each field's text. */
-export type FakeBar = {
-  id: string;
-  fields: { id: string; placeholder: string; text: string; history: string[] }[];
-  toggles: { id: string; icon: Knot.IconRef; tooltip: string | null; active: boolean; command: Knot.EditorBarCommand }[];
-  buttons: { id: string; icon: Knot.IconRef; tooltip: string | null; command: Knot.EditorBarCommand }[];
-  message: string | null;
 };
 
 /** A `bind` or `bindText` call; text bindings have a null key. */
@@ -163,13 +105,9 @@ function emptyState() {
   return {
     nextId: 1,
     records: new Map<string, string>(),
-    /** The persist keys of live extension buffers. */
-    persistKeys: new Set<string>(),
     documents: new Map<Knot.DocumentId, FakeDocument>(),
     /** The text of each extension buffer, which `documents` does not list. */
     bufferDocuments: new Map<Knot.DocumentId, FakeDocument>(),
-    /** The line actions each extension buffer's last `setText` gave. */
-    lineActions: new Map<Knot.DocumentId, readonly (Knot.ContributionCommand | null)[]>(),
     windows: [] as FakeWindow[],
     focused: null as Knot.WindowTarget | null,
     /** The title prefix each window was given. */
@@ -194,12 +132,8 @@ function emptyState() {
     prompts: [] as Prompt[],
     pickerHighlights: [] as (string | null)[],
     pickerCommandRows: [] as string[],
-    pickerQueries: [] as ({ query: string } | { tab: string } | { toggle: string })[],
-    /** Settles the picker reading an async iterable. */
-    settlePicker: null as (() => void) | null,
+    pickerQueries: [] as ({ query: string } | { tab: string })[],
     pickerRows: [] as (readonly Knot.PickerRow[])[],
-    pickerSections: [] as (readonly Knot.PickerSection[] | null)[],
-    pickerFooters: [] as (string | null)[],
     pickerTabs: [] as (string | null)[],
     inputValues: [] as string[],
     inputMessages: [] as (string | null)[],
@@ -208,19 +142,13 @@ function emptyState() {
     nextNotice: 1,
     messages: [] as { text: string; target: Knot.WindowTarget | null }[],
     clipboard: null as string | null,
-    openedExternal: [] as string[],
     revealed: [] as string[],
     files: new Map<string, string>(),
     /** The `files.stat` version of each stored file. */
     fileVersions: new Map<string, string>(),
     directories: new Set<string>(),
-    textSearchGroups: [] as (string | undefined)[],
-    /** The running `files.searchText` of each group. */
-    textSearches: new Map<string, FakeTextSearch>(),
-    textSearchHold: null as TextSearchHold | null,
     fileWatches: [] as {
       uri: string;
-      recursive: boolean;
       /** Whether it is a `files.onIndexChanged` feed rather than a `files.watch`. */
       index: boolean;
       listener: (uris: readonly string[]) => void | Promise<void>;
@@ -228,7 +156,6 @@ function emptyState() {
     /** The `documents.open` calls, oldest first. */
     opens: [] as { uri: string; options: Knot.OpenDocumentOptions }[],
     terminalOpens: [] as Knot.TerminalOptions[],
-    loads: [] as string[],
     /** The composite kinds registered, and the instances opened of them, oldest first. */
     compositeKinds: new Set<string>(),
     composites: [] as FakeComposite[],
@@ -236,7 +163,6 @@ function emptyState() {
     /** The resource of the selected row, which a command run in a tool acts on. */
     selectedTreeResource: null as Knot.CommandResource | null,
     failures: new Map<string, HostErrorCode[]>(),
-    replaced: [] as Knot.ReplaceWindowsOptions[],
     languages: [] as Knot.LanguageDefinition[],
     associations: [] as { id: string; patterns: Knot.LanguagePatterns }[],
     settingDefinitions: new Map<string, Knot.SettingDefinition>([
@@ -289,9 +215,7 @@ function emptyState() {
     iconDefaults: new Map<string, Knot.IconDefinition>(),
     iconOverrides: [] as { name: string; definition: Knot.IconDefinition }[],
     iconPacks: [] as Knot.IconPack[],
-    iconAssociations: [] as Knot.IconAssociations[],
     keymapPresets: [] as Knot.KeymapPresetDefinition[],
-    knotKeymapPreset: null as Knot.KeymapPresetDefinition | null,
     bindings: [] as FakeBinding[],
     colors: new Map<string, Knot.ColorDefinition>(),
     statusItems: [] as FakeStatusItem[],
@@ -507,9 +431,6 @@ type FakeSettingValue = {
 };
 
 let state = emptyState();
-// Documents with an open undo group. The fake keeps no edit history, so a
-// group only records that one is open.
-let undoGroups = new Set<Knot.DocumentId>();
 
 /** The fake home directory URI extension code sees through `homeUri`. */
 export let homeUri: string | null = null;
@@ -517,7 +438,6 @@ export let homeUri: string | null = null;
 /** Clears every record, window, registration, and scripted answer. */
 export function reset() {
   state = emptyState();
-  undoGroups = new Set();
   homeUri = null;
 }
 
@@ -541,6 +461,17 @@ function notFaked(name: string): (...args: any[]) => never {
   return () => {
     throw new Error(`not faked: ${name}`);
   };
+}
+
+/** An object of the "knot" module with only `members`; any other is not faked. */
+function faked<T extends object>(name: string, members: Partial<T>): T {
+  return new Proxy(members as T, {
+    get: (target, member) => {
+      // A promise resolving to the object asks it for `then`.
+      if (member in target || typeof member === "symbol" || member === "then") return Reflect.get(target, member);
+      return notFaked(`${name}.${member}`);
+    },
+  });
 }
 
 /** Makes the next call to `operation` (for example "storage.write") reject with `code`. */
@@ -573,275 +504,14 @@ export function setRecord(key: string, value: Knot.JsonValue) {
   state.records.set(key, JSON.stringify(value));
 }
 
-// Documents and windows ----------------------------------------------------
-
-const byteLength = (text: string) => Buffer.byteLength(text, "utf8");
-
-const scalarBytes = (code: number) => (code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4);
-
-/** The UTF-16 index of a UTF-8 byte offset into `text`, or undefined when it
- * splits a scalar or is out of bounds. */
-function utf16AtByte(text: string, offset: number): number | undefined {
-  let bytes = 0;
-  let index = 0;
-  while (index < text.length) {
-    if (bytes === offset) return index;
-    if (bytes > offset) return undefined;
-    const code = text.codePointAt(index)!;
-    bytes += scalarBytes(code);
-    index += code > 0xffff ? 2 : 1;
-  }
-  return bytes === offset ? index : undefined;
-}
-
-/** Byte ranges of each line without its `\n` or `\r\n` terminator. */
-const MAX_FIND_MATCHES = 100_000;
-const WORD_SEPARATORS = "`~!@#$%^&*()-=+[{]}\\|;:'\",.<>/?";
-
-function isWordCharacter(character: string | undefined): boolean {
-  return character !== undefined && !/\s/u.test(character) && !WORD_SEPARATORS.includes(character);
-}
-
-function foldCharacter(character: string, caseSensitive: boolean): string {
-  if (caseSensitive || character === "ı") return character;
-  const single = (text: string) => ([...text].length === 1 ? text : undefined);
-  const upper = single(character.toUpperCase()) ?? character;
-  return single(upper.toLowerCase()) ?? character;
-}
-
-/** The native search's matches as UTF-16 `[start, end)` pairs, over a UTF-16 range of `text`. */
-function findMatches(
-  text: string,
-  query: string,
-  options: Knot.FindOptions,
-  rangeStart: number,
-  rangeEnd: number,
-): [number, number][] {
-  if (options.regex === true) {
-    return findPatternMatches(text, query, options, rangeStart, rangeEnd).map(({ start, end }) => [start, end]);
-  }
-  const fold = (character: string) => foldCharacter(character, options.caseSensitive === true);
-  const wanted = [...query].map(fold);
-  const matches: [number, number][] = [];
-  if (wanted.length === 0) return matches;
-  const characterBefore = (index: number) => (index > 0 ? [...text.slice(Math.max(0, index - 2), index)].at(-1) : undefined);
-  let index = rangeStart;
-  while (index < rangeEnd) {
-    const found = [...text.slice(index, rangeEnd)].slice(0, wanted.length);
-    const length = found.join("").length;
-    if (found.length === wanted.length && found.every((character, at) => fold(character) === wanted[at])) {
-      const end = index + length;
-      const first = found[0];
-      const last = found[found.length - 1];
-      const previous = characterBefore(index);
-      const next = text.codePointAt(end) === undefined ? undefined : String.fromCodePoint(text.codePointAt(end)!);
-      const bounded =
-        options.wholeWord !== true ||
-        ((!isWordCharacter(first) || !isWordCharacter(previous)) &&
-          (!isWordCharacter(last) || !isWordCharacter(next)));
-      if (bounded) {
-        matches.push([index, end]);
-        index = end;
-        continue;
-      }
-    }
-    index += text.codePointAt(index)! > 0xffff ? 2 : 1;
-  }
-  return matches;
-}
-
-/**
- * An approximation of the native regex search with JavaScript's engine: same
- * multi-line anchors, empty matches, and whole-word check, but its syntax and
- * its view of the text around the range differ in corners.
- */
-function findPatternMatches(
-  text: string,
-  pattern: string,
-  options: Knot.FindOptions,
-  rangeStart: number,
-  rangeEnd: number,
-): PatternMatch[] {
-  const matches: PatternMatch[] = [];
-  if (pattern === "") return matches;
-  let expression: RegExp;
-  try {
-    expression = new RegExp(pattern, `gmu${options.caseSensitive === true ? "" : "i"}`);
-  } catch (error) {
-    throw hostError("InvalidQuery", `invalid regular expression: ${(error as Error).message}`);
-  }
-  const characterAt = (index: number) =>
-    text.codePointAt(index) === undefined ? undefined : String.fromCodePoint(text.codePointAt(index)!);
-  const characterBefore = (index: number) => (index > 0 ? [...text.slice(Math.max(0, index - 2), index)].at(-1) : undefined);
-  expression.lastIndex = rangeStart;
-  for (let found = expression.exec(text); found !== null; found = expression.exec(text)) {
-    const start = found.index;
-    const end = start + found[0].length;
-    if (end > rangeEnd) break;
-    if (end === start) expression.lastIndex = end + (characterAt(end)?.length ?? 1);
-    const first = characterAt(start);
-    const last = characterBefore(end);
-    const bounded =
-      options.wholeWord !== true ||
-      ((!isWordCharacter(first) || !isWordCharacter(characterBefore(start))) &&
-        (!isWordCharacter(last) || !isWordCharacter(characterAt(end))));
-    if (bounded) matches.push({ start, end, groups: [...found], named: { ...found.groups } });
-  }
-  return matches;
-}
-
-interface PatternMatch {
-  start: number;
-  end: number;
-  groups: (string | undefined)[];
-  named: Record<string, string | undefined>;
-}
-
-/**
- * The native replacement's expansion: `\\n`, `\\t`, `\\\\`, the case escapes `\\u` `\\l`
- * (next character) and `\\U` `\\L` (until `\\E` or `\\e`), then `$1`, `${name}` and `$$`.
- */
-function expandReplacement(replacement: string, match: PatternMatch): string {
-  let next: string | undefined;
-  let rest: string | undefined;
-  const cased = (text: string) =>
-    [...text]
-      .map((character) => {
-        const mode = next ?? rest;
-        next = undefined;
-        return mode === "u" || mode === "U" ? character.toUpperCase() : mode === undefined ? character : character.toLowerCase();
-      })
-      .join("");
-  return replacement.replace(
-    /\\([ntuUlLeE\\])|\$(?:(\$)|\{(\w+)\}|(\w+))|[^\\$]+|[\\$]/g,
-    (whole, escaped?: string, dollar?: string, braced?: string, bare?: string) => {
-      if (escaped === "n") return cased("\n");
-      if (escaped === "t") return cased("\t");
-      if (escaped === "\\") return cased("\\");
-      if (escaped === "u" || escaped === "l") next = escaped;
-      else if (escaped === "U" || escaped === "L") rest = escaped;
-      else if (escaped !== undefined) rest = undefined;
-      else if (dollar !== undefined) return cased("$");
-      else if (braced !== undefined || bare !== undefined) {
-        const name = (braced ?? bare)!;
-        return cased((/^\d+$/.test(name) ? match.groups[Number(name)] : match.named[name]) ?? "");
-      } else return cased(whole);
-      return "";
-    },
-  );
-}
-
-/** The matches `perLine` keeps: one per line, a spanning match freeing the rest of its last line. */
-function perLineMatches<T extends { start: number; end: number }>(text: string, matches: T[]): T[] {
-  let skipBefore = 0;
-  return matches.filter((match) => {
-    if (match.start < skipBefore) return false;
-    const newline = text.indexOf("\n", match.start);
-    skipBefore = newline !== -1 && newline < match.end ? match.end : newline === -1 ? text.length : newline + 1;
-    return true;
-  });
-}
-
-/** The native word segments of a line as UTF-16 `[start, end, kind]` triples. */
-function wordSegments(text: string): [number, number, Knot.WordSegment["kind"]][] {
-  const segments: [number, number, Knot.WordSegment["kind"]][] = [];
-  for (const { index, segment } of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)) {
-    let offset = 0;
-    for (const character of segment) {
-      const kind = /\s/u.test(character) ? "space" : isWordCharacter(character) ? "word" : "separator";
-      const at = index + offset;
-      const end = at + character.length;
-      const last = segments.at(-1);
-      if (last !== undefined && last[1] === at && last[2] === kind && (kind !== "word" || offset > 0)) last[1] = end;
-      else segments.push([at, end, kind]);
-      offset += character.length;
-    }
-  }
-  return segments;
-}
-
-function lineRanges(text: string): Knot.ByteRange[] {
-  const ranges: Knot.ByteRange[] = [];
-  let start = 0;
-  for (const line of text.split("\n")) {
-    const length = byteLength(line);
-    const end = start + length;
-    ranges.push({ startByteOffset: start, endByteOffset: end });
-    start = end + 1;
-  }
-  for (const range of ranges.slice(0, -1)) {
-    const lineText = slice(text, range);
-    if (lineText.endsWith("\r")) (range as { endByteOffset: number }).endByteOffset -= 1;
-  }
-  return ranges;
-}
-
-function slice(text: string, range: Knot.ByteRange): string {
-  const start = utf16AtByte(text, range.startByteOffset);
-  const end = utf16AtByte(text, range.endByteOffset);
-  if (start === undefined || end === undefined || start > end) throw hostError("InvalidRange");
-  return text.slice(start, end);
-}
-
-function snapshot(text: string, range: Knot.ByteRange, revision: number): Knot.TextSnapshot {
-  return {
-    text,
-    range,
-    revision,
-    byteOffsetAtUtf16: (offset) => {
-      if (offset < 0 || offset > text.length) throw new RangeError("UTF-16 offset is out of bounds");
-      return byteLength(text.slice(0, offset));
-    },
-    utf16OffsetAtByte: (offset) => {
-      const index = utf16AtByte(text, offset);
-      if (index === undefined) throw new RangeError("byte offset splits a UTF-8 scalar or is out of bounds");
-      return index;
-    },
-  };
-}
-
-type FakeMark = { offset: number | null };
-
-/** The live marks of each document. Edits move them, as in the host. */
-const marks = new WeakMap<FakeDocument, Set<FakeMark>>();
-
-function marksOf(document: FakeDocument): Set<FakeMark> {
-  let set = marks.get(document);
-  if (set === undefined) marks.set(document, (set = new Set()));
-  return set;
-}
-
-// A mark stays with the character after it: an edit ending at or before it
-// shifts it, one that deletes the text it sat in removes it, and one that
-// ends after it leaves it alone.
-function moveMarks(document: FakeDocument, edit: Knot.TextEdit) {
-  const { startByteOffset: start, endByteOffset: end } = edit.range;
-  const delta = byteLength(edit.text) - (end - start);
-  for (const mark of marksOf(document)) {
-    if (mark.offset === null) continue;
-    if (mark.offset >= end) mark.offset += delta;
-    else if (mark.offset > start) mark.offset = null;
-  }
-}
-
-/** The listeners of `onDidChange` and the contributions of each document. */
-const changeListeners = new WeakMap<FakeDocument, Set<(change: Knot.BufferChange) => void | Promise<void>>>();
-const contributionSets = new WeakMap<FakeDocument, readonly Knot.EditorContribution[]>();
-
-/** The contributions the package set on a document, in the order it gave them. */
-export function contributions(id: Knot.DocumentId): readonly Knot.EditorContribution[] {
-  return contributionSets.get(document(id)) ?? [];
-}
-
-// The fake buffer reads and edits text and runs change listeners after each
-// edit batch it applies; contributions are stored, not painted. Edits leave
-// view offsets alone.
+// A fake buffer holds the text it was given and hands it back whole: it never
+// edits, slices, or measures it, so its change listeners never run.
 const buffers = new WeakMap<FakeDocument, Knot.Buffer>();
 
 function buffer(document: FakeDocument): Knot.Buffer {
   let proxy = buffers.get(document);
   if (proxy === undefined) {
-    buffers.set(document, (proxy = createBuffer(document)));
+    buffers.set(document, (proxy = faked<Knot.Buffer>("buffer", bufferMembers(document))));
     bufferDocuments.set(proxy, document);
   }
   return proxy;
@@ -849,206 +519,14 @@ function buffer(document: FakeDocument): Knot.Buffer {
 
 const bufferDocuments = new WeakMap<object, FakeDocument>();
 
-/** A line of text with its terminator, as the native diff compares. */
-function diffLines(text: string): string[] {
-  return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
-}
-
-/** A plain longest-common-subsequence diff, matching the native hunks on the cases tests exercise. */
-function lineHunks(old: string, updated: string, ignoreWhitespace: boolean): Knot.DiffHunk[] {
-  const key = (line: string) => (ignoreWhitespace ? line.replace(/\s/g, "") : line);
-  const before = diffLines(old).map(key);
-  const after = diffLines(updated).map(key);
-  // Longest common subsequence lengths of the suffixes, row-major.
-  const width = after.length + 1;
-  const table = new Array<number>((before.length + 1) * width).fill(0);
-  const common = (i: number, j: number) => table[i * width + j]!;
-  for (let i = before.length - 1; i >= 0; i--) {
-    for (let j = after.length - 1; j >= 0; j--) {
-      table[i * width + j] =
-        before[i] === after[j] ? common(i + 1, j + 1) + 1 : Math.max(common(i + 1, j), common(i, j + 1));
-    }
-  }
-  const hunks: Knot.DiffHunk[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < before.length || j < after.length) {
-    if (i < before.length && j < after.length && before[i] === after[j]) {
-      i++;
-      j++;
-      continue;
-    }
-    const startOld = i;
-    const startNew = j;
-    while (
-      (i < before.length || j < after.length) &&
-      !(i < before.length && j < after.length && before[i] === after[j])
-    ) {
-      if (j >= after.length || (i < before.length && common(i + 1, j) >= common(i, j + 1))) i++;
-      else j++;
-    }
-    hunks.push({ old: { start: startOld, end: i }, new: { start: startNew, end: j } });
-  }
-  return hunks;
-}
-
-function createBuffer(document: FakeDocument): Knot.Buffer {
-  const fake: Omit<Knot.Buffer, keyof Knot.Buffer & symbol> = {
-    snapshot: async (range) => {
-      const whole = { startByteOffset: 0, endByteOffset: byteLength(document.text) };
-      const actual = range ?? whole;
-      return snapshot(slice(document.text, actual), actual, document.revision);
+function bufferMembers(document: FakeDocument) {
+  return {
+    snapshot: async (range?: Knot.ByteRange) => {
+      if (range !== undefined) return notFaked("buffer.snapshot of a range")();
+      return faked<Knot.TextSnapshot>("snapshot", { text: document.text, revision: document.revision });
     },
-    applyEdits: async (edits, { ifRevision }) => {
-      if (ifRevision !== document.revision) throw hostError("RevisionConflict");
-      let text = document.text;
-      let changed = false;
-      for (const edit of [...edits].sort((a, b) => b.range.startByteOffset - a.range.startByteOffset)) {
-        const start = utf16AtByte(text, edit.range.startByteOffset);
-        const end = utf16AtByte(text, edit.range.endByteOffset);
-        if (start === undefined || end === undefined || start > end) throw hostError("InvalidRange");
-        const next = text.slice(0, start) + edit.text + text.slice(end);
-        changed ||= next !== text;
-        text = next;
-        moveMarks(document, edit);
-      }
-      if (changed) {
-        const beforeRevision = document.revision;
-        document.text = text;
-        document.revision += 1;
-        const change = { buffer: fake as unknown as Knot.Buffer, beforeRevision, revision: document.revision, edits };
-        for (const listener of [...(changeListeners.get(document) ?? [])]) await listener(change);
-      }
-      return { revision: document.revision };
-    },
-    onDidChange: async (listener) => {
-      let set = changeListeners.get(document);
-      if (set === undefined) changeListeners.set(document, (set = new Set()));
-      set.add(listener);
-      return { ...disposers(async () => void set.delete(listener)) };
-    },
-    lineCount: async () => lineRanges(document.text).length,
-    lineRange: async (line) => {
-      const range = lineRanges(document.text)[line];
-      if (range === undefined) throw hostError("InvalidRange");
-      return range;
-    },
-    lines: async (first, last) => {
-      const ranges = lineRanges(document.text);
-      if (!(first <= last) || ranges[last] === undefined) throw hostError("InvalidRange");
-      return Object.freeze(
-        ranges.slice(first, last + 1).map((range, index) =>
-          Object.freeze({
-            line: first + index,
-            startByteOffset: range.startByteOffset,
-            text: slice(document.text, range),
-          })),
-      );
-    },
-    lineAt: async (offset) => {
-      maybeFail("buffer.lineAt");
-      const index = utf16AtByte(document.text, offset);
-      if (index === undefined) throw hostError("InvalidRange");
-      return document.text.slice(0, index).split("\n").length - 1;
-    },
-    wordAt: async (offset) => {
-      const index = utf16AtByte(document.text, offset);
-      if (index === undefined) throw hostError("InvalidRange");
-      const lineStart = document.text.lastIndexOf("\n", index - 1) + 1;
-      const newline = document.text.indexOf("\n", index);
-      const line = document.text.slice(lineStart, newline < 0 ? undefined : newline);
-      const at = index - lineStart;
-      const segments = wordSegments(line);
-      const found =
-        segments.find(([, end, kind]) => end === at && kind === "word") ??
-        segments.find(([start, end]) => start <= at && at < end) ??
-        segments.find(([, end]) => end === at);
-      if (found === undefined) return null;
-      return {
-        range: {
-          startByteOffset: byteLength(document.text.slice(0, lineStart + found[0])),
-          endByteOffset: byteLength(document.text.slice(0, lineStart + found[1])),
-        },
-        kind: found[2],
-      };
-    },
-    find: async (query, options) => {
-      const range = options?.range ?? { startByteOffset: 0, endByteOffset: byteLength(document.text) };
-      const start = utf16AtByte(document.text, range.startByteOffset);
-      const end = utf16AtByte(document.text, range.endByteOffset);
-      if (start === undefined || end === undefined || start > end) throw hostError("InvalidRange");
-      let matches = findMatches(document.text, query, options ?? {}, start, end);
-      if (options?.perLine === true) {
-        matches = perLineMatches(document.text, matches.map(([from, to]) => ({ start: from, end: to })))
-          .map(({ start, end }): [number, number] => [start, end]);
-      }
-      const limit = Math.min(options?.limit ?? 1000, MAX_FIND_MATCHES);
-      return {
-        revision: document.revision,
-        matches: matches.slice(0, limit).map(([from, to]) => ({
-          startByteOffset: byteLength(document.text.slice(0, from)),
-          endByteOffset: byteLength(document.text.slice(0, to)),
-        })),
-        more: matches.length > limit,
-      };
-    },
-    replace: async (query, replacement, options) => {
-      if (options?.ifRevision !== undefined && options.ifRevision !== document.revision) {
-        throw hostError("RevisionConflict");
-      }
-      const range = options?.range ?? { startByteOffset: 0, endByteOffset: byteLength(document.text) };
-      const start = utf16AtByte(document.text, range.startByteOffset);
-      const end = utf16AtByte(document.text, range.endByteOffset);
-      if (start === undefined || end === undefined || start > end) throw hostError("InvalidRange");
-      const limit = Math.min(options?.limit ?? MAX_FIND_MATCHES, MAX_FIND_MATCHES);
-      const unfiltered: { start: number; end: number; text: string }[] =
-        options?.regex === true
-          ? findPatternMatches(document.text, query, options, start, end).map((match) => ({
-              ...match,
-              text: expandReplacement(replacement, match),
-            }))
-          : findMatches(document.text, query, options ?? {}, start, end).map(([from, to]) => ({
-              start: from,
-              end: to,
-              text: replacement,
-            }));
-      const found = options?.perLine === true ? perLineMatches(document.text, unfiltered) : unfiltered;
-      const chosen = found.slice(0, limit);
-      const result = { count: chosen.length, more: found.length > limit };
-      if (chosen.length === 0) return { revision: document.revision, ...result };
-      const edits = chosen.map((match) => ({
-        range: {
-          startByteOffset: byteLength(document.text.slice(0, match.start)),
-          endByteOffset: byteLength(document.text.slice(0, match.end)),
-        },
-        text: match.text,
-      }));
-      const applied = await fake.applyEdits(edits, { ifRevision: document.revision });
-      return { revision: applied.revision, ...result };
-    },
-    createMark: async (offset) => {
-      if (document.text === "" || utf16AtByte(document.text, offset) === undefined) {
-        throw hostError("InvalidRange");
-      }
-      const mark: FakeMark = { offset };
-      marksOf(document).add(mark);
-      return {
-        position: async () => mark.offset,
-        ...disposers(async () => {
-          marksOf(document).delete(mark);
-          mark.offset = null;
-        }),
-      };
-    },
-    contributions: {
-      replace: async (items, { ifRevision }) => {
-        if (ifRevision !== document.revision) throw hostError("RevisionConflict");
-        contributionSets.set(document, structuredClone(items));
-      },
-      ...disposers(async () => void contributionSets.delete(document)),
-    },
+    onDidChange: async () => disposers(async () => {}),
   };
-  return fake as unknown as Knot.Buffer;
 }
 
 function indentSize(context: ReturnType<typeof settingScope>): number {
@@ -1158,7 +636,6 @@ function destinationWindow(target: Knot.WindowTarget | Knot.PaneTarget | Knot.Vi
 function presentIn(
   window: FakeWindow,
   document: FakeDocument,
-  options: Pick<Knot.OpenDocumentOptions, "selection" | "reveal"> = {},
 ): Knot.DocumentPresentation {
   let tab = window.tabs.find((candidate) => candidate.document === document.id);
   if (tab === undefined) {
@@ -1166,12 +643,6 @@ function presentIn(
     tab = window.tabs.at(-1)!;
   }
   window.selected = window.tabs.indexOf(tab);
-  const { selection } = options;
-  const length = byteLength(document.text);
-  if (selection !== undefined && selection.anchor <= length && selection.caret <= length) {
-    tab.view = { ...tab.view, anchor: selection.anchor, caret: selection.caret };
-    tab.reveal = options.reveal ?? "center";
-  }
   return {
     document: documentInfo(document),
     presentation: windowInfo(window).panes[0]!.tabs[window.selected]!,
@@ -1185,42 +656,17 @@ export function present(target: Knot.WindowTarget, id: Knot.DocumentId) {
   window.tabs.push({
     target: view,
     document: id,
-    view: { anchor: 0, caret: 0, top: 0, scrollX: 0 },
-    keyContexts: new Set(),
-    folds: [],
-    foldListeners: new Set(),
-    viewportListeners: new Set(),
-    cursorStyle: null,
-    decorations: [],
-    blocks: [],
-    annotations: [],
-    viewportLines: 10,
-    jumped: false,
-    closeListeners: new Set(),
-    selectionListeners: new Map(),
-    bars: [],
-    popovers: [],
-    barFocus: null,
-    focusCount: 0,
-    barListeners: new Set(),
-    popoverListeners: new Set(),
-    zones: [],
-    zoneListeners: new Set(),
-    reveal: null,
   });
   window.selected = window.tabs.length - 1;
 }
 
-/** Closes one tab, running the close listeners of its editor handles. */
-export async function closeTab(target: Knot.ViewTarget) {
+/** Closes one tab. */
+export function closeTab(target: Knot.ViewTarget) {
   for (const window of state.windows) {
     const index = window.tabs.findIndex((tab) => tab.target === target);
     if (index < 0) continue;
-    const [tab] = window.tabs.splice(index, 1);
+    window.tabs.splice(index, 1);
     window.selected = Math.max(0, Math.min(window.selected, window.tabs.length - 1));
-    const listeners = [...tab!.closeListeners];
-    tab!.closeListeners.clear();
-    for (const listener of listeners) await listener();
     return;
   }
   throw hostError("InvalidTarget");
@@ -1231,13 +677,6 @@ export function tabTarget(window: Knot.WindowTarget, index: number): Knot.ViewTa
   const tab = fakeWindow(window).tabs[index];
   if (tab === undefined) throw new Error(`the window has no tab ${index}`);
   return tab.target;
-}
-
-/** The root view target of the tab at `index` in the window. */
-export function viewTarget(window: Knot.WindowTarget, index: number): Knot.ViewNodeTarget {
-  const tab = fakeWindow(window).tabs[index];
-  if (tab === undefined) throw new Error(`the window has no tab ${index}`);
-  return rootTarget(fakeWindow(window), tab);
 }
 
 /** Closes a window; documents no longer presented anywhere close with it. */
@@ -1370,10 +809,6 @@ export function captureIds(): Knot.CaptureId[] {
   return [...state.captures.keys()];
 }
 
-export function captureText(id: Knot.CaptureId): string | undefined {
-  return state.captures.get(id)?.text;
-}
-
 // Prompts, messages, and views ---------------------------------------------
 
 /** Queues the result of the next prompt of this kind. */
@@ -1408,19 +843,6 @@ export function selectTab(...ids: string[]) {
   state.pickerQueries.push(...ids.map((tab) => ({ tab })));
 }
 
-/** Toggles the next picker with `toggles` and `onQuery` flips after the
- * empty query, in order, interleaved with `query`; each asks again. */
-export function flipToggle(...ids: string[]) {
-  state.pickerQueries.push(...ids.map((toggle) => ({ toggle })));
-}
-
-/** Settles a picker with its scripted answer while it still reads the async
- * iterable of a query, closing the iterable and skipping queued queries. */
-export function settlePicker() {
-  if (state.settlePicker === null) throw new Error("no picker is reading an async iterable");
-  state.settlePicker();
-}
-
 /** The rows of each `onQuery` answer, in order; an async iterable gives
  * several to one call. */
 export function pickerRows(): readonly (readonly Knot.PickerRow[])[] {
@@ -1431,17 +853,6 @@ export function pickerRows(): readonly (readonly Knot.PickerRow[])[] {
  * or the one the answer switched to. */
 export function pickerTabs(): readonly (string | null)[] {
   return state.pickerTabs;
-}
-
-/** The footer each `onQuery` answer brought, in order; null for none. */
-export function pickerFooters(): readonly (string | null)[] {
-  return state.pickerFooters;
-}
-
-/** The sections each `onQuery` answer brought, in order; null for an answer
- * of rows alone. */
-export function pickerSections(): readonly (readonly Knot.PickerSection[] | null)[] {
-  return state.pickerSections;
 }
 
 /** Values the next input reports to its `onChange` after its initial value,
@@ -1461,87 +872,10 @@ function recentIds(name: string): string[] {
   return stored === undefined ? [] : (JSON.parse(stored) as string[]);
 }
 
-type Span = [number, number];
-
-/** The first occurrence of `needle` in `haystack` (at its start if `atStart`). */
-function findText(haystack: string, needle: string, fold: boolean, atStart: boolean): Span | null {
-  const text = fold ? haystack.toLowerCase() : haystack;
-  const wanted = fold ? needle.toLowerCase() : needle;
-  const start = atStart ? (text.startsWith(wanted) ? 0 : -1) : text.indexOf(wanted);
-  return start < 0 ? null : [start, start + wanted.length];
-}
-
-/** The characters of `needle` in order within `haystack`, leftmost. */
-function findSubsequence(haystack: string, needle: string, fold: boolean): Span[] | null {
-  const text = fold ? haystack.toLowerCase() : haystack;
-  const wanted = fold ? needle.toLowerCase() : needle;
-  const spans: Span[] = [];
-  let from = 0;
-  for (const character of wanted) {
-    const at = text.indexOf(character, from);
-    if (at < 0) return null;
-    spans.push([at, at + character.length]);
-    from = at + character.length;
-  }
-  return spans;
-}
-
-function mergeSpans(spans: Span[]): Span[] {
-  const merged: Span[] = [];
-  for (const span of [...spans].sort((a, b) => a[0] - b[0])) {
-    const last = merged.at(-1);
-    if (last !== undefined && span[0] <= last[1]) last[1] = Math.max(last[1], span[1]);
-    else merged.push([span[0], span[1]]);
-  }
-  return merged;
-}
-
-/** The fake's matcher follows the styles' meaning, but ranks `flex` matches
- * in the order given rather than by the native fuzzy score. */
-function matchWith(style: string, query: string, parts: string[], fold: boolean, text: string): { score: number; ranges: Span[] } | null {
-  switch (style) {
-    case "prefix": {
-      const span = findText(text, query, fold, true);
-      return span && { score: 0, ranges: [span] };
-    }
-    case "substring": {
-      const span = findText(text, query, fold, false);
-      return span && { score: -span[0], ranges: [span] };
-    }
-    case "orderless": {
-      const spans = parts.map((part) => findText(text, part, fold, false));
-      return spans.every((span) => span !== null) ? { score: 0, ranges: mergeSpans(spans as Span[]) } : null;
-    }
-    default: {
-      const spans = parts.map((part) => findSubsequence(text, part, fold));
-      return spans.every((found) => found !== null) ? { score: 0, ranges: mergeSpans(spans.flat() as Span[]) } : null;
-    }
-  }
-}
-
-function matchCandidates(query: string, candidates: readonly string[], options?: { readonly styles?: readonly string[] }): Knot.CompletionMatch[] {
-  const known = ["prefix", "substring", "flex", "orderless"];
-  const configured = options?.styles ?? (resolveSetting("completion.styles", settingScope(undefined)) as string[]);
-  const named = configured.filter((name) => known.includes(name));
-  const styles = named.length > 0 ? named : ["prefix", "flex"];
-  const parts = query.split(/\s+/).filter((part) => part !== "");
-  const fold = query === query.toLowerCase();
-  const found: { index: number; style: number; score: number; ranges: Span[] }[] = [];
-  candidates.forEach((text, index) => {
-    if (parts.length === 0) {
-      found.push({ index, style: 0, score: 0, ranges: [] });
-      return;
-    }
-    for (const [style, name] of styles.entries()) {
-      const match = matchWith(name, query, parts, fold, text);
-      if (match !== null) {
-        found.push({ index, style, ...match });
-        return;
-      }
-    }
-  });
-  found.sort((a, b) => a.style - b.style || b.score - a.score || a.index - b.index);
-  return found.map(({ index, ranges }) => ({ index, ranges }));
+/** Only a blank query, which matches every candidate, in order: ranking is native. */
+function matchCandidates(query: string, candidates: readonly string[]): Knot.CompletionMatch[] {
+  if (query.trim() !== "") return notFaked("matching a query")();
+  return candidates.map((_, index) => ({ index, ranges: [] }));
 }
 
 /** The completions each `onChange` call returned, in order; empty when it
@@ -1630,13 +964,13 @@ export function statusItems(target: Knot.WindowTarget): (Knot.StatusItemOptions 
   return barItems(target, "statusBar");
 }
 
-/** The items added to a menu location, in registration order. */
 /** The decorations the packages under test hold on `uri`, oldest source first. */
 export function decorationsOf(uri: string): Knot.ResourceDecoration[] {
   const key = checkedFileUri(uri);
   return state.decorationSources.flatMap((source) => source.get(key) ?? []);
 }
 
+/** The items added to a menu location, in registration order. */
 export function menuItems(location: Knot.MenuLocation): Knot.MenuItemOptions[] {
   return state.menuItems.filter((entry) => entry.location === location).map((entry) => entry.item);
 }
@@ -1672,14 +1006,10 @@ function barItems(
     .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
 }
 
-/**
- * Seeds a stored file for `files`; its parent directories exist implicitly.
- * Watchers whose scope contains it hear of it at once, as a batch of one;
- * the fake does not coalesce.
- */
+/** Seeds a stored file for `files`; its parent directories exist implicitly.
+ * No watcher hears of it: a test reports changes with `notifyWatchers`. */
 export function seedFile(uri: string, text: string) {
   storeFile(uri, text);
-  notifyFileWatchers(uri);
 }
 
 /** Makes `commands.list` report `key` for `command`, as listed for a view when `forView` is true. */
@@ -1690,103 +1020,6 @@ export function bindKey(command: string, key: string, forView = true) {
 /** The `when` terms a command was registered with; empty without a condition. */
 export function commandWhen(command: string): readonly string[] {
   return state.commandOptions.get(command)?.when ?? [];
-}
-
-/** The `group` of each `files.searchText` call, in order. */
-export function textSearchGroups(): (string | undefined)[] {
-  return [...state.textSearchGroups];
-}
-
-/** A `files.searchText` that is running. */
-type FakeTextSearch = { cancelled: boolean; wake: () => void };
-
-/** Holds the searches whose group starts with `prefix`; see `holdTextSearch`. */
-type TextSearchHold = {
-  prefix: string;
-  released: boolean;
-  /** Releases no search waited for yet. */
-  spare: number;
-  waiting: FakeTextSearch[];
-  reached: () => void;
-};
-
-/**
- * Holds every `files.searchText` call whose group starts with `prefix` until
- * `release`. `reached` resolves once a call waits at the hold. `releaseBatch`
- * lets one held search yield its next file as a batch of its own, or end when
- * no file is left. A `failNext("files.searchText", …)` queued while a search
- * is held fails it when it goes on.
- */
-export function holdTextSearch(prefix: string): { reached: Promise<void>; releaseBatch: () => void; release: () => void } {
-  let reached!: () => void;
-  const waiting = new Promise<void>((resolve) => (reached = resolve));
-  const hold: TextSearchHold = { prefix, released: false, spare: 0, waiting: [], reached };
-  state.textSearchHold = hold;
-  return {
-    reached: waiting,
-    releaseBatch: () => {
-      const next = hold.waiting.shift();
-      if (next === undefined) hold.spare += 1;
-      else next.wake();
-    },
-    release: () => {
-      if (state.textSearchHold === hold) state.textSearchHold = null;
-      hold.released = true;
-      for (const search of hold.waiting.splice(0)) search.wake();
-    },
-  };
-}
-
-/** Waits until `hold` lets `search` go on; a cancelled search rejects. */
-async function passHold(hold: TextSearchHold | null, search: FakeTextSearch) {
-  if (hold !== null && !hold.released && !search.cancelled) {
-    hold.reached();
-    if (hold.spare > 0) hold.spare -= 1;
-    else {
-      await new Promise<void>((resolve) => {
-        search.wake = resolve;
-        hold.waiting.push(search);
-      });
-      hold.waiting = hold.waiting.filter((waiting) => waiting !== search);
-    }
-  }
-  if (search.cancelled) throw hostError("Cancelled");
-  maybeFail("files.searchText");
-}
-
-/** Runs a `files.searchText` from its first read: its results come in one
- * batch, or in one per file while a hold applies. */
-async function* readTextSearch(
-  group: string | undefined,
-  find: () => Knot.TextSearchResult,
-): AsyncGenerator<Knot.TextSearchResult, void, void> {
-  maybeFail("files.searchText");
-  state.textSearchGroups.push(group);
-  const running = state.textSearches;
-  const search: FakeTextSearch = { cancelled: false, wake: () => {} };
-  if (group !== undefined) {
-    const previous = running.get(group);
-    if (previous !== undefined) {
-      previous.cancelled = true;
-      previous.wake();
-    }
-    running.set(group, search);
-  }
-  try {
-    const hold = state.textSearchHold !== null && (group ?? "").startsWith(state.textSearchHold.prefix) ? state.textSearchHold : null;
-    await passHold(hold, search);
-    const { files, more } = find();
-    let next = 0;
-    while (next < files.length && hold !== null && !hold.released) {
-      yield { files: files.slice(next, next + 1), more: false };
-      next += 1;
-      await passHold(hold, search);
-    }
-    if (next < files.length || more) yield { files: files.slice(next), more };
-    if (search.cancelled) throw hostError("Cancelled");
-  } finally {
-    if (group !== undefined && running.get(group) === search) running.delete(group);
-  }
 }
 
 /** The URIs with a live `files.watch`. */
@@ -1813,22 +1046,10 @@ function storeFile(uri: string, text: string) {
   state.fileVersions.set(uri, nextId("version"));
 }
 
-/** Removes a stored file and tells the watchers like `seedFile` does. */
+/** Removes a stored file. */
 export function removeFile(uri: string) {
   state.files.delete(uri);
   state.fileVersions.delete(uri);
-  notifyFileWatchers(uri);
-}
-
-function notifyFileWatchers(uri: string) {
-  const hidden = fileNameSetting("files.hidden");
-  if (uri.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split("/").some((segment) => hidden.includes(segment))) return;
-  const parent = uri.slice(0, uri.lastIndexOf("/"));
-  for (const watch of [...state.fileWatches]) {
-    if (uri === watch.uri || parent === watch.uri || (watch.recursive && uri.startsWith(`${watch.uri}/`))) {
-      void Promise.resolve(watch.listener([uri])).catch(() => {});
-    }
-  }
 }
 
 function fileKind(uri: string): Knot.FileKind | null {
@@ -1837,19 +1058,6 @@ function fileKind(uri: string): Knot.FileKind | null {
   const directory = uri.endsWith("/") ? uri : `${uri}/`;
   for (const file of state.files.keys()) if (file.startsWith(directory)) return "directory";
   return null;
-}
-
-/**
- * The fake host matches `files.hidden` and `files.ignored` as plain names
- * against every path segment; it reads no ignore files.
- */
-function fileNameSetting(key: string): string[] {
-  return (resolveSetting(key, settingScope(undefined)) ?? []) as string[];
-}
-
-function isIgnoredUri(uri: string): boolean {
-  const names = [...fileNameSetting("files.hidden"), ...fileNameSetting("files.ignored")];
-  return uri.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split("/").some((segment) => names.includes(segment));
 }
 
 /** The stored files and directories at or under `uri`, which may itself be a file. */
@@ -1908,20 +1116,13 @@ const unlistedComposites = new WeakMap<object, FakeComposite>();
 /** The target of each composite's tab, listed or not. */
 const compositeTargets = new WeakMap<FakeComposite, Knot.ViewTarget>();
 
-async function closeCompositeTab(composite: FakeComposite) {
+function closeCompositeTab(composite: FakeComposite) {
   composite.closed = true;
   const target = compositeTabs.get(composite);
   compositeTabs.delete(composite);
   if (target !== undefined && state.windows.some((window) => window.tabs.some((tab) => tab.target === target))) {
-    await closeTab(target);
+    closeTab(target);
   }
-}
-
-/** The line actions the last `setText` of an extension buffer gave. */
-export function lineActions(buffer: Knot.ExtensionBuffer): readonly (Knot.ContributionCommand | null)[] {
-  const shown = bufferDocuments.get(buffer);
-  if (shown === undefined) throw new Error("not an extension buffer");
-  return state.lineActions.get(shown.id) ?? [];
 }
 
 /** Closes a composite view's tab as the user would; its handle then rejects `update`. */
@@ -1937,11 +1138,6 @@ export function opens(): readonly { uri: string; options: Knot.OpenDocumentOptio
 /** The `terminals.open` calls so far. */
 export function terminalOpens(): readonly Knot.TerminalOptions[] {
   return state.terminalOpens;
-}
-
-/** The `documents.load` calls so far. */
-export function loads(): readonly string[] {
-  return state.loads;
 }
 
 /** Sets the fake `homeUri` seen by extension code; `reset()` restores null. */
@@ -2037,686 +1233,9 @@ export async function treeItems(
 class InvalidArguments extends Error {}
 class Unavailable extends Error {}
 
-/** The selected document tab of a window, which a command run there captures. */
-function selectedTab(target: Knot.WindowTarget): FakeTab {
-  const tab = fakeWindow(target).tabs[fakeWindow(target).selected];
-  if (tab === undefined) throw new Error("the window has no selected document");
-  return tab;
-}
-
-/** The view state of the window's selected document editor. */
-export function editorView(window: Knot.WindowTarget = state.windows[0]!.target): Knot.EditorViewState {
-  return selectedTab(window).view;
-}
-
-/** How the last `setSelection` in the window's selected editor revealed its caret. */
-export function editorReveal(window: Knot.WindowTarget = state.windows[0]!.target) {
-  return selectedTab(window).reveal;
-}
-
-/** Whether the last `setSelection` in the window's selected editor asked to record a jump. */
-export function editorJumped(window: Knot.WindowTarget = state.windows[0]!.target) {
-  return selectedTab(window).jumped;
-}
-
-/** How many times an extension focused the window's selected document editor. */
-export function editorFocusCount(window: Knot.WindowTarget = state.windows[0]!.target) {
-  return selectedTab(window).focusCount;
-}
-
-/** The key contexts set on the window's selected document editor, sorted. */
-export function keyContexts(window: Knot.WindowTarget = state.windows[0]!.target): string[] {
-  return [...selectedTab(window).keyContexts].sort();
-}
-
-/** The bars of the window's selected document editor, top to bottom, with the
- * field that has its focus. */
-export function editorBars(window: Knot.WindowTarget = state.windows[0]!.target): {
-  bars: readonly FakeBar[];
-  focus: { bar: string; field: string } | null;
-} {
-  const tab = selectedTab(window);
-  return { bars: structuredClone(tab.bars), focus: tab.barFocus && { ...tab.barFocus } };
-}
-
-/** Types into a field of a bar of the window's selected editor as the user
- * would: replaces the field's text and runs the bar edit listeners. */
-export async function typeInBar(
-  bar: string,
-  field: string,
-  text: string,
-  window: Knot.WindowTarget = state.windows[0]!.target,
-) {
-  const tab = selectedTab(window);
-  const target = tab.bars.find((candidate) => candidate.id === bar)?.fields.find((f) => f.id === field);
-  if (target === undefined) throw new Error(`no bar field ${bar}/${field}`);
-  target.text = text;
-  const edit = { bar, fields: barTexts(tab.bars.find((candidate) => candidate.id === bar)!) };
-  for (const listener of [...tab.barListeners]) await listener(edit);
-}
-
-/** Closes the caller's popover `id` on the window's selected editor as Knot
- * would for `reason` and runs the close listeners; a popover that is not open
- * does nothing. */
-export async function dismissPopover(
-  id: string,
-  reason: Knot.EditorPopoverCloseReason,
-  window: Knot.WindowTarget = state.windows[0]!.target,
-) {
-  const tab = selectedTab(window);
-  if (!tab.popovers.some((popover) => popover.id === id)) return;
-  tab.popovers = tab.popovers.filter((popover) => popover.id !== id);
-  const close = { popover: id, reason };
-  for (const listener of [...tab.popoverListeners]) await listener(close);
-}
-
-/** Runs the fold listeners of the handles bound to `tab` with its folds. */
-async function notifyFolds(tab: FakeTab) {
-  const folds = [...tab.folds].sort((a, b) => a.start - b.start || b.end - a.end).map((fold) => ({ ...fold }));
-  for (const listener of [...tab.foldListeners]) await listener(folds);
-}
-
-/** The viewport of `tab`; the fake does not wrap, so rows are lines. */
-function tabViewport(tab: FakeTab): Knot.Viewport {
-  const count = lineRanges(document(tab.document).text).length;
-  const top = tab.view.top;
-  const first = Math.min(Math.ceil(top), count - 1);
-  const end = Math.min(Math.floor(top + tab.viewportLines), count);
-  return { first, rows: Math.max(1, end - first), top, line: top };
-}
-
-/** Moves `tab`'s top line, which may be fractional, and runs its viewport
- * listeners when it changed. */
-async function scrollTab(tab: FakeTab, top: number) {
-  const before = tab.view.top;
-  tab.view = { ...tab.view, top: clampTop(tab, top) };
-  if (tab.view.top === before) return;
-  const viewport = tabViewport(tab);
-  for (const listener of [...tab.viewportListeners]) await listener(viewport);
-}
-
-/** Scrolls the window's selected editor so `line`, which may be fractional,
- * is at the top, as the user does. */
-export async function scrollEditor(line: number, window: Knot.WindowTarget = state.windows[0]!.target) {
-  await scrollTab(selectedTab(window), line);
-}
-
-/** Closes the caller's zone `id` on the window's selected editor as the user's
- * Escape would and runs the close listeners; a zone that is not open does
- * nothing. */
-export async function dismissZone(id: string, window: Knot.WindowTarget = state.windows[0]!.target) {
-  const tab = selectedTab(window);
-  if (!tab.zones.some((zone) => zone.id === id)) return;
-  tab.zones = tab.zones.filter((zone) => zone.id !== id);
-  const close = { zone: id };
-  for (const listener of [...tab.zoneListeners]) await listener(close);
-}
-
-/** Clicks a toggle or button of a bar of the window's selected editor as the
- * user would: runs its command in that editor, as `run` does. */
-export async function clickBarControl(
-  bar: string,
-  control: string,
-  window: Knot.WindowTarget = state.windows[0]!.target,
-) {
-  const open = selectedTab(window).bars.find((candidate) => candidate.id === bar);
-  const target = [...(open?.toggles ?? []), ...(open?.buttons ?? [])].find((candidate) => candidate.id === control);
-  if (target === undefined) throw new Error(`no bar control ${bar}/${control}`);
-  return run(target.command.name, { window, arguments: target.command.arguments ?? null });
-}
-
-/**
- * Clicks the contribution at `index` of a document's contributions as the
- * user would click its gutter mark or inline text: runs its command in the
- * window's selected editor with the contribution's range added to its
- * arguments. The fake stores ranges as given, so edits do not move them.
- */
-export async function clickContribution(
-  id: Knot.DocumentId,
-  index: number,
-  window: Knot.WindowTarget = state.windows[0]!.target,
-) {
-  const contribution = contributions(id)[index];
-  if (contribution === undefined) throw new Error(`no contribution ${index}`);
-  const { command, range } = contribution;
-  if (command === undefined || command === null) throw new Error(`contribution ${index} has no command`);
-  const { name, arguments: given } = typeof command === "string" ? { name: command, arguments: undefined } : command;
-  return run(name, { window, arguments: { ...given, range: { ...range } } });
-}
-
-function barTexts(bar: FakeBar): Record<string, string> {
-  return Object.fromEntries(bar.fields.map((field) => [field.id, field.text]));
-}
-
-/** Sets how many lines the window's selected document editor shows. */
-export function setViewportLines(lines: number, window: Knot.WindowTarget = state.windows[0]!.target) {
-  selectedTab(window).viewportLines = lines;
-}
-
-/** The caret style set on the window's selected document editor, or "bar". */
-/** The decorations the package set on the window's selected editor, in the order it gave them. */
-export function viewDecorations(window: Knot.WindowTarget = state.windows[0]!.target): readonly Knot.ViewDecoration[] {
-  return selectedTab(window).decorations;
-}
-
-/**
- * The block rows the package set on the window's selected editor, with the
- * text of their source lines as it is now: one entry per row set, in the order
- * given, as the host shows them.
- */
-export function blockRows(
-  window: Knot.WindowTarget = state.windows[0]!.target,
-): readonly { line: number; lines: readonly string[]; color: string | null }[] {
-  return selectedTab(window).blocks.map(({ line, source, lines, color }) => {
-    const text = bufferDocuments.get(source)?.text ?? "";
-    const all = text.split("\n");
-    return { line, lines: all.slice(lines.start, Math.min(lines.end, all.length)), color: color ?? null };
-  });
-}
-
-/** The annotations the package set on the window's selected editor. */
-export function annotations(
-  window: Knot.WindowTarget = state.windows[0]!.target,
-): readonly Knot.EditorAnnotation[] {
-  return selectedTab(window).annotations;
-}
-
-export function cursorStyle(window: Knot.WindowTarget = state.windows[0]!.target): Knot.CursorStyle {
-  return selectedTab(window).cursorStyle ?? "bar";
-}
-
-/** Whether the window's selected document has an open undo group. */
-export function undoGroupOpen(window: Knot.WindowTarget = state.windows[0]!.target): boolean {
-  return undoGroups.has(selectedTab(window).document);
-}
-
 /** Every `bind` and `bindText` call so far, in order. */
 export function bindings(): readonly FakeBinding[] {
   return state.bindings;
-}
-
-/** Sets the symbols `documents.symbols` answers for a document, and tells the
- * listeners of `documents.onDidChangeSymbols`. */
-export function setSymbols(id: Knot.DocumentId, symbols: readonly Knot.DocumentSymbol[]) {
-  const fake = document(id);
-  fake.symbols = symbols;
-  for (const listener of fake.symbolListeners ?? []) void listener();
-}
-
-/** Sets the objects of one kind `documents.textObjects` and
- * `documents.textObjectNeighbors` answer for a document; the fake evaluates no
- * queries. */
-export function setTextObjects(
-  id: Knot.DocumentId,
-  object: Knot.TextObjectKind,
-  matches: readonly Knot.TextObjectMatch[],
-) {
-  (document(id).textObjects ??= new Map()).set(object, matches);
-}
-
-/** Sets the view state of the window's selected document editor. */
-export function setEditorView(
-  view: Partial<Knot.EditorViewState>,
-  window: Knot.WindowTarget = state.windows[0]!.target,
-) {
-  const tab = selectedTab(window);
-  tab.view = { ...tab.view, ...view };
-}
-
-function lineOf(text: string, byteOffset: number): number {
-  const index = utf16AtByte(text, byteOffset) ?? 0;
-  return text.slice(0, index).split("\n").length - 1;
-}
-
-// The first line the viewport can show without scrolling past the text.
-function clampTop(tab: FakeTab, top: number): number {
-  const count = lineRanges(document(tab.document).text).length;
-  return Math.max(0, Math.min(top, count - tab.viewportLines));
-}
-
-/** The regions the real host finds in text without a folds query: a line
- * followed by more-indented lines, through the last non-blank one. */
-function indentationRegions(text: string): Knot.FoldRange[] {
-  const regions: Knot.FoldRange[] = [];
-  const open: { indent: number; start: number }[] = [];
-  let last = 0;
-  text.split("\n").forEach((line, row) => {
-    if (line.trim() === "") return;
-    const indent = [...line.match(/^\s*/)![0]].reduce((width, c) => width + (c === "\t" ? 4 : 1), 0);
-    while (open.length > 0 && open[open.length - 1]!.indent >= indent) {
-      const { start } = open.pop()!;
-      if (last > start) regions.push({ start, end: last });
-    }
-    open.push({ indent, start: row });
-    last = row;
-  });
-  for (const { start } of open) if (last > start) regions.push({ start, end: last });
-  return regions.sort((a, b) => a.start - b.start || b.end - a.end);
-}
-
-// The fake editor does not clamp offsets or check character boundaries
-// beyond the end of the text.
-function editor(tab: FakeTab): Knot.Editor {
-  const live = () => {
-    if (!state.windows.some((window) => window.tabs.includes(tab))) throw hostError("InvalidTarget");
-    return tab;
-  };
-  return {
-    selection: (async (options?: { lines: number }) => {
-      maybeFail("editor.selection");
-      const tab = live();
-      return selectionRead(tab, options?.lines ?? null);
-    }) as Knot.Editor["selection"],
-    // The fake host runs no paste providers: the text comes back as is.
-    preparePaste: async (text, range) => {
-      const tab = live();
-      if (range !== undefined && (range[0] > range[1] || range[1] > byteLength(document(tab.document).text))) {
-        throw hostError("InvalidRange");
-      }
-      return text;
-    },
-    setSelection: async ({ anchor, caret }, options) => {
-      const tab = live();
-      const length = byteLength(document(tab.document).text);
-      if (anchor > length || caret > length) throw hostError("InvalidRange");
-      tab.view = { ...tab.view, anchor, caret };
-      tab.reveal = options?.reveal ?? "nearest";
-      tab.jumped = options?.jump === true;
-      const reveal = tab.reveal;
-      if (reveal === "top" || reveal === "bottom") {
-        const line = lineOf(document(tab.document).text, caret);
-        tab.view = { ...tab.view, top: clampTop(tab, reveal === "top" ? line : line - tab.viewportLines + 1) };
-      } else if (reveal === "always-center") {
-        const line = lineOf(document(tab.document).text, caret);
-        tab.view = { ...tab.view, top: clampTop(tab, line - Math.floor(tab.viewportLines / 2)) };
-      }
-      await notifySelection(tab);
-    },
-    viewport: async () => tabViewport(live()),
-    rowAt: async (row) => {
-      if (typeof row !== "number" || !Number.isFinite(row) || row < 0) {
-        throw new TypeError("row must be a non-negative finite number");
-      }
-      return { line: Math.min(row, lineRanges(document(live().document).text).length - 1), column: 0 };
-    },
-    rowOf: async (line, column) => {
-      const ranges = lineRanges(document(live().document).text);
-      const range = ranges[line];
-      if (range === undefined || column > range.endByteOffset - range.startByteOffset) {
-        throw hostError("InvalidRange");
-      }
-      return line;
-    },
-    fold: async ({ start, end }, options) => {
-      const tab = live();
-      const hidden = options?.hidden === true;
-      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 ||
-          (hidden ? start > end : start >= end)) {
-        throw new TypeError("a fold needs a start below its end");
-      }
-      if (end >= lineRanges(document(tab.document).text).length) throw hostError("InvalidRange");
-      if (!tab.folds.some((fold) => fold.start === start && fold.end === end)) {
-        tab.folds.push({ start, end, hidden });
-        await notifyFolds(tab);
-      }
-    },
-    unfold: async ({ start, end }) => {
-      const tab = live();
-      const before = tab.folds.length;
-      tab.folds = tab.folds.filter((fold) => fold.start !== start || fold.end !== end);
-      if (tab.folds.length !== before) await notifyFolds(tab);
-    },
-    folds: async () =>
-      [...live().folds].sort((a, b) => a.start - b.start || b.end - a.end).map((fold) => ({ ...fold })),
-    foldRegions: async () => indentationRegions(document(live().document).text),
-    scrollBy: async (rows) => {
-      if (!Number.isSafeInteger(rows)) throw new TypeError("rows must be a safe integer");
-      const tab = live();
-      await scrollTab(tab, tab.view.top + rows);
-    },
-    scrollTo: async (row) => {
-      if (typeof row !== "number" || !Number.isFinite(row) || row < 0) {
-        throw new TypeError("row must be a non-negative finite number");
-      }
-      await scrollTab(live(), row);
-    },
-    scrollToLine: async (line) => {
-      if (typeof line !== "number" || !Number.isFinite(line) || line < 0) {
-        throw new TypeError("line must be a non-negative finite number");
-      }
-      await scrollTab(live(), line);
-    },
-    // Display cells come from the native editor's measure, which the fake does
-    // not reimplement; a test that needs them is a product test.
-    cellsBefore: async () => {
-      throw hostError("UnsupportedOperation", "the fake host does not measure display cells");
-    },
-    columnAtCells: async () => {
-      throw hostError("UnsupportedOperation", "the fake host does not measure display cells");
-    },
-    setKeyContext: async (name, active) => {
-      const { keyContexts } = live();
-      if (active) keyContexts.add(name);
-      else keyContexts.delete(name);
-    },
-    setDecorations: async (items, { ifRevision }) => {
-      const tab = live();
-      if (ifRevision !== document(tab.document).revision) throw hostError("RevisionConflict");
-      tab.decorations = structuredClone(items);
-    },
-    setBlocks: async (blocks) => {
-      const tab = live();
-      for (const { source, lines, highlights } of blocks) {
-        if (!bufferDocuments.has(source)) throw new TypeError("block rows source must be a buffer");
-        if (lines.start > lines.end) throw new RangeError("block rows lines must not end before they start");
-        for (const { range } of highlights ?? []) {
-          if (range.startByteOffset > range.endByteOffset) throw new RangeError("range endpoints must be ordered");
-        }
-      }
-      tab.blocks = [...blocks];
-    },
-    setAnnotations: async (items) => {
-      const tab = live();
-      const sorted = [...items].sort((a, b) => a.lines.start - b.lines.start);
-      sorted.forEach(({ lines }, index) => {
-        if (lines.start >= lines.end) throw new RangeError("annotation lines must not be empty");
-        if (index > 0 && lines.start < sorted[index - 1]!.lines.end) {
-          throw new RangeError("annotations must not overlap");
-        }
-      });
-      tab.annotations = structuredClone(items);
-    },
-    setCursorStyle: async (style) => {
-      if (style !== null && style !== "bar" && style !== "block" && style !== "underline") {
-        throw new TypeError("cursor style must be bar, block, underline or null");
-      }
-      live().cursorStyle = style;
-    },
-    openBar: async (id, bar) => {
-      const tab = live();
-      if (typeof id !== "string" || id === "") throw new TypeError("bar id must be a non-empty string");
-      const fields = bar.fields ?? [];
-      const ids = fields.map((field) => field.id);
-      if (ids.some((field) => field === "")) throw new RangeError("bar field id must not be empty");
-      if (new Set(ids).size !== ids.length) throw new RangeError("bar field ids must be unique");
-      const toggles = bar.toggles ?? [];
-      const buttons = bar.buttons ?? [];
-      const controls = [...toggles, ...buttons].map((control) => control.id);
-      if (controls.some((control) => control === "")) throw new RangeError("bar toggle and button ids must not be empty");
-      if (new Set(controls).size !== controls.length) throw new RangeError("bar toggle and button ids must be unique");
-      const existing = tab.bars.find((candidate) => candidate.id === id);
-      const next: FakeBar = {
-        id,
-        fields: fields.map((field) => ({
-          id: field.id,
-          placeholder: field.placeholder ?? "",
-          history: [...(field.history ?? [])],
-          text: existing?.fields.find((kept) => kept.id === field.id)?.text ?? (field.text ?? "").replace(/[\r\n]/g, ""),
-        })),
-        toggles: toggles.map((toggle) => ({
-          id: toggle.id,
-          icon: toggle.icon,
-          tooltip: toggle.tooltip ?? null,
-          active: toggle.active ?? false,
-          command: toggle.command,
-        })),
-        buttons: buttons.map((button) => ({
-          id: button.id,
-          icon: button.icon,
-          tooltip: button.tooltip ?? null,
-          command: button.command,
-        })),
-        message: bar.message ?? null,
-      };
-      if (existing) tab.bars[tab.bars.indexOf(existing)] = next;
-      else tab.bars.push(next);
-      if (tab.barFocus?.bar === id && !ids.includes(tab.barFocus.field)) tab.barFocus = null;
-    },
-    closeBar: async (id) => {
-      const tab = live();
-      tab.bars = tab.bars.filter((bar) => bar.id !== id);
-      if (tab.barFocus?.bar === id) tab.barFocus = null;
-    },
-    openPopover: async (id, popover) => {
-      const tab = live();
-      if (typeof id !== "string" || id === "") throw new TypeError("popover id must be a non-empty string");
-      const { start, end } = popover.anchor;
-      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= end) {
-        throw new TypeError("a popover anchor needs a non-negative safe integer start below its end");
-      }
-      const { width } = popover;
-      if (width !== undefined && width !== "editor" && !(typeof width.pixels === "number" && Number.isFinite(width.pixels) && width.pixels > 0)) {
-        throw new TypeError('popover width must be "editor" or { pixels } with a positive number');
-      }
-      const next = { id, anchor: { start, end } };
-      const index = tab.popovers.findIndex((candidate) => candidate.id === id);
-      if (index >= 0) tab.popovers[index] = next;
-      else tab.popovers.push(next);
-    },
-    closePopover: async (id) => {
-      const tab = live();
-      tab.popovers = tab.popovers.filter((popover) => popover.id !== id);
-    },
-    openZone: async (id, zone) => {
-      const tab = live();
-      if (typeof id !== "string" || id === "") throw new TypeError("zone id must be a non-empty string");
-      if (!Number.isSafeInteger(zone.line) || zone.line < 0) {
-        throw new TypeError("a zone line must be a non-negative safe integer");
-      }
-      const next = { id, line: zone.line };
-      const index = tab.zones.findIndex((candidate) => candidate.id === id);
-      if (index >= 0) tab.zones[index] = next;
-      else tab.zones.push(next);
-    },
-    closeZone: async (id) => {
-      const tab = live();
-      tab.zones = tab.zones.filter((zone) => zone.id !== id);
-    },
-    focus: async () => {
-      live().focusCount += 1;
-    },
-    focusBarField: async (id, field, options) => {
-      const tab = live();
-      const target = tab.bars.find((bar) => bar.id === id)?.fields.find((f) => f.id === field);
-      if (target === undefined) throw hostError("BarNotFound");
-      if (options?.text !== undefined) target.text = options.text.replace(/[\r\n]/g, "");
-      tab.barFocus = { bar: id, field };
-    },
-    barFields: async (id) => {
-      const bar = live().bars.find((candidate) => candidate.id === id);
-      if (bar === undefined) throw hostError("BarNotFound");
-      return barTexts(bar);
-    },
-    beginUndoGroup: async () => {
-      const { document } = live();
-      if (undoGroups.has(document)) throw hostError("OperationInProgress");
-      undoGroups.add(document);
-      return { ...disposers(async () => void undoGroups.delete(document)) };
-    },
-    record: async () => {
-      throw new Error("input recording needs the real editor; run the test through the Rust runner");
-    },
-    viewState: async () => ({ ...live().view }),
-    restoreViewState: async (view) => {
-      live().view = { ...view };
-      await notifySelection(tab);
-    },
-  };
-}
-
-/** The tab's selection, with `lines` lines around the caret when given. */
-function selectionRead(tab: FakeTab, lines: number | null): Knot.EditorSelection | Knot.EditorSelectionWithLines {
-  const { anchor, caret } = tab.view;
-  if (lines === null) return Object.freeze({ anchor, caret });
-  const text = document(tab.document).text;
-  const ranges = lineRanges(text);
-  const line = ranges.filter((range) => range.startByteOffset <= caret).length - 1;
-  const items = ranges
-    .slice(Math.max(0, line - lines), line + lines + 1)
-    .map((range, index) =>
-      Object.freeze({
-        line: Math.max(0, line - lines) + index,
-        startByteOffset: range.startByteOffset,
-        text: slice(text, range),
-      }));
-  return Object.freeze({ anchor, caret, line, lines: Object.freeze(items) });
-}
-
-async function notifySelection(tab: FakeTab) {
-  const wanted = [...tab.selectionListeners.values()].filter((lines) => lines !== null);
-  const selection = selectionRead(tab, wanted.length === 0 ? null : Math.max(...wanted)) as Knot.EditorSelectionWithLines;
-  for (const listener of [...tab.selectionListeners.keys()]) await listener(selection);
-}
-
-function editorHandle(target: Knot.ViewNodeTarget): Knot.EditorHandle {
-  const tab = state.windows.flatMap((window) => window.tabs).find((candidate) => rootTargets.get(candidate) === target);
-  if (tab === undefined) throw hostError("InvalidTarget");
-  const listeners = new Set<() => void | Promise<void>>();
-  const selectionListeners = new Set<(selection: Knot.EditorSelectionWithLines) => void | Promise<void>>();
-  const barListeners = new Set<(edit: Knot.EditorBarEdit) => void | Promise<void>>();
-  const popoverListeners = new Set<(close: Knot.EditorPopoverClose) => void | Promise<void>>();
-  const zoneListeners = new Set<(close: Knot.EditorZoneClose) => void | Promise<void>>();
-  const foldListeners = new Set<(folds: readonly Knot.Fold[]) => void | Promise<void>>();
-  const viewportListeners = new Set<(viewport: Knot.Viewport) => void | Promise<void>>();
-  let disposed = false;
-  const live = editor(tab);
-  const guard =
-    <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
-    async (...args: A) => {
-      if (disposed) throw hostError("InvalidTarget");
-      return call(...args);
-    };
-  return {
-    selection: guard(live.selection) as Knot.EditorHandle["selection"],
-    preparePaste: guard(live.preparePaste),
-    setSelection: guard(live.setSelection),
-    setKeyContext: guard(live.setKeyContext),
-    viewport: guard(live.viewport),
-    rowAt: guard(live.rowAt),
-    rowOf: guard(live.rowOf),
-    fold: guard(live.fold),
-    unfold: guard(live.unfold),
-    folds: guard(live.folds),
-    foldRegions: guard(live.foldRegions),
-    scrollBy: guard(live.scrollBy),
-    scrollTo: guard(live.scrollTo),
-    scrollToLine: guard(live.scrollToLine),
-    cellsBefore: guard(live.cellsBefore),
-    columnAtCells: guard(live.columnAtCells),
-    setCursorStyle: guard(live.setCursorStyle),
-    setDecorations: guard(live.setDecorations),
-    setBlocks: guard(live.setBlocks),
-    setAnnotations: guard(live.setAnnotations),
-    beginUndoGroup: guard(live.beginUndoGroup),
-    record: guard(live.record),
-    openBar: guard(live.openBar),
-    closeBar: guard(live.closeBar),
-    openPopover: guard(live.openPopover),
-    closePopover: guard(live.closePopover),
-    openZone: guard(live.openZone),
-    closeZone: guard(live.closeZone),
-    focus: guard(live.focus),
-    focusBarField: guard(live.focusBarField),
-    barFields: guard(live.barFields),
-    viewState: guard(live.viewState),
-    restoreViewState: guard(live.restoreViewState),
-    onDidClose(listener) {
-      tab.closeListeners.add(listener);
-      listeners.add(listener);
-      return {
-        ...disposers(async () => {
-          tab.closeListeners.delete(listener);
-          listeners.delete(listener);
-        }),
-      };
-    },
-    onDidChangeSelection: (async (
-      listener: (selection: Knot.EditorSelectionWithLines) => void | Promise<void>,
-      options?: { lines: number },
-    ) => {
-      if (disposed) throw hostError("InvalidTarget");
-      tab.selectionListeners.set(listener, options?.lines ?? null);
-      selectionListeners.add(listener);
-      return {
-        ...disposers(async () => {
-          tab.selectionListeners.delete(listener);
-          selectionListeners.delete(listener);
-        }),
-      };
-    }) as Knot.EditorHandle["onDidChangeSelection"],
-    async onDidEditBar(listener) {
-      if (disposed) throw hostError("InvalidTarget");
-      tab.barListeners.add(listener);
-      barListeners.add(listener);
-      return {
-        ...disposers(async () => {
-          tab.barListeners.delete(listener);
-          barListeners.delete(listener);
-        }),
-      };
-    },
-    async onDidClosePopover(listener) {
-      if (disposed) throw hostError("InvalidTarget");
-      tab.popoverListeners.add(listener);
-      popoverListeners.add(listener);
-      return {
-        ...disposers(async () => {
-          tab.popoverListeners.delete(listener);
-          popoverListeners.delete(listener);
-        }),
-      };
-    },
-    async onDidChangeFolds(listener) {
-      if (disposed) throw hostError("InvalidTarget");
-      tab.foldListeners.add(listener);
-      foldListeners.add(listener);
-      return {
-        ...disposers(async () => {
-          tab.foldListeners.delete(listener);
-          foldListeners.delete(listener);
-        }),
-      };
-    },
-    async onDidChangeViewport(listener) {
-      if (disposed) throw hostError("InvalidTarget");
-      tab.viewportListeners.add(listener);
-      viewportListeners.add(listener);
-      return {
-        ...disposers(async () => {
-          tab.viewportListeners.delete(listener);
-          viewportListeners.delete(listener);
-        }),
-      };
-    },
-    async onDidCloseZone(listener) {
-      if (disposed) throw hostError("InvalidTarget");
-      tab.zoneListeners.add(listener);
-      zoneListeners.add(listener);
-      return {
-        ...disposers(async () => {
-          tab.zoneListeners.delete(listener);
-          zoneListeners.delete(listener);
-        }),
-      };
-    },
-    ...disposers(async () => {
-      disposed = true;
-      for (const listener of listeners) tab.closeListeners.delete(listener);
-      for (const listener of selectionListeners) tab.selectionListeners.delete(listener);
-      for (const listener of barListeners) tab.barListeners.delete(listener);
-      for (const listener of popoverListeners) tab.popoverListeners.delete(listener);
-      popoverListeners.clear();
-      for (const listener of zoneListeners) tab.zoneListeners.delete(listener);
-      zoneListeners.clear();
-      for (const listener of foldListeners) tab.foldListeners.delete(listener);
-      foldListeners.clear();
-      for (const listener of viewportListeners) tab.viewportListeners.delete(listener);
-      viewportListeners.clear();
-      listeners.clear();
-      selectionListeners.clear();
-      barListeners.clear();
-    }),
-  };
 }
 
 /** A signal that never aborts: the fake runs no cancellation. */
@@ -2754,7 +1273,7 @@ function context(
   return {
     target,
     buffer: presented === undefined ? null : buffer(presented),
-    editor: tab === undefined || presented === undefined ? null : editor(tab),
+    editor: presented === undefined ? null : faked<Knot.Editor>("editor", {}),
     resource: tool !== null
       ? state.selectedTreeResource
       : presented?.resourceUri == null ? null : { uri: presented.resourceUri, kind: "file" },
@@ -2791,10 +1310,6 @@ export async function run(
   return "completed";
 }
 
-export function commandNames(): string[] {
-  return [...state.commands.keys()];
-}
-
 /** Delivers an application event to every observer, awaiting each in turn. */
 export async function emit(change: Knot.ApplicationChange) {
   state.sequence += 1;
@@ -2808,75 +1323,6 @@ export async function emit(change: Knot.ApplicationChange) {
 export async function launch() {
   state.launched = true;
   await emit({ type: "launched" });
-}
-
-export function replaced(): readonly Knot.ReplaceWindowsOptions[] {
-  return state.replaced;
-}
-
-// Session replacement ------------------------------------------------------
-
-function restoreEntry(entry: Knot.SessionEntry): { id: Knot.DocumentId | null; outcome: Knot.SessionEntryOutcome } {
-  if (entry.document != null && state.documents.has(entry.document)) {
-    return { id: entry.document, outcome: { kind: "live", document: entry.document } };
-  }
-  if (entry.capture != null) {
-    const capture = state.captures.get(entry.capture);
-    if (capture !== undefined) {
-      const id = addDocument({
-        ...(capture.resourceUri === null ? {} : { uri: capture.resourceUri }),
-        kind: capture.kind,
-        dirty: true,
-        text: capture.text,
-      });
-      return { id, outcome: { kind: "restored", document: id, resource: capture.resourceUri === null ? "untitled" : "unchanged" } };
-    }
-  }
-  if (entry.uri != null) {
-    const live = [...state.documents.values()].find((document) => document.resourceUri === entry.uri);
-    if (live !== undefined) return { id: live.id, outcome: { kind: "live", document: live.id } };
-    const id = addDocument({ uri: entry.uri });
-    return { id, outcome: { kind: "opened", document: id } };
-  }
-  return { id: null, outcome: { kind: "missing" } };
-}
-
-/**
- * A minimal commit: closes the released windows, closes suspended documents
- * that are no longer presented and that no entry presents live, and opens
- * each requested window with its entries resolved live first, then from
- * captures, then by URI.
- */
-function replaceWindows(options: Knot.ReplaceWindowsOptions): Knot.ReplaceWindowsResult {
-  maybeFail("workbench.replaceWindows");
-  state.replaced.push(options);
-  const suspended = new Set(options.suspend.map((entry) => entry.document));
-  const kept = new Set(
-    options.windows.flatMap((window) => window.entries).flatMap((entry) => {
-      if (entry.document != null && state.documents.has(entry.document)) return [entry.document];
-      const live = [...state.documents.values()].find((document) => document.resourceUri === entry.uri);
-      return entry.uri != null && live !== undefined ? [live.id] : [];
-    }),
-  );
-  state.windows = state.windows.filter((window) => !(options.release ?? []).includes(window.target));
-  for (const id of suspended) {
-    if (kept.has(id)) continue;
-    if (!state.windows.some((window) => window.tabs.some((tab) => tab.document === id))) {
-      state.documents.delete(id);
-    }
-  }
-  const opened = options.windows.map((request) => {
-    const target = openWindow({ roots: request.roots });
-    const entries = request.entries.map((entry) => {
-      const { id, outcome } = restoreEntry(entry);
-      if (id !== null) present(target, id);
-      return outcome;
-    });
-    return { window: target, entries, layout: request.layout == null ? null : ("applied" as const) };
-  });
-  const focus = options.focus == null ? undefined : opened[options.focus];
-  if (focus !== undefined) state.focused = focus.window;
-  return { windows: opened, protected: true };
 }
 
 // Languages ----------------------------------------------------------------
@@ -2935,16 +1381,6 @@ export const NATIVE_COLOR_KEYS: readonly string[] = [
   "terminal.foreground", "terminal.selection", "text", "text.accent", "text.muted", "toolbar.background", "warning", "window.background", "window.close.hover.foreground",
 ];
 
-/** Every live theme registration, in registration order. */
-export function themeDefinitions(): readonly Knot.ThemeDefinition[] {
-  return state.themes;
-}
-
-/** Every live icon association, in the order it was made. */
-export function iconAssociations(): readonly Knot.IconAssociations[] {
-  return state.iconAssociations;
-}
-
 /** The native icon names; defining one is a DuplicateIcon. */
 const NATIVE_ICON_NAMES = ["file", "folder", "folder.open", "symbol", "tree.collapsed", "tree.expanded", "fold.reveal-above", "fold.reveal-below", "fallback"];
 
@@ -2969,29 +1405,9 @@ function checkedIcon(definition: Knot.IconDefinition): Knot.IconDefinition {
   return definition;
 }
 
-/** Sets the bindings `keymaps.getPreset("knot")` returns; the fake has no native preset. */
-export function setKnotKeymapPreset(bindings: Knot.KeymapPresetDefinition["bindings"]) {
-  state.knotKeymapPreset = { name: "knot", title: "Knot", bindings };
-}
-
-/** Every live keymap preset registration, in registration order. */
-export function keymapPresetDefinitions(): readonly Knot.KeymapPresetDefinition[] {
-  return state.keymapPresets;
-}
-
 /** Every live extension color definition, in definition order. */
 export function colorDefinitions(): readonly Knot.ColorDefinition[] {
   return [...state.colors.values()];
-}
-
-/** Every live association, in the order it was made. The fake does not detect. */
-export function languageAssociations(): readonly { id: string; patterns: Knot.LanguagePatterns }[] {
-  return state.associations;
-}
-
-/** Every live language registration, queries included, in registration order. */
-export function languageDefinitions(): readonly Knot.LanguageDefinition[] {
-  return state.languages;
 }
 
 function languageInfo(definition: Knot.LanguageDefinition): Knot.LanguageInfo {
@@ -3157,11 +1573,10 @@ export const api: KnotApi = {
       state.opens.push({ uri, options });
       let document = [...state.documents.values()].find((candidate) => candidate.resourceUri === uri);
       document ??= state.documents.get(addDocument({ uri, text: state.files.get(uri) ?? "" }))!;
-      return presentIn(destinationWindow(options.target), document, options);
+      return presentIn(destinationWindow(options.target), document);
     },
     load: async (uri) => {
       maybeFail("documents.load");
-      state.loads.push(uri);
       let document = [...state.documents.values()].find((candidate) => candidate.resourceUri === uri);
       document ??= state.documents.get(addDocument({ uri, text: state.files.get(uri) ?? "" }))!;
       return documentInfo(document);
@@ -3181,45 +1596,10 @@ export const api: KnotApi = {
       // The fake neither detects nor checks registration.
       document.language = language ?? "plaintext";
     },
-    // The fake parses nothing: a document has the symbols `setSymbols` gave
-    // it, and never notifies.
-    symbols: async (id) => {
-      const document = state.documents.get(id);
-      if (document === undefined) throw hostError("DocumentNotFound");
-      return Object.freeze({ revision: document.revision, symbols: document.symbols ?? Object.freeze([]) });
-    },
-    textObjects: async (id, range, object) => {
-      const document = state.documents.get(id);
-      if (document === undefined) throw hostError("DocumentNotFound");
-      const seeded = document.textObjects?.get(object);
-      const matches = (seeded ?? []).filter((found) => found.outer.startByteOffset <= range.startByteOffset
-        && range.endByteOffset <= found.outer.endByteOffset
-        && (range.startByteOffset !== range.endByteOffset || range.startByteOffset < found.outer.endByteOffset))
-        .sort((a, b) => (a.outer.endByteOffset - a.outer.startByteOffset) - (b.outer.endByteOffset - b.outer.startByteOffset));
-      return Object.freeze({ revision: document.revision, defined: seeded !== undefined, matches: Object.freeze(matches) });
-    },
-    textObjectNeighbors: async (id, offset, object) => {
-      const document = state.documents.get(id);
-      if (document === undefined) throw hostError("DocumentNotFound");
-      const seeded = document.textObjects?.get(object);
-      const starts = (seeded ?? []).map((found) => found.outer.startByteOffset);
-      const ends = (seeded ?? []).map((found) => found.outer.endByteOffset);
-      const before = (values: number[]) => values.filter((value) => value < offset).reduce<number | null>((best, value) => best === null || value > best ? value : best, null);
-      const after = (values: number[]) => values.filter((value) => value > offset).reduce<number | null>((best, value) => best === null || value < best ? value : best, null);
-      return Object.freeze({
-        revision: document.revision, defined: seeded !== undefined,
-        previousStart: before(starts), nextStart: after(starts), previousEnd: before(ends), nextEnd: after(ends),
-      });
-    },
-    onDidChangeSymbols: async (id, listener) => {
-      if (typeof listener !== "function") throw new TypeError("onDidChangeSymbols requires a listener");
-      if (!state.documents.has(id)) throw hostError("DocumentNotFound");
-      const listeners = (document(id).symbolListeners ??= new Set());
-      listeners.add(listener);
-      return disposers(async () => {
-        listeners.delete(listener);
-      });
-    },
+    symbols: notFaked("documents.symbols"),
+    textObjects: notFaked("documents.textObjects"),
+    textObjectNeighbors: notFaked("documents.textObjectNeighbors"),
+    onDidChangeSymbols: notFaked("documents.onDidChangeSymbols"),
   },
   languages: {
     // Queries are not compiled; product tests cover InvalidQuery.
@@ -3359,13 +1739,8 @@ export const api: KnotApi = {
         }),
       };
     },
-    associate: async (associations) => {
-      state.iconAssociations.push(associations);
-      return {
-        ...disposers(async () => {
-          state.iconAssociations = state.iconAssociations.filter((candidate) => candidate !== associations);
-        }),
-      };
+    associate: async () => {
+      return disposers(async () => {});
     },
     registerPack: async (pack) => {
       for (const definition of Object.values(pack.icons)) checkedIcon(definition);
@@ -3449,7 +1824,7 @@ export const api: KnotApi = {
     },
   },
   completion: {
-    match: async (query, candidates, options) => matchCandidates(query, candidates, options),
+    match: async (query, candidates) => matchCandidates(query, candidates),
   },
   files: {
     readText: async (uri) => {
@@ -3473,131 +1848,40 @@ export const api: KnotApi = {
         const child = `${checked}/${name}`;
         entries.set(name, { uri: child, name, kind: fileKind(child)!, ignored: false });
       }
-      const hidden = fileNameSetting("files.hidden");
-      const ignored = fileNameSetting("files.ignored");
-      return [...entries.values()]
-        .filter((entry) => !hidden.includes(entry.name))
-        .map((entry) => ({ ...entry, ignored: ignored.includes(entry.name) || isIgnoredUri(checked) }));
+      return [...entries.values()];
     },
     search: async (uri, query, options) => {
       maybeFail("files.search");
-      if (options?.limit !== undefined && (!Number.isInteger(options.limit) || options.limit < 1)) {
-        throw new TypeError("search limit must be a positive integer");
-      }
       const paths: { uri: string; directory: string; path: string }[] = [];
       for (const searched of typeof uri === "string" ? [uri] : uri) {
         const checked = checkedFileUri(searched);
         const kind = fileKind(checked);
         if (kind === null) throw hostError("ResourceNotFound");
         if (kind === "file") throw hostError("ResourceWrongKind");
-        if (isIgnoredUri(checked)) continue;
         paths.push(
           ...[...state.files.keys()]
-            .filter((file) => file.startsWith(`${checked}/`) && !isIgnoredUri(file.slice(checked.length)))
+            .filter((file) => file.startsWith(`${checked}/`))
             .map((file) => ({ uri: file, directory: checked, path: file.slice(checked.length + 1) }))
             .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
         );
       }
-      const named = matchCandidates(query, paths.map((file) => file.path.slice(file.path.lastIndexOf("/") + 1)));
-      const nameMatched = new Set(named.map((match) => match.index));
-      const byName = named.map((match) => ({ file: paths[match.index]!, ranges: match.ranges, offset: paths[match.index]!.path.lastIndexOf("/") + 1 }));
-      const rest = paths.map((file, index) => ({ file, index })).filter(({ index }) => !nameMatched.has(index));
-      const byPath = matchCandidates(query, rest.map(({ file }) => file.path))
-        .map((match) => ({ file: rest[match.index]!.file, ranges: match.ranges, offset: 0 }));
-      const limit = Math.min(options?.limit ?? 100, 1000);
-      const ranked = [...byName, ...byPath];
+      const limit = options?.limit ?? 100;
+      const matched = matchCandidates(query, paths.map((file) => file.path));
       return {
-        results: ranked.slice(0, limit).map(({ file, ranges, offset }) => ({
-          uri: file.uri,
-          directory: file.directory,
-          path: file.path,
-          name: file.path.slice(file.path.lastIndexOf("/") + 1),
-          ranges: ranges.map(([start, end]) => [start + offset, end + offset] as const),
-        })),
-        more: ranked.length > limit,
+        results: matched.slice(0, limit).map(({ index, ranges }) => {
+          const file = paths[index]!;
+          return { ...file, name: file.path.slice(file.path.lastIndexOf("/") + 1), ranges };
+        }),
+        more: matched.length > limit,
       };
     },
-    searchText: (uri, query, options) => {
-      if (options?.limit !== undefined && (!Number.isInteger(options.limit) || options.limit < 1)) {
-        throw new TypeError("search limit must be a positive integer");
-      }
-      return readTextSearch(options?.group, () => {
-        const globs = (patterns: readonly string[] | undefined) =>
-          (patterns ?? []).map((pattern) => pattern.trim().replace(/\/+$/, "")).filter((pattern) => pattern !== "").map((pattern) => {
-            const anchored = pattern.includes("/") ? pattern : `**/${pattern}`;
-            const source = anchored.split(/(\*\*\/|\*\*|\*|\?)/).map((part) =>
-              part === "**/" ? "(?:.*/)?" : part === "**" ? ".*" : part === "*" ? "[^/]*" : part === "?" ? "[^/]" : part.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("");
-            return new RegExp(`^${source}$`);
-          });
-        const admits = (path: string, set: RegExp[]) => {
-          const prefixes = path.split("/").map((_, index, parts) => parts.slice(0, index + 1).join("/"));
-          return prefixes.some((prefix) => set.some((glob) => glob.test(prefix)));
-        };
-        const include = globs(options?.include);
-        const exclude = globs(options?.exclude);
-        const limit = Math.min(options?.limit ?? 1000, 100_000);
-        const found: Knot.TextSearchFile[] = [];
-        let count = 0;
-        let more = false;
-        // Documents without a file come first, and only when nothing is included.
-        if (include.length === 0 && query !== "") {
-          for (const document of state.documents.values()) {
-            if (document.resourceUri !== null) continue;
-            const lines: Knot.TextSearchLine[] = [];
-            for (const [line, text] of document.text.split(/\r?\n/).entries()) {
-              const ranges = findMatches(text, query, options ?? {}, 0, text.length);
-              if (ranges.length === 0) continue;
-              if (count === limit) {
-                more = true;
-                break;
-              }
-              count += 1;
-              lines.push({ line, text, ranges });
-            }
-            if (lines.length > 0) found.push({ uri: null, document: document.id, directory: null, path: document.title, lines });
-            if (more) break;
-          }
-        }
-        for (const searched of more ? [] : typeof uri === "string" ? [uri] : uri) {
-          const checked = checkedFileUri(searched);
-          const kind = fileKind(checked);
-          if (kind === null) throw hostError("ResourceNotFound");
-          if (kind === "file") throw hostError("ResourceWrongKind");
-          if (isIgnoredUri(checked) || query === "") continue;
-          const files = [...state.files.keys()]
-            .filter((file) => file.startsWith(`${checked}/`) && !isIgnoredUri(file.slice(checked.length)))
-            .sort();
-          for (const file of files) {
-            const path = file.slice(checked.length + 1);
-            if ((include.length > 0 && !admits(path, include)) || admits(path, exclude)) continue;
-            const lines: Knot.TextSearchLine[] = [];
-            for (const [line, text] of state.files.get(file)!.split(/\r?\n/).entries()) {
-              const ranges = findMatches(text, query, options ?? {}, 0, text.length);
-              if (ranges.length === 0) continue;
-              if (count === limit) {
-                more = true;
-                break;
-              }
-              count += 1;
-              lines.push({ line, text, ranges });
-            }
-            if (lines.length > 0) found.push({ uri: file, document: null, directory: checked, path, lines });
-            if (more) break;
-          }
-          if (more) break;
-        }
-        return { files: found, more };
-      });
-    },
-    isIgnored: async (uri) => {
-      maybeFail("files.isIgnored");
-      return isIgnoredUri(checkedFileUri(uri));
-    },
-    watch: async (uri, listener, options) => {
+    searchText: notFaked("files.searchText"),
+    isIgnored: notFaked("files.isIgnored"),
+    watch: async (uri, listener) => {
       maybeFail("files.watch");
       const checked = checkedFileUri(uri);
       if (fileKind(checked) === null) throw hostError("ResourceNotFound");
-      const entry = { uri: checked, recursive: options?.recursive ?? false, index: false, listener };
+      const entry = { uri: checked, index: false, listener };
       state.fileWatches.push(entry);
       return {
         ...disposers(async () => {
@@ -3609,7 +1893,7 @@ export const api: KnotApi = {
       maybeFail("files.onIndexChanged");
       const checked = checkedFileUri(root);
       if (fileKind(checked) !== "directory") throw hostError("ProviderFailure");
-      const entry = { uri: checked, recursive: true, index: true, listener };
+      const entry = { uri: checked, index: true, listener };
       state.fileWatches.push(entry);
       return {
         ...disposers(async () => {
@@ -3645,14 +1929,12 @@ export const api: KnotApi = {
       if (fileKind(checked) !== null) throw hostError("ResourceAlreadyExists");
       makeParents(checked);
       state.directories.add(checked);
-      notifyFileWatchers(checked);
       return checked;
     },
     rename: async (from, to) => {
       maybeFail("files.rename");
       const source = checkedFileUri(from);
       const target = checkedFileUri(to);
-      if (target.startsWith(`${source}/`)) throw hostError("InvalidUri");
       if (fileKind(source) === null) throw hostError("ResourceNotFound");
       if (fileKind(target) !== null) throw hostError("ResourceAlreadyExists");
       makeParents(target);
@@ -3667,14 +1949,6 @@ export const api: KnotApi = {
           state.directories.delete(stored);
           state.directories.add(moved);
         }
-        notifyFileWatchers(stored);
-        notifyFileWatchers(moved);
-      }
-      for (const document of state.documents.values()) {
-        if (document.kind !== "persisted" || document.resourceUri === null) continue;
-        if (document.resourceUri !== source && !document.resourceUri.startsWith(`${source}/`)) continue;
-        document.resourceUri = target + document.resourceUri.slice(source.length);
-        document.title = document.resourceUri.split("/").pop()!;
       }
       return target;
     },
@@ -3682,7 +1956,6 @@ export const api: KnotApi = {
       maybeFail("files.copy");
       const source = checkedFileUri(from);
       const target = checkedFileUri(to);
-      if (target === source || target.startsWith(`${source}/`)) throw hostError("InvalidUri");
       if (fileKind(source) === null) throw hostError("ResourceNotFound");
       if (fileKind(target) !== null) throw hostError("ResourceAlreadyExists");
       makeParents(target);
@@ -3690,7 +1963,6 @@ export const api: KnotApi = {
         const copied = target + stored.slice(source.length);
         if (state.files.has(stored)) storeFile(copied, state.files.get(stored)!);
         else state.directories.add(copied);
-        notifyFileWatchers(copied);
       }
       return target;
     },
@@ -3706,14 +1978,6 @@ export const api: KnotApi = {
         state.files.delete(stored);
         state.fileVersions.delete(stored);
         state.directories.delete(stored);
-        notifyFileWatchers(stored);
-      }
-      for (const document of state.documents.values()) {
-        if (document.kind !== "persisted" || document.resourceUri === null) continue;
-        if (document.resourceUri === checked || document.resourceUri.startsWith(`${checked}/`)) {
-          document.kind = "destination";
-          document.dirty = true;
-        }
       }
     },
   },
@@ -3820,16 +2084,8 @@ export const api: KnotApi = {
     },
   },
   buffers: {
+    // The fake persists no text, so a persisted buffer starts empty.
     create: async (options = {}) => {
-      const { text = "", language = null, readOnly = false, persist } = options;
-      if (typeof text !== "string") throw new TypeError("buffer text must be text");
-      if (language !== null && typeof language !== "string") throw new TypeError("buffer language must be text");
-      if (typeof readOnly !== "boolean") throw new TypeError("buffer readOnly must be a boolean");
-      if (persist !== undefined && typeof persist !== "string") throw new TypeError("buffer persist key must be text");
-      if (persist !== undefined && readOnly) throw new TypeError("a read-only buffer cannot persist its text");
-      if (persist !== undefined && state.persistKeys.has(persist)) throw hostError("PersistKeyInUse");
-      const record = persist === undefined ? undefined : `knot.buffer:${persist}`;
-      const stored = record === undefined ? undefined : state.records.get(record);
       const document: FakeDocument = {
         id: nextId("buffer") as Knot.DocumentId,
         title: "",
@@ -3837,63 +2093,18 @@ export const api: KnotApi = {
         resourceUri: null,
         dirty: false,
         revision: 0,
-        text: stored === undefined ? text : (JSON.parse(stored) as string),
-        language: language ?? "plaintext",
+        text: options.text ?? "",
+        language: options.language ?? "plaintext",
       };
-      if (persist !== undefined) state.persistKeys.add(persist);
       state.bufferDocuments.set(document.id, document);
-      let closed = false;
-      const store = () => {
-        if (record === undefined) return;
-        if (document.text === "") state.records.delete(record);
-        else state.records.set(record, JSON.stringify(document.text));
-      };
-      const inner = createBuffer(document) as unknown as Record<string, unknown>;
-      const guarded: Record<string | symbol, unknown> = {};
-      for (const [name, member] of Object.entries(inner)) {
-        if (typeof member !== "function") {
-          guarded[name] = member;
-          continue;
-        }
-        const edits = name === "applyEdits" || name === "replace";
-        guarded[name] = async (...args: unknown[]) => {
-          if (closed) throw hostError("BufferClosed");
-          if (edits && readOnly) throw hostError("BufferReadOnly");
-          const result = await (member as (...values: unknown[]) => Promise<unknown>)(...args);
-          if (edits) store();
-          return result;
-        };
-      }
-      guarded.setText = async (value: unknown, options: { lineActions?: unknown } = {}) => {
-        if (closed) throw hostError("BufferClosed");
-        if (typeof value !== "string") throw new TypeError("buffer text must be text");
-        const actions = options.lineActions ?? [];
-        if (options.lineActions !== undefined && !readOnly) throw new TypeError("line actions need a read-only buffer");
-        if (!Array.isArray(actions)) throw new TypeError("lineActions must be a list of commands and nulls");
-        if (actions.length > lineRanges(value).length) throw new TypeError("lineActions has more entries than lines");
-        // A caret at the end of the text moves along with what is appended.
-        const end = byteLength(document.text);
-        if (value.startsWith(document.text)) {
-          for (const tab of state.windows.flatMap((window) => window.tabs)) {
-            if (tab.document !== document.id || tab.view.anchor !== tab.view.caret || tab.view.caret !== end || end === 0) continue;
-            tab.view = { ...tab.view, anchor: byteLength(value), caret: byteLength(value) };
-          }
-        }
-        document.text = value;
-        document.revision += 1;
-        state.lineActions.set(document.id, actions);
-        store();
-      };
-      guarded.clearPersisted = async () => {
-        if (closed) throw hostError("BufferClosed");
-        if (record !== undefined) state.records.delete(record);
-      };
-      guarded[Symbol.asyncDispose] = async () => {
-        if (closed) return;
-        closed = true;
-        if (persist !== undefined) state.persistKeys.delete(persist);
-      };
-      const result = guarded as unknown as Knot.ExtensionBuffer;
+      const result = faked<Knot.ExtensionBuffer>("buffer", {
+        ...bufferMembers(document),
+        setText: async (text: string) => {
+          document.text = text;
+          document.revision += 1;
+        },
+        [Symbol.asyncDispose]: async () => {},
+      });
       bufferDocuments.set(result, document);
       return result;
     },
@@ -4031,7 +2242,7 @@ export const api: KnotApi = {
             unlistedComposites.set(target, composite);
           }
           const close = async () => {
-            await closeCompositeTab(composite);
+            closeCompositeTab(composite);
             return { kind: "closed" } as const;
           };
           return {
@@ -4071,8 +2282,9 @@ export const api: KnotApi = {
         },
       };
     },
-    editor: async (target) => editorHandle(target),
-    replaceWindows: async (options) => replaceWindows(options),
+    editor: notFaked("workbench.editor"),
+    replaceWindows: notFaked("workbench.replaceWindows"),
+    // A fixed layout, which the fake never restores.
     captureLayout: async (target) => {
       fakeWindow(target);
       return LAYOUT;
@@ -4183,40 +2395,25 @@ export const api: KnotApi = {
         const onQuery = options.onQuery;
         let text = "";
         let tab = options.initialTab ?? options.tabs?.[0]?.id ?? null;
-        const on = new Set((options.toggles ?? []).filter((toggle) => toggle.toggled === true).map((toggle) => toggle.id));
-        let settled = false;
+        const toggled = Object.freeze((options.toggles ?? []).filter((toggle) => toggle.toggled === true).map((toggle) => toggle.id));
         // Reads the answers to one query.
         const ask = async () => {
-          const toggled = (options.toggles ?? []).map((toggle) => toggle.id).filter((id) => on.has(id));
-          const answered = await onQuery(text, tab, Object.freeze(toggled));
+          const answered = await onQuery(text, tab, toggled);
           if (!(Symbol.asyncIterator in answered)) {
             take(answered);
             return;
           }
-          const iterator = answered[Symbol.asyncIterator]();
-          const settling = new Promise<null>((resolve) => (state.settlePicker = () => resolve(null)));
-          try {
-            for (let any = false; ; any = true) {
-              const step = await Promise.race([iterator.next(), settling]);
-              if (step === null) settled = true;
-              else if (step.done === true) {
-                if (!any) take([]);
-                return;
-              } else if (!take(step.value)) continue;
-              // Nothing waits for the close, as in the product.
-              void iterator.return?.();
-              return;
-            }
-          } finally {
-            state.settlePicker = null;
+          let any = false;
+          for await (const answer of answered) {
+            any = true;
+            if (take(answer)) return;
           }
+          if (!any) take([]);
         };
         // Records an answer and tells whether it switched the tab.
         const take = (answer: readonly Knot.PickerRow[] | Knot.PickerAnswer) => {
           const rows = "rows" in answer ? answer.rows : answer;
           state.pickerRows.push(rows);
-          state.pickerSections.push("rows" in answer ? (answer.sections ?? null) : null);
-          state.pickerFooters.push("rows" in answer ? (answer.footer ?? null) : null);
           const named = "rows" in answer ? answer.tab : null;
           const switched = named != null && named !== tab && options.tabs?.some((candidate) => candidate.id === named) === true;
           if (switched) tab = named;
@@ -4225,11 +2422,8 @@ export const api: KnotApi = {
         };
         await ask();
         for (const next of asks) {
-          if (settled) break;
           if ("query" in next) text = next.query;
-          else if ("tab" in next) tab = next.tab;
-          else if (on.has(next.toggle)) on.delete(next.toggle);
-          else on.add(next.toggle);
+          else tab = next.tab;
           await ask();
         }
       }
@@ -4329,7 +2523,6 @@ export const api: KnotApi = {
       if (typeof url !== "string" || !/^(https?|mailto):/i.test(url)) {
         throw new TypeError("url must be an http, https, or mailto URL");
       }
-      state.openedExternal.push(url);
     },
   },
   commands: {
@@ -4415,11 +2608,9 @@ export const api: KnotApi = {
     },
     // Later registrations win, as in the native registry.
     getPreset: async (name) => {
-      if (name === "knot" && state.knotKeymapPreset === null) return notFaked("keymaps.getPreset(\"knot\")")();
-      const definition = name === "knot"
-        ? state.knotKeymapPreset
-        : [...state.keymapPresets].reverse().find((candidate) => candidate.name === name);
-      return definition === undefined || definition === null
+      if (name === "knot") return notFaked("keymaps.getPreset(\"knot\")")();
+      const definition = [...state.keymapPresets].reverse().find((candidate) => candidate.name === name);
+      return definition === undefined
         ? null
         : {
           name: definition.name,
@@ -4444,23 +2635,7 @@ export const api: KnotApi = {
         .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     },
   },
-  diff: async (old, updated, options) => {
-    const side = (value: string | Knot.Buffer, name: string): { text: string; revision?: number } => {
-      if (typeof value === "string") return { text: value };
-      const document = typeof value === "object" && value !== null ? bufferDocuments.get(value) : undefined;
-      if (document === undefined) throw new TypeError(`diff ${name} must be a string or a buffer`);
-      return { text: document.text, revision: document.revision };
-    };
-    const ignoreWhitespace = options?.ignoreWhitespace ?? false;
-    if (typeof ignoreWhitespace !== "boolean") throw new TypeError("ignoreWhitespace must be a boolean");
-    const before = side(old, "old side");
-    const after = side(updated, "new side");
-    return Object.freeze({
-      hunks: Object.freeze(lineHunks(before.text, after.text, ignoreWhitespace)),
-      ...(before.revision === undefined ? {} : { oldRevision: before.revision }),
-      ...(after.revision === undefined ? {} : { newRevision: after.revision }),
-    });
-  },
+  diff: notFaked("diff"),
   platform: "macos",
   /** The fake home directory URI; tests set it with `setHomeUri`. */
   get homeUri(): string | null {
