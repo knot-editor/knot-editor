@@ -7,16 +7,16 @@ import { bindKeys, RERUN, RUN, start } from "../src/extension.js";
 
 beforeEach(() => host.reset());
 
+// No document, so commands run without an editor; what a task takes from one is a product test.
 const setup = async () => {
-  const document = host.addDocument({ uri: "file:///work/app/src/a.rs", text: "a\nb\nc\n" });
-  const window = host.openWindow({ roots: ["file:///work/app"], documents: [document] });
+  const window = host.openWindow({ roots: ["file:///work/app"] });
   await start();
   return { window, client: await tasks.client() };
 };
 
 test("Run Task lists the defined tasks and runs the chosen one in a keyed terminal", async () => {
   const { client } = await setup();
-  await client.define({ label: "Build", command: (c) => `make ${c.line}` });
+  await client.define({ label: "Build", command: (c) => `make ${c.root}` });
   await client.define({ label: "Test", command: { program: "cargo", args: ["test"] } });
   host.answer("showPicker", { kind: "selected", id: "0" });
   await host.run(RUN);
@@ -26,7 +26,7 @@ test("Run Task lists the defined tasks and runs the chosen one in a keyed termin
   const [open] = host.terminalOpens();
   assert.deepEqual(open, {
     command: "/bin/sh",
-    args: ["-c", "make 0"],
+    args: ["-c", "make file:///work/app"],
     cwd: "file:///work/app",
     name: "Build",
     key: "task:0",
@@ -145,13 +145,11 @@ test("choosing a recent line runs it, and Rerun Last Task repeats it", async () 
 });
 
 test("recent lines are kept per workspace root", async () => {
-  const document = host.addDocument({ uri: "file:///work/app/a.rs", text: "a" });
-  host.openWindow({ roots: ["file:///work/app"], documents: [document] });
+  host.openWindow({ roots: ["file:///work/app"] });
   await start();
   host.answer("showPicker", { kind: "query", query: "ls", toggled: [], highlighted: null, path: [] });
   await host.run(RUN);
-  const other = host.addDocument({ uri: "file:///work/other/b.rs", text: "b" });
-  const window = host.openWindow({ roots: ["file:///work/other"], documents: [other] });
+  const window = host.openWindow({ roots: ["file:///work/other"] });
   host.answer("showPicker", { kind: "dismissed" });
   await host.run(RUN, { window });
   assert.deepEqual(lines((host.prompts().at(-1)!.options as { items: unknown[] }).items), []);

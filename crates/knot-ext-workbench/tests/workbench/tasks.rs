@@ -58,6 +58,33 @@ fn editing_a_folder_config_replaces_its_tasks(cx: &mut TestAppContext) {
     assert_eq!(window.picker_labels(cx), ["after"]);
 }
 
+#[gpui::test]
+fn a_task_is_given_the_file_and_line_of_the_editor(cx: &mut TestAppContext) {
+    let directory = tempfile::tempdir().unwrap();
+    let root = std::fs::canonicalize(directory.path()).unwrap();
+    std::fs::write(root.join("a.txt"), "a\nb\nc\n").unwrap();
+    let config = r#"import { commands } from "knot";
+import { tasks } from "@knot/tasks";
+await (await tasks.client()).define({
+  label: "Where",
+  command: (context) => `echo ${context.uri.split("/").pop()}:${context.line} >> ran`,
+});
+await commands.register("test.defined", () => {});
+"#;
+    let product = TestProduct::launch_with_post_init(only(&["@knot/tasks"]), config, cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[url::Url::from_file_path(&root).unwrap().as_str()], cx);
+    window.open_path(&root.join("a.txt"), cx);
+    wait_until(cx, |cx| product.command_names(cx).contains("test.defined"));
+
+    window.press("down down", cx);
+    let _running = window.start_command("tasks.run", cx);
+    wait_until(cx, |cx| window.transient_open(cx));
+    window.press("enter", cx);
+    let ran = || std::fs::read_to_string(root.join("ran")).unwrap_or_default();
+    wait_until_eq(cx, |_| ran(), "a.txt:2\n");
+}
+
 const TASKS: &str = "builtin.tasks";
 
 #[gpui::test]
