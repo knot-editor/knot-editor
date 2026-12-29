@@ -177,7 +177,8 @@ touches.
 - [Bundled extension packages](decisions/extension-host.md#bundled-extension-packages):
   compiled into the binary under the reserved `@knot` scope.
 - [Extension authoring and tests](decisions/extension-host.md#extension-authoring-and-tests):
-  batched `tsc -b` in a read-only `build.rs`; behavior cases without a native
+  batched `tsc -b` in a read-only `build.rs`; a fake host that holds state but
+  computes nothing native; behavior cases without a native
   window, on a fixture language and a reused editor; cross-domain tests in
   `knot-app`; cheap per-test products, not shared ones; the fake clock moves
   only through an explicit advance.

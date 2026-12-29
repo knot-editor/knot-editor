@@ -171,9 +171,16 @@ Policy is tested under `node:test` against an in-memory `knot` host rather than
 only through product tests, which need a shell, V8 pool, and SQLite for every
 policy case. Resolving the `knot` specifier to the fake keeps extension code free
 of dependency injection, typing it against the declarations makes API drift a
-check failure, and `not faked` failures keep its surface demand-driven. The fake
-is not a second host: product tests remain the authority across the native
-boundary.
+check failure, and `not faked` failures keep its surface demand-driven.
+
+The fake holds state and records calls, and never computes what native code
+computes. Faking text edits, matching, editor handles, and session restore was
+rejected: it is a second implementation to maintain, and its tests pass when it
+and the product disagree. The cases that need those run as headless product
+tests, which cost little: Find's average 0.11 s each, and moving every such
+case left the Rust suite's wall time within run-to-run variation. Running all
+TypeScript tests inside the product was rejected, since policy that only reads
+state and prompts needs none of it.
 
 Package behavior cases run in a window without a native window, with the same
 key router, native commands, and ordered key delivery as a window. A window's drawing had

@@ -158,11 +158,17 @@ declarations, and tests import its controls from `"knot/testing"`: arrange
 windows, documents, and records; queue prompt answers; run commands and emit
 application events; make the next call to an operation fail with a host error;
 and inspect records, captures, messages, and views. Each test file runs in its
-own process; call `reset()` before each test. For files, tests seed and remove
-them with `seedFile` and `removeFile`, whose changes call watch listeners
-immediately and uncoalesced, and list reveals with `revealed()`; the fake
-matches `files.hidden` and `files.ignored` as plain names, reads no ignore
-files, and applies rename and delete rules to its open documents. The fake
-implements only what tests need, and anything else throws `not faked`. It does not reproduce host
-validation, scheduling, or durability, so behavior crossing the native boundary
-still needs product tests.
+own process; call `reset()` before each test. Seeding or removing a file tells
+no watcher: report changes with `notifyWatchers`.
+
+The fake holds state and records calls. It computes nothing that native code
+computes: a buffer returns only its whole text, a blank query is the only one
+that matches, and edits, editor handles, searches, diffs, and restored sessions
+throw `not faked`, as does anything else it lacks. It does not reproduce host
+validation, scheduling, or durability either. When a test needs any of that,
+don't extend the fake:
+
+1. Skip the test if a native test already covers the behavior.
+2. Otherwise test the policy as a plain function in a module that doesn't
+   import `"knot"`.
+3. Otherwise write a headless product test in the package's `knot-ext-*` crate.
