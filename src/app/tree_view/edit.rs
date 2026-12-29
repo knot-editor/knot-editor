@@ -15,18 +15,12 @@ use crate::app::design_system;
 use crate::app::keys::Keystroke;
 use crate::app::text_input::{TextInput, TextInputEvent};
 use crate::app::transient::TransientOutcome;
-use knot_model::tree::{EditTarget, VisibleRow, typed_character};
+use knot_model::tree::{EditDecision, EditTarget, VisibleRow, typed_character};
 
-/// The field of an inline edit. The tree's state holds its target and the
-/// caller's message about the answered text.
+/// The field of an inline edit. The tree's state holds its target and decides
+/// how it ends.
 pub(super) struct TreeEdit {
     input: Entity<TextInput>,
-    /// Whether the caller validates the typed value.
-    watching: bool,
-    /// The text the caller last answered.
-    answered: Option<String>,
-    /// A commit waiting for the answer to the current text.
-    commit_when_clean: bool,
     changes: tokio::sync::watch::Sender<Option<String>>,
     completion: Option<tokio::sync::oneshot::Sender<TransientOutcome>>,
     window: AnyWindowHandle,
@@ -52,15 +46,8 @@ impl TreeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<EditSession> {
-        let row = match &target {
-            EditTarget::Label(id) => id,
-            EditTarget::New { parent, .. } => parent,
-        };
-        self.state.item(row)?;
-        self.finish_edit(TransientOutcome::Dismissed, cx);
-        if let EditTarget::New { parent, .. } = &target {
-            self.expand(parent, cx);
-        }
+        self.state.item(target.row())?;
+        self.edit_dismiss(cx);
         let length = value.len();
         let input = cx.new(|cx| {
             TextInput::new(value.clone(), cx).interface_text(design_system::list::TEXT_SIZE)
@@ -77,9 +64,10 @@ impl TreeView {
         let subscriptions = vec![
             cx.subscribe(&input, |tree, input, _: &TextInputEvent, cx| {
                 let value = input.read(cx).text().to_owned();
+                let watched = tree.state.edit_watched();
                 if let Some(edit) = &tree.edit {
                     edit.changes.send_if_modified(|current| {
-                        let changed = edit.watching && current.as_deref() != Some(value.as_str());
+                        let changed = watched && current.as_deref() != Some(value.as_str());
                         if changed {
                             *current = Some(value);
                         }
@@ -95,15 +83,13 @@ impl TreeView {
         input_focus.focus(window, cx);
         self.edit = Some(TreeEdit {
             input,
-            watching,
-            answered: None,
-            commit_when_clean: false,
             changes,
             completion: Some(completion),
             window: window.window_handle(),
             _subscriptions: subscriptions,
         });
-        self.state.set_edit(Some(target));
+        let effect = self.state.begin_edit(target, watching);
+        self.apply(effect, cx);
         self.scroll_to_edit();
         cx.notify();
         Some(EditSession {
@@ -152,13 +138,12 @@ impl TreeView {
         }
     }
 
-    /// Settle the edit, returning focus to the tree. A new row's empty value
-    /// is a dismissal.
+    /// Settle the edit, returning focus to the tree.
     fn finish_edit(&mut self, outcome: TransientOutcome, cx: &mut Context<Self>) {
         let Some(mut edit) = self.edit.take() else {
             return;
         };
-        self.state.set_edit(None);
+        self.state.end_edit();
         if let Some(completion) = edit.completion.take() {
             let _ = completion.send(outcome);
         }
@@ -175,35 +160,16 @@ impl TreeView {
     }
 
     /// Commit the typed value. `lost_focus` is a commit the field did not ask
-    /// for: a rejected value then dismisses instead of staying open.
+    /// for.
     fn edit_commit(&mut self, lost_focus: bool, cx: &mut Context<Self>) {
         let Some(text) = self.edit_text(cx) else {
             return;
         };
-        let Some(edit) = self.edit.as_mut() else {
-            return;
-        };
-        if matches!(self.state.edit_target(), Some(EditTarget::New { .. })) && text.is_empty() {
-            self.finish_edit(TransientOutcome::Dismissed, cx);
-            return;
-        }
-        if !edit.watching {
-            self.finish_edit(TransientOutcome::Input(text, None), cx);
-            return;
-        }
-        if edit.answered.as_deref() != Some(text.as_str()) {
-            edit.commit_when_clean = true;
-            return;
-        }
-        if self.state.edit_message().is_none() {
-            self.finish_edit(TransientOutcome::Input(text, None), cx);
-        } else if lost_focus {
-            self.finish_edit(TransientOutcome::Dismissed, cx);
-        }
+        let decision = self.state.commit_edit(&text, lost_focus);
+        self.apply_decision(decision, cx);
     }
 
-    /// Show the caller's message about `delivered`, unless the field has
-    /// changed since, and commit a waiting Enter the message does not block.
+    /// Pass on the caller's message about `delivered`.
     pub(crate) fn set_edit_feedback(
         &mut self,
         delivered: Option<&str>,
@@ -213,31 +179,25 @@ impl TreeView {
         let Some(text) = self.edit_text(cx) else {
             return;
         };
-        let Some(edit) = self.edit.as_mut() else {
-            return;
-        };
-        if delivered != Some(text.as_str()) {
-            return;
-        }
-        let message = message.filter(|message| !message.is_empty());
-        edit.answered = Some(text.clone());
-        let commit = std::mem::take(&mut edit.commit_when_clean) && message.is_none();
-        self.state.set_edit_message(message);
-        if commit {
-            self.finish_edit(TransientOutcome::Input(text, None), cx);
-        }
+        let decision = self.state.answer_edit(&text, delivered, message);
+        self.apply_decision(decision, cx);
         cx.notify();
+    }
+
+    fn apply_decision(&mut self, decision: Option<EditDecision>, cx: &mut Context<Self>) {
+        match decision {
+            Some(EditDecision::Accept(text)) => {
+                self.finish_edit(TransientOutcome::Input(text, None), cx)
+            }
+            Some(EditDecision::Dismiss) => self.edit_dismiss(cx),
+            None => {}
+        }
     }
 
     /// Dismiss an edit whose row left the tree.
     pub(super) fn drop_orphaned_edit(&mut self, cx: &mut Context<Self>) {
-        let row = match self.state.edit_target() {
-            Some(EditTarget::Label(id)) => id,
-            Some(EditTarget::New { parent, .. }) => parent,
-            None => return,
-        };
-        if self.state.item(row).is_none() {
-            self.finish_edit(TransientOutcome::Dismissed, cx);
+        if self.state.edit_orphaned() {
+            self.edit_dismiss(cx);
         }
     }
 

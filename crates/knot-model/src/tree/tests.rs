@@ -466,31 +466,85 @@ fn rows_nest_by_kind_and_keep_a_slot_for_the_arrow() {
 }
 
 #[test]
-fn an_inline_edit_shows_its_new_row_and_message() {
+fn an_inline_edit_expands_the_parent_and_shows_its_new_row_and_message() {
     let mut tree = tree();
     answer(&mut tree, None, vec![folder("a"), item("b")]);
-    tree.expand("a");
-    answer(&mut tree, Some("a"), vec![item("c")]);
-    tree.set_edit(Some(EditTarget::New {
+    let new_row = EditTarget::New {
         parent: "a".into(),
         icon: None,
-    }));
-    tree.set_edit_message(some("taken"));
+    };
+    assert!(matches!(
+        tree.begin_edit(new_row, true),
+        Some(TreeEffect::RequestChildren { .. })
+    ));
+    answer(&mut tree, Some("a"), vec![item("c")]);
+    tree.answer_edit("x", Some("x"), some("taken"));
     let rows = tree.rows();
     assert!(matches!(rows[1], VisibleRow::Draft { depth: 1, .. }));
     assert!(
         matches!(&rows[2], VisibleRow::EditMessage { message, depth: 1 } if message == "taken")
     );
 
-    tree.set_edit(Some(EditTarget::Label("b".into())));
+    tree.begin_edit(EditTarget::Label("b".into()), true);
     assert_eq!(tree.rows().len(), 3, "a new edit starts without a message");
-    tree.set_edit_message(some("taken"));
+    tree.answer_edit("x", Some("x"), some("taken"));
     assert!(matches!(
         tree.rows()[3],
         VisibleRow::EditMessage { depth: 0, .. }
     ));
-    tree.set_edit(None);
+    tree.end_edit();
     assert_eq!(tree.rows().len(), 3);
+}
+
+fn editing(target: EditTarget, watched: bool) -> TreeState {
+    let mut tree = loaded(vec![folder("a"), item("b")]);
+    tree.begin_edit(target, watched);
+    tree
+}
+
+fn accept(text: &str) -> Option<EditDecision> {
+    Some(EditDecision::Accept(text.into()))
+}
+
+#[test]
+fn a_commit_accepts_the_text_but_dismisses_an_empty_new_row() {
+    let mut tree = editing(EditTarget::Label("b".into()), false);
+    assert_eq!(tree.commit_edit("", false), accept(""));
+    let new_row = EditTarget::New {
+        parent: "a".into(),
+        icon: None,
+    };
+    let mut tree = editing(new_row, false);
+    assert_eq!(tree.commit_edit("", false), Some(EditDecision::Dismiss));
+    assert_eq!(tree.commit_edit("x/y", false), accept("x/y"));
+}
+
+#[test]
+fn a_watched_commit_waits_for_a_clean_answer_to_the_current_text() {
+    let mut tree = editing(EditTarget::Label("b".into()), true);
+    assert_eq!(tree.commit_edit("name", false), None);
+    assert_eq!(tree.answer_edit("name", Some("name"), some("taken")), None);
+    assert_eq!(tree.edit_message(), Some("taken"));
+    assert_eq!(tree.commit_edit("name", false), None);
+    // An answer for older text is dropped.
+    assert_eq!(tree.answer_edit("name2", Some("name"), None), None);
+    assert_eq!(tree.edit_message(), Some("taken"));
+    assert_eq!(tree.commit_edit("name2", false), None);
+    assert_eq!(
+        tree.answer_edit("name2", Some("name2"), some("")),
+        accept("name2")
+    );
+}
+
+#[test]
+fn focus_loss_dismisses_a_rejected_text_and_a_vanished_row_orphans_the_edit() {
+    let mut tree = editing(EditTarget::Label("b".into()), true);
+    tree.answer_edit("name", Some("name"), some("taken"));
+    assert_eq!(tree.commit_edit("name", true), Some(EditDecision::Dismiss));
+    assert!(!tree.edit_orphaned());
+    tree.invalidate(OWNER.registration, None).unwrap();
+    answer(&mut tree, None, vec![folder("a")]);
+    assert!(tree.edit_orphaned());
 }
 
 #[test]

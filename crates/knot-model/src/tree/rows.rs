@@ -84,6 +84,7 @@ impl Rows {
         if let Some(RowEdit {
             target: EditTarget::New { parent, icon },
             message,
+            ..
         }) = &tree.edit
             && parent_id == Some(parent.as_str())
         {
@@ -119,6 +120,7 @@ impl Rows {
             if let Some(RowEdit {
                 target: EditTarget::Label(id),
                 message: Some(message),
+                ..
             }) = &tree.edit
                 && *id == item.id
             {

@@ -42,7 +42,7 @@ Done: see [extension trees](../architecture/semantic-ui.md#extension-trees). `Tr
 ### 8. Tree keyboard and actions ✅
 Done: see [extension trees](../architecture/semantic-ui.md#extension-trees).
 
-### 9. Tree inline editing
+### 9. Tree inline editing 🚧
 - Move the edit's answered text and commit or dismiss decision. The input entity, blur subscription, and channels stay.
 - Close the item: update `architecture.md` and `semantic-ui.md`, remove D311 from the roadmap, and delete the plan.
 - **Implementation context:** `src/app/tree_view/edit.rs`: `edit_commit`, `set_edit_feedback`, `drop_orphaned_edit`.

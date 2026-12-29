@@ -295,18 +295,6 @@ impl EditFixture {
             .update(cx, |tree, _, cx| tree.edit_text_for_test(cx))
             .unwrap()
     }
-
-    fn drafts(&self, cx: &mut TestAppContext) -> usize {
-        self.window
-            .update(cx, |tree, _, _| {
-                tree.state
-                    .rows()
-                    .iter()
-                    .filter(|row| matches!(row, knot_model::tree::VisibleRow::Draft { .. }))
-                    .count()
-            })
-            .unwrap()
-    }
 }
 
 /// Paint the window, so it tracks the focus of what it shows.
@@ -382,50 +370,7 @@ fn escape_dismisses_and_focus_loss_commits(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_new_row_edit_expands_its_parent_and_an_empty_commit_dismisses(cx: &mut TestAppContext) {
-    use crate::app::transient::TransientOutcome;
-    let fixture = EditFixture::new(cx);
-    let mut session = fixture
-        .begin(
-            cx,
-            EditTarget::New {
-                parent: "a".into(),
-                icon: Some("file".into()),
-            },
-            "",
-            None,
-            false,
-        )
-        .unwrap();
-    assert_eq!(fixture.drafts(cx), 1);
-    fixture.answer(cx, Some("a"), &["f-existing"]);
-    assert_eq!(fixture.drafts(cx), 1);
-    fixture.press(cx, "enter");
-    assert_eq!(outcome(&mut session), Some(TransientOutcome::Dismissed));
-    assert_eq!(fixture.drafts(cx), 0);
-
-    let mut session = fixture
-        .begin(
-            cx,
-            EditTarget::New {
-                parent: "a".into(),
-                icon: None,
-            },
-            "",
-            None,
-            false,
-        )
-        .unwrap();
-    fixture.type_text(cx, "a/b.txt");
-    fixture.press(cx, "enter");
-    assert_eq!(
-        outcome(&mut session),
-        Some(TransientOutcome::Input("a/b.txt".into(), None))
-    );
-}
-
-#[gpui::test]
-fn validation_blocks_the_commit_until_the_current_text_is_answered_clean(cx: &mut TestAppContext) {
+fn a_watched_edit_publishes_the_text_and_commits_on_the_answer(cx: &mut TestAppContext) {
     use crate::app::transient::TransientOutcome;
     let fixture = EditFixture::new(cx);
     let mut session = fixture
@@ -439,42 +384,19 @@ fn validation_blocks_the_commit_until_the_current_text_is_answered_clean(cx: &mu
         .unwrap();
     // The initial value is published for validation.
     assert_eq!(session.changes.borrow_and_update().as_deref(), Some("name"));
-    let answer = |cx: &mut TestAppContext, text: &str, message: Option<&str>| {
-        fixture
-            .window
-            .update(cx, |tree, _, cx| {
-                tree.set_edit_feedback(Some(text), message.map(str::to_owned), cx)
-            })
-            .unwrap();
-    };
-
-    // Enter before the answer waits for it.
-    fixture.press(cx, "enter");
-    assert!(outcome(&mut session).is_none());
-    answer(cx, "name", Some("taken"));
-    assert!(
-        outcome(&mut session).is_none(),
-        "a message blocks the commit"
-    );
-    let shown = fixture
-        .window
-        .update(cx, |tree, _, _| tree.edit_message_for_test())
-        .unwrap();
-    assert_eq!(shown.as_deref(), Some("taken"));
-
-    // Typing changes the value, so the old answer no longer applies.
     fixture.type_text(cx, "2");
     assert_eq!(
         session.changes.borrow_and_update().as_deref(),
         Some("name2")
     );
-    answer(cx, "name", None);
     fixture.press(cx, "enter");
-    assert!(
-        outcome(&mut session).is_none(),
-        "an answer for older text is dropped"
-    );
-    answer(cx, "name2", None);
+    assert!(outcome(&mut session).is_none());
+    fixture
+        .window
+        .update(cx, |tree, _, cx| {
+            tree.set_edit_feedback(Some("name2"), None, cx)
+        })
+        .unwrap();
     assert_eq!(
         outcome(&mut session),
         Some(TransientOutcome::Input("name2".into(), None))
@@ -482,26 +404,9 @@ fn validation_blocks_the_commit_until_the_current_text_is_answered_clean(cx: &mu
 }
 
 #[gpui::test]
-fn focus_loss_with_a_message_dismisses_and_a_vanished_row_ends_the_edit(cx: &mut TestAppContext) {
+fn a_vanished_row_ends_the_edit(cx: &mut TestAppContext) {
     use crate::app::transient::TransientOutcome;
     let fixture = EditFixture::new(cx);
-    let mut session = fixture
-        .begin(cx, EditTarget::Label("f-b".into()), "name", None, true)
-        .unwrap();
-    fixture
-        .window
-        .update(cx, |tree, _, cx| {
-            tree.set_edit_feedback(Some("name"), Some("taken".into()), cx)
-        })
-        .unwrap();
-    fixture
-        .window
-        .update(cx, |tree, window, cx| tree.focus.focus(window, cx))
-        .unwrap();
-    draw(cx, fixture.window);
-    settle(cx);
-    assert_eq!(outcome(&mut session), Some(TransientOutcome::Dismissed));
-
     let mut session = fixture
         .begin(cx, EditTarget::Label("f-b".into()), "name", None, false)
         .unwrap();

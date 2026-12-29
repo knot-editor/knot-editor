@@ -13,11 +13,14 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use knot_protocol::{
-    CommandArgumentValue, ExtensionId, ExtensionLifecycleId, IconRef, TreeAction,
-    TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind,
-    TreeProviderRegistrationId, TreeResource, ViewId,
+    CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeChildrenRequest,
+    TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderRegistrationId,
+    TreeResource, ViewId,
 };
 
+mod edit;
+use edit::RowEdit;
+pub use edit::{EditDecision, EditTarget};
 mod keyboard;
 pub use keyboard::{ActionFocus, SpeedSearch, TreeGesture, typed_character};
 mod rows;
@@ -67,26 +70,6 @@ pub enum TreeEffect {
         /// The row to show running the command until it completes.
         row: Option<String>,
     },
-}
-
-/// What an inline edit changes.
-#[derive(Clone, Debug, PartialEq)]
-pub enum EditTarget {
-    /// The label of the row with this ID.
-    Label(String),
-    /// A new row, shown first among the children of `parent`.
-    New {
-        parent: String,
-        icon: Option<IconRef>,
-    },
-}
-
-/// The inline edit as the rows show it.
-#[derive(Clone, Debug, PartialEq)]
-struct RowEdit {
-    target: EditTarget,
-    /// What is wrong with the typed text, shown under the field.
-    message: Option<String>,
 }
 
 /// The loaded children of one parent.
@@ -534,31 +517,6 @@ impl TreeState {
             parent = Some(id.clone());
         }
         Vec::new()
-    }
-
-    /// Show an inline edit of `target` among the rows, or none.
-    pub fn set_edit(&mut self, target: Option<EditTarget>) {
-        self.edit = target.map(|target| RowEdit {
-            target,
-            message: None,
-        });
-        self.rows_changed();
-    }
-
-    /// Show what is wrong with the text of the inline edit, or nothing.
-    pub fn set_edit_message(&mut self, message: Option<String>) {
-        if let Some(edit) = &mut self.edit {
-            edit.message = message;
-            self.rows_changed();
-        }
-    }
-
-    pub fn edit_target(&self) -> Option<&EditTarget> {
-        self.edit.as_ref().map(|edit| &edit.target)
-    }
-
-    pub fn edit_message(&self) -> Option<&str> {
-        self.edit.as_ref()?.message.as_deref()
     }
 
     /// Forget the flattened rows, after a change to something they show: the

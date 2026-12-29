@@ -47,6 +47,7 @@ build with `knot-bundled`.
   catalog, menus, and keymaps; the workbench layout over tab identities,
   window layout records and their restore plan, launches, and protected-closure decisions; extension-API semantics such as
   providers, completion sessions, checked ranges, and atomic setting writes;
+  the state of pickers and extension trees;
   the state database, the recovery store, and extension record storage. Its policy functions take plain data and the models
   they change and return results or effects as data; application globals and
   entities wrap its state. The native I/O it owns (providers, watching, the

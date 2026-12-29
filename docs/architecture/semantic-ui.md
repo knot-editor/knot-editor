@@ -373,10 +373,11 @@ native cached presentation
 
 `knot_model::tree::TreeState` owns the provider, the loaded items with
 per-parent loading, error, and generation, expansion, selection, reveals,
-speed search, action focus, and running rows. Its transitions, keys and
-activation included, return effects (a request for children, a selection
+speed search, action focus, running rows, and the inline edit. Its transitions,
+keys and activation included, return effects (a request for children, a selection
 change, a command to run, a row to scroll to) that `TreeView` applies. The view
-owns focus, scrolling, the context menu, and the inline edit field, and renders
+owns focus, scrolling, the context menu, and the inline edit's text field and
+channels, and renders
 and handles input from that foreground state only.
 Each window owns at most one instance of a contributed view, or one for each
 layout member that shows an embedded view, told apart by the member's key. The
@@ -514,7 +515,8 @@ through the ordinary open path. A split edge splits the pane and replaces the
 duplicated tab with the opened document.
 
 `editLabel` turns a row's label into the shared `TextInput`, and `editNewItem`
-shows a temporary row at the top of a parent's children. Enter or focus loss
+shows a temporary row at the top of a parent's children. `TreeState` decides
+how the edit ends. Enter or focus loss
 commits, Escape dismisses, and a `validate` message shows under the field and
 blocks the commit. Validation runs as a surface callback of the owning package, so a
 commit waits for the answer to the current text; focus loss while a message
