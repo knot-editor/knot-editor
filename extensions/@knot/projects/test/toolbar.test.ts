@@ -10,12 +10,13 @@ beforeEach(() => host.reset());
 const widget = (window: ReturnType<typeof host.openWindow>) =>
   host.toolbarItems(window).map((item) => [item.text, item.command?.name]);
 
-test("each window's widget shows its project's name and follows renames and opened projects", async () => {
+test("each window's widget shows its project's name and follows renames and other windows' folders", async () => {
   seedProject("a", "Alpha", [ALPHA]);
   seedProject("b", "Beta", [BETA]);
   seedSession("a", "active");
-  seedSession("b", "suspended");
+  seedSession("b", "active");
   const bound = host.openWindow({ roots: [ALPHA] });
+  host.openWindow({ roots: [BETA] });
   const unbound = host.openWindow();
   await startLaunched();
 
@@ -26,11 +27,9 @@ test("each window's widget shows its project's name and follows renames and open
   await host.run("projects.rename-current", { window: bound });
   assert.deepEqual(widget(bound), [["Renamed", OPEN_COMMAND]]);
 
-  host.answer("showPicker", { kind: "action", id: "b", action: "new-window", query: "" });
-  await host.run(OPEN_COMMAND, { window: bound });
-  // The window stays as it is and the project opens in a window of its own.
-  const shown = host.windowTargets().flatMap((window) => host.toolbarItems(window).map((item) => item.text));
-  assert.deepEqual(shown.sort(), ["Beta", "Knot", "Renamed"]);
+  // A window opened on a project's folder shows that project.
+  await host.emit({ type: "workspaceChanged", workspace: host.setRoots(unbound, [BETA]) });
+  assert.deepEqual(widget(unbound), [["Beta", OPEN_COMMAND]]);
 });
 
 test("a window's badge, title, and accent name its project and its color", async () => {

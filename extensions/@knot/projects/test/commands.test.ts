@@ -99,83 +99,6 @@ test("a dismissed confirmation forgets nothing", async () => {
   assert.equal(registry().projects.length, 1);
 });
 
-test("opens in a new window by default, and the alternate accept replaces", async () => {
-  seedProject("a", "Alpha", [ALPHA]);
-  seedProject("b", "Beta", [BETA]);
-  const origin = host.openWindow();
-  await startLaunched();
-  assert.equal(await settings.get("projects.openInNewWindow"), true);
-
-  // Enter follows the setting: a new window, leaving the origin as it is.
-  host.answer("showPicker", { kind: "selected", id: "a" });
-  await host.run("projects.open", { window: origin });
-  assert.equal(host.replaced().length, 1);
-  assert.deepEqual(host.rootsOf(origin), []);
-  assert.equal(host.windowTargets().length, 2);
-
-  // The alternate accept does the opposite: it replaces the origin window.
-  host.answer("showPicker", { kind: "selected", id: "b", alternate: true });
-  await host.run("projects.open", { window: origin });
-  assert.equal(host.replaced().length, 2);
-  assert.equal(host.windowTargets().length, 2);
-  assert.deepEqual(
-    host.windowTargets().map(host.rootsOf).filter((roots) => roots.length > 0).sort(),
-    [[ALPHA], [BETA]],
-  );
-});
-
-test("with the setting off, Enter replaces and the alternate accept opens new", async () => {
-  seedProject("a", "Alpha", [ALPHA]);
-  seedProject("b", "Beta", [BETA]);
-  const origin = host.openWindow();
-  await settings.set("projects.openInNewWindow", false);
-  await startLaunched();
-
-  host.answer("showPicker", { kind: "selected", id: "a" });
-  await host.run("projects.open", { window: origin });
-  assert.equal(host.replaced().length, 1);
-  assert.deepEqual(host.windowTargets().map(host.rootsOf), [[ALPHA]]);
-
-  const [current] = host.windowTargets();
-  host.answer("showPicker", { kind: "selected", id: "b", alternate: true });
-  await host.run("projects.open", { window: current! });
-  assert.equal(host.replaced().length, 2);
-  assert.deepEqual(host.rootsOf(current!), [ALPHA]);
-  assert.equal(host.windowTargets().length, 2);
-});
-
-test("selecting from the picker opens a recent project in this window and focuses an open one", async () => {
-  seedProject("a", "Alpha", [ALPHA]);
-  seedProject("b", "Beta", [BETA]);
-  const origin = host.openWindow();
-  await settings.set("projects.openInNewWindow", false);
-  await startLaunched();
-
-  host.answer("showPicker", { kind: "dismissed" });
-  await host.run("projects.open");
-  assert.equal(host.replaced().length, 0);
-
-  // Open in New Window leaves this window as it is.
-  host.answer("showPicker", { kind: "action", id: "b", action: "new-window", query: "" });
-  await host.run("projects.open", { window: origin });
-  assert.equal(host.replaced().length, 1);
-  assert.deepEqual(host.rootsOf(origin), []);
-  assert.deepEqual(host.windowTargets().map(host.rootsOf).filter((roots) => roots.length > 0), [[BETA]]);
-
-  // A project that is already open is focused, not opened again.
-  host.answer("showPicker", { kind: "selected", id: "b" });
-  await host.run("projects.open", { window: origin });
-  assert.equal(host.replaced().length, 1);
-  assert.equal(host.windowTargets().length, 2);
-
-  // The alternate accept opens a recent project in a window of its own.
-  host.answer("showPicker", { kind: "selected", id: "a", alternate: true });
-  await host.run("projects.open", { window: origin });
-  assert.equal(host.replaced().length, 2);
-  assert.deepEqual(host.rootsOf(origin), []);
-  assert.equal(host.windowTargets().length, 3);
-});
-
 test("a new project window opens with the project's roots", async () => {
   seedProject("a", "Alpha", [ALPHA]);
   seedSession("a", "active");
@@ -202,7 +125,7 @@ test("a project whose roots are gone is disabled and offers only rename and forg
   const rows = (first?.options as { items: { id: string; description?: string; disabled?: boolean; actions?: string[] }[] }).items;
   const gone = rows.find((row) => row.id === "m");
   assert.deepEqual([gone?.description, gone?.disabled, gone?.actions], ["missing", true, ["rename", "forget"]]);
-  assert.equal(host.replaced().length, 0);
+  assert.deepEqual(host.messages(), []);
   assert.deepEqual(registry().projects.map((project) => project.id), ["a"]);
   // The picker reopens without the forgotten project.
   const reopened = (second?.options as { items: { id: string }[] }).items;

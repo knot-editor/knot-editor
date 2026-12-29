@@ -348,3 +348,116 @@ fn opening_a_folder_remembers_it_as_an_unnamed_project(cx: &mut TestAppContext) 
     projects.window.press("escape", cx);
     drop(command);
 }
+
+/// The suspended projects First and Second, a window on a third project, and
+/// a blank window.
+struct Suspended {
+    projects: Projects,
+    blank: TestWindow,
+    first: String,
+    second: String,
+    third: String,
+    _directories: [tempfile::TempDir; 3],
+}
+
+impl Suspended {
+    fn start(cx: &mut TestAppContext) -> Self {
+        let mut projects = Projects::start(cx);
+        let directories = [(); 3].map(|()| tempfile::tempdir().unwrap());
+        for (directory, name) in directories.iter().zip(["First", "Second", "Third"]) {
+            projects.create(directory.path(), name, cx);
+        }
+        let [first, second, third] = directories.each_ref().map(|dir| file_uri(dir.path()));
+        Self {
+            blank: projects.product.new_window(cx),
+            projects,
+            first,
+            second,
+            third,
+            _directories: directories,
+        }
+    }
+
+    /// Wait until the windows show the third project and exactly `others`,
+    /// each a window's root or `None` for a window without one.
+    fn wait_for_windows(&self, others: &[Option<&String>], cx: &mut TestAppContext) {
+        let mut expected: Vec<Vec<String>> = others
+            .iter()
+            .chain([&Some(&self.third)])
+            .map(|root| root.iter().map(|root| (*root).clone()).collect())
+            .collect();
+        expected.sort();
+        wait_until(cx, |cx| {
+            let mut roots: Vec<_> = self
+                .projects
+                .product
+                .windows(cx)
+                .iter()
+                .map(|window| window.roots(cx))
+                .collect();
+            roots.sort();
+            roots == expected
+        });
+    }
+}
+
+/// Open the picker in `window`, filter it to `name`, and press `keys`.
+fn pick(window: &TestWindow, name: &str, keys: &str, cx: &mut TestAppContext) {
+    let command = open_picker(window, cx);
+    window.type_input(name, cx);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), [name]);
+    window.press(keys, cx);
+    // Opening the project runs on; callers wait for its effects.
+    drop(command);
+}
+
+#[gpui::test]
+fn a_project_opens_in_a_new_window_by_default_and_the_alternate_accept_replaces(
+    cx: &mut TestAppContext,
+) {
+    let suspended = Suspended::start(cx);
+    let Suspended {
+        projects,
+        blank,
+        first,
+        second,
+        ..
+    } = &suspended;
+    projects
+        .product
+        .set_setting("projects.openInNewWindow", true.into(), cx);
+
+    pick(blank, "First", "enter", cx);
+    suspended.wait_for_windows(&[None, Some(first)], cx);
+    assert!(blank.is_open(cx));
+
+    pick(blank, "Second", "secondary-enter", cx);
+    suspended.wait_for_windows(&[Some(first), Some(second)], cx);
+    assert!(!blank.is_open(cx));
+}
+
+#[gpui::test]
+fn with_the_setting_off_the_alternate_accept_and_the_row_action_open_a_new_window(
+    cx: &mut TestAppContext,
+) {
+    let suspended = Suspended::start(cx);
+    let Suspended {
+        blank,
+        first,
+        second,
+        ..
+    } = &suspended;
+
+    pick(blank, "First", "secondary-enter", cx);
+    suspended.wait_for_windows(&[None, Some(first)], cx);
+
+    pick(blank, "Second", "secondary-k", cx);
+    wait_until(cx, |cx| {
+        shows(blank.picker_labels(cx), "Open in New Window")
+    });
+    blank.type_input("Open in New Window", cx);
+    wait_until_eq(cx, |cx| blank.picker_labels(cx), ["Open in New Window"]);
+    blank.press("enter", cx);
+    suspended.wait_for_windows(&[None, Some(first), Some(second)], cx);
+    assert!(blank.is_open(cx));
+}

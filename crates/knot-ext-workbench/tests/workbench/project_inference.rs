@@ -93,3 +93,37 @@ fn a_file_of_a_suspended_project_restores_it_without_a_stray_window(cx: &mut Tes
     assert_eq!(rootless, 0);
     assert_eq!(projects.product.windows(cx).len(), 2);
 }
+
+#[gpui::test]
+fn the_command_restores_a_known_project_beside_a_rooted_window(cx: &mut TestAppContext) {
+    let parent = tempfile::tempdir().unwrap();
+    let (root, file) = checkout(parent.path(), "repo");
+    let notes = root.join("notes.md");
+    std::fs::write(&notes, "notes").unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let mut projects = Projects::start(cx);
+    projects.create(&root, "Repo", cx);
+    projects.window.open_path(&notes, cx);
+    projects.create(other.path(), "Other", cx);
+    let source = projects.window.clone();
+    source.open_path(&file, cx);
+
+    let command = source.start_command("projects.open-containing-repository", cx);
+    let root_uri = file_uri(&root);
+    wait_until(cx, |cx| {
+        window_with_roots(&projects.product, std::slice::from_ref(&root_uri), cx)
+            .is_some_and(|window| window.document_texts(cx) == ["notes", "fn main() {}\n"])
+    });
+    drop(command);
+    let restored =
+        window_with_roots(&projects.product, std::slice::from_ref(&root_uri), cx).unwrap();
+    assert_eq!(projects.product.active_window(cx), restored);
+    assert_eq!(source.roots(cx), [file_uri(other.path())]);
+    assert_eq!(source.document_texts(cx), ["fn main() {}\n"]);
+    assert_eq!(projects.product.windows(cx).len(), 2);
+    let listed = projects.list(cx);
+    for name in ["Repo", "Other"] {
+        let id = projects.id(name, cx);
+        assert_eq!(listed["sessions"][&id]["state"], "active", "{name}");
+    }
+}

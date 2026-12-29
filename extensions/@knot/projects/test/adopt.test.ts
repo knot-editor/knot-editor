@@ -4,7 +4,7 @@ import { documents } from "knot";
 import type { DocumentId } from "knot";
 import * as host from "knot/testing";
 import { start } from "../src/extension.js";
-import { ALPHA, registry, seedProject, seedSession, session, startLaunched } from "./support.js";
+import { ALPHA, registry, startLaunched } from "./support.js";
 
 /** ALPHA as inference names it. */
 const REPO = "file:///src/alpha";
@@ -91,28 +91,6 @@ test("the command opens a new repository beside a rooted window", async () => {
   assert.deepEqual(host.documentsIn(window!), [file]);
   assert.deepEqual(host.rootsOf(source), [BETA]);
   assert.deepEqual(host.documentsIn(source), [file]);
-});
-
-test("the command restores a known project beside a rooted window and keeps its project", async () => {
-  seedProject("a", "Alpha", [ALPHA]);
-  seedProject("b", "Beta", [BETA]);
-  seedSession("a", "suspended", [{ entries: [{ uri: `${ALPHA}notes.md` }], selected: 0 }]);
-  seedSession("b", "active");
-  const file = host.addDocument({ uri: `${ALPHA}src/main.rs` });
-  const source = host.openWindow({ roots: [BETA], documents: [file] });
-  await startLaunched();
-  await host.run(OPEN_REPOSITORY, { window: source });
-
-  const [kept, window, ...rest] = host.windowTargets();
-  assert.equal(kept, source);
-  assert.deepEqual(rest, []);
-  assert.deepEqual(host.rootsOf(source), [BETA]);
-  assert.deepEqual(host.documentsIn(source), [file]);
-  assert.equal(session("b")?.state, "active");
-  assert.deepEqual(host.rootsOf(window!), [ALPHA]);
-  assert.equal(host.documentsIn(window!).at(-1), file);
-  assert.equal(host.focusedWindow(), window);
-  assert.equal(session("a")?.state, "active");
 });
 
 test("the command presents the document in a window that already has its repository", async () => {

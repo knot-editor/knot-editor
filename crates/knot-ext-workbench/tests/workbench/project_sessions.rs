@@ -605,3 +605,116 @@ fn opening_a_suspended_projects_folder_restores_it(cx: &mut TestAppContext) {
     assert_eq!(listed["sessions"][&a_id]["state"], "active");
     assert_eq!(listed["projects"].as_array().unwrap().len(), 2);
 }
+
+#[gpui::test]
+fn opening_a_suspended_projects_folder_beside_other_content_restores_it_in_a_new_window(
+    cx: &mut TestAppContext,
+) {
+    let mut projects = Projects::start(cx);
+    let a = project_dir("one.txt", "one");
+    let b = project_dir("b.txt", "bee");
+    projects.create(a.path(), "A", cx);
+    projects.window.open_path(&a.path().join("one.txt"), cx);
+    projects.create(b.path(), "B", cx);
+    let a_id = projects.id("A", cx);
+
+    let hand_opened = projects.product.new_window(cx);
+    hand_opened.append("mine", cx);
+    hand_opened.set_roots(&[&file_uri(a.path())], cx);
+    wait_until(cx, |cx| projects.product.windows(cx).len() == 3);
+    assert_eq!(hand_opened.document_texts(cx), ["mine"]);
+    let restored = projects.product.windows(cx).pop().unwrap();
+    assert_eq!(restored.roots(cx), [file_uri(a.path())]);
+    assert_eq!(restored.document_texts(cx), ["one"]);
+    let listed = projects.list(cx);
+    assert_eq!(listed["sessions"][&a_id]["state"], "active");
+    assert_eq!(listed["projects"].as_array().unwrap().len(), 2);
+}
+
+#[gpui::test]
+fn startup_restores_a_suspended_project_in_a_window_on_its_folder(cx: &mut TestAppContext) {
+    let mut projects = Projects::start(cx);
+    let a = project_dir("one.txt", "one");
+    let b = project_dir("b.txt", "bee");
+    projects.create(a.path(), "A", cx);
+    projects.window.open_path(&a.path().join("one.txt"), cx);
+    projects.create(b.path(), "B", cx);
+    let a_id = projects.id("A", cx);
+
+    // The folder opens while the package is not running, as across a restart.
+    projects.product.stop_package(OWNER, cx);
+    let hand_opened = projects.product.new_window(cx);
+    hand_opened.set_roots(&[&file_uri(a.path())], cx);
+    projects.product.reload_packages(cx);
+    wait_until(cx, |cx| !hand_opened.is_open(cx));
+    let restored = projects.product.active_window(cx);
+    assert_eq!(restored.roots(cx), [file_uri(a.path())]);
+    assert_eq!(restored.document_texts(cx), ["one"]);
+    let listed = projects.list(cx);
+    assert_eq!(listed["sessions"][&a_id]["state"], "active");
+    assert_eq!(listed["projects"].as_array().unwrap().len(), 2);
+}
+
+/// Project A with unsaved text in the focused window, and B suspended.
+fn unsaved_beside_suspended(
+    cx: &mut TestAppContext,
+) -> (Projects, tempfile::TempDir, tempfile::TempDir) {
+    let mut projects = Projects::start(cx);
+    let a = project_dir("one.txt", "one");
+    let b = project_dir("b.txt", "bee");
+    projects.create(b.path(), "B", cx);
+    projects.create(a.path(), "A", cx);
+    projects.window.open_path(&a.path().join("one.txt"), cx);
+    projects.window.append(" typed", cx);
+    (projects, a, b)
+}
+
+#[gpui::test]
+fn a_failed_switch_keeps_the_source_active_and_releases_its_captures(cx: &mut TestAppContext) {
+    let (projects, a, b) = unsaved_beside_suspended(cx);
+    let (a_id, b_id) = (projects.id("A", cx), projects.id("B", cx));
+    // A file in place of the root exists, so the picker offers the project,
+    // but no window can open on it.
+    std::fs::remove_dir_all(b.path()).unwrap();
+    std::fs::write(b.path(), "").unwrap();
+
+    projects.switch_to(&b_id, cx);
+    let notice = take_notice(&projects.product, cx);
+    assert!(notice.starts_with("cannot switch to B: "), "{notice}");
+    assert!(projects.window.is_open(cx));
+    assert_eq!(projects.window.roots(cx), [file_uri(a.path())]);
+    assert_eq!(projects.window.document_texts(cx), ["one typed"]);
+    let listed = projects.list(cx);
+    assert_eq!(listed["sessions"][&a_id]["state"], "active");
+    assert_eq!(listed["sessions"][&b_id]["state"], "suspended");
+    assert!(projects.product.retained(OWNER, cx).is_empty());
+    std::fs::remove_file(b.path()).unwrap();
+}
+
+#[gpui::test]
+fn a_switch_gives_up_after_three_conflicts(cx: &mut TestAppContext) {
+    let (projects, a, _b) = unsaved_beside_suspended(cx);
+    let (a_id, b_id) = (projects.id("A", cx), projects.id("B", cx));
+
+    projects.product.hold_requests("replaceWindows", cx);
+    projects.switch_to(&b_id, cx);
+    for attempt in 1..=3 {
+        projects.product.wait_for_held_requests(1, cx);
+        // The text changes after this attempt retained it.
+        projects.window.append(" racing", cx);
+        projects.product.release_held_requests(cx);
+        if attempt < 3 {
+            projects.product.hold_requests("replaceWindows", cx);
+        }
+    }
+    let notice = take_notice(&projects.product, cx);
+    assert!(
+        notice.starts_with("cannot switch to B: SessionConflict"),
+        "{notice}"
+    );
+    assert_eq!(projects.window.roots(cx), [file_uri(a.path())]);
+    let listed = projects.list(cx);
+    assert_eq!(listed["sessions"][&a_id]["state"], "active");
+    assert_eq!(listed["sessions"][&b_id]["state"], "suspended");
+    assert!(projects.product.retained(OWNER, cx).is_empty());
+}
