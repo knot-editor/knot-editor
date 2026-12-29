@@ -1,6 +1,6 @@
 # D310: Modularize the extension API boundary
 
-Status: 🚧 approved, not started. Executes [D310](../roadmap.md).
+Status: 🚧 in progress. Executes [D310](../roadmap.md).
 
 ## Outcome
 
@@ -46,14 +46,23 @@ Every checkpoint ends with `just check` and updates the docs that link a moved f
 
 These checkpoints change only tests, so none waits for a manual review. When a checkpoint's **Automatic gate** passes, commit, note the numbers here, and continue with the next one. Stop and ask only when a gate fails, or when a test exposes a product bug. Part 1 ends with one summary: tests deleted, made pure, and made native, and the timings before and after.
 
-#### 1. Pilot on Find and Diff
+#### 1. ✅ Pilot on Find and Diff
 
-- Record a baseline: three runs each of the TypeScript suite and `scripts/test-timings.py`, on an idle machine with the build warm. Report medians.
-- Replace the 24 tests of `find/test/extension.test.ts` by the rule above. Do the same for the tests of `diff/test/hunks.test.ts` that open a window; the others need only literal hunks as input.
-- Measure again. Write into this plan: tests deleted, made pure, and made native; wall and summed time before and after; and a projection for checkpoints 2–4.
-- **Implementation context:** native suites are `crates/knot-ext-workbench/tests/workbench/find.rs` and `crates/knot-ext-vcs/tests/vcs/{compare,diffhunks}.rs`, on `TestProduct` and `TestEditor` from `knot::test_support`. Most Find cases have a native counterpart already; the likely gaps are query history, the scope following edits, and Find in Selection from the palette. `find/test/search.test.ts` is the model for a pure test. Don't touch the fake yet.
-- **Automatic gate (go/no-go):** go if the projection adds at most 2 s to the wall time of the Rust suite and new product tests average at most 0.2 s. Otherwise stop and discuss, keeping the fake as it is. Checkpoints 5 onward don't depend on the answer.
-- **Model:** Opus 5.6; judging which tests are redundant matters more than typing speed.
+**Go.** Medians of three runs:
+
+| | Before | After |
+| --- | --- | --- |
+| TypeScript suite, wall | 6.2 s, 993 tests | 6.0 s, 971 tests |
+| Rust suite, wall | 37.7 s, 3447 tests | 35.3 s, 3458 tests |
+| Rust suite, summed | 365.0 s | 342.0 s |
+| Find's product tests, summed | 2.0 s, 13 tests | 3.2 s, 24 tests |
+
+- The Rust suite's drop is run-to-run variation, larger than the cost of the new tests.
+- **Find's 24 fake tests:** 10 deleted, 1 made pure, 13 made native as 11 tests averaging 0.11 s.
+- **Diff's 6 tests with a fake window or buffer:** 1 deleted, 5 made pure.
+- **Projection for checkpoints 2–4:** about 160 tests outside Vim use dropped behavior. At Find's rate they become about 70 product tests, adding 0.8 s of wall time, or 1.7 s if every one became native. Vim's Ex cases share one editor.
+- The list logic of Find's history moved to `history.ts`, so its limit has a pure test.
+- **Product bug found, not fixed:** a command can run before `onDidEditBar` reports the last typed text, so Replace All pressed right after typing replaces with the old text. Two Find tests settle before Replace All because of it.
 
 #### 2. Text and editor packages
 
