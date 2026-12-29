@@ -729,6 +729,9 @@ history leaves Up and Down to the text. A field's `text` is what a new field
 starts with, such as a search carried over from elsewhere, without taking
 focus; reopening the bar keeps the text of the fields it keeps.
 
+A command can run before `onDidEditBar` reports the last typed text, so one that
+acts on a field reads it with `barFields`.
+
 Icons are names from `icons.define`. A click runs the command with the bar's
 editor captured; flip a toggle by opening the bar again with the new `active`.
 While a field has focus, bind keys with `keymaps.bind(key, command, { view:

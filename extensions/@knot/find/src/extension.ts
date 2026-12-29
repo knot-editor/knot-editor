@@ -117,13 +117,18 @@ async function follow(view: ViewNodeTarget, buffer: Buffer): Promise<Session> {
   session.disposables.push(
     await handle.onDidEditBar(async (edit) => {
       if (!session.open) return;
-      session.replaced = null;
       if (edit.bar === REPLACE_BAR) {
-        replacement = edit.fields[REPLACEMENT] ?? "";
+        const text = edit.fields[REPLACEMENT] ?? "";
+        // A command that read the field first may have shown its result.
+        if (text === replacement) return;
+        replacement = text;
+        session.replaced = null;
         return showReplaceBar(session);
       }
       if (edit.bar !== BAR) return;
-      query = edit.fields[FIELD] ?? "";
+      const text = edit.fields[FIELD] ?? "";
+      if (text !== query) session.replaced = null;
+      query = text;
       await select(session, await handle.selection());
     }),
     await buffer.onDidChange(async (change) => {
@@ -223,7 +228,7 @@ async function showBars(session: Session, message: string | null) {
 async function showReplaceBar(session: Session) {
   try {
     await session.editor.openBar(REPLACE_BAR, {
-      fields: [{ id: REPLACEMENT, placeholder: "Replace", history: replacements }],
+      fields: [{ id: REPLACEMENT, placeholder: "Replace", history: replacements, text: replacement }],
       message: session.replaced,
       buttons: [
         { id: "replace", icon: "find.replace", tooltip: "Replace (Enter)", command: { name: REPLACE_CURRENT } },
@@ -243,7 +248,7 @@ async function showReplaceBar(session: Session) {
 async function showBar(session: Session, message: string | null) {
   try {
     await session.editor.openBar(BAR, {
-      fields: [{ id: FIELD, placeholder: "Find", history: queries }],
+      fields: [{ id: FIELD, placeholder: "Find", history: queries, text: query }],
       toggles: [
         {
           id: "case",
@@ -312,6 +317,7 @@ async function open(context: CommandContext, withReplace: boolean) {
   const { editor, buffer } = context;
   if (editor === null || buffer === null) commands.unavailable();
   const session = await sessionOf(context, editor, buffer);
+  if (session.open) await readFields(session);
   const selection = await editor.selection();
   let text = query;
   if (selection.anchor !== selection.caret) {
@@ -339,10 +345,10 @@ async function setScope(session: Session, scope: ByteRange | null) {
 async function step(context: CommandContext, forward: boolean) {
   const { editor, buffer } = context;
   if (editor === null || buffer === null) commands.unavailable();
+  const scope = (await sessionWithFields(context))?.scope ?? null;
   if (query === "") return open(context, false);
   remember("queries", query);
   const selection = selectedRange(await editor.selection());
-  const scope = (await openSession(context))?.scope ?? null;
   let match: ByteRange | null;
   try {
     match = forward
@@ -364,7 +370,7 @@ async function step(context: CommandContext, forward: boolean) {
 
 /** Flip an option and search again from the current selection. */
 async function toggle(context: CommandContext, flip: () => void) {
-  const session = await openSession(context);
+  const session = await sessionWithFields(context);
   if (session === undefined) return;
   flip();
   session.replaced = null;
@@ -374,7 +380,7 @@ async function toggle(context: CommandContext, flip: () => void) {
 /** Limit the search to the selection, or to the caret's line when nothing is
  * selected, or lift the limit. */
 async function toggleScope(context: CommandContext) {
-  let session = await openSession(context);
+  let session = await sessionWithFields(context);
   if (session === undefined) {
     // Opening turns the scope on for a multi-line selection; any other
     // selection is scoped below.
@@ -398,7 +404,7 @@ async function toggleScope(context: CommandContext) {
 /** Replace the selection when it is a match, then select the next match; with
  * any other selection, only select the next match. */
 async function replaceCurrent(context: CommandContext) {
-  const session = await openSession(context);
+  const session = await sessionWithFields(context);
   if (session === undefined || query === "") return;
   remember("queries", query);
   remember("replacements", replacement);
@@ -424,7 +430,7 @@ async function replaceCurrent(context: CommandContext) {
 
 /** Replace every match, as one undo step, and report how many. */
 async function replaceAll(context: CommandContext) {
-  const session = await openSession(context);
+  const session = await sessionWithFields(context);
   if (session === undefined || query === "") return;
   remember("queries", query);
   remember("replacements", replacement);
@@ -456,6 +462,25 @@ async function openSession(context: CommandContext): Promise<Session | undefined
   const view = context.target.focusedView;
   const session = view === null ? undefined : await sessions.get(view)?.catch(() => undefined);
   return session?.open ? session : undefined;
+}
+
+/** The open session of the command's editor, with the text its fields show now. */
+async function sessionWithFields(context: CommandContext): Promise<Session | undefined> {
+  const session = await openSession(context);
+  if (session !== undefined) await readFields(session);
+  return session;
+}
+
+/** Take up the text of the bars' fields, which a command can reach before the
+ * last edit's notification does. */
+async function readFields(session: Session) {
+  try {
+    query = (await session.editor.barFields(BAR))[FIELD] ?? "";
+    if (session.replaceOpen) replacement = (await session.editor.barFields(REPLACE_BAR))[REPLACEMENT] ?? "";
+  } catch (error) {
+    // The bar is still opening, or is gone.
+    if (!isInvalid(error) && (error as { code?: string }).code !== "BarNotFound") throw error;
+  }
 }
 
 async function close(context: CommandContext) {

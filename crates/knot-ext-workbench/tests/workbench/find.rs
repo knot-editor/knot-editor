@@ -558,9 +558,9 @@ fn the_replace_count_clears_when_the_replacement_changes(cx: &mut TestAppContext
     let editor = product.windowed_editor("ab ab\n", cx);
 
     open_replace(&editor, "ab", "x", cx);
-    // Replace All uses the text the package has heard of.
-    editor.settle(cx);
     editor.press(REPLACE_ALL, cx);
+    // The key right after the last typed character already uses it.
+    assert_eq!(editor.marked(cx).replace('‸', ""), "x x\n");
     assert_eq!(replace_message(&editor, cx).as_deref(), Some("Replaced 2"));
     editor.type_input("y", cx);
     wait_until_eq(cx, |cx| replace_message(&editor, cx), None);
@@ -574,8 +574,6 @@ fn up_recalls_earlier_queries_and_replacements_after_a_restart(cx: &mut TestAppC
     let editor = product.windowed_editor("ab ab\n", cx);
 
     open_replace(&editor, "ab", "x", cx);
-    // Replace All uses the text the package has heard of.
-    editor.settle(cx);
     editor.press(REPLACE_ALL, cx);
     product.restart_package("@knot/find", cx);
     wait_until(cx, |cx| editor.bars(cx).is_empty());

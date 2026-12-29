@@ -62,7 +62,7 @@ These checkpoints change only tests, so none waits for a manual review. When a c
 - **Diff's 6 tests with a fake window or buffer:** 1 deleted, 5 made pure.
 - **Projection for checkpoints 2–4:** about 160 tests outside Vim use dropped behavior. At Find's rate they become about 70 product tests, adding 0.8 s of wall time, or 1.7 s if every one became native. Vim's Ex cases share one editor.
 - The list logic of Find's history moved to `history.ts`, so its limit has a pure test.
-- **Product bug found, not fixed:** a command can run before `onDidEditBar` reports the last typed text, so Replace All pressed right after typing replaces with the old text. Two Find tests settle before Replace All because of it.
+- **Product bug found and fixed:** Replace All pressed right after typing used the old replacement. Find's commands now read the bar's fields when they start.
 
 #### 2. Text and editor packages
 
