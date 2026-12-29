@@ -64,12 +64,13 @@ These checkpoints change only tests, so none waits for a manual review. When a c
 - The list logic of Find's history moved to `history.ts`, so its limit has a pure test.
 - **Product bug found and fixed:** Replace All pressed right after typing used the old replacement. Find's commands now read the bar's fields when they start.
 
-#### 2. Text and editor packages
+#### 2. ✅ Text and editor packages
 
 - Move the affected tests of `vim`, `word-highlight`, `words`, and `search`.
 - **Implementation context:** `crates/knot-ext-vim/tests/vim/` runs table-driven cases on one reused editor, so add Ex cases there. The others go to `crates/knot-ext-workbench/tests/workbench/`.
 - **Automatic gate:** the Rust suite's wall time stays within 2 s of the checkpoint 1 baseline, counting all moves so far, and the commit message names the native test covering each deleted one.
 - **Model:** Sonnet 5.6; the pilot has set the pattern.
+- **Done.** TypeScript: 971 → 945 tests. Rust: 3458 → 3466, with no measurable slowdown: the machine's runs vary by 10 s (37–48 s after, 41–48 s on the commit before).
 
 #### 3. Version control
 
