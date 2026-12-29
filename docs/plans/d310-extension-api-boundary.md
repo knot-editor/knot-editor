@@ -98,15 +98,20 @@ These checkpoints change only tests, so none waits for a manual review. When a c
 - **Done.** TypeScript: 874 → 866 tests. Rust: 3501 → 3504, median wall time 42.0 s before and 42.5 s after, over three runs each.
 - Tests that don't need an editor open their windows after the package starts, so no handle is attached.
 
-#### 5. Shrink and split the fake
+#### 5. ✅ Shrink and split the fake
 
-- First move the nine `projects` tests (`adopt`, `commands`, `remember`, `switch`, `toolbar`) that still use the fake's `replaceWindows`, which checkpoint 4 left.
-- Delete the dropped behavior and the fake's own tests of it. An unsupported call throws `not faked`.
-- Split what is left of `scripts/extensions/testing/host.ts` into one file per domain, with `host.ts` as the index and one shared state and `reset()`.
-- State the rule in `docs/extension-api/README.md` and record the decision in `docs/decisions/extension-host.md`.
-- **Implementation context:** `knot.ts` and `register.mjs` beside it resolve `knot` and `knot/testing`. Tests in `crates/knot-model/src/theme.rs` read `CAPTURE_NAMES` and `NATIVE_COLOR_KEYS` out of `host.ts`. After a no-go in checkpoint 1, only split.
-- **Automatic gate:** the fake's exports are the kept list, and the final timings are in the plan.
-- **Model:** Sonnet 5.6; deletion and moves that the compiler checks.
+- **Done.** The [rule for the fake](../extension-api/README.md#write-and-test-in-typescript) and [its rationale](../decisions/extension-host.md#extension-authoring-and-tests) are documented. `host.ts` went from 4469 lines to an index over one file per domain in `scripts/extensions/testing/host/`, 2800 lines in all.
+- Beyond the kept list, the fake still stores files, views, composites, web views, and themes, icons, keymaps, and languages as registered, because package tests read them. It computes nothing native for them.
+- TypeScript: 866 → 827 tests. Rust: 3504 → 3511, median wall time 36.4 s over three runs.
+
+**Part 1 in total**, against the commit before checkpoint 1:
+
+| | Before | After |
+| --- | --- | --- |
+| TypeScript suite, wall | 6.4 s, 993 tests | 2.0 s, 827 tests |
+| Rust suite, wall | 37.7 s, 3447 tests | 36.4 s, 3511 tests |
+
+241 fake tests were removed or renamed, 42 of them the fake's own; 62 pure and 64 native tests were added. The TypeScript times were measured side by side; the Rust ones on different runs, whose variation exceeds their difference.
 
 ### Part 2: split the files
 
