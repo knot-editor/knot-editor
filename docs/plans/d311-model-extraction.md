@@ -36,11 +36,8 @@ Done: see [semantic UI](../architecture/semantic-ui.md).
 ### 6. Picker session ✅
 Done: see [semantic UI](../architecture/semantic-ui.md).
 
-### 7. Tree loading and rows 🚧
-- Move children, generations, paging, expansion, row flattening, selection, reveal, and provider ownership into a `TreeState`.
-- **Implementation context:** `src/app/tree_view.rs` (`request_children`, `apply_response`, `advance_reveal`, `is_loaded`, `clear_provider`) and `Rows` in `tree_view/rows.rs` → `crates/knot-model/src/tree.rs` and `tree/rows.rs`. `sync_list` and scrolling stay. Keep the cached `Rc<Rows>`: rendering compares it by pointer. Until checkpoint 9, the inline edit is passed in as plain target and message.
-- **Review gate:** the explorer expands, refreshes, and reveals the current file; the Git log loads more commits on scroll.
-- **Model:** Opus. The largest state machine, with stale-answer rules.
+### 7. Tree loading and rows ✅
+Done: see [extension trees](../architecture/semantic-ui.md#extension-trees). `TreeState` also holds the inline edit's target and message.
 
 ### 8. Tree keyboard and actions
 - Move speed search, arrow navigation, action focus, running rows, and activation.
@@ -49,7 +46,7 @@ Done: see [semantic UI](../architecture/semantic-ui.md).
 - **Model:** Sonnet. Builds on checkpoint 7's effects.
 
 ### 9. Tree inline editing
-- Move the edit's target, validation message, answered text, and commit or dismiss decision. The input entity, blur subscription, and channels stay.
+- Move the edit's answered text and commit or dismiss decision. The input entity, blur subscription, and channels stay.
 - Close the item: update `architecture.md` and `semantic-ui.md`, remove D311 from the roadmap, and delete the plan.
 - **Implementation context:** `src/app/tree_view/edit.rs`: `edit_commit`, `set_edit_feedback`, `drop_orphaned_edit`.
 - **Review gate:** rename a file and create one in the explorer; a name already taken shows its message and blocks Enter.
