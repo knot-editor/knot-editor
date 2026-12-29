@@ -523,13 +523,13 @@ impl WebView {
         &self.html
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn posted(&self) -> &[String] {
         &self.posted
     }
 
     /// Deliver an event as the page would.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn deliver(&self, event: WebEvent) {
         if let Some(events) = &self.events {
             let _ = events.unbounded_send(event);

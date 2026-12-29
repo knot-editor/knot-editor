@@ -47,6 +47,28 @@ await languages.register({ id: "rust", name: "Rust", grammar: "rust", queries: {
 }
 
 #[gpui::test]
+fn clicking_an_item_opens_the_picker_that_changes_it(cx: &mut TestAppContext) {
+    let packages = only(&["@knot/chrome", "@knot/search-everywhere"]);
+    let product = TestProduct::start(packages, cx);
+    let editor = product.windowed_editor("one\ntwo\n", cx);
+    let window = editor.window(cx);
+    wait_until_eq(cx, |cx| window.status_bar(cx).1.len(), 3);
+
+    for (item, row) in [
+        ("Ln 1, Col 1", "1 of 3 lines"),
+        ("Spaces: 4", "Change Indent Size"),
+        ("Plain Text", "Auto Detect"),
+    ] {
+        window.click_status_item(item, cx);
+        wait_until(cx, |cx| {
+            window.picker_labels(cx).iter().any(|label| label == row)
+        });
+        window.press("escape", cx);
+        wait_until(cx, |cx| !window.transient_open(cx));
+    }
+}
+
+#[gpui::test]
 fn the_tab_menu_closes_and_splits_the_clicked_tab(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/chrome"]), cx);
     let editor = product.windowed_editor("one", cx);

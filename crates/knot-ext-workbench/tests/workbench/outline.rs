@@ -75,3 +75,29 @@ fn the_outline_follows_the_caret_and_the_text(cx: &mut TestAppContext) {
         tree.labels(cx) == ["first", "second", "third"]
     });
 }
+
+#[gpui::test]
+fn going_to_a_symbol_centers_it_and_back_returns_to_the_caret(cx: &mut TestAppContext) {
+    let product =
+        TestProduct::start_with_post_init(only(&["@knot/outline"]), Some(LANGUAGE_FIXTURE), cx);
+    let before = "fn first() {}\n".to_owned() + &"\n".repeat(99);
+    let text = before.clone() + "fn second() {}\n" + &"\n".repeat(100);
+    let editor = product.editor(&text, Some("rust"), (0, 0), cx);
+    editor.lay_out(20, 80, cx);
+    let window = editor.window(cx);
+    let tree = window.tree(VIEW, cx);
+    wait_until_eq(cx, |cx| tree.labels(cx), ["first", "second"]);
+
+    tree.gesture("second", "enter", cx);
+    let name = before.len() + "fn ".len();
+    wait_until_eq(cx, |cx| editor.caret(cx), name);
+    let (top, rows) = editor.viewport(cx);
+    let middle = top + rows / 2;
+    assert!(
+        (99..=101).contains(&middle),
+        "line 100 is centered, not {middle}"
+    );
+
+    window.run_command("workbench.back", cx);
+    wait_until_eq(cx, |cx| editor.caret(cx), 0);
+}

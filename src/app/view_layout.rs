@@ -607,7 +607,7 @@ impl Leaf {
     }
 
     /// The web view this is, if it is one.
-    fn web_view(&self) -> Option<&Entity<WebView>> {
+    pub(crate) fn web_view(&self) -> Option<&Entity<WebView>> {
         match self {
             Self::Web(view) => Some(view),
             _ => None,

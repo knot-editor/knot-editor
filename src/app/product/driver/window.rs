@@ -22,6 +22,7 @@ use crate::app::resource::ResourceUri;
 use crate::app::status_bar::{ApplicationStatusBar, BarItem};
 use crate::app::transient::TransientSurface;
 use crate::app::tree_view::TreeView;
+use crate::app::web_view::{WebEvent, WebView};
 use crate::app::workbench::{DockLocation, SplitDirection, SplitPlacement, TabSurfaceId};
 use crate::test_support::{wait_until, wait_until_eq};
 
@@ -837,8 +838,8 @@ impl TestWindow {
         })
     }
 
-    /// The window's status bar texts, left side then right side.
-    pub fn status_bar(&self, cx: &mut TestAppContext) -> (Vec<String>, Vec<String>) {
+    /// The window's status bar items, left side then right side.
+    fn status_items(&self, cx: &TestAppContext) -> (Vec<BarItem>, Vec<BarItem>) {
         cx.read(|cx| {
             let key = match &self.native_window {
                 Some(native_window) => test_window_id(*native_window),
@@ -852,9 +853,35 @@ impl TestWindow {
                 owners: &owners,
             };
             let items = cx.global::<ApplicationStatusBar>().0.items(&view, &[]);
-            let texts = |side: Vec<BarItem>| side.into_iter().map(|bar| bar.item.text).collect();
-            (texts(items.left), texts(items.right))
+            (items.left, items.right)
         })
+    }
+
+    /// The window's status bar texts, left side then right side.
+    pub fn status_bar(&self, cx: &mut TestAppContext) -> (Vec<String>, Vec<String>) {
+        let (left, right) = self.status_items(cx);
+        let texts = |side: Vec<BarItem>| side.into_iter().map(|bar| bar.item.text).collect();
+        (texts(left), texts(right))
+    }
+
+    /// Click the status bar item that shows `text`.
+    pub fn click_status_item(&self, text: &str, cx: &mut TestAppContext) {
+        let native_window = self.native_window.expect("a native window");
+        let (left, right) = self.status_items(cx);
+        let bar = left
+            .into_iter()
+            .chain(right)
+            .find(|bar| bar.item.text == text)
+            .expect("a status item with the text");
+        let selector: &'static str = Box::leak(format!("status-item-{}", bar.id).into_boxed_str());
+        cx.refresh().unwrap();
+        let mut visual = VisualTestContext::from_window(native_window, cx);
+        let at = visual
+            .debug_bounds(selector)
+            .expect("the item is laid out")
+            .center();
+        visual.simulate_click(at, gpui::Modifiers::default());
+        settle(cx);
     }
 
     /// The editor tabs, in layout order.
@@ -896,6 +923,37 @@ impl TestWindow {
         workbench
             .tabs()
             .find_map(|tab| workbench.composite_view(tab).cloned())
+    }
+
+    /// The web view of the center's first composite tab.
+    fn first_web_view(&self, cx: &gpui::App) -> Option<Entity<WebView>> {
+        let composite = self.first_composite(cx)?;
+        let leaves = composite.read(cx).leaves();
+        leaves.iter().find_map(|leaf| leaf.web_view().cloned())
+    }
+
+    /// The messages waiting for the page of the first composite tab, in
+    /// order; empty without one. No page takes them in a test.
+    pub fn page_messages(&self, cx: &mut TestAppContext) -> Vec<Value> {
+        cx.read(|cx| {
+            self.first_web_view(cx).map_or_else(Vec::new, |view| {
+                let posted = view.read(cx).posted();
+                posted
+                    .iter()
+                    .map(|message| serde_json::from_str(message).unwrap())
+                    .collect()
+            })
+        })
+    }
+
+    /// Post `message` as the page of the first composite tab would.
+    pub fn send_from_page(&self, message: Value, cx: &mut TestAppContext) {
+        cx.read(|cx| {
+            let view = self.first_web_view(cx).expect("a web view");
+            view.read(cx)
+                .deliver(WebEvent::Message(message.to_string()));
+        });
+        settle(cx);
     }
 
     /// The tab title of each composite tab, in layout order.

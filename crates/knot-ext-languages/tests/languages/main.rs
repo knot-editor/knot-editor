@@ -6,6 +6,7 @@ mod editing;
 mod folds;
 mod highlights;
 mod indents;
+mod markdown_preview;
 mod paste;
 mod symbols;
 mod textobjects;
