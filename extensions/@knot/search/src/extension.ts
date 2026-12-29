@@ -5,7 +5,7 @@
 // bar; F4 and Shift+F4 open the next and previous result of the last tab.
 // A folder's context menu offers Find in Folder, a results tab kept to it.
 import { commands, icons, keymaps, menus, platform, themes } from "knot";
-import { findInFiles, resetToggles } from "./findInFiles.js";
+import { findInFiles, resetPopup } from "./findInFiles.js";
 import { FIND_IN_FOLDER_COMMAND, findInFolder } from "./findInFolder.js";
 import { CASE, REGEX, WORD } from "./options.js";
 import { UNTITLED_COLOR } from "./results.js";
@@ -14,7 +14,7 @@ import { NEXT_RESULT, PREVIOUS_RESULT, RESULTS_BAR, startResults, TOGGLE_RESULTS
 export const FIND_IN_FILES_COMMAND = "search.find-in-files";
 
 export async function start() {
-  resetToggles();
+  resetPopup();
   await icons.define("search.case", { lucide: "case-sensitive" });
   await icons.define("search.word", { lucide: "whole-word" });
   await icons.define("search.regex", { lucide: "regex" });

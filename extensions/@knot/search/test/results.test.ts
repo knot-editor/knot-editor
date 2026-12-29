@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DocumentId } from "knot";
-import { globs, relocate, render, summary, utf8Length } from "../src/results.js";
+import { globs, relocate, render, stepIndex, summary, utf8Length } from "../src/results.js";
 
 const ranges = (...pairs: [number, number][]) => pairs;
 
@@ -115,4 +115,10 @@ test("a document without a file is headed in brackets, colored apart, and opens 
     rendered.matches.map(({ match }) => [match.uri, match.document]),
     [[null, "d1"], [null, "d2"]],
   );
+});
+
+test("stepping goes to the match after or before the caret's line, wrapping", () => {
+  const matches = [{ line: 1 }, { line: 4 }, { line: 6 }];
+  assert.deepEqual([0, 1, 4, 6].map((line) => stepIndex(matches, line, true)), [0, 1, 2, 0]);
+  assert.deepEqual([0, 1, 4, 7].map((line) => stepIndex(matches, line, false)), [2, 2, 0, 2]);
 });

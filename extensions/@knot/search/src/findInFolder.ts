@@ -15,12 +15,15 @@ export function folderGlob(root: string, folder: string): string {
   return `${path}/**`;
 }
 
+/** The root among `roots` that holds `folder`. */
+export function folderRoot(roots: readonly string[], folder: string): string | undefined {
+  return roots.find((uri) => folder === uri || folder.startsWith(`${uri}/`));
+}
+
 export async function findInFolder({ target, resource }: CommandContext) {
   if (resource === null || resource.kind === "file") commands.unavailable();
   const workspace = await workspaces.get(target.windowTarget);
-  const root = (workspace?.roots ?? [])
-    .map((candidate) => candidate.uri)
-    .find((uri) => resource.uri === uri || resource.uri.startsWith(`${uri}/`));
+  const root = folderRoot((workspace?.roots ?? []).map((candidate) => candidate.uri), resource.uri);
   if (root === undefined) commands.unavailable();
   const search = { query: "", toggled: [], files: folderGlob(root, resource.uri) };
   await openResults(target.windowTarget, [root], search, null);

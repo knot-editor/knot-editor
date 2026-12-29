@@ -169,3 +169,10 @@ export function globs(text: string): { include: string[]; exclude: string[] } {
   }
   return { include, exclude };
 }
+
+/** The index of the match after or before the line `line`, wrapping. */
+export function stepIndex(matches: readonly { readonly line: number }[], line: number, forward: boolean): number {
+  if (forward) return Math.max(matches.findIndex((match) => match.line > line), 0);
+  const before = matches.filter((match) => match.line < line).length;
+  return (before > 0 ? before : matches.length) - 1;
+}

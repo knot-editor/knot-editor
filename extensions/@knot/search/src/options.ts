@@ -1,7 +1,5 @@
 // What a search's toggles, keys, and messages are called, shared by the popup and the
 // results tab.
-import { platform } from "knot";
-
 export const CASE = "case";
 export const WORD = "word";
 export const REGEX = "regex";
@@ -22,16 +20,6 @@ export const TYPING_DELAY_MS = 150;
 
 /** What the popup and the tab's bar say while a search runs. */
 export const SEARCHING = "Searching…";
-
-/** A toggle's key as its tooltip shows it. */
-export function shortcut(letter: string): string {
-  return platform === "macos" ? `⌥⌘${letter.toUpperCase()}` : `Ctrl+Alt+${letter.toUpperCase()}`;
-}
-
-/** The key that opens the popup's search in a tab, as its footer shows it. */
-export function openInTabKey(): string {
-  return platform === "macos" ? "⌘↵" : "Ctrl+Enter";
-}
 
 /** Why a search failed, to show in its place, or null for a failure to rethrow. */
 export function searchFailure(error: unknown): string | null {
