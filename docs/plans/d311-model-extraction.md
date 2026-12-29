@@ -33,11 +33,8 @@ Done: see [window layouts](../architecture/workbench-and-lifecycle.md#window-lay
 ### 5. Picker list ✅
 Done: see [semantic UI](../architecture/semantic-ui.md).
 
-### 6. Picker session 🚧
-- Move supplied answers, toggles, nested levels, row actions, the pending Enter, and key decisions. The model holds the query; an effect tells the view to replace the field's text or placeholder. `SavedRows` wraps a `PickerList`.
-- **Implementation context:** `supply`, `ask`, `asks`, `set_aside`, `restore`, `open_level`, `answer_open`, `confirm`, and `key_down` in `src/app/picker.rs`. `PickerEvent` stays the entity's outward contract, so `product.rs` does not change.
-- **Review gate:** in Search Everywhere, open a row's actions with →, go back with ←, and press Enter before results arrive.
-- **Model:** Opus. Ordering between query, answers, and levels is easy to break.
+### 6. Picker session ✅
+Done: see [semantic UI](../architecture/semantic-ui.md).
 
 ### 7. Tree loading and rows
 - Move children, generations, paging, expansion, row flattening, selection, reveal, and provider ownership into a `TreeState`.
