@@ -22,7 +22,7 @@ fn painted(editor: &TestEditor, cx: &mut TestAppContext) -> Vec<(usize, usize, S
 #[gpui::test]
 fn the_caret_word_is_highlighted_after_the_delay(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/word-highlight"]), cx);
-    let editor = product.windowed_editor("foo bar\nFoo baz foo\n", cx);
+    let editor = product.windowed_editor("foo bar\nFoo baz foo foobar\n", cx);
 
     advance(cx, DELAY - Duration::from_millis(1));
     assert!(painted(&editor, cx).is_empty(), "the delay has not elapsed");
@@ -54,7 +54,7 @@ fn the_caret_word_is_highlighted_after_the_delay(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_selection_highlights_its_other_occurrences_case_insensitively(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/word-highlight"]), cx);
-    let editor = product.windowed_editor("foo bar Foo foo\n", cx);
+    let editor = product.windowed_editor("foo bar Foo foobar\n", cx);
 
     editor.select(0, 3, cx);
     editor.settle(cx);

@@ -1,4 +1,4 @@
-import type { Buffer, BufferChange } from "knot";
+import type { Buffer, BufferChange, CompletionItem } from "knot";
 
 /** The shortest word offered. */
 export const MIN_LENGTH = 3;
@@ -124,4 +124,47 @@ export class WordIndex {
       else this.counts.set(word, next);
     }
   }
+}
+
+/** The words of one document, and the title that names it beside them. */
+export type WordSource = { readonly title: string; readonly words: ReadonlyMap<string, number> };
+
+/** Most candidates one answer carries; the editor filters them as the user types. */
+export const LIMIT = 500;
+
+/** Which of the other documents' words are offered beside the current one's. */
+export function sourcesFor<T extends { readonly info: { readonly language: string | null } }>(
+  current: T,
+  open: Iterable<T>,
+  scope: string,
+): T[] {
+  const sources = [current];
+  if (scope === "current") return sources;
+  for (const entry of open) {
+    if (entry !== current && (scope === "all" || entry.info.language === current.info.language)) sources.push(entry);
+  }
+  return sources;
+}
+
+/** The words that start with the prefix's first character, ignoring case, those
+ * of the first source first and without a detail. `typed` is the word at the
+ * cursor: unless it occurs elsewhere too, it is not a candidate. */
+export function candidates(sources: readonly WordSource[], prefix: string, typed: string | null): CompletionItem[] {
+  const first = prefix.slice(0, [...prefix][0]?.length ?? 0).toLowerCase();
+  const seen = new Set<string>();
+  const items: CompletionItem[] = [];
+  for (const [at, source] of sources.entries()) {
+    for (const [text, count] of source.words) {
+      if (items.length >= LIMIT) return items;
+      if (seen.has(text) || (first !== "" && !text.toLowerCase().startsWith(first))) continue;
+      if (at === 0 && text === typed && count < 2) continue;
+      seen.add(text);
+      items.push(
+        at === 0
+          ? { label: text, insertText: text, kind: "word" }
+          : { label: text, insertText: text, kind: "word", detail: source.title },
+      );
+    }
+  }
+  return items;
 }

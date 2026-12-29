@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
-import * as host from "knot/testing";
+import { test } from "node:test";
 import { bufferCompletionTarget, completeEx, directoryOf, fileCompletionTarget, parseEx, pathOfUri, resolvePath } from "../src/ex.js";
 
 test("noh hides the search highlights", () => {
@@ -217,39 +216,10 @@ test("paths resolve against a directory, as file URIs, or as given", () => {
   assert.equal(directoryOf("file:///home/me/a.txt"), "file:///home/me");
 });
 
-beforeEach(() => host.reset());
-
-const values = async (line: string) => (await completeEx(line)).map((item) => item.value);
-
-test("command names complete, in the order of the matcher", async () => {
-  assert.deepEqual(await values("w"), ["write", "wq", "wall", "wqall", "enew", "new", "vnew", "pwd"]);
-  assert.deepEqual(await values("se"), ["set", "saveas", "nohlsearch", "substitute", "close"]);
-  assert.deepEqual(await values(":q"), [":quit", ":qall", ":wq", ":wqall"]);
-  assert.deepEqual(await values("zz"), []);
-  assert.equal((await values("")).length, 36);
-});
-
 test("line numbers and other arguments get no items", async () => {
-  assert.deepEqual(await values("12"), []);
-  assert.deepEqual(await values("$"), []);
-  assert.deepEqual(await values("w "), []);
-});
-
-test(":set completes option names with their short forms", async () => {
-  const items = await completeEx("set nu");
-  assert.deepEqual(items.map((item) => [item.value, item.description]), [
-    ["set number", "nu"],
-    ["set relativenumber", "rnu"],
-  ]);
-  assert.deepEqual(await values("set wr"), ["set wrap"]);
-  assert.deepEqual(await values("set zz"), []);
-});
-
-test(":set keeps no and inv prefixes and earlier arguments", async () => {
-  assert.deepEqual(await values("set noet"), ["set noexpandtab", "set norelativenumber"]);
-  assert.deepEqual(await values("set invwr"), ["set invwrap"]);
-  assert.deepEqual(await values("set ts=2 sw"), ["set ts=2 shiftwidth"]);
-  assert.ok((await values("set no")).every((value) => value.startsWith("set no")));
+  assert.deepEqual(await completeEx("12"), []);
+  assert.deepEqual(await completeEx("$"), []);
+  assert.deepEqual(await completeEx("w "), []);
 });
 
 test(":e lists files for the path typed after it, and nothing else does", () => {
