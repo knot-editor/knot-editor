@@ -89,15 +89,18 @@ These checkpoints change only tests, so none waits for a manual review. When a c
 - **Done.** TypeScript: 904 → 874 tests. Rust: 3489 → 3501, median wall time 41.6 s before and 42.6 s after, over three runs each.
 - An empty query matches everything without fuzzy matching, so the fake keeps that case for `completion.match` and `files.search`, and checkpoint 5 does too.
 
-#### 4b. Remaining packages
+#### 4b. ✅ Remaining packages
 
 - Move the affected tests of `chrome`, `outline`, `tasks`, `language-markdown`, and `vcs` (ref, staging, status), which use the fake's editor handles.
 - **Implementation context:** `chrome.rs`, `outline.rs`, and `tasks.rs` in the workbench suite; `crates/knot-ext-vcs/tests/vcs/`. To find the tests, make the dropped behavior throw and run the suite.
 - **Automatic gate:** as checkpoint 2.
 - **Model:** Sonnet 5.6; follows the same pattern.
+- **Done.** TypeScript: 874 → 866 tests. Rust: 3501 → 3504, median wall time 42.0 s before and 42.5 s after, over three runs each.
+- Tests that don't need an editor open their windows after the package starts, so no handle is attached.
 
 #### 5. Shrink and split the fake
 
+- First move the nine `projects` tests (`adopt`, `commands`, `remember`, `switch`, `toolbar`) that still use the fake's `replaceWindows`, which checkpoint 4 left.
 - Delete the dropped behavior and the fake's own tests of it. An unsupported call throws `not faked`.
 - Split what is left of `scripts/extensions/testing/host.ts` into one file per domain, with `host.ts` as the index and one shared state and `reset()`.
 - State the rule in `docs/extension-api/README.md` and record the decision in `docs/decisions/extension-host.md`.
