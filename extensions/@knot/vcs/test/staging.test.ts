@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { diffs } from "@knot/diff";
+import { documents } from "knot";
 import * as host from "knot/testing";
 import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
@@ -67,10 +68,11 @@ async function serve(answer: { text: string; staged?: string; wrote?: boolean })
   };
 }
 
-function open(text: string) {
+/** Opens the file after the start, so its window has no editor for the gutter and blame to follow. */
+async function open(text: string) {
   const id = host.addDocument({ uri: FILE, text });
   host.openWindow({ roots: [ROOT], documents: [id] });
-  return id;
+  await host.emit({ type: "documentOpened", document: (await documents.get(id))! });
 }
 
 /** Starts a baseline fetch and leaves it waiting on the held answer. */
@@ -80,8 +82,8 @@ async function refetch() {
 }
 
 test("Unstage File works while the baseline is being fetched again", async () => {
-  open("a\nB\n");
   const backend = await serve({ text: "a\nb\n", staged: "a\nB\n" });
+  await open("a\nB\n");
   await rest();
   const release = backend.hold();
   await refetch();
@@ -95,8 +97,8 @@ test("Unstage File works while the baseline is being fetched again", async () =>
 
 for (const [command, name] of [["vcs.stageFile", "Stage File"], ["vcs.unstageFile", "Unstage File"]]) {
   test(`${name} fails when the backend is gone`, async () => {
-    open("a\nB\n");
     const backend = await serve({ text: "a\nb\n", staged: "a\nc\n" });
+    await open("a\nB\n");
     await rest();
     await backend.serving[Symbol.asyncDispose]();
 
@@ -106,8 +108,8 @@ for (const [command, name] of [["vcs.stageFile", "Stage File"], ["vcs.unstageFil
 }
 
 test("Unstage File says so when the backend had nothing to write", async () => {
-  open("a\nB\n");
   await serve({ text: "a\nb\n", wrote: false });
+  await open("a\nB\n");
   await rest();
 
   assert.equal(await host.run("vcs.unstageFile"), "completed");

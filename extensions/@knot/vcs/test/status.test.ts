@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { documents } from "knot";
 import * as host from "knot/testing";
 import { vcs } from "../src/contract.js";
 import { start } from "../src/extension.js";
@@ -223,11 +224,12 @@ test("changing the roots shows the repositories of the new roots only", async ()
 });
 
 test("a document outside every root decorates its own repository", async () => {
+  await running();
   openRoot();
   const OUTSIDE = "file:///elsewhere";
   const id = host.addDocument({ uri: `${OUTSIDE}/f.txt`, text: "x\n" });
   host.openWindow({ roots: [ROOT], documents: [id] });
-  await running();
+  await host.emit({ type: "documentOpened", document: (await documents.get(id))! });
   await register("one", {
     repositoryOf: (directory) => (directory.startsWith(OUTSIDE) ? OUTSIDE : null),
     status: () => ({ files: [{ file: `${OUTSIDE}/f.txt`, status: "modified" }], groups: [], ref: null }),

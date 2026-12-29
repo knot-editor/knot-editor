@@ -55,6 +55,7 @@ test("the ref's command is what a click on the item runs", async () => {
 });
 
 test("the focused editor's repository wins over the first root's", async () => {
+  await running();
   const document = host.addDocument({ uri: `${B}/src/file.txt` });
   const window = host.openWindow({ roots: [A, B], documents: [document] });
   await backend({ [A]: { label: "first" }, [B]: { label: "second" } });
@@ -63,6 +64,7 @@ test("the focused editor's repository wins over the first root's", async () => {
 });
 
 test("a focused file outside every repository falls back to the first root", async () => {
+  await running();
   const document = host.addDocument({ uri: "file:///elsewhere/file.txt" });
   const window = host.openWindow({ roots: [A], documents: [document] });
   await backend({ [A]: { label: "main" } });
@@ -96,6 +98,7 @@ test("each window shows its own ref", async () => {
 });
 
 test("the ref follows the focused editor", async () => {
+  await running();
   const inA = host.addDocument({ uri: `${A}/x.txt` });
   const inB = host.addDocument({ uri: `${B}/y.txt` });
   const window = host.openWindow({ roots: [A, B], documents: [inA] });
