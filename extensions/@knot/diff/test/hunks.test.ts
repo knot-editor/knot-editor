@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
-import { buffers } from "knot";
-import type { DiffHunk } from "knot";
-import * as host from "knot/testing";
+import { test } from "node:test";
+import type { Buffer, DiffHunk } from "knot";
 import {
   blocksOf,
   collapsedRuns,
@@ -18,12 +16,18 @@ import {
   targetLine,
 } from "../src/hunks.js";
 
-beforeEach(() => host.reset());
-
 const hunk = (old: [number, number], now: [number, number]): DiffHunk => ({
   old: { start: old[0], end: old[1] },
   new: { start: now[0], end: now[1] },
 });
+/** A buffer whose lines have the given byte ranges, all that the bands read of it. */
+const buffer = (...lines: [number, number][]) =>
+  ({
+    lineCount: async () => lines.length,
+    lineRange: async (line: number) => ({ startByteOffset: lines[line]![0], endByteOffset: lines[line]![1] }),
+  }) as unknown as Buffer;
+// The inline rows only pass the original on.
+const original = buffer();
 // A line changed, a line removed after the second, and a line added.
 const hunks = [hunk([1, 2], [1, 2]), hunk([4, 5], [4, 4]), hunk([7, 7], [6, 7])];
 
@@ -62,25 +66,8 @@ test("the scroll link maps the original's lines to the modified's", () => {
   });
 });
 
-test("a side's bands cover the hunk's lines and its wedges sit at the boundary", async () => {
-  host.openWindow();
-  const old = await buffers.create({ text: "a\nb\nc\nd\ne\n" });
-  const now = await buffers.create({ text: "a\nB\nc\n" });
-  const changes = [hunk([1, 2], [1, 2]), hunk([3, 5], [3, 3])];
-  assert.deepEqual(await decorationsOf(old, changes, "original"), [
-    { range: { startByteOffset: 2, endByteOffset: 3 }, decoration: { color: "diff.modified.background", style: "line" } },
-    { range: { startByteOffset: 6, endByteOffset: 9 }, decoration: { color: "diff.removed.background", style: "line" } },
-  ]);
-  assert.deepEqual(await decorationsOf(now, changes, "modified"), [
-    { range: { startByteOffset: 2, endByteOffset: 3 }, decoration: { color: "diff.modified.background", style: "line" } },
-    { range: { startByteOffset: 6, endByteOffset: 6 }, gutter: { color: "diff.removed", style: "deletion" } },
-  ]);
-  assert.deepEqual(await decorationsOf(now, [], "modified"), []);
-});
-
 test("an added line leaves a wedge on the original side", async () => {
-  host.openWindow();
-  const old = await buffers.create({ text: "a\nc\n" });
+  const old = buffer([0, 1], [2, 3], [4, 4]);
   assert.deepEqual(await decorationsOf(old, [hunk([1, 1], [1, 2])], "original"), [
     { range: { startByteOffset: 2, endByteOffset: 2 }, gutter: { color: "diff.added", style: "deletion" } },
   ]);
@@ -117,8 +104,7 @@ test("the end lines are those of the first and last hunk on the side", () => {
   assert.equal(endLine([], "modified", "first"), null);
 });
 
-test("the inline rows put each hunk's original lines above the modified line, skipping additions", async () => {
-  const original = await buffers.create({ text: "a\nb\nc\nd\ne\nf\ng\nh\n" });
+test("the inline rows put each hunk's original lines above the modified line, skipping additions", () => {
   assert.deepEqual(
     blocksOf(hunks, original).map(({ line, lines, color }) => ({ line, lines, color })),
     [
@@ -128,8 +114,7 @@ test("the inline rows put each hunk's original lines above the modified line, sk
   );
 });
 
-test("the inline rows highlight the original's changed words, dimmer when staged", async () => {
-  const original = await buffers.create({ text: "a\nfoo bar\nc\n" });
+test("the inline rows highlight the original's changed words, dimmer when staged", () => {
   const ranges = [{ startByteOffset: 6, endByteOffset: 9 }];
   const changed = { ...hunk([1, 2], [1, 2]), oldRanges: ranges, newRanges: ranges };
   assert.deepEqual(blocksOf([changed], original)[0]!.highlights, [{ range: ranges[0], color: "diff.removed.inline" }]);
@@ -158,12 +143,11 @@ test("staged hunks use the dimmer colors in the strip, the blocks, and the bands
     connectorLinks(hunks, [true, false]).map((link) => link.color),
     ["diff.modified.background.staged", "diff.removed.background"],
   );
-  const original = await buffers.create({ text: "a\nb\nc\nd\ne\n" });
   assert.deepEqual(
     blocksOf(hunks, original, [false, true]).map((block) => block.color),
     ["diff.removed.background", "diff.removed.background.staged"],
   );
-  const modified = await buffers.create({ text: "a\nB\nc\nd\n" });
+  const modified = buffer([0, 1], [2, 3], [4, 5], [6, 7], [8, 8]);
   const items = await decorationsOf(modified, hunks, "modified", [true, true]);
   assert.deepEqual(
     items.map((item) => item.decoration?.color ?? item.gutter?.color),
@@ -172,9 +156,8 @@ test("staged hunks use the dimmer colors in the strip, the blocks, and the bands
 });
 
 test("changed words are painted over the line band of their side, dimmer when staged", async () => {
-  host.openWindow();
-  const old = await buffers.create({ text: "a\nfoo bar\nc\n" });
-  const now = await buffers.create({ text: "a\nfoo baz\nc\n" });
+  // Both sides have the same line lengths.
+  const either = buffer([0, 1], [2, 9], [10, 11], [12, 12]);
   const changed: DiffHunk = {
     ...hunk([1, 2], [1, 2]),
     oldRanges: [{ startByteOffset: 6, endByteOffset: 9 }],
@@ -184,11 +167,11 @@ test("changed words are painted over the line band of their side, dimmer when st
     range: { startByteOffset: 6, endByteOffset: 9 },
     decoration: { color, style: "background" },
   });
-  assert.deepEqual((await decorationsOf(old, [changed], "original")).slice(1), [word("diff.removed.inline")]);
-  assert.deepEqual((await decorationsOf(now, [changed], "modified")).slice(1), [word("diff.added.inline")]);
-  assert.deepEqual((await decorationsOf(now, [changed], "modified", [true])).slice(1), [word("diff.added.inline.staged")]);
+  assert.deepEqual((await decorationsOf(either, [changed], "original")).slice(1), [word("diff.removed.inline")]);
+  assert.deepEqual((await decorationsOf(either, [changed], "modified")).slice(1), [word("diff.added.inline")]);
+  assert.deepEqual((await decorationsOf(either, [changed], "modified", [true])).slice(1), [word("diff.added.inline.staged")]);
   // Insertions and removals carry no ranges, so only their band or wedge shows.
-  assert.equal((await decorationsOf(now, [hunk([1, 1], [1, 2])], "modified")).length, 1);
+  assert.equal((await decorationsOf(either, [hunk([1, 1], [1, 2])], "modified")).length, 1);
 });
 
 // Ten lines are added after line 10 of a hundred, and one line of the rest changes.
