@@ -121,7 +121,7 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 
 - **Done.** One module per domain under [`handlers/`](../../src/app/extensions/host/handlers/); `handlers.rs` keeps `HostContext`, the shared errors, and the tests that span domains.
 
-#### 7. `host.rs`
+#### 7. 🚧 `host.rs`
 
 - Move the editor handle watches and undo groups, startup and configuration loading, observation, and file watches into modules under `src/app/extensions/host/`. `host.rs` keeps the struct, lifecycle, and request routing.
 - **Implementation context:** follow `host/{modals,web_views,folder_configs}.rs`, which hold `impl ProductExtensionHost` blocks.
