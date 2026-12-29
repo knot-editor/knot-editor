@@ -24,6 +24,29 @@ fn the_items_follow_the_selection_and_the_document_of_the_status_target(cx: &mut
 }
 
 #[gpui::test]
+fn each_window_follows_its_own_editor_and_names_its_language(cx: &mut TestAppContext) {
+    let language = r#"import { languages } from "knot";
+await languages.register({ id: "rust", name: "Rust", grammar: "rust", queries: { highlights: "" } });
+"#;
+    let product = TestProduct::start_with_post_init(only(&["@knot/chrome"]), Some(language), cx);
+    let editor = product.windowed_editor("one\ntwo\n", cx);
+    let first = editor.window(cx);
+    wait_until_eq(cx, |cx| editor.status(cx).1.len(), 3);
+    editor.select(4, 4, cx);
+    wait_until_eq(cx, |cx| first.status_bar(cx).1[0].clone(), "Ln 2, Col 1");
+
+    // A window opened later is followed too.
+    let second = product.new_window(cx);
+    wait_until_eq(cx, |cx| second.status_bar(cx).1.len(), 3);
+    assert_eq!(second.status_bar(cx).1[0], "Ln 1, Col 1");
+    assert_eq!(first.status_bar(cx).1[0], "Ln 2, Col 1");
+
+    editor.set_language("rust", cx);
+    wait_until_eq(cx, |cx| first.status_bar(cx).1[2].clone(), "Rust");
+    assert_eq!(second.status_bar(cx).1[2], "Plain Text");
+}
+
+#[gpui::test]
 fn the_tab_menu_closes_and_splits_the_clicked_tab(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/chrome"]), cx);
     let editor = product.windowed_editor("one", cx);

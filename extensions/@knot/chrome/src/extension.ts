@@ -10,9 +10,7 @@ import type {
 } from "knot";
 import { registerMenus } from "./menus.js";
 import { registerTerminal } from "./terminal.js";
-import {
-  COUNT_LIMIT, columnAt, indentationText, languageText, positionText, selectionSize,
-} from "./text.js";
+import { indentationText, languageText, positionOf } from "./text.js";
 
 export const INDENTATION_COMMAND = "editor.change-indentation";
 const GO_TO_LINE_COMMAND = "editor.go-to-line";
@@ -48,26 +46,6 @@ const options = (name: ItemName, text: string): StatusItemOptions => ({
   priority: ITEMS[name].priority,
 });
 
-async function caretText(
-  handle: EditorHandle,
-  buffer: Buffer,
-  selection?: EditorSelectionWithLines,
-): Promise<string> {
-  const { anchor, caret, line, lines } = selection ?? await handle.selection({ lines: 0 });
-  const { text, startByteOffset } = lines.find((item) => item.line === line)!;
-  const column = columnAt(text, caret - startByteOffset);
-  if (anchor === caret) return positionText(line + 1, column, null);
-  const bytes = Math.abs(caret - anchor);
-  const selected =
-    bytes <= COUNT_LIMIT
-      ? await buffer.snapshot({
-          startByteOffset: Math.min(anchor, caret),
-          endByteOffset: Math.max(anchor, caret),
-        })
-      : null;
-  return positionText(line + 1, column, selectionSize(selected, bytes));
-}
-
 export async function start() {
   const items = {} as Record<ItemName, StatusItem>;
   for (const name of Object.keys(ITEMS) as ItemName[]) {
@@ -93,15 +71,7 @@ export async function start() {
       await show("position", window, null);
       return;
     }
-    try {
-      await show("position", window, await caretText(follow.handle, follow.buffer, selection));
-    } catch (error) {
-      // The editor or document closed meanwhile; the presentation event that
-      // follows moves the window to its new target.
-      const code = (error as { code?: string }).code;
-      if (code !== "InvalidTarget" && code !== "BufferClosed") throw error;
-      await show("position", window, null);
-    }
+    await show("position", window, await positionOf(follow.handle, follow.buffer, selection));
   };
 
   // Shows the document's indentation and language, from `info` when the

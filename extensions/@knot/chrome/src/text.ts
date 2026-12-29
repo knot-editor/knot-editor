@@ -1,5 +1,7 @@
 // The text the status bar items show.
-import type { DocumentInfo, LanguageInfo, TextSnapshot } from "knot";
+import type {
+  Buffer, DocumentInfo, EditorHandle, EditorSelectionWithLines, LanguageInfo, TextSnapshot,
+} from "knot";
 
 /** Selections up to this many bytes are counted in characters; larger ones
  * would send the whole selection to JavaScript on every change. */
@@ -28,6 +30,35 @@ export function selectionSize(text: TextSnapshot | null, bytes: number): string 
 
 export function positionText(line: number, column: number, selected: string | null): string {
   return `Ln ${line}, Col ${column}${selected === null ? "" : ` (${selected})`}`;
+}
+
+/** The position item's text for an editor, from `selection` when the caller
+ * already has it, or null once the editor or document has closed: the
+ * presentation event that follows moves the window to its new target. */
+export async function positionOf(
+  handle: EditorHandle,
+  buffer: Buffer,
+  selection?: EditorSelectionWithLines,
+): Promise<string | null> {
+  try {
+    const { anchor, caret, line, lines } = selection ?? await handle.selection({ lines: 0 });
+    const { text, startByteOffset } = lines.find((item) => item.line === line)!;
+    const column = columnAt(text, caret - startByteOffset);
+    if (anchor === caret) return positionText(line + 1, column, null);
+    const bytes = Math.abs(caret - anchor);
+    const selected =
+      bytes <= COUNT_LIMIT
+        ? await buffer.snapshot({
+            startByteOffset: Math.min(anchor, caret),
+            endByteOffset: Math.max(anchor, caret),
+          })
+        : null;
+    return positionText(line + 1, column, selectionSize(selected, bytes));
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== "InvalidTarget" && code !== "BufferClosed") throw error;
+    return null;
+  }
 }
 
 export function indentationText(indentation: DocumentInfo["indentation"]): string {
