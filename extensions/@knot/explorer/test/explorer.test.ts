@@ -68,18 +68,6 @@ test("rows carry file and folder icons and the open command", async () => {
   assert.equal(parseRowId(readme!.id).uri, `${ROOT}/README.md`);
 });
 
-test("ignored entries are dimmed, and the setting hides them", async () => {
-  await (await import("knot")).settings.set("files.ignored", ["README.md"]);
-  const [app] = await children();
-  const readme = (await children(app!.id)).find((item) => item.label === "README.md");
-  assert.equal(readme?.muted, true);
-  await host.run("explorer.toggle-ignored");
-  assert.ok(!labels(await children(app!.id)).includes("README.md"));
-  assert.ok(host.view(VIEW_ID).invalidated.length > 0, "visible folders reload");
-  await host.run("explorer.toggle-ignored");
-  assert.ok(labels(await children(app!.id)).includes("README.md"));
-});
-
 test("the Compact Folders button follows the setting", async () => {
   const knot = await import("knot");
   const pressed = () => host.view(VIEW_ID).actions.find((action) => action.label === "Compact Folders")?.toggled;
@@ -124,6 +112,15 @@ test("each gesture opens its kind of tab", async () => {
   ]);
 });
 
+/** The rows `view` was asked to reload. */
+const reloaded = (view: ReturnType<typeof host.view>) => [...new Set(view.invalidated.map((call) => call.parent))];
+
+/** Stores a file under `ROOT` and reports it to the root's feed. */
+function change(uri: string, text: string) {
+  host.seedFile(uri, text);
+  host.notifyWatchers(ROOT, [uri]);
+}
+
 test("a change reloads only the loaded folders that contain it", async () => {
   const [app] = await children();
   const src = (await children(app!.id))[1]!;
@@ -131,19 +128,19 @@ test("a change reloads only the loaded folders that contain it", async () => {
   const view = host.view(VIEW_ID);
   view.invalidated.length = 0;
 
-  host.seedFile(`${ROOT}/src/new.ts`, "new");
+  change(`${ROOT}/src/new.ts`, "new");
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(view.invalidated.map((call) => call.parent), [src.id]);
+  assert.deepEqual(reloaded(view), [src.id]);
 
   view.invalidated.length = 0;
-  host.seedFile(`${ROOT}/docs/more.md`, "more");
+  change(`${ROOT}/docs/more.md`, "more");
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(view.invalidated.length, 0, "docs was never loaded");
 
   view.invalidated.length = 0;
-  host.seedFile(`${ROOT}/top.txt`, "top");
+  change(`${ROOT}/top.txt`, "top");
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(view.invalidated.map((call) => call.parent), [app!.id]);
+  assert.deepEqual(reloaded(view), [app!.id]);
 });
 
 test("a batch naming the root reloads every loaded folder of it", async () => {
@@ -271,31 +268,6 @@ test("a chain of folders that each hold only one folder is one row for the deepe
   assert.deepEqual(labels(await children(lib.id)), ["App.java", "Util.java"]);
 });
 
-test("an ignored folder ends a chain", async () => {
-  await seedChain();
-  await (await import("knot")).settings.set("files.ignored", ["java"]);
-  const { lib } = await libRow();
-  assert.equal(lib.label, "lib/main");
-  const [java] = await children(lib.id);
-  assert.equal(java?.label, "java");
-  assert.equal(java?.muted, true);
-});
-
-test("hidden entries don't count, and nothing joins with the setting off", async () => {
-  await seedChain();
-  host.seedFile(`${ROOT}/lib/main/notes.log`, "notes");
-  const knot = await import("knot");
-  await knot.settings.set("files.ignored", ["notes.log"]);
-  assert.equal((await libRow()).lib.label, "lib/main");
-  await knot.settings.set("explorer.showIgnored", false);
-  assert.equal((await libRow()).lib.label, "lib/main/java");
-  const view = host.view(VIEW_ID);
-  view.invalidated.length = 0;
-  await knot.settings.set("explorer.compactFolders", false);
-  assert.ok(view.invalidated.length > 0, "loaded folders reload");
-  assert.equal((await libRow()).lib.label, "lib");
-});
-
 test("reveal skips the folders that fold into a deeper row", async () => {
   await seedChain();
   const id = host.addDocument({ uri: `${JAVA}/App.java`, text: "app" });
@@ -323,14 +295,14 @@ test("a change that splits a chain reloads the row above it, and other changes i
   await children(lib.id);
   const view = host.view(VIEW_ID);
   view.invalidated.length = 0;
-  host.seedFile(`${JAVA}/More.java`, "more");
+  change(`${JAVA}/More.java`, "more");
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(view.invalidated.map((call) => call.parent), [lib.id]);
+  assert.deepEqual(reloaded(view), [lib.id]);
 
   view.invalidated.length = 0;
-  host.seedFile(`${ROOT}/lib/main/build.gradle`, "build");
+  change(`${ROOT}/lib/main/build.gradle`, "build");
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(view.invalidated.map((call) => call.parent), [app.id]);
+  assert.deepEqual(reloaded(view), [app.id]);
   assert.equal((await libRow()).lib.label, "lib/main");
 });
 

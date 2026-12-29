@@ -305,6 +305,55 @@ fn a_file_created_inside_a_chain_splits_its_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn an_ignored_folder_ends_a_chain(cx: &mut TestAppContext) {
+    let directory = chain_fixture();
+    write(directory.path(), "app/.gitignore", "java/\n");
+    std::fs::create_dir(directory.path().join("app/.git")).unwrap();
+    let explorer = Explorer::start(&[&directory.path().join("app")], cx);
+    explorer.wait_for_labels(
+        &["app", "docs", "lib/main", "src", ".gitignore", "README.md"],
+        cx,
+    );
+}
+
+#[gpui::test]
+fn hidden_entries_do_not_split_a_chain_and_nothing_joins_with_the_setting_off(
+    cx: &mut TestAppContext,
+) {
+    let directory = chain_fixture();
+    write(directory.path(), "app/lib/main/notes.log", "notes");
+    write(directory.path(), "app/.gitignore", "notes.log\n");
+    std::fs::create_dir(directory.path().join("app/.git")).unwrap();
+    let explorer = Explorer::start(&[&directory.path().join("app")], cx);
+    explorer.wait_for_labels(
+        &["app", "docs", "lib/main", "src", ".gitignore", "README.md"],
+        cx,
+    );
+
+    explorer
+        .product
+        .set_setting("explorer.showIgnored", false.into(), cx);
+    explorer.wait_for_labels(
+        &[
+            "app",
+            "docs",
+            "lib/main/java",
+            "src",
+            ".gitignore",
+            "README.md",
+        ],
+        cx,
+    );
+    explorer
+        .product
+        .set_setting("explorer.compactFolders", false.into(), cx);
+    explorer.wait_for_labels(
+        &["app", "docs", "lib", "src", ".gitignore", "README.md"],
+        cx,
+    );
+}
+
+#[gpui::test]
 fn show_folders_separately_splits_a_joined_row_and_compact_folders_joins_it_again(
     cx: &mut TestAppContext,
 ) {

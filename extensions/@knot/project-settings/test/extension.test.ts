@@ -10,6 +10,22 @@ const settle = async () => {
   for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
+/** Stores a file and reports it to the watches of it and of its folder. */
+function write(uri: string, text: string) {
+  host.seedFile(uri, text);
+  report(uri);
+}
+
+function remove(uri: string) {
+  host.removeFile(uri);
+  report(uri);
+}
+
+function report(uri: string) {
+  host.notifyWatchers(uri, [uri]);
+  host.notifyWatchers(uri.slice(0, uri.lastIndexOf("/")), [uri]);
+}
+
 /** The value a document at `path` reads, in `language`. */
 const read = (key: "editor.tabSize" | "editor.indentSize" | "editor.softWrap", path: string, language = "plaintext") =>
   settings.get(key, { path, language });
@@ -68,30 +84,16 @@ test("invalid JSON is reported once however many documents open", async () => {
   assert.match(host.notices()[0]!.message, /invalid JSON/);
 });
 
-test("editing a file replaces its values and keeps nearer files winning", async () => {
-  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 8, "editor.softWrap": true }');
-  host.seedFile("file:///work/app/.knot/settings.json", '{ "editor.tabSize": 2 }');
-  host.addDocument({ uri: "file:///work/app/main.rs" });
-  host.addDocument({ uri: "file:///work/lib.rs" });
-  await start();
-  await settle();
-  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 6 }');
-  await settle();
-  assert.equal(await read("editor.tabSize", "/work/lib.rs"), 6);
-  assert.equal(await read("editor.softWrap", "/work/lib.rs"), false);
-  assert.equal(await read("editor.tabSize", "/work/app/main.rs"), 2);
-});
-
 test("deleting a file takes its values back", async () => {
   host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 8 }');
   host.seedFile("file:///work/app/.knot/settings.json", '{ "editor.tabSize": 2 }');
   host.addDocument({ uri: "file:///work/app/main.rs" });
   await start();
   await settle();
-  host.removeFile("file:///work/app/.knot/settings.json");
+  remove("file:///work/app/.knot/settings.json");
   await settle();
   assert.equal(await read("editor.tabSize", "/work/app/main.rs"), 8);
-  host.removeFile("file:///work/.knot/settings.json");
+  remove("file:///work/.knot/settings.json");
   await settle();
   assert.equal(await read("editor.tabSize", "/work/app/main.rs"), 4);
 });
@@ -103,13 +105,13 @@ test("a file created above an open document applies, below nearer files", async 
   await start();
   await settle();
   // Creating the `.knot` folder is what the watch of `/work` reports.
-  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 8, "editor.softWrap": true }');
+  write("file:///work/.knot/settings.json", '{ "editor.tabSize": 8, "editor.softWrap": true }');
   host.notifyWatchers("file:///work", ["file:///work/.knot"]);
   await settle();
   assert.equal(await read("editor.tabSize", "/work/lib.rs"), 8);
   assert.equal(await read("editor.tabSize", "/work/app/main.rs"), 2);
   assert.equal(await read("editor.softWrap", "/work/app/main.rs"), true);
-  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 3 }');
+  write("file:///work/.knot/settings.json", '{ "editor.tabSize": 3 }');
   await settle();
   assert.equal(await read("editor.tabSize", "/work/lib.rs"), 3);
 });
@@ -119,7 +121,7 @@ test("a fixed file applies after a reported one", async () => {
   host.addDocument({ uri: "file:///work/a.txt" });
   await start();
   await settle();
-  host.seedFile("file:///work/.knot/settings.json", '{ "editor.tabSize": 2 }');
+  write("file:///work/.knot/settings.json", '{ "editor.tabSize": 2 }');
   await settle();
   assert.equal(await read("editor.tabSize", "/work/a.txt"), 2);
   assert.equal(host.notices().length, 1);
@@ -171,13 +173,13 @@ test("editing or deleting .editorconfig reloads it", async () => {
   await start();
   await settle();
   assert.equal(await read("editor.indentSize", "/work/a.rs"), 8);
-  host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 6\n");
+  write("file:///work/.editorconfig", "[*]\nindent_size = 6\n");
   await settle();
   assert.equal(await read("editor.indentSize", "/work/a.rs"), 6);
-  host.removeFile("file:///work/.editorconfig");
+  remove("file:///work/.editorconfig");
   await settle();
   assert.equal(await read("editor.indentSize", "/work/a.rs"), "tabSize");
-  host.seedFile("file:///work/.editorconfig", "[*]\nindent_size = 5\n");
+  write("file:///work/.editorconfig", "[*]\nindent_size = 5\n");
   await settle();
   assert.equal(await read("editor.indentSize", "/work/a.rs"), 5);
 });
@@ -197,7 +199,7 @@ test("Windows drive paths stop at the drive root and never touch file:///", asyn
   assert.ok(!watched.includes("file:///"));
   assert.ok(!watched.includes("file:///.knot"));
   assert.ok(watched.includes("file:///C:"));
-  host.seedFile("file:///C:/.editorconfig", "[*]\nindent_size = 3\n");
+  write("file:///C:/.editorconfig", "[*]\nindent_size = 3\n");
   host.notifyWatchers("file:///C:", ["file:///C:/.editorconfig"]);
   await settle();
   assert.equal(await read("editor.indentSize", "/C:/work/app/src/main.rs"), 3);

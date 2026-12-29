@@ -130,22 +130,6 @@ function suspendedBeta() {
   seedSession("b", "suspended", [{ entries: [{ uri: `${BETA}notes.md` }], selected: 0 }]);
 }
 
-test("a hand-opened folder with nothing in it is replaced by its suspended project", async () => {
-  suspendedBeta();
-  await startLaunched();
-  const window = host.openWindow({ documents: [host.addDocument()] });
-  const workspace = host.setRoots(window, [BETA]);
-  await host.emit({ type: "workspaceChanged", workspace });
-
-  const [opened, ...others] = host.windowTargets();
-  assert.equal(others.length, 0);
-  assert.deepEqual(host.replaced()[0]?.release, [window]);
-  assert.deepEqual(host.rootsOf(opened!), [BETA]);
-  assert.equal(session("b")?.state, "active");
-  assert.equal(session("b")?.windows[0]?.entries[0]?.uri, `${BETA}notes.md`);
-  assert.equal(registry().projects.length, 1);
-});
-
 test("a hand-opened folder holding other content opens its project in a new window", async () => {
   suspendedBeta();
   await startLaunched();

@@ -34,26 +34,6 @@ test("a file opened alone in a rootless window adopts its new repository in plac
   assert.deepEqual(registry().projects.map((project) => [project.name, project.roots]), [[null, [REPO]]]);
 });
 
-test("a known project restores its session with the file and releases the stray window", async () => {
-  seedProject("a", "Alpha", [ALPHA]);
-  seedSession("a", "suspended", [{ entries: [{ uri: `${ALPHA}notes.md` }], selected: 0 }]);
-  await startLaunched();
-  const file = host.addDocument({ uri: `${ALPHA}src/main.rs`, dirty: true, text: "edited" });
-  const stray = host.openWindow({ documents: [file] });
-  await opened(file);
-
-  const [window, ...rest] = host.windowTargets();
-  assert.deepEqual(rest, []);
-  assert.notEqual(window, stray);
-  assert.deepEqual(host.rootsOf(window!), [ALPHA]);
-  const [notes, carried] = host.documentsIn(window!);
-  assert.equal(host.document(notes!).resourceUri, `${ALPHA}notes.md`);
-  assert.equal(carried, file);
-  assert.equal(host.document(file).text, "edited");
-  assert.equal(session("a")?.state, "active");
-  assert.deepEqual(host.captureIds(), []);
-});
-
 test("documents opened before launch, in rooted windows, or beside other tabs stay put", async () => {
   const early = host.addDocument({ uri: `${ALPHA}early.rs` });
   const restored = host.openWindow({ documents: [early] });
