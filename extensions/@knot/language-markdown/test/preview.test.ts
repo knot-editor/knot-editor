@@ -5,7 +5,7 @@ import * as host from "knot/testing";
 import { readFileSync } from "node:fs";
 import { runInThisContext } from "node:vm";
 import {
-  OPEN_PREVIEW, OPEN_PREVIEW_TO_SIDE, PAGE, SHOW_SOURCE, linkAction, pageRoots, previewTitle, renderMessage, scrollMessage, scrolledLine, startPreviews, trustRequested,
+  OPEN_PREVIEW, OPEN_PREVIEW_TO_SIDE, PAGE, SHOW_SOURCE, linkAction, pageRoots, previewTitle, renderMessage, startPreviews, trustRequested,
 } from "../src/preview.js";
 
 beforeEach(() => host.reset());
@@ -264,59 +264,4 @@ test("lines and offsets map through the blocks around them", () => {
   assert.equal(scroll.lineAt(blocks, 200), 7);
   assert.equal(scroll.lineAt(blocks, 900), 20);
   for (const line of [0, 3, 12, 15]) assert.equal(scroll.lineAt(blocks, scroll.offsetOf(blocks, line)), line);
-});
-
-test("a scroll message from the page carries a fractional source line", () => {
-  assert.equal(scrolledLine({ type: "scroll", line: 7.8 }), 7.8);
-  assert.equal(scrolledLine({ type: "scroll", line: -1 }), 0);
-  assert.equal(scrolledLine({ type: "scroll", line: "7" }), null);
-  assert.equal(scrolledLine({ type: "link", url: "x" }), null);
-  assert.deepEqual(scrollMessage(3), { type: "scroll", line: 3 });
-});
-
-const LONG = Array.from({ length: 60 }, (_, index) => `line ${index}`).join("\n");
-
-async function longPreview() {
-  const id = host.addDocument({ uri: "file:///w/long.md", text: LONG, language: "markdown" });
-  const window = host.openWindow({ documents: [id] });
-  await startPreviews();
-  await host.run(OPEN_PREVIEW);
-  const layout = host.composites()[0]!.layout.children[0]!;
-  assert.equal(layout.type, "web");
-  const view = (layout as { view: import("knot").ExtensionWebView }).view;
-  const scrolls = () => host.pagePosts(view).filter((message) => scrolledLine(message) !== null);
-  return { id, window, view, scrolls };
-}
-
-test("the page starts at the editor's top line and follows its scrolling", async () => {
-  const { scrolls } = await longPreview();
-  assert.deepEqual(scrolls(), [scrollMessage(0)]);
-  await host.scrollEditor(20);
-  assert.deepEqual(scrolls().at(-1), scrollMessage(20));
-  await host.scrollEditor(20.25);
-  assert.deepEqual(scrolls().at(-1), scrollMessage(20.25));
-});
-
-test("scrolling the page scrolls the editor without echoing back", async () => {
-  const { window, view, scrolls } = await longPreview();
-  await host.postFromPage(view, scrollMessage(30.4));
-  assert.equal(host.editorView(window).top, 30.4);
-  assert.equal(scrolls().length, 1);
-  await host.postFromPage(view, scrollMessage(30.5));
-  assert.equal(host.editorView(window).top, 30.5);
-  assert.equal(scrolls().length, 1);
-  await host.scrollEditor(10);
-  assert.deepEqual(scrolls().at(-1), scrollMessage(10));
-});
-
-test("the preview follows the last focused editor on its document", async () => {
-  const { id, view, scrolls } = await longPreview();
-  const other = host.openWindow({ documents: [id] });
-  await host.emit({ type: "presentationsChanged", window: (await windows.get(other))! });
-  await host.scrollEditor(25, other);
-  assert.deepEqual(scrolls().at(-1), scrollMessage(25));
-  await host.scrollEditor(5);
-  assert.deepEqual(scrolls().at(-1), scrollMessage(25));
-  await host.postFromPage(view, scrollMessage(40));
-  assert.equal(host.editorView(other).top, 40);
 });

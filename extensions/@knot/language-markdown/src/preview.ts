@@ -5,9 +5,12 @@
 // which the preview follows anew. The page and the last focused editor on the document follow
 // each other's scrolling.
 import { commands, documents, web, windows, workbench, workspaces } from "knot";
+import {
+  detach, follow, fromPage, quietly, scrolledLine, toPage, type Followed, type Source,
+} from "./scrolling.js";
 import type {
-  Buffer, CommandContext, CompositeInstance, Disposable, DocumentId, DocumentInfo, EditorHandle, ExtensionWebView, JsonValue,
-  ViewNodeTarget, Viewport, WindowTarget,
+  Buffer, CommandContext, CompositeInstance, Disposable, DocumentId, DocumentInfo, ExtensionWebView, JsonValue,
+  ViewNodeTarget, WindowTarget,
 } from "knot";
 
 export const OPEN_PREVIEW = "markdown.openPreview";
@@ -55,24 +58,6 @@ export function documentFolder(documentUri: string | null): string | null {
   return folder === "" ? null : folder;
 }
 
-/** The message that has the page put source line `line` at its top. */
-export function scrollMessage(line: number): JsonValue {
-  return { type: "scroll", line };
-}
-
-/** The fractional source line a `scroll` message from the page puts at the
- * top; null for any other message. */
-export function scrolledLine(message: JsonValue): number | null {
-  if (typeof message !== "object" || message === null || Array.isArray(message)) return null;
-  const { type, line } = message as { readonly [key: string]: JsonValue };
-  if (type !== "scroll" || typeof line !== "number" || !Number.isFinite(line)) return null;
-  return Math.max(0, line);
-}
-
-/** How far apart two lines may be and still count as the same scroll: the
- * editor keeps its scroll in single precision. */
-const SAME_LINE = 1e-3;
-
 /** What a link the page reports leads to: `http:`, `https:`, and `mailto:`
  * open outside Knot, a `file:` link opens in Knot; null for the rest. */
 export function linkAction(message: JsonValue): { type: "external" | "file"; url: string } | null {
@@ -94,17 +79,7 @@ export function previewTitle(document: Pick<DocumentInfo, "title">): string {
   return `Preview ${document.title}`;
 }
 
-/** The editor a preview's scrolling follows. */
-type Source = {
-  target: ViewNodeTarget;
-  editor: EditorHandle;
-  viewport: Disposable | null;
-  /** The fractional line the preview scrolled the editor to, whose viewport
-   * change is not sent back to the page. */
-  expected: number | null;
-};
-
-type Preview = {
+type Preview = Followed & {
   document: DocumentInfo;
   composite: CompositeInstance;
   view: ExtensionWebView;
@@ -118,10 +93,6 @@ type Preview = {
   changes: Disposable | null;
   messages: Disposable | null;
   timer: ReturnType<typeof setTimeout> | null;
-  /** The editor being attached as the source, while it is. */
-  following: ViewNodeTarget | null;
-  source: Source | null;
-  closed: boolean;
 };
 
 /** The buffer of the editor a command targets, else, while focus is on no
@@ -136,14 +107,6 @@ async function targetBuffer({ buffer, target }: CommandContext): Promise<Buffer 
 /** The editor view a command ran on: the focused editor, else the window's active center editor. */
 function targetEditor({ editor, target }: CommandContext): ViewNodeTarget | null {
   return editor !== null ? target.focusedView : target.activeEditor;
-}
-
-async function quietly(work: PromiseLike<unknown> | undefined) {
-  try {
-    await work;
-  } catch {
-    // The preview or its document is already gone.
-  }
 }
 
 /** Registers the preview composite and its commands; disposing ends every preview. */
@@ -224,53 +187,6 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     await quietly(preview.view[Symbol.asyncDispose]());
   }
 
-  async function detach(source: Source) {
-    await quietly(source.viewport?.[Symbol.asyncDispose]());
-    await quietly(source.editor[Symbol.asyncDispose]());
-  }
-
-  /** Sends the fractional line at the top of the source editor to the page. */
-  async function toPage(preview: Preview, source: Source, viewport: Viewport) {
-    const expected = source.expected;
-    source.expected = null;
-    if (preview.source !== source) return;
-    if (expected !== null && Math.abs(viewport.line - expected) < SAME_LINE) return;
-    await preview.view.post(scrollMessage(viewport.line));
-  }
-
-  /** Scrolls the source editor to the fractional line the page has at its top. */
-  async function fromPage(preview: Preview, line: number) {
-    const source = preview.source;
-    if (source === null) return;
-    source.expected = line;
-    await source.editor.scrollToLine(line);
-  }
-
-  /** Makes the editor view `target` the one the preview's scrolling follows,
-   * and brings the page to it. */
-  async function follow(preview: Preview, target: ViewNodeTarget | null) {
-    if (target === null || preview.closed || preview.following === target || preview.source?.target === target) return;
-    preview.following = target;
-    const editor = await workbench.editor(target).catch(() => null);
-    const current = preview.following === target && !preview.closed;
-    if (preview.following === target) preview.following = null;
-    if (editor === null) return;
-    const source: Source = { target, editor, viewport: null, expected: null };
-    if (!current) {
-      await detach(source);
-      return;
-    }
-    const previous = preview.source;
-    preview.source = source;
-    if (previous !== null) await detach(previous);
-    source.viewport = await editor.onDidChangeViewport((viewport) => quietly(toPage(preview, source, viewport)));
-    if (preview.source !== source) {
-      await detach(source);
-      return;
-    }
-    await toPage(preview, source, await editor.viewport());
-  }
-
   /** Has the preview follow `document`, which it renders at once. */
   async function attach(preview: Preview, document: DocumentInfo) {
     preview.document = document;
@@ -306,7 +222,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     const existing = previews.get(document.id);
     if (existing !== undefined) {
       await existing.composite.activate();
-      await quietly(follow(existing, targetEditor(context)));
+      await quietly(follow(existing, targetEditor(context), workbench.editor));
       return;
     }
     const workspace = await workspaces.get(context.target.windowTarget);
@@ -330,7 +246,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     };
     preview.messages = listen(preview, view);
     await attach(preview, document);
-    await quietly(follow(preview, targetEditor(context)));
+    await quietly(follow(preview, targetEditor(context), workbench.editor));
   };
 
   /** Shows the editor of the document whose preview tab the command ran in,
@@ -403,7 +319,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     if (event.type !== "presentationsChanged" || event.window.focusedView === null) return;
     const view = windows.findView(event.window, event.window.focusedView)?.view;
     const preview = view?.kind === "editor" && view.document !== null ? previews.get(view.document) : undefined;
-    if (preview !== undefined) await quietly(follow(preview, event.window.focusedView));
+    if (preview !== undefined) await quietly(follow(preview, event.window.focusedView, workbench.editor));
   });
 
   return {
