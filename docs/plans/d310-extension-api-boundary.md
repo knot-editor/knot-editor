@@ -72,12 +72,13 @@ These checkpoints change only tests, so none waits for a manual review. When a c
 - **Model:** Sonnet 5.6; the pilot has set the pattern.
 - **Done.** TypeScript: 971 → 945 tests. Rust: 3458 → 3466, with no measurable slowdown: the machine's runs vary by 10 s (37–48 s after, 41–48 s on the commit before).
 
-#### 3. Version control
+#### 3. ✅ Version control
 
 - Move the tests of `vcs` that depend on dropped behavior: gutter, hunk, blame, and the text and diff parts of changes and commit. Tests of its registry and state stay.
 - **Implementation context:** `crates/knot-ext-vcs/tests/vcs/`, with its fake backend in `fake.rs`.
 - **Automatic gate:** as checkpoint 2.
 - **Model:** Opus 5.6; the largest suite, with debounces and ordering.
+- **Done.** TypeScript: 945 → 904 tests (60 fake tests removed, 19 added, 18 of them pure). Rust: 3466 → 3489, median wall time 40.6 s before and 39.9 s after, over three runs each. Hunk and blame tests used no dropped behavior, so they stay.
 
 #### 4. Files, sessions, and matching
 
