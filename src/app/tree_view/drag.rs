@@ -158,7 +158,7 @@ impl TreeView {
 
     /// Whether rows of this tree accept drops.
     pub(super) fn takes_drops(&self) -> bool {
-        self.drag.command.is_some() && self.provider.is_some()
+        self.drag.command.is_some() && self.state.provider().is_some()
     }
 
     /// The pointer of a drag moved over the tree, which scrolls it near an
@@ -170,7 +170,7 @@ impl TreeView {
         position: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        if drag.view != self.instance_id {
+        if drag.view != self.state.view() {
             return;
         }
         self.drag.edge = if bounds.contains(&position) {
@@ -217,8 +217,8 @@ impl TreeView {
         self.drag.hover = Some(id.to_owned());
         self.drag.hover_epoch += 1;
         let epoch = self.drag.hover_epoch;
-        let collapsed = self.item(id).is_some_and(|item| {
-            item.collapsible_state != TreeCollapsibleState::None && !self.expanded.contains(id)
+        let collapsed = self.state.item(id).is_some_and(|item| {
+            item.collapsible_state != TreeCollapsibleState::None && !self.state.is_expanded(id)
         });
         if !collapsed {
             return;
@@ -238,10 +238,11 @@ impl TreeView {
 
     /// Run the drop command for `drag` dropped onto row `target`.
     fn drop_on(&mut self, drag: &TreeDrag, target: &str, copy: bool, cx: &mut Context<Self>) {
-        let (Some(provider), Some(command)) = (self.provider, self.drag.command.clone()) else {
+        let (Some(provider), Some(command)) = (self.state.provider(), self.drag.command.clone())
+        else {
             return;
         };
-        let Some(target_item) = self.item(target).filter(|item| item.drop_target) else {
+        let Some(target_item) = self.state.item(target).filter(|item| item.drop_target) else {
             return;
         };
         let row = |id: &str, arguments: &CommandArgumentValue| {
@@ -265,8 +266,8 @@ impl TreeView {
             provider,
             command,
             arguments,
-            window: self.window.clone(),
-            view: self.instance_id,
+            window: self.state.window().to_owned(),
+            view: self.state.view(),
             resource: None,
             started: None,
         });

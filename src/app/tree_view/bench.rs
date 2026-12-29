@@ -2,8 +2,9 @@
 
 use gpui::*;
 
-use super::{TreeProviderIdentity, TreeView};
+use super::TreeView;
 use crate::app::keys::Keystroke;
+use knot_model::tree::TreeProviderIdentity;
 use knot_protocol::{
     CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeChildrenResponse,
     TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderRegistrationId,
@@ -35,7 +36,7 @@ impl LongTree {
                         window: "1".into(),
                         view: tree.instance_id(),
                         parent_id: None,
-                        generation: tree.children[&None].generation,
+                        generation: tree.root_generation(),
                         result: Ok((0..rows).map(row).collect::<Vec<_>>().into()),
                     },
                     cx,

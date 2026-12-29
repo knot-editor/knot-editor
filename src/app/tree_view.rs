@@ -2,7 +2,7 @@
 
 use crate::app::convert::ThemePaint as _;
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -29,9 +29,8 @@ mod style;
 use crate::app::zoom;
 use drag::DragState;
 pub(crate) use drag::TreeDrag;
+pub(crate) use edit::EditSession;
 use edit::TreeEdit;
-pub(crate) use edit::{EditSession, EditTarget};
-use rows::{Rows, VisibleRow};
 pub(crate) use style::TreeDensity;
 
 use super::TREE_KEY_CONTEXT;
@@ -42,6 +41,9 @@ use super::theme::{color, theme};
 use super::tooltip::tooltip;
 use super::view_layout::toolbar_button_face;
 use knot_model::icons::IconDefinition;
+use knot_model::tree::{
+    Rows, TreeEffect, TreeProviderIdentity, TreeRegistrationError, TreeState, VisibleRow,
+};
 
 /// `item`'s label in the style of its pieces, with typeahead `matches`
 /// drawn over them.
@@ -208,7 +210,6 @@ fn action_tooltip(
 }
 
 pub(crate) static NEXT_VIEW_ID: AtomicU64 = AtomicU64::new(1);
-static NEXT_TREE_GENERATION: AtomicU64 = AtomicU64::new(1);
 /// How many rows before the last loaded one the tree asks for more.
 const PAGE_AHEAD: usize = 50;
 /// How far the text of a status row is from its indent, past an icon's place.
@@ -241,13 +242,6 @@ impl TreeGesture {
     fn toggles(self) -> bool {
         matches!(self, Self::Click | Self::Enter)
     }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct TreeProviderIdentity {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
-    pub registration: TreeProviderRegistrationId,
 }
 
 #[derive(Clone)]
@@ -283,27 +277,6 @@ pub(crate) enum TreeViewEvent {
     ContextMenuOpened,
     /// The row context menu closed.
     ContextMenuClosed,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum TreeViewRegistrationError {
-    WrongView,
-    ProviderInUse,
-    ProviderNotFound,
-}
-
-/// The loaded children of one parent.
-#[derive(Clone, Debug, Default)]
-struct ChildrenState {
-    items: Vec<Rc<TreeItem>>,
-    generation: u64,
-    loading: bool,
-    /// Whether the last request, still running or failed, was for the rows
-    /// after the loaded ones rather than for all of them.
-    paging: bool,
-    /// Whether the provider has rows after the loaded ones.
-    more: bool,
-    error: Option<String>,
 }
 
 /// Keyboard action mode: the row whose actions are being navigated, or frame
@@ -344,24 +317,11 @@ fn typed_character(keystroke: &Keystroke) -> Option<char> {
 /// A row's ID and its bounds when last painted.
 type RowBounds = Option<(String, Bounds<Pixels>)>;
 
-/// Foreground-owned cache and presentation state for one native tree surface.
+/// One native tree surface: the view of a [`TreeState`], whose effects it
+/// applies, with the tree's focus, scrolling, search, actions, and menu.
 pub(crate) struct TreeView {
-    view_id: String,
-    window: String,
-    instance_id: ViewId,
-    /// The key of the layout member that shows the tree, if it has one.
-    member: Option<String>,
-    provider: Option<TreeProviderIdentity>,
+    state: TreeState,
     frame_actions: Vec<TreeAction>,
-    children: HashMap<Option<String>, ChildrenState>,
-    expanded: HashSet<String>,
-    /// The selected row, kept while a refresh leaves it out so that it is
-    /// selected again when it comes back; written by `select`.
-    selected: Option<String>,
-    /// The selection last emitted: none while its row is missing.
-    emitted_selection: Option<String>,
-    /// The ID path of a reveal waiting for rows to load.
-    pending_reveal: Option<Vec<String>>,
     search: Option<SpeedSearch>,
     edit: Option<TreeEdit>,
     action_focus: Option<ActionFocus>,
@@ -374,8 +334,6 @@ pub(crate) struct TreeView {
     /// The selected row and its bounds when last painted.
     selected_bounds: Rc<RefCell<RowBounds>>,
     focus: FocusHandle,
-    /// The rows as flattened last; none once something they show changed.
-    rows: RefCell<Option<Rc<Rows>>>,
     /// Row heights and scroll position; kept in step with the visible rows
     /// while rendering.
     list: ListState,
@@ -395,7 +353,7 @@ pub(crate) struct TreeView {
 
 impl TreeView {
     pub(crate) fn kind(&self) -> &str {
-        &self.view_id
+        self.state.kind()
     }
 
     pub(crate) fn new(
@@ -404,17 +362,12 @@ impl TreeView {
         cx: &mut Context<Self>,
     ) -> Self {
         Self {
-            view_id: view_id.into(),
-            window: window.into(),
-            instance_id: ViewId::new(NEXT_VIEW_ID.fetch_add(1, Ordering::Relaxed)),
-            member: None,
-            provider: None,
+            state: TreeState::new(
+                view_id.into(),
+                window.into(),
+                ViewId::new(NEXT_VIEW_ID.fetch_add(1, Ordering::Relaxed)),
+            ),
             frame_actions: Vec::new(),
-            children: HashMap::new(),
-            expanded: HashSet::new(),
-            selected: None,
-            emitted_selection: None,
-            pending_reveal: None,
             search: None,
             edit: None,
             action_focus: None,
@@ -423,7 +376,6 @@ impl TreeView {
             context_menu: None,
             selected_bounds: Rc::default(),
             focus: cx.focus_handle(),
-            rows: RefCell::default(),
             list: ListState::new(0, ListAlignment::Top, px(240.)),
             listed: Rc::default(),
             measured_rem: px(zoom::BASE_REM),
@@ -437,13 +389,13 @@ impl TreeView {
 
     /// The tree as shown by the layout member keyed `member`.
     pub(crate) fn in_member(mut self, member: Option<String>) -> Self {
-        self.member = member;
+        self.state.set_member(member);
         self
     }
 
     /// The key of the layout member that shows the tree, if it has one.
     pub(crate) fn member(&self) -> Option<&str> {
-        self.member.as_deref()
+        self.state.member()
     }
 
     /// Set whether row menus end with the `resource` menu items.
@@ -469,12 +421,12 @@ impl TreeView {
     }
 
     pub(crate) fn instance_id(&self) -> ViewId {
-        self.instance_id
+        self.state.view()
     }
 
     /// The selected row and its bounds when it was last painted.
     pub(crate) fn selected_row_bounds(&self) -> Option<(String, Bounds<Pixels>)> {
-        let selected = self.selected.as_ref()?;
+        let selected = self.state.selected()?;
         self.selected_bounds
             .borrow()
             .clone()
@@ -482,32 +434,22 @@ impl TreeView {
     }
 
     pub(crate) fn selected_item_id(&self) -> Option<String> {
-        self.selected.clone()
+        self.state.selected().map(str::to_owned)
     }
 
     /// The `resource` of the selected row, if it has one.
     pub(crate) fn selected_resource(&self) -> Option<knot_protocol::TreeResource> {
-        self.item(self.selected.as_deref()?)?.resource.clone()
+        self.state.item(self.state.selected()?)?.resource.clone()
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn selected_label(&self) -> Option<String> {
-        let selected = self.selected.as_deref()?;
-        self.children
-            .values()
-            .flat_map(|children| &children.items)
-            .find(|item| item.id == selected)
-            .map(|item| item.label.clone())
+        Some(self.state.item(self.state.selected()?)?.label.clone())
     }
 
     #[cfg(test)]
     pub(crate) fn select_item(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
-        if !self
-            .children
-            .values()
-            .flat_map(|children| &children.items)
-            .any(|item| item.id == id)
-        {
+        if self.state.item(id).is_none() {
             return false;
         }
         self.select(Some(id.to_owned()), cx);
@@ -517,48 +459,35 @@ impl TreeView {
 
     /// Select row `id`, which is loaded, or none.
     fn select(&mut self, id: Option<String>, cx: &mut Context<Self>) {
-        self.selected = id;
-        self.emit_selection(self.selected.clone(), cx);
+        let effect = self.state.select(id);
+        self.apply(effect, cx);
     }
 
-    /// Tell the provider that `selected` is the selected row, unless it was
-    /// told already.
-    fn emit_selection(&mut self, selected: Option<String>, cx: &mut Context<Self>) {
-        if self.emitted_selection == selected {
-            return;
-        }
-        self.emitted_selection = selected.clone();
-        if let Some(provider) = self.provider {
-            cx.emit(TreeViewEvent::SelectionChanged {
-                provider,
-                window: self.window.clone(),
-                view: self.instance_id,
-                key: self.member.clone(),
-                selected,
-            });
-        }
-    }
-
-    /// Whether row `id` is loaded and so are all its ancestors, expanded or
-    /// not.
-    fn is_loaded(&self, id: &str) -> bool {
-        let mut parents = vec![None];
-        while let Some(parent) = parents.pop() {
-            let Some(state) = self.children.get(&parent) else {
-                continue;
-            };
-            for item in &state.items {
-                if item.id == id {
-                    return true;
+    /// Apply what a transition of the state asks for.
+    fn apply(&mut self, effects: impl IntoIterator<Item = TreeEffect>, cx: &mut Context<Self>) {
+        for effect in effects {
+            match effect {
+                TreeEffect::RequestChildren { provider, request } => {
+                    cx.emit(TreeViewEvent::RequestChildren { provider, request });
                 }
-                if item.kind == TreeItemKind::Group
-                    || item.collapsible_state != TreeCollapsibleState::None
-                {
-                    parents.push(Some(item.id.clone()));
+                TreeEffect::SelectionChanged { provider, selected } => {
+                    cx.emit(TreeViewEvent::SelectionChanged {
+                        provider,
+                        window: self.state.window().to_owned(),
+                        view: self.state.view(),
+                        key: self.state.member().map(str::to_owned),
+                        selected,
+                    });
+                }
+                TreeEffect::Revealed(flat) => {
+                    self.action_focus = None;
+                    // The revealed row may be new, so the list scrolls once
+                    // it knows the rows.
+                    self.pending_scroll = Some(flat);
                 }
             }
+            cx.notify();
         }
-        false
     }
 
     pub(crate) fn handle_command(
@@ -568,7 +497,7 @@ impl TreeView {
     ) -> super::commands::dispatch::CommandClaim {
         use super::commands::dispatch::{ApplicationProductCommands, COPY_COMMAND, CommandClaim};
 
-        if command.name.as_ref() == COPY_COMMAND && self.selected.is_none() {
+        if command.name.as_ref() == COPY_COMMAND && self.state.selected().is_none() {
             return CommandClaim::Declined;
         }
         let catalog = cx
@@ -578,13 +507,13 @@ impl TreeView {
             .catalog();
         let Some(handler) = catalog
             .borrow()
-            .resolve_view(self.instance_id, command.name.as_ref())
+            .resolve_view(self.state.view(), command.name.as_ref())
         else {
             return CommandClaim::Declined;
         };
         CommandClaim::Extension {
             handler,
-            view: Some(self.instance_id),
+            view: Some(self.state.view()),
         }
     }
 
@@ -617,7 +546,8 @@ impl TreeView {
     /// The ID of the first visible row labelled `label`.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn row_id_for_test(&self, label: &str) -> Option<String> {
-        self.visible_rows()
+        self.state
+            .rows()
             .items()
             .find(|(_, item)| item.label == label)
             .map(|(_, item)| item.id.clone())
@@ -625,13 +555,13 @@ impl TreeView {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn muted_for_test(&self, id: &str) -> bool {
-        self.item(id).is_some_and(|item| item.muted)
+        self.state.item(id).is_some_and(|item| item.muted)
     }
 
     /// The ID of the selected row.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn selected_id_for_test(&self) -> Option<String> {
-        self.selected.clone()
+        self.state.selected().map(str::to_owned)
     }
 
     #[cfg(test)]
@@ -641,7 +571,7 @@ impl TreeView {
         extension: ExtensionId,
         lifecycle: ExtensionLifecycleId,
     ) -> bool {
-        self.provider.is_some_and(|provider| {
+        self.state.provider().is_some_and(|provider| {
             provider.registration == registration
                 && provider.extension == extension
                 && provider.lifecycle == lifecycle
@@ -654,16 +584,11 @@ impl TreeView {
         provider: TreeProviderIdentity,
         frame_actions: Vec<TreeAction>,
         cx: &mut Context<Self>,
-    ) -> Result<(), TreeViewRegistrationError> {
-        if view_id != self.view_id {
-            return Err(TreeViewRegistrationError::WrongView);
-        }
-        if self.provider.is_some() {
-            return Err(TreeViewRegistrationError::ProviderInUse);
-        }
-        self.provider = Some(provider);
+    ) -> Result<(), TreeRegistrationError> {
+        let effect = self.state.register_provider(view_id, provider)?;
         self.frame_actions = frame_actions;
-        self.invalidate(provider.registration, None, cx)?;
+        self.action_focus = None;
+        self.apply([effect], cx);
         Ok(())
     }
 
@@ -685,133 +610,74 @@ impl TreeView {
         registration: TreeProviderRegistrationId,
         parent_id: Option<String>,
         cx: &mut Context<Self>,
-    ) -> Result<(), TreeViewRegistrationError> {
-        let provider = self
-            .provider
-            .filter(|provider| provider.registration == registration)
-            .ok_or(TreeViewRegistrationError::ProviderNotFound)?;
-        if parent_id.is_none() {
-            // Keep stale rows visible while the refresh is in flight so
-            // selection and keyboard navigation stay usable. Group children
-            // still refetch when the new root response arrives.
+    ) -> Result<(), TreeRegistrationError> {
+        let root = parent_id.is_none();
+        let effect = self.state.invalidate(registration, parent_id)?;
+        if root {
             self.action_focus = None;
         }
-        self.request_children(provider, parent_id, false, cx);
+        self.apply([effect], cx);
         Ok(())
     }
 
-    /// Ask the provider for the children of `parent_id`: for the rows after
-    /// the loaded ones when `paging`, otherwise for all of them, at least as
-    /// many as are loaded. The answer to an earlier request is dropped.
-    fn request_children(
-        &mut self,
-        provider: TreeProviderIdentity,
-        parent_id: Option<String>,
-        paging: bool,
-        cx: &mut Context<Self>,
-    ) {
-        let generation = NEXT_TREE_GENERATION.fetch_add(1, Ordering::Relaxed);
-        let state = self.children.entry(parent_id.clone()).or_default();
-        state.generation = generation;
-        state.loading = true;
-        state.paging = paging;
-        state.error = None;
-        let (after, count) = if paging {
-            (state.items.last().map(|item| item.id.clone()), 0)
-        } else {
-            (None, state.items.len())
-        };
-        cx.emit(TreeViewEvent::RequestChildren {
-            provider,
-            request: TreeChildrenRequest {
-                registration: provider.registration,
-                window: self.window.clone(),
-                view: self.instance_id,
-                key: self.member.clone(),
-                parent_id,
-                after,
-                count,
-                generation,
-            },
-        });
-        self.rows_changed();
-        cx.notify();
-    }
-
-    /// Ask for the rows after the loaded children of `parent_id`, unless a
-    /// request is running, the last one failed, or there are none.
+    /// Ask for the rows after the loaded children of `parent_id`, if there
+    /// are any to ask for now.
     fn load_more(&mut self, parent_id: &Option<String>, cx: &mut Context<Self>) {
-        if let Some(provider) = self.provider
-            && let Some(state) = self.children.get(parent_id)
-            && state.more
-            && !state.loading
-            && state.error.is_none()
-        {
-            self.request_children(provider, parent_id.clone(), true, cx);
-        }
+        let effect = self.state.load_more(parent_id);
+        self.apply(effect, cx);
     }
 
     /// Repeat the failed request for children of `parent_id`.
     fn retry(&mut self, parent_id: &Option<String>, cx: &mut Context<Self>) {
-        if let Some(provider) = self.provider
-            && let Some(state) = self.children.get(parent_id)
-            && state.error.is_some()
-        {
-            self.request_children(provider, parent_id.clone(), state.paging, cx);
-        }
+        let effect = self.state.retry(parent_id);
+        self.apply(effect, cx);
     }
 
     pub(crate) fn unregister_provider(
         &mut self,
         registration: TreeProviderRegistrationId,
         cx: &mut Context<Self>,
-    ) -> Result<(), TreeViewRegistrationError> {
-        if self
-            .provider
-            .is_none_or(|provider| provider.registration != registration)
-        {
-            return Err(TreeViewRegistrationError::ProviderNotFound);
-        }
-        self.clear_provider(cx);
+    ) -> Result<(), TreeRegistrationError> {
+        self.state.unregister_provider(registration)?;
+        self.provider_cleared(cx);
         Ok(())
     }
 
     /// Reload root children for a still-registered provider.
     pub(crate) fn refresh_root(&mut self, cx: &mut Context<Self>) {
-        if let Some(provider) = self.provider {
+        if let Some(provider) = self.state.provider() {
             let _ = self.invalidate(provider.registration, None, cx);
         }
     }
 
     #[cfg(test)]
     pub(crate) fn is_loading(&self) -> bool {
-        self.children.values().any(|state| state.loading)
+        self.state.is_loading()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn root_generation(&self) -> u64 {
-        self.children[&None].generation
+        self.state.generation(None)
     }
 
     #[cfg(test)]
     pub(crate) fn lifecycle_state(&self) -> (bool, usize, bool, usize) {
+        let (parents, failed) = self.state.parent_counts();
         (
-            self.provider.is_some(),
-            self.children.len(),
+            self.state.provider().is_some(),
+            parents,
             self.is_loading(),
-            self.children
-                .values()
-                .filter(|state| state.error.is_some())
-                .count(),
+            failed,
         )
     }
 
     #[cfg(test)]
     pub(crate) fn root_labels(&self) -> Vec<String> {
-        self.children
-            .get(&None)
-            .map(|state| state.items.iter().map(|item| item.label.clone()).collect())
-            .unwrap_or_default()
+        self.state
+            .children(&None)
+            .iter()
+            .map(|item| item.label.clone())
+            .collect()
     }
 
     pub(crate) fn remove_lifecycle(
@@ -820,26 +686,18 @@ impl TreeView {
         lifecycle: ExtensionLifecycleId,
         cx: &mut Context<Self>,
     ) {
-        if self.provider.is_some_and(|provider| {
-            provider.extension == extension && provider.lifecycle == lifecycle
-        }) {
-            self.clear_provider(cx);
+        if self.state.remove_lifecycle(extension, lifecycle) {
+            self.provider_cleared(cx);
         }
     }
 
-    fn clear_provider(&mut self, cx: &mut Context<Self>) {
-        self.provider = None;
+    /// Drop what belonged to the provider the state just dropped.
+    fn provider_cleared(&mut self, cx: &mut Context<Self>) {
         self.frame_actions.clear();
         self.drag = DragState::default();
-        self.children.clear();
-        self.expanded.clear();
-        self.selected = None;
-        self.emitted_selection = None;
-        self.pending_reveal = None;
         self.search = None;
         self.edit = None;
         self.action_focus = None;
-        self.rows_changed();
         cx.notify();
     }
 
@@ -849,7 +707,7 @@ impl TreeView {
         let Some(search) = self.search.take() else {
             return;
         };
-        let rows = self.visible_rows();
+        let rows = self.state.rows();
         let labels = rows
             .items()
             .filter(|(_, item)| item.selectable)
@@ -902,7 +760,7 @@ impl TreeView {
         else {
             return;
         };
-        let position = self.visible_rows().position(&id);
+        let position = self.state.rows().position(&id);
         self.select(Some(id), cx);
         if let Some(flat) = position {
             self.scroll_to_row(flat);
@@ -983,168 +841,36 @@ impl TreeView {
     /// select and scroll to the last ID. A path that names a missing row
     /// stops where it breaks.
     pub(crate) fn reveal(&mut self, path: Vec<String>, cx: &mut Context<Self>) {
-        self.pending_reveal = (!path.is_empty()).then_some(path);
-        self.advance_reveal(cx);
+        let effects = self.state.reveal(path);
+        self.apply(effects, cx);
+        cx.notify();
     }
 
-    /// Continue the pending reveal as far as the loaded rows allow.
-    fn advance_reveal(&mut self, cx: &mut Context<Self>) {
-        let Some(path) = self.pending_reveal.clone() else {
-            return;
-        };
-        let Some(provider) = self.provider else {
-            self.pending_reveal = None;
-            return;
-        };
-        let mut parent: Option<String> = None;
-        for (index, id) in path.iter().enumerate() {
-            let Some(state) = self.children.get(&parent) else {
-                // An ancestor that was never loaded: load it and resume when
-                // its children arrive.
-                if parent.is_some() {
-                    let _ = self.invalidate(provider.registration, parent, cx);
-                } else {
-                    self.pending_reveal = None;
-                }
-                return;
-            };
-            // Loading or failing to load more leaves the loaded rows good.
-            let found = state.items.iter().any(|item| &item.id == id);
-            if state.loading && !(state.paging && found) {
-                return;
-            }
-            if !found || (state.error.is_some() && !state.paging) {
-                self.pending_reveal = None;
-                return;
-            }
-            if index + 1 == path.len() {
-                self.pending_reveal = None;
-                self.select(Some(id.clone()), cx);
-                self.action_focus = None;
-                // The revealed row may be new, so the list scrolls once it
-                // knows the rows.
-                self.pending_scroll = self.visible_rows().position(id);
-                cx.notify();
-                return;
-            }
-            self.expanded.insert(id.clone());
-            self.rows_changed();
-            parent = Some(id.clone());
-        }
-    }
-
+    /// Take the provider's answer; false when it is out of date.
     pub(crate) fn apply_response(
         &mut self,
         response: TreeChildrenResponse,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(provider) = self.provider else {
+        let Some(effects) = self.state.apply_response(response) else {
             return false;
         };
-        if provider.registration != response.registration
-            || response.window != self.window
-            || response.view != self.instance_id
-        {
-            return false;
-        }
-        let Some(state) = self.children.get(&response.parent_id) else {
-            return false;
-        };
-        if state.generation != response.generation {
-            return false;
-        }
-        let loaded = response.result.map(|page| {
-            // A page's rows follow the loaded ones, which it may repeat when
-            // the provider's rows moved meanwhile.
-            let known = if state.paging {
-                state.items.iter().map(|item| item.id.as_str()).collect()
-            } else {
-                HashSet::new()
-            };
-            let items = page
-                .items
-                .into_iter()
-                .filter(|item| !known.contains(item.id.as_str()))
-                .map(Rc::new)
-                .collect::<Vec<_>>();
-            (items, page.more)
-        });
-        // Groups always reload so a refreshed tree reflects their current
-        // children; expanded items load once.
-        let children_to_load = loaded
-            .iter()
-            .flat_map(|(items, _)| items)
-            .filter(|item| {
-                item.kind == TreeItemKind::Group
-                    || (item.collapsible_state == TreeCollapsibleState::Expanded
-                        && !self.children.contains_key(&Some(item.id.clone())))
-            })
-            .map(|item| item.id.clone())
-            .collect::<Vec<_>>();
-        let state = self
-            .children
-            .get_mut(&response.parent_id)
-            .expect("the parent was just found");
-        state.loading = false;
-        match loaded {
-            Ok((items, more)) => {
-                for item in &items {
-                    if item.collapsible_state != TreeCollapsibleState::Expanded {
-                        continue;
-                    }
-                    // A section title opens only when it first appears, so a
-                    // refresh keeps the user's choice.
-                    if item.kind != TreeItemKind::Group
-                        || !state.items.iter().any(|old| old.id == item.id)
-                    {
-                        self.expanded.insert(item.id.clone());
-                    }
-                }
-                // An answer without a new row leaves nothing to ask after.
-                state.more = more && !items.is_empty();
-                if state.paging {
-                    state.items.extend(items);
-                } else {
-                    state.items = items;
-                }
-            }
-            Err(error) => state.error = Some(error.message),
-        }
-        self.rows_changed();
-        for id in children_to_load {
-            let _ = self.invalidate(provider.registration, Some(id), cx);
-        }
-        self.advance_reveal(cx);
-        let present = self.selected.clone().filter(|id| self.is_loaded(id));
-        self.emit_selection(present, cx);
+        self.apply(effects, cx);
         self.refresh_search(true);
         self.drop_orphaned_edit(cx);
         cx.notify();
         true
     }
 
-    fn item(&self, id: &str) -> Option<&TreeItem> {
-        self.children
-            .values()
-            .flat_map(|state| &state.items)
-            .find(|item| item.id == id)
-            .map(|item| &**item)
-    }
-
     /// Expand row `id`, loading its children when they are not yet.
     fn expand(&mut self, id: &str, cx: &mut Context<Self>) {
-        self.expanded.insert(id.to_owned());
-        self.rows_changed();
-        if !self.children.contains_key(&Some(id.to_owned()))
-            && let Some(provider) = self.provider
-        {
-            let _ = self.invalidate(provider.registration, Some(id.to_owned()), cx);
-        }
+        let effect = self.state.expand(id);
+        self.apply(effect, cx);
         cx.notify();
     }
 
     fn activate(&mut self, id: &str, gesture: TreeGesture, cx: &mut Context<Self>) {
-        let Some(item) = self.item(id).cloned() else {
+        let Some(item) = self.state.item(id).cloned() else {
             return;
         };
         if item.selectable {
@@ -1159,7 +885,7 @@ impl TreeView {
         }
         match item.collapsible_state {
             TreeCollapsibleState::None => {
-                if let (Some(provider), Some(command)) = (self.provider, item.command) {
+                if let (Some(provider), Some(command)) = (self.state.provider(), item.command) {
                     let arguments = CommandArgumentValue::Object(
                         [
                             (
@@ -1174,15 +900,15 @@ impl TreeView {
                         provider,
                         command,
                         arguments,
-                        window: self.window.clone(),
-                        view: self.instance_id,
+                        window: self.state.window().to_owned(),
+                        view: self.state.view(),
                         resource: item.resource,
                         started: None,
                     });
                 }
             }
             _ if !gesture.toggles() => {}
-            _ if self.expanded.remove(id) => self.rows_changed(),
+            _ if self.state.collapse(id) => {}
             _ => {
                 self.expand(id, cx);
             }
@@ -1194,13 +920,14 @@ impl TreeView {
     /// The rows the tree shows, before scrolling.
     #[cfg(test)]
     pub(crate) fn row_count(&self) -> usize {
-        self.visible_rows().len()
+        self.state.rows().len()
     }
 
     /// The height of the first `limit` rows at 100% zoom; a row with detail
     /// text counts as its least height.
     pub(crate) fn natural_height(&self, limit: usize) -> f32 {
-        self.visible_rows()
+        self.state
+            .rows()
             .iter()
             .take(limit)
             .enumerate()
@@ -1231,7 +958,8 @@ impl TreeView {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn visible_labels(&self) -> Vec<String> {
-        self.visible_rows()
+        self.state
+            .rows()
             .items()
             .map(|(_, item)| item.label.clone())
             .collect()
@@ -1262,28 +990,31 @@ impl TreeView {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn status_for_test(&self, id: &str) -> Option<(Option<String>, Option<String>)> {
-        self.item(id)
+        self.state
+            .item(id)
             .map(|item| (item.status_text.clone(), item.badge.clone()))
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn loading_for_test(&self, id: &str) -> bool {
-        self.item(id).is_some_and(|item| item.loading)
+        self.state.item(id).is_some_and(|item| item.loading)
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn decoration_for_test(&self, id: &str, cx: &App) -> Option<ResolvedDecoration> {
-        row_decoration(self.item(id)?, cx)
+        row_decoration(self.state.item(id)?, cx)
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn description_for_test(&self, id: &str) -> Option<String> {
-        self.item(id).and_then(|item| item.description.clone())
+        self.state
+            .item(id)
+            .and_then(|item| item.description.clone())
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn detail_for_test(&self, id: &str) -> Option<String> {
-        self.item(id).and_then(|item| item.detail.clone())
+        self.state.item(id).and_then(|item| item.detail.clone())
     }
 
     /// The command row `row` is running.
@@ -1301,7 +1032,8 @@ impl TreeView {
 
     /// Every action of a row, for its context menu.
     fn actions_for_row(&self, id: &str) -> Vec<TreeAction> {
-        self.item(id)
+        self.state
+            .item(id)
             .map(|item| item.actions.clone())
             .unwrap_or_default()
     }
@@ -1341,7 +1073,7 @@ impl TreeView {
     /// Enter keyboard action mode for the current row, falling back to the
     /// frame's toolbar when that row exposes no actions.
     fn enter_action_focus(&mut self, cx: &mut Context<Self>) {
-        if let Some(selected) = self.selected.clone()
+        if let Some(selected) = self.selected_item_id()
             && !self.running.contains_key(&selected)
             && !self.inline_actions_for_row(&selected).is_empty()
         {
@@ -1436,7 +1168,7 @@ impl TreeView {
         action: TreeAction,
         cx: &mut Context<Self>,
     ) {
-        let Some(provider) = self.provider else {
+        let Some(provider) = self.state.provider() else {
             return;
         };
         if row
@@ -1447,7 +1179,7 @@ impl TreeView {
         }
         let resource = row
             .as_deref()
-            .and_then(|row| self.item(row)?.resource.clone());
+            .and_then(|row| self.state.item(row)?.resource.clone());
         let started = row.map(|row| {
             let tree = cx.weak_entity();
             let command = action.command.clone();
@@ -1472,8 +1204,8 @@ impl TreeView {
             provider,
             command: action.command,
             arguments: action.arguments,
-            window: self.window.clone(),
-            view: self.instance_id,
+            window: self.state.window().to_owned(),
+            view: self.state.view(),
             resource,
             started,
         });
@@ -1508,16 +1240,24 @@ impl TreeView {
     ) -> bool {
         let actions = self.actions_for_row(id);
         let (resource_groups, unavailable) = match self
+            .state
             .item(id)
             .and_then(|item| item.resource.clone())
             .filter(|_| self.resource_menu)
         {
-            Some(resource) => {
-                crate::app::product::row_menu_groups(&self.window, &self.view_id, resource, cx)
-            }
+            Some(resource) => crate::app::product::row_menu_groups(
+                self.state.window(),
+                self.state.kind(),
+                resource,
+                cx,
+            ),
             None => (
                 Vec::new(),
-                crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx),
+                crate::app::product::unavailable_for_view(
+                    self.state.window(),
+                    self.state.kind(),
+                    cx,
+                ),
             ),
         };
         if actions.is_empty() && resource_groups.is_empty() {
@@ -1528,7 +1268,7 @@ impl TreeView {
         self.action_focus = None;
         let mut groups = Self::action_menu(
             cx.entity().downgrade(),
-            &self.view_id,
+            self.state.kind(),
             Some(id.to_owned()),
             actions,
             &unavailable,
@@ -1558,7 +1298,7 @@ impl TreeView {
             .collect::<Vec<_>>();
         groups.extend(Self::action_menu(
             cx.entity().downgrade(),
-            &self.view_id,
+            self.state.kind(),
             Some(id.to_owned()),
             resource_actions,
             &unavailable,
@@ -1630,7 +1370,7 @@ impl TreeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(selected) = self.selected.clone() else {
+        let Some(selected) = self.selected_item_id() else {
             return false;
         };
         let position = self
@@ -1714,13 +1454,13 @@ impl TreeView {
         if self.search_key(keystroke, cx) {
             return true;
         }
-        let rows = self.visible_rows();
+        let rows = self.state.rows();
         let Some(first) = rows.selectable(0..rows.len()).next() else {
             return false;
         };
         let current = self
-            .selected
-            .as_deref()
+            .state
+            .selected()
             .and_then(|selected| rows.position(selected))
             .filter(|flat| rows.selectable(*flat..*flat + 1).next().is_some());
         let row = |flat: usize| match &rows[flat] {
@@ -1756,12 +1496,11 @@ impl TreeView {
                     return false;
                 };
                 let (item, parent) = row(flat);
-                if self.expanded.remove(&item.id) {
-                    self.rows_changed();
+                if self.state.collapse(&item.id) {
                     self.refresh_search(true);
                     cx.notify();
                 } else if let Some(parent) = parent.as_deref()
-                    && self.item(parent).is_some_and(|item| item.selectable)
+                    && self.state.item(parent).is_some_and(|item| item.selectable)
                 {
                     let parent = parent.to_owned();
                     self.select(Some(parent), cx);
@@ -1799,11 +1538,11 @@ impl TreeView {
     /// Whether Down on the last selectable row, `flat`, stays in the tree
     /// because more rows are to come after it; retries the ones that failed.
     fn wait_for_more(&mut self, flat: usize, cx: &mut Context<Self>) -> bool {
-        let rows = self.visible_rows();
+        let rows = self.state.rows();
         let mut waits = false;
         for row in &rows[flat + 1..] {
             if let VisibleRow::End { parent_id, .. } = row
-                && self.children.get(parent_id).is_some_and(|state| state.more)
+                && self.state.has_more(parent_id)
             {
                 waits = true;
                 self.retry(parent_id, cx);
@@ -1840,7 +1579,7 @@ impl TreeView {
     /// entering the tree from a neighbor do; false when no row can take the
     /// selection.
     pub(crate) fn select_edge(&mut self, last: bool, cx: &mut Context<Self>) -> bool {
-        let rows = self.visible_rows();
+        let rows = self.state.rows();
         let mut found = rows.selectable(0..rows.len());
         let Some(flat) = (if last {
             found.next_back()
@@ -1893,9 +1632,10 @@ impl TreeView {
     /// of their rows, in pixels at 100% zoom: where a label starts, clear of
     /// the graph if they have one.
     fn end_inset(&self, parent_id: &Option<String>) -> f32 {
-        self.children
-            .get(parent_id)
-            .and_then(|state| state.items.last()?.graph.as_ref())
+        self.state
+            .children(parent_id)
+            .last()
+            .and_then(|item| item.graph.as_ref())
             .map_or(STATUS_INSET, |graph| {
                 graph::width(graph) + design_system::space::XS
             })
@@ -1987,7 +1727,7 @@ impl TreeView {
 
 impl Render for TreeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows = self.visible_rows();
+        let rows = self.state.rows();
         let search_bar = self.search.as_ref().map(|search| {
             (
                 search.query.clone(),
@@ -2000,15 +1740,15 @@ impl Render for TreeView {
         let border = theme(cx).paint_color(color::BORDER);
         let mut key_context = KeyContext::default();
         key_context.add(TREE_KEY_CONTEXT);
-        key_context.add(super::commands::keymaps::view_context(&self.view_id));
+        key_context.add(super::commands::keymaps::view_context(self.state.kind()));
 
         self.sync_list(&rows, window.rem_size());
         if let Some(flat) = self.pending_scroll.take() {
             self.jump_to_row(flat);
         }
-        let instance = self.instance_id;
+        let instance = self.state.view();
         let unavailable =
-            crate::app::product::unavailable_for_view(&self.window, &self.view_id, cx);
+            crate::app::product::unavailable_for_view(self.state.window(), self.state.kind(), cx);
         let can_drop = self.takes_drops();
         let density = self.density;
         let focused = self.focus.contains_focused(window, cx);
@@ -2046,7 +1786,7 @@ impl Render for TreeView {
                         }
                     };
                     let id = item.id.clone();
-                    let is_selected = tree.selected.as_deref() == Some(&item.id);
+                    let is_selected = tree.state.selected() == Some(&item.id);
                     let decoration = row_decoration(item, cx);
                     let is_group = item.kind == TreeItemKind::Group;
                     let look = style::row(
@@ -2238,7 +1978,7 @@ impl Render for TreeView {
                                     && item.collapsible_state != TreeCollapsibleState::None),
                             |row| {
                                 row.child(first_line(
-                                    Self::disclosure(item, tree.expanded.contains(&item.id), cx)
+                                    Self::disclosure(item, tree.state.is_expanded(&item.id), cx)
                                         .into_any_element(),
                                 ))
                             },
@@ -2258,7 +1998,7 @@ impl Render for TreeView {
                             if item.loading {
                                 Some(Spinner.into_any_element())
                             } else {
-                                Self::icon(item, tree.expanded.contains(&item.id), cx).map(|icon| {
+                                Self::icon(item, tree.state.is_expanded(&item.id), cx).map(|icon| {
                                     icon.tinted(item.icon_color.clone()).into_any_element()
                                 })
                             }
@@ -2596,10 +2336,15 @@ impl Render for TreeView {
                             .map(|input| Self::edit_field(input, cx).flex_1()),
                     )
                     .into_any_element(),
-                VisibleRow::EditMessage { message, depth } => {
-                    Self::status_row(index, *depth, STATUS_INSET, message.clone(), true, theme)
-                        .into_any_element()
-                }
+                VisibleRow::EditMessage { message, depth } => Self::status_row(
+                    index,
+                    *depth,
+                    STATUS_INSET,
+                    message.clone().into(),
+                    true,
+                    theme,
+                )
+                .into_any_element(),
                 VisibleRow::End {
                     parent_id,
                     depth,
@@ -2620,7 +2365,7 @@ impl Render for TreeView {
                 } => {
                     let inset = tree.end_inset(parent_id);
                     let (entity, parent_id) = (entity.clone(), parent_id.clone());
-                    Self::status_row(index, *depth, inset, error.clone(), true, theme)
+                    Self::status_row(index, *depth, inset, error.clone().into(), true, theme)
                         .tooltip(tooltip(error.clone()))
                         .child(
                             div()

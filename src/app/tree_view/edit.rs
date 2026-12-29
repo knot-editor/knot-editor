@@ -10,30 +10,17 @@ use std::ops::Range;
 
 use gpui::*;
 
-use super::{TreeView, VisibleRow};
+use super::TreeView;
 use crate::app::design_system;
 use crate::app::keys::Keystroke;
 use crate::app::text_input::{TextInput, TextInputEvent};
 use crate::app::transient::TransientOutcome;
-use knot_protocol::IconRef;
+use knot_model::tree::{EditTarget, VisibleRow};
 
-/// What an edit changes.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum EditTarget {
-    /// The label of the row with this ID.
-    Label(String),
-    /// A new row, shown first among the children of `parent`.
-    New {
-        parent: String,
-        icon: Option<IconRef>,
-    },
-}
-
+/// The field of an inline edit. The tree's state holds its target and the
+/// caller's message about the answered text.
 pub(super) struct TreeEdit {
-    pub(super) target: EditTarget,
-    pub(super) input: Entity<TextInput>,
-    /// The caller's message about the answered text, shown under the field.
-    pub(super) message: Option<SharedString>,
+    input: Entity<TextInput>,
     /// Whether the caller validates the typed value.
     watching: bool,
     /// The text the caller last answered.
@@ -69,16 +56,10 @@ impl TreeView {
             EditTarget::Label(id) => id,
             EditTarget::New { parent, .. } => parent,
         };
-        self.item(row)?;
+        self.state.item(row)?;
         self.finish_edit(TransientOutcome::Dismissed, cx);
         if let EditTarget::New { parent, .. } = &target {
-            self.expanded.insert(parent.clone());
-            self.rows_changed();
-            if !self.children.contains_key(&Some(parent.clone()))
-                && let Some(provider) = self.provider
-            {
-                let _ = self.invalidate(provider.registration, Some(parent.clone()), cx);
-            }
+            self.expand(parent, cx);
         }
         let length = value.len();
         let input = cx.new(|cx| {
@@ -113,9 +94,7 @@ impl TreeView {
         ];
         input_focus.focus(window, cx);
         self.edit = Some(TreeEdit {
-            target,
             input,
-            message: None,
             watching,
             answered: None,
             commit_when_clean: false,
@@ -124,7 +103,7 @@ impl TreeView {
             window: window.window_handle(),
             _subscriptions: subscriptions,
         });
-        self.rows_changed();
+        self.state.set_edit(Some(target));
         self.scroll_to_edit();
         cx.notify();
         Some(EditSession {
@@ -145,26 +124,26 @@ impl TreeView {
 
     /// The field editing the label of row `id`, if one is.
     pub(super) fn label_input(&self, id: &str) -> Option<&Entity<TextInput>> {
-        self.edit
-            .as_ref()
-            .filter(|edit| matches!(&edit.target, EditTarget::Label(label) if label == id))
-            .map(|edit| &edit.input)
+        match self.state.edit_target()? {
+            EditTarget::Label(label) if label == id => Some(&self.edit.as_ref()?.input),
+            _ => None,
+        }
     }
 
     /// The field of the new row being typed, if one is.
     pub(super) fn draft_input(&self) -> Option<&Entity<TextInput>> {
-        self.edit
-            .as_ref()
-            .filter(|edit| matches!(edit.target, EditTarget::New { .. }))
-            .map(|edit| &edit.input)
+        match self.state.edit_target()? {
+            EditTarget::New { .. } => Some(&self.edit.as_ref()?.input),
+            EditTarget::Label(_) => None,
+        }
     }
 
     fn scroll_to_edit(&mut self) {
-        let rows = self.visible_rows();
-        let position = rows.iter().position(|row| match (row, self.edit.as_ref()) {
-            (VisibleRow::Draft { .. }, Some(_)) => true,
-            (VisibleRow::Item { item, .. }, Some(edit)) => {
-                matches!(&edit.target, EditTarget::Label(id) if *id == item.id)
+        let target = self.state.edit_target();
+        let position = self.state.rows().iter().position(|row| match row {
+            VisibleRow::Draft { .. } => true,
+            VisibleRow::Item { item, .. } => {
+                matches!(target, Some(EditTarget::Label(id)) if *id == item.id)
             }
             _ => false,
         });
@@ -179,7 +158,7 @@ impl TreeView {
         let Some(mut edit) = self.edit.take() else {
             return;
         };
-        self.rows_changed();
+        self.state.set_edit(None);
         if let Some(completion) = edit.completion.take() {
             let _ = completion.send(outcome);
         }
@@ -204,7 +183,7 @@ impl TreeView {
         let Some(edit) = self.edit.as_mut() else {
             return;
         };
-        if matches!(edit.target, EditTarget::New { .. }) && text.is_empty() {
+        if matches!(self.state.edit_target(), Some(EditTarget::New { .. })) && text.is_empty() {
             self.finish_edit(TransientOutcome::Dismissed, cx);
             return;
         }
@@ -216,7 +195,7 @@ impl TreeView {
             edit.commit_when_clean = true;
             return;
         }
-        if edit.message.is_none() {
+        if self.state.edit_message().is_none() {
             self.finish_edit(TransientOutcome::Input(text, None), cx);
         } else if lost_focus {
             self.finish_edit(TransientOutcome::Dismissed, cx);
@@ -240,12 +219,10 @@ impl TreeView {
         if delivered != Some(text.as_str()) {
             return;
         }
-        edit.message = message
-            .filter(|message| !message.is_empty())
-            .map(Into::into);
+        let message = message.filter(|message| !message.is_empty());
         edit.answered = Some(text.clone());
-        let commit = std::mem::take(&mut edit.commit_when_clean) && edit.message.is_none();
-        self.rows_changed();
+        let commit = std::mem::take(&mut edit.commit_when_clean) && message.is_none();
+        self.state.set_edit_message(message);
         if commit {
             self.finish_edit(TransientOutcome::Input(text, None), cx);
         }
@@ -254,18 +231,12 @@ impl TreeView {
 
     /// Dismiss an edit whose row left the tree.
     pub(super) fn drop_orphaned_edit(&mut self, cx: &mut Context<Self>) {
-        let row = match &self.edit {
-            Some(TreeEdit {
-                target: EditTarget::Label(id),
-                ..
-            }) => id,
-            Some(TreeEdit {
-                target: EditTarget::New { parent, .. },
-                ..
-            }) => parent,
+        let row = match self.state.edit_target() {
+            Some(EditTarget::Label(id)) => id,
+            Some(EditTarget::New { parent, .. }) => parent,
             None => return,
         };
-        if self.item(row).is_none() {
+        if self.state.item(row).is_none() {
             self.finish_edit(TransientOutcome::Dismissed, cx);
         }
     }
@@ -311,10 +282,6 @@ impl TreeView {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn edit_message_for_test(&self) -> Option<String> {
-        self.edit
-            .as_ref()?
-            .message
-            .as_ref()
-            .map(|message| message.to_string())
+        self.state.edit_message().map(str::to_owned)
     }
 }

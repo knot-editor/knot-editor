@@ -360,7 +360,7 @@ asks and the extension answers.
 ```text
 extension registration/invalidation
         |
-native TreeView generation
+TreeState request generation
         |
 reverse runtime command
         |
@@ -371,9 +371,12 @@ generation and lifecycle validation
 native cached presentation
 ```
 
-`TreeView` owns cached semantic items, expansion, selection, focus, scroll, and
-per-parent loading/error generations. It renders and handles input from cached
-foreground state only.
+`knot_model::tree::TreeState` owns the provider, the loaded items with
+per-parent loading, error, and generation, expansion, selection, and reveals.
+Its transitions return effects (a request for children, a selection change, a
+revealed row) that `TreeView` applies. The view owns focus, scrolling, speed
+search, actions, and the inline edit field, and renders and handles input from
+that foreground state only.
 Each window owns at most one instance of a contributed view, or one for each
 layout member that shows an embedded view, told apart by the member's key. The
 foreground semantic bridge retains weak references to live instances, accepts
@@ -390,8 +393,8 @@ failed page leaves the loaded rows usable; clicking Retry, or pressing Down on
 the last row, asks again.
 
 The tree flattens its loaded children into rows only when the children, the
-expansion, or an inline edit change (`tree_view/rows.rs`), and rendering shares
-them. The list then measures only the rows that differ, and the scroll position
+expansion, or an inline edit change (`knot_model::tree::Rows`), and rendering
+shares them. The list (`tree_view/rows.rs`) then measures only the rows that differ, and the scroll position
 stays on the row at the top of the screen, or on the next one left when that
 row is gone. A tree scrolled to its very top stays there and shows what
 arrives.

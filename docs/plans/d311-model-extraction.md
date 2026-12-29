@@ -36,7 +36,7 @@ Done: see [semantic UI](../architecture/semantic-ui.md).
 ### 6. Picker session ✅
 Done: see [semantic UI](../architecture/semantic-ui.md).
 
-### 7. Tree loading and rows
+### 7. Tree loading and rows 🚧
 - Move children, generations, paging, expansion, row flattening, selection, reveal, and provider ownership into a `TreeState`.
 - **Implementation context:** `src/app/tree_view.rs` (`request_children`, `apply_response`, `advance_reveal`, `is_loaded`, `clear_provider`) and `Rows` in `tree_view/rows.rs` → `crates/knot-model/src/tree.rs` and `tree/rows.rs`. `sync_list` and scrolling stay. Keep the cached `Rc<Rows>`: rendering compares it by pointer. Until checkpoint 9, the inline edit is passed in as plain target and message.
 - **Review gate:** the explorer expands, refreshes, and reveals the current file; the Git log loads more commits on scroll.

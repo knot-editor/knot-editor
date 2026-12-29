@@ -1,10 +1,10 @@
 //! Dragging tree rows that stand for a resource onto the editor area.
 use super::operations::empty_product_window;
 use super::*;
-use crate::app::tree_view::TreeProviderIdentity;
 use crate::app::workbench::Area;
 use crate::test_support::settle;
 use gpui::{Modifiers, MouseButton, VisualTestContext, point, px};
+use knot_model::tree::TreeProviderIdentity;
 use knot_protocol::{
     ExtensionId, ExtensionLifecycleId, TreeChildrenResponse, TreeCollapsibleState, TreeItem,
     TreeItemKind, TreeProviderRegistrationId,

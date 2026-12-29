@@ -5153,8 +5153,8 @@ impl ProductExtensionHost {
         ),
         handlers::TreeEditError,
     > {
-        use crate::app::tree_view::EditTarget;
         use handlers::{AccessError, TreeEditError};
+        use knot_model::tree::EditTarget;
         if !self
             .lifecycles
             .contains(&ExtensionKey::new(request.extension, request.lifecycle))

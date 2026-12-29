@@ -2,10 +2,11 @@
 //! a container's new-tab button.
 use super::operations::empty_product_window;
 use super::*;
-use crate::app::tree_view::{TreeProviderIdentity, TreeView, TreeViewEvent};
+use crate::app::tree_view::{TreeView, TreeViewEvent};
 use crate::app::workbench::{Area, SplitPlacement, ToolContent};
 use crate::test_support::settle;
 use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, VisualTestContext, point};
+use knot_model::tree::TreeProviderIdentity;
 use knot_protocol::{
     CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeProviderRegistrationId,
 };

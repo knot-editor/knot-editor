@@ -64,6 +64,7 @@ pub mod style;
 pub mod syntax;
 pub mod theme;
 pub mod themes;
+pub mod tree;
 pub mod typography;
 pub mod watch;
 pub mod web;

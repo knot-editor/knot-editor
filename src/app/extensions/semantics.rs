@@ -11,6 +11,7 @@ use gpui::{App, Entity, WeakEntity};
 
 use knot_model::contracts::ContractSchema;
 use knot_model::providers::{ProviderRegistry, ServedContract};
+use knot_model::tree::{TreeProviderIdentity, TreeRegistrationError};
 use knot_protocol::{ContractClientId, ExtensionKey, ProviderRegistrationId};
 use knot_protocol::{
     ExtensionId, ExtensionLifecycleId, RequestContext, TreeAction, TreeChildrenResponse,
@@ -24,10 +25,7 @@ use crate::app::extensions::host::handlers::{
 use crate::app::workbench::Slot;
 use knot_protocol::declarations::HostError;
 
-use crate::app::{
-    layout_view::LayoutView,
-    tree_view::{TreeProviderIdentity, TreeView, TreeViewRegistrationError},
-};
+use crate::app::{layout_view::LayoutView, tree_view::TreeView};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, HostError)]
 pub(crate) enum SemanticError {
@@ -220,7 +218,7 @@ impl ExtensionSemanticBridge {
         window: impl Into<String>,
         view: Entity<TreeView>,
         cx: &mut App,
-    ) -> Result<(), TreeViewRegistrationError> {
+    ) -> Result<(), TreeRegistrationError> {
         let kind = kind.into();
         if let Some(registration) = self
             .tree_registrations
@@ -929,11 +927,11 @@ impl Default for ExtensionSemanticBridge {
     }
 }
 
-fn map_tree_error(error: TreeViewRegistrationError) -> SemanticError {
+fn map_tree_error(error: TreeRegistrationError) -> SemanticError {
     match error {
-        TreeViewRegistrationError::WrongView => SemanticError::ViewNotFound,
-        TreeViewRegistrationError::ProviderInUse => SemanticError::ViewIdInUse,
-        TreeViewRegistrationError::ProviderNotFound => SemanticError::ViewRegistrationNotFound,
+        TreeRegistrationError::WrongView => SemanticError::ViewNotFound,
+        TreeRegistrationError::ProviderInUse => SemanticError::ViewIdInUse,
+        TreeRegistrationError::ProviderNotFound => SemanticError::ViewRegistrationNotFound,
     }
 }
 

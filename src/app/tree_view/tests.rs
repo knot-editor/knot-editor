@@ -4,10 +4,8 @@ use std::rc::Rc;
 
 use gpui::{AppContext, Subscription, TestAppContext};
 
-use super::{
-    EditSession, EditTarget, TreeGesture, TreeProviderIdentity, TreeView, TreeViewEvent,
-    TreeViewRegistrationError,
-};
+use super::{EditSession, TreeGesture, TreeView, TreeViewEvent};
+use knot_model::tree::{EditTarget, TreeProviderIdentity};
 use knot_protocol::{
     CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeChildrenPage,
     TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderError,
@@ -84,167 +82,6 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
     }
 }
 
-#[gpui::test]
-fn provider_registration_enforces_view_and_ownership(cx: &mut TestAppContext) {
-    let registration = TreeProviderRegistrationId::new(3);
-    let owner = TreeProviderIdentity {
-        extension: ExtensionId::new(7),
-        lifecycle: ExtensionLifecycleId::new(2),
-        registration,
-    };
-    let tree = cx.new(|cx| TreeView::new("outline", "1", cx));
-
-    tree.update(cx, |tree, cx| {
-        assert_eq!(
-            tree.register_provider("wrong-view", owner, Vec::new(), cx),
-            Err(TreeViewRegistrationError::WrongView)
-        );
-        tree.register_provider("outline", owner, Vec::new(), cx)
-            .unwrap();
-        assert!(tree.owns_provider(registration, owner.extension, owner.lifecycle));
-        assert!(!tree.owns_provider(registration, owner.extension, ExtensionLifecycleId::new(1)));
-        assert_eq!(
-            tree.register_provider(
-                "outline",
-                TreeProviderIdentity {
-                    extension: ExtensionId::new(8),
-                    lifecycle: ExtensionLifecycleId::new(1),
-                    registration: TreeProviderRegistrationId::new(4),
-                },
-                Vec::new(),
-                cx,
-            ),
-            Err(TreeViewRegistrationError::ProviderInUse)
-        );
-        assert_eq!(
-            tree.unregister_provider(TreeProviderRegistrationId::new(4), cx),
-            Err(TreeViewRegistrationError::ProviderNotFound)
-        );
-        assert!(tree.owns_provider(registration, owner.extension, owner.lifecycle));
-    });
-}
-
-#[gpui::test]
-fn stale_and_disposed_tree_responses_are_ignored(cx: &mut TestAppContext) {
-    let registration = TreeProviderRegistrationId::new(3);
-    let tree = cx.new(|cx| TreeView::new("outline", "1", cx));
-    let stale_generation = tree.update(cx, |tree, cx| {
-        tree.register_provider(
-            "outline",
-            TreeProviderIdentity {
-                extension: ExtensionId::new(7),
-                lifecycle: ExtensionLifecycleId::new(2),
-                registration,
-            },
-            Vec::new(),
-            cx,
-        )
-        .unwrap();
-        let stale_generation = tree.children[&None].generation;
-        tree.invalidate(registration, None, cx).unwrap();
-        stale_generation
-    });
-
-    let view = cx.read(|cx| tree.read(cx).instance_id());
-    tree.update(cx, |tree, cx| {
-        assert!(!tree.apply_response(
-            TreeChildrenResponse {
-                registration,
-                window: "1".into(),
-                view,
-                parent_id: None,
-                generation: stale_generation,
-                result: Ok(Default::default()),
-            },
-            cx,
-        ));
-        let current_generation = tree.children[&None].generation;
-        assert!(
-            tree.apply_response(
-                TreeChildrenResponse {
-                    registration,
-                    window: "1".into(),
-                    view,
-                    parent_id: None,
-                    generation: current_generation,
-                    result: Ok(vec![TreeItem {
-                        id: "root".into(),
-                        label: "Root".into(),
-                        label_styles: Vec::new(),
-                        description: None,
-                        tooltip: None,
-                        detail: None,
-                        detail_max_lines: None,
-                        bold: false,
-                        header: false,
-                        loading: false,
-                        icon: None,
-                        collapsible_state: TreeCollapsibleState::None,
-                        command: None,
-                        arguments: CommandArgumentValue::Null,
-                        kind: TreeItemKind::Item,
-                        selectable: true,
-                        muted: false,
-                        status_text: None,
-                        keys: None,
-                        icon_color: None,
-                        badge: None,
-                        actions: Vec::new(),
-                        draggable: false,
-                        drop_target: false,
-                        resource: None,
-                        pills: Vec::new(),
-                        graph: None,
-                        cells: Vec::new(),
-                        decoration: None,
-                        decoration_color: Default::default(),
-                        group_style: Default::default(),
-                    }]
-                    .into()),
-                },
-                cx,
-            )
-        );
-        assert_eq!(tree.children[&None].items[0].id, "root");
-        tree.unregister_provider(registration, cx).unwrap();
-        assert!(!tree.apply_response(
-            TreeChildrenResponse {
-                registration,
-                window: "1".into(),
-                view,
-                parent_id: None,
-                generation: current_generation,
-                result: Ok(Default::default()),
-            },
-            cx,
-        ));
-        tree.register_provider(
-            "outline",
-            TreeProviderIdentity {
-                extension: ExtensionId::new(7),
-                lifecycle: ExtensionLifecycleId::new(2),
-                registration,
-            },
-            Vec::new(),
-            cx,
-        )
-        .unwrap();
-        let lifecycle_generation = tree.children[&None].generation;
-        tree.remove_lifecycle(ExtensionId::new(7), ExtensionLifecycleId::new(2), cx);
-        assert!(!tree.apply_response(
-            TreeChildrenResponse {
-                registration,
-                window: "1".into(),
-                view,
-                parent_id: None,
-                generation: lifecycle_generation,
-                result: Ok(Default::default()),
-            },
-            cx,
-        ));
-    });
-}
-
 fn owner(registration: TreeProviderRegistrationId) -> TreeProviderIdentity {
     TreeProviderIdentity {
         extension: ExtensionId::new(7),
@@ -301,8 +138,7 @@ fn groups_fetch_children_and_are_not_activated(cx: &mut TestAppContext) {
         ));
     });
 
-    let group_generation =
-        cx.read(|cx| tree.read(cx).children[&Some("staged".to_owned())].generation);
+    let group_generation = cx.read(|cx| tree.read(cx).state.generation(Some("staged")));
     tree.update(cx, |tree, cx| {
         assert!(tree.apply_response(
             response(
@@ -392,7 +228,7 @@ fn a_row_command_receives_the_gesture_and_the_row_arguments(cx: &mut TestAppCont
 
     // An expandable row toggles on click and Enter only.
     let expanded =
-        |cx: &mut TestAppContext| cx.read(|cx| tree.read(cx).expanded.contains("folder"));
+        |cx: &mut TestAppContext| cx.read(|cx| tree.read(cx).state.is_expanded("folder"));
     for (gesture, toggled) in [
         (TreeGesture::DoubleClick, false),
         (TreeGesture::MiddleClick, false),
@@ -536,7 +372,7 @@ fn arrow_keys_move_selection_across_visible_rows(cx: &mut TestAppContext) {
     let press = |key: &str, cx: &mut TestAppContext| {
         let keystroke = crate::app::keys::Keystroke::parse(key).unwrap();
         tree.update(cx, |tree, cx| tree.key_down(&keystroke, cx));
-        cx.read(|cx| tree.read(cx).selected.clone())
+        cx.read(|cx| tree.read(cx).selected_item_id())
     };
     assert_eq!(press("down", cx).as_deref(), Some("a"));
     assert_eq!(press("down", cx).as_deref(), Some("b"));
@@ -582,7 +418,7 @@ fn arrows_skip_unselectable_rows_and_hand_back_the_edges(cx: &mut TestAppContext
             cx,
         ));
     });
-    let selected = |cx: &mut TestAppContext| cx.read(|cx| tree.read(cx).selected.clone());
+    let selected = |cx: &mut TestAppContext| cx.read(|cx| tree.read(cx).selected_item_id());
     assert!(press(&tree, "down", cx));
     assert_eq!(selected(cx).as_deref(), Some("a"));
     assert!(press(&tree, "down", cx));
@@ -607,108 +443,6 @@ fn arrows_skip_unselectable_rows_and_hand_back_the_edges(cx: &mut TestAppContext
 
     let empty = cx.new(|cx| TreeView::new("example.git", "1", cx));
     assert!(!empty.update(cx, |tree, cx| tree.select_edge(false, cx)));
-}
-
-#[gpui::test]
-fn loading_and_error_states_are_local_to_one_parent(cx: &mut TestAppContext) {
-    let registration = TreeProviderRegistrationId::new(8);
-    let tree = cx.new(|cx| TreeView::new("example.git", "1", cx));
-    let generation = tree.update(cx, |tree, cx| {
-        tree.register_provider("example.git", owner(registration), Vec::new(), cx)
-            .unwrap();
-        tree.root_generation()
-    });
-    let view = cx.read(|cx| tree.read(cx).instance_id());
-    tree.update(cx, |tree, cx| {
-        assert!(tree.apply_response(
-            response(
-                registration,
-                view,
-                None,
-                generation,
-                vec![
-                    item("staged", "Staged", TreeItemKind::Group, Vec::new()),
-                    item("notes", "notes.txt", TreeItemKind::Item, Vec::new()),
-                ],
-            ),
-            cx,
-        ));
-        assert!(tree.is_loading(), "the group child request is pending");
-
-        let group_generation = tree.children[&Some("staged".to_owned())].generation;
-        assert!(tree.apply_response(
-            TreeChildrenResponse {
-                registration,
-                window: "1".into(),
-                view,
-                parent_id: Some("staged".into()),
-                generation: group_generation,
-                result: Err(TreeProviderError {
-                    message: "boom".into(),
-                }),
-            },
-            cx,
-        ));
-        assert_eq!(tree.lifecycle_state(), (true, 2, false, 1));
-        assert_eq!(tree.visible_labels(), ["Staged", "notes.txt"]);
-    });
-}
-
-#[gpui::test]
-fn root_refresh_keeps_rows_and_reloads_group_children(cx: &mut TestAppContext) {
-    let registration = TreeProviderRegistrationId::new(7);
-    let tree = cx.new(|cx| TreeView::new("example.git", "1", cx));
-    let generation = tree.update(cx, |tree, cx| {
-        tree.register_provider("example.git", owner(registration), Vec::new(), cx)
-            .unwrap();
-        tree.root_generation()
-    });
-    let view = cx.read(|cx| tree.read(cx).instance_id());
-    tree.update(cx, |tree, cx| {
-        assert!(tree.apply_response(
-            response(
-                registration,
-                view,
-                None,
-                generation,
-                vec![item("staged", "Staged", TreeItemKind::Group, Vec::new())],
-            ),
-            cx,
-        ));
-        let group_generation = tree.children[&Some("staged".to_owned())].generation;
-        assert!(tree.apply_response(
-            response(
-                registration,
-                view,
-                Some("staged".into()),
-                group_generation,
-                vec![item("file", "file.rs", TreeItemKind::Item, Vec::new())],
-            ),
-            cx,
-        ));
-        assert_eq!(tree.visible_labels(), ["Staged", "file.rs"]);
-
-        // A root refresh marks the root loading but keeps stale rows so
-        // keyboard navigation stays usable while the refetch is pending.
-        tree.invalidate(registration, None, cx).unwrap();
-        assert!(tree.is_loading());
-        assert_eq!(tree.visible_labels(), ["Staged", "file.rs"]);
-
-        // The refreshed root reloads group children even when cached.
-        let refreshed = tree.children[&None].generation;
-        tree.apply_response(
-            response(
-                registration,
-                view,
-                None,
-                refreshed,
-                vec![item("staged", "Staged", TreeItemKind::Group, Vec::new())],
-            ),
-            cx,
-        );
-        let reloaded = tree.children[&Some("staged".to_owned())].generation;
-        assert!(reloaded > group_generation);
-    });
 }
 
 #[test]
@@ -775,7 +509,7 @@ fn answer_grouped(
     ];
     tree.update(cx, |tree, cx| {
         assert!(tree.apply_response(response(registration, view, None, generation, root), cx));
-        let group_generation = tree.children[&Some("staged".to_owned())].generation;
+        let group_generation = tree.state.generation(Some("staged"));
         assert!(tree.apply_response(
             response(
                 registration,
@@ -809,7 +543,7 @@ fn a_collapsible_group_takes_the_keyboard(cx: &mut TestAppContext) {
     assert_eq!(labels(&tree, cx), ["Staged", "notes.txt"]);
     assert!(press(&tree, "down", cx));
     assert_eq!(
-        cx.read(|cx| tree.read(cx).selected.clone()).as_deref(),
+        cx.read(|cx| tree.read(cx).selected_item_id()).as_deref(),
         Some("staged")
     );
     assert!(press(&tree, "right", cx));
@@ -825,23 +559,11 @@ fn a_group_without_collapsing_stays_open_and_unselectable(cx: &mut TestAppContex
     let (tree, ..) = grouped(cx, TreeCollapsibleState::None, false);
     assert!(press(&tree, "down", cx));
     assert_eq!(
-        cx.read(|cx| tree.read(cx).selected.clone()).as_deref(),
+        cx.read(|cx| tree.read(cx).selected_item_id()).as_deref(),
         Some("file")
     );
     tree.update(cx, |tree, cx| tree.activate_row_for_test("staged", cx));
     assert_eq!(labels(&tree, cx), ["Staged", "file.rs", "notes.txt"]);
-}
-
-#[gpui::test]
-fn a_collapsed_group_stays_collapsed_across_a_root_invalidation(cx: &mut TestAppContext) {
-    let (tree, registration, view, group) = grouped(cx, TreeCollapsibleState::Expanded, true);
-    tree.update(cx, |tree, cx| tree.activate_row_for_test("staged", cx));
-    let generation = tree.update(cx, |tree, cx| {
-        tree.invalidate(registration, None, cx).unwrap();
-        tree.children[&None].generation
-    });
-    answer_grouped(cx, &tree, registration, view, generation, &group);
-    assert_eq!(labels(&tree, cx), ["Staged", "notes.txt"]);
 }
 
 #[gpui::test]
@@ -874,15 +596,14 @@ fn row_icons_follow_the_item_name_and_fall_back_when_unknown(cx: &mut TestAppCon
     });
 }
 
-/// A tree with a root folder `a` holding a folder `b` that holds a file `c`,
-/// answering only the requests the test allows through.
-struct RevealFixture {
+/// A tree that answers only the requests the test allows through.
+struct LoadFixture {
     tree: gpui::Entity<TreeView>,
     registration: TreeProviderRegistrationId,
     view: knot_protocol::ViewId,
 }
 
-impl RevealFixture {
+impl LoadFixture {
     fn new(cx: &mut TestAppContext) -> Self {
         let registration = TreeProviderRegistrationId::new(11);
         let tree = tree(cx);
@@ -899,7 +620,7 @@ impl RevealFixture {
     }
 
     fn generation(&self, cx: &mut TestAppContext, parent: Option<&str>) -> u64 {
-        cx.read(|cx| self.tree.read(cx).children[&parent.map(str::to_owned)].generation)
+        cx.read(|cx| self.tree.read(cx).state.generation(parent))
     }
 
     fn answer(&self, cx: &mut TestAppContext, parent: Option<&str>, ids: &[&str]) -> bool {
@@ -945,65 +666,6 @@ impl RevealFixture {
     fn selected(&self, cx: &mut TestAppContext) -> Option<String> {
         cx.read(|cx| self.tree.read(cx).selected_item_id())
     }
-
-    fn reveal(&self, cx: &mut TestAppContext, path: &[&str]) {
-        let path = path.iter().map(|id| (*id).to_owned()).collect();
-        self.tree.update(cx, |tree, cx| tree.reveal(path, cx));
-    }
-}
-
-#[gpui::test]
-fn reveal_expands_unloaded_ancestors_in_turn_then_selects(cx: &mut TestAppContext) {
-    let fixture = RevealFixture::new(cx);
-    fixture.answer(cx, None, &["a", "z"]);
-    fixture.reveal(cx, &["a", "b", "f-c"]);
-    // Waiting for the children of a.
-    assert_eq!(fixture.labels(cx), ["a", "z"]);
-    assert_eq!(fixture.selected(cx), None);
-    fixture.answer(cx, Some("a"), &["b"]);
-    assert_eq!(fixture.selected(cx), None, "b is still loading");
-    fixture.answer(cx, Some("b"), &["f-c"]);
-    assert_eq!(fixture.labels(cx), ["a", "b", "f-c", "z"]);
-    assert_eq!(fixture.selected(cx).as_deref(), Some("f-c"));
-}
-
-#[gpui::test]
-fn reveal_waits_for_a_refresh_and_drops_stale_answers(cx: &mut TestAppContext) {
-    let fixture = RevealFixture::new(cx);
-    // The root is still loading when the reveal starts.
-    fixture.reveal(cx, &["a", "f-c"]);
-    let stale = fixture.generation(cx, None);
-    cx.read(|cx| assert!(fixture.tree.read(cx).is_loading()));
-    fixture.tree.update(cx, |tree, cx| tree.refresh_root(cx));
-    // The first answer is for a superseded generation and changes nothing.
-    assert!(!fixture.answer_generation(cx, None, stale, &["a"]));
-    assert_eq!(fixture.selected(cx), None);
-    fixture.answer(cx, None, &["a"]);
-    fixture.answer(cx, Some("a"), &["f-c"]);
-    assert_eq!(fixture.selected(cx).as_deref(), Some("f-c"));
-}
-
-#[gpui::test]
-fn reveal_stops_at_a_missing_row_and_never_resumes(cx: &mut TestAppContext) {
-    let fixture = RevealFixture::new(cx);
-    fixture.answer(cx, None, &["a"]);
-    fixture.reveal(cx, &["a", "missing", "f-c"]);
-    fixture.answer(cx, Some("a"), &["b"]);
-    assert_eq!(fixture.selected(cx), None);
-    // A later load does not select the abandoned target.
-    fixture.tree.update(cx, |tree, cx| {
-        tree.refresh_root(cx);
-    });
-    fixture.answer(cx, None, &["a"]);
-    assert_eq!(fixture.selected(cx), None);
-}
-
-#[gpui::test]
-fn reveal_of_a_loaded_row_selects_it_at_once(cx: &mut TestAppContext) {
-    let fixture = RevealFixture::new(cx);
-    fixture.answer(cx, None, &["a", "z"]);
-    fixture.reveal(cx, &["z"]);
-    assert_eq!(fixture.selected(cx).as_deref(), Some("z"));
 }
 
 fn press(tree: &gpui::Entity<TreeView>, key: &str, cx: &mut TestAppContext) -> bool {
@@ -1013,7 +675,7 @@ fn press(tree: &gpui::Entity<TreeView>, key: &str, cx: &mut TestAppContext) -> b
 
 #[gpui::test]
 fn speed_search_jumps_to_the_best_match_and_moves_between_matches(cx: &mut TestAppContext) {
-    let fixture = RevealFixture::new(cx);
+    let fixture = LoadFixture::new(cx);
     fixture.answer(cx, None, &["f-alpha", "f-banana", "f-bandana", "f-cherry"]);
     let tree = &fixture.tree;
     let search = |cx: &mut TestAppContext| {
@@ -1058,7 +720,7 @@ fn speed_search_jumps_to_the_best_match_and_moves_between_matches(cx: &mut TestA
 
 #[gpui::test]
 fn speed_search_ends_on_escape_enter_and_an_empty_query(cx: &mut TestAppContext) {
-    let fixture = RevealFixture::new(cx);
+    let fixture = LoadFixture::new(cx);
     fixture.answer(cx, None, &["f-alpha", "f-beta"]);
     let tree = &fixture.tree;
     let active = |cx: &mut TestAppContext| cx.read(|cx| tree.read(cx).search.is_some());
@@ -1089,7 +751,7 @@ fn speed_search_ends_on_escape_enter_and_an_empty_query(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn speed_search_follows_rows_that_load_later(cx: &mut TestAppContext) {
-    let fixture = RevealFixture::new(cx);
+    let fixture = LoadFixture::new(cx);
     fixture.answer(cx, None, &["a", "f-zebra"]);
     assert!(press(&fixture.tree, "z", cx));
     fixture.tree.update(cx, |tree, cx| {
@@ -1148,7 +810,7 @@ impl EditFixture {
     fn answer(&self, cx: &mut TestAppContext, parent: Option<&str>, ids: &[&str]) {
         self.window
             .update(cx, |tree, _, cx| {
-                let generation = tree.children[&parent.map(str::to_owned)].generation;
+                let generation = tree.state.generation(parent);
                 let items = ids
                     .iter()
                     .map(|id| {
@@ -1213,9 +875,10 @@ impl EditFixture {
     fn drafts(&self, cx: &mut TestAppContext) -> usize {
         self.window
             .update(cx, |tree, _, _| {
-                tree.visible_rows()
+                tree.state
+                    .rows()
                     .iter()
-                    .filter(|row| matches!(row, super::VisibleRow::Draft { .. }))
+                    .filter(|row| matches!(row, knot_model::tree::VisibleRow::Draft { .. }))
                     .count()
             })
             .unwrap()
@@ -1421,7 +1084,7 @@ fn focus_loss_with_a_message_dismisses_and_a_vanished_row_ends_the_edit(cx: &mut
     fixture
         .window
         .update(cx, |tree, _, cx| {
-            let generation = tree.children[&None].generation;
+            let generation = tree.root_generation();
             assert!(tree.apply_response(
                 response(fixture.registration, fixture.view, None, generation, vec![]),
                 cx
@@ -1441,7 +1104,7 @@ impl EditFixture {
     fn load(&self, cx: &mut TestAppContext, items: Vec<TreeItem>) {
         self.window
             .update(cx, |tree, _, cx| {
-                let generation = tree.children[&None].generation;
+                let generation = tree.root_generation();
                 assert!(tree.apply_response(
                     response(self.registration, self.view, None, generation, items),
                     cx
@@ -2007,7 +1670,7 @@ fn resting_on_a_collapsed_target_expands_it(cx: &mut TestAppContext) {
     let expanded = |cx: &mut TestAppContext| {
         drag.fixture
             .window
-            .update(cx, |tree, _, _| tree.expanded.contains("dir"))
+            .update(cx, |tree, _, _| tree.state.is_expanded("dir"))
             .unwrap()
     };
     cx.executor().advance_clock(super::drag::EXPAND_DELAY / 2);
@@ -2039,7 +1702,7 @@ fn moving_on_before_the_delay_does_not_expand_the_target(cx: &mut TestAppContext
     let expanded = drag
         .fixture
         .window
-        .update(cx, |tree, _, _| tree.expanded.contains("dir"))
+        .update(cx, |tree, _, _| tree.state.is_expanded("dir"))
         .unwrap();
     assert!(!expanded);
     drag.release(cx, target, gpui::Modifiers::default());
@@ -2151,10 +1814,11 @@ fn a_groups_rows_line_up_with_its_title(cx: &mut TestAppContext) {
     let rows = fixture
         .window
         .update(cx, |tree, _, _| {
-            tree.visible_rows()
+            tree.state
+                .rows()
                 .iter()
                 .filter_map(|row| match row {
-                    super::VisibleRow::Item {
+                    knot_model::tree::VisibleRow::Item {
                         item,
                         depth,
                         arrow_slot,
@@ -2557,7 +2221,7 @@ impl PagedFixture {
     fn top(&self, cx: &mut TestAppContext) -> (String, f32) {
         self.read(cx, |tree| {
             let top = tree.list.logical_scroll_top();
-            let id = tree.visible_rows().item(top.item_ix).unwrap().id.clone();
+            let id = tree.state.rows().item(top.item_ix).unwrap().id.clone();
             (id, f32::from(top.offset_in_item))
         })
     }
@@ -2573,7 +2237,7 @@ impl PagedFixture {
     }
 
     fn count(&self, cx: &mut TestAppContext) -> usize {
-        self.read(cx, |tree| tree.children[&None].items.len())
+        self.read(cx, |tree| tree.state.children(&None).len())
     }
 }
 
@@ -2602,38 +2266,8 @@ fn the_end_of_the_loaded_rows_asks_for_the_next_page_once(cx: &mut TestAppContex
     fixture.answer(cx, rows(500..510), false);
     fixture.reveal(cx, "r509");
     assert_eq!(fixture.requested(), [], "the last page ends the rows");
-    let last = fixture.read(cx, |tree| tree.visible_rows().len());
+    let last = fixture.read(cx, |tree| tree.state.rows().len());
     assert_eq!(last, 510, "nothing follows the rows");
-}
-
-#[gpui::test]
-fn a_page_without_a_new_row_is_the_last(cx: &mut TestAppContext) {
-    let fixture = PagedFixture::new(cx);
-    fixture.reveal(cx, "r99");
-    fixture.requested();
-    fixture.answer(cx, rows(98..100), true);
-    fixture.draw(cx);
-    assert_eq!(fixture.requested(), []);
-    assert_eq!(fixture.count(cx), 100);
-}
-
-#[gpui::test]
-fn a_page_that_arrives_after_an_invalidation_is_dropped(cx: &mut TestAppContext) {
-    let fixture = PagedFixture::new(cx);
-    fixture.reveal(cx, "r99");
-    let page = fixture.read(cx, |tree| tree.root_generation());
-    fixture.requested();
-    fixture.invalidate(cx);
-    assert_eq!(fixture.requested(), [(None, None, 100)]);
-    let late = TreeChildrenPage {
-        items: rows(100..150),
-        more: true,
-    };
-    assert!(!fixture.answer_to(cx, None, page, Ok(late)));
-    assert_eq!(fixture.count(cx), 100);
-    // The refresh comes in, and the end asks again.
-    fixture.answer(cx, rows(0..100), true);
-    assert_eq!(fixture.requested(), [(None, Some("r99".to_owned()), 0)]);
 }
 
 #[gpui::test]
@@ -2676,15 +2310,6 @@ fn a_failure_with_a_stack_takes_one_line_clear_of_the_graph(cx: &mut TestAppCont
     };
     let generation = fixture.read(cx, |tree| tree.root_generation());
     assert!(fixture.answer_to(cx, None, generation, Err(error)));
-    let rows = fixture.read(cx, |tree| tree.visible_rows());
-    let Some(super::VisibleRow::End {
-        error: Some(text), ..
-    }) = rows.last()
-    else {
-        panic!("the rows end with the failure");
-    };
-    assert_eq!(text.as_ref(), "Couldn't load more: boom");
-
     let mut visual = gpui::VisualTestContext::from_window(fixture.inner.window.into(), cx);
     let mut bounds = |name| visual.debug_bounds(name).unwrap();
     let row = bounds("extension-tree-status-1");
@@ -2763,56 +2388,8 @@ fn end_search_and_reveal_reach_any_loaded_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_reveal_of_a_loaded_row_does_not_wait_for_the_next_page(cx: &mut TestAppContext) {
+fn a_row_that_grows_is_measured_again(cx: &mut TestAppContext) {
     let fixture = PagedFixture::new(cx);
-    fixture.reveal(cx, "r99");
-    cx.read(|cx| {
-        let tree = fixture.inner.window.read(cx).unwrap();
-        assert!(tree.is_loading());
-    });
-    fixture.reveal(cx, "r3");
-    assert_eq!(fixture.selected(cx).as_deref(), Some("r3"));
-    // A row that may be on the page waits for it.
-    fixture.reveal(cx, "r120");
-    assert_eq!(fixture.selected(cx).as_deref(), Some("r3"));
-    fixture.answer(cx, rows(100..150), false);
-    assert_eq!(fixture.selected(cx).as_deref(), Some("r120"));
-}
-
-#[gpui::test]
-fn the_children_of_a_row_page_on_their_own(cx: &mut TestAppContext) {
-    let fixture = PagedFixture::new(cx);
-    fixture.invalidate(cx);
-    let mut folder = plain("folder");
-    folder.collapsible_state = TreeCollapsibleState::Expanded;
-    fixture.requested();
-    fixture.answer(cx, vec![folder, plain("after")], false);
-    let parent = Some("folder".to_owned());
-    assert_eq!(fixture.requested(), [(parent.clone(), None, 0)]);
-    let generation = fixture.read(cx, |tree| tree.children[&parent].generation);
-    let page = |items| TreeChildrenPage { items, more: true };
-    assert!(fixture.answer_to(cx, Some("folder"), generation, Ok(page(rows(0..5)))));
-    assert_eq!(
-        fixture.requested(),
-        [(parent.clone(), Some("r4".to_owned()), 0)]
-    );
-    let generation = fixture.read(cx, |tree| tree.children[&parent].generation);
-    let last = TreeChildrenPage::from(rows(5..7));
-    assert!(fixture.answer_to(cx, Some("folder"), generation, Ok(last)));
-    assert_eq!(
-        fixture.read(cx, |tree| tree.visible_labels()),
-        ["folder", "r0", "r1", "r2", "r3", "r4", "r5", "r6", "after"]
-    );
-}
-
-#[gpui::test]
-fn rows_flatten_and_measure_again_only_when_they_change(cx: &mut TestAppContext) {
-    let fixture = PagedFixture::new(cx);
-    let before = fixture.read(cx, |tree| tree.visible_rows());
-    fixture.press(cx, "down");
-    fixture.press(cx, "down");
-    let after = fixture.read(cx, |tree| tree.visible_rows());
-    assert!(Rc::ptr_eq(&before, &after));
     let measured = |cx: &mut TestAppContext, row| {
         fixture.read(cx, |tree| {
             tree.list
