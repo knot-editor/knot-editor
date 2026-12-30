@@ -33,7 +33,8 @@ in release mode (a few minutes); `cargo bench -p knot-core -p knot-model -- --sa
 `--baseline <name>` compare before and after a change. CI does not gate them. [Benchmarks](reports/benchmarks.md)
 holds the recorded baseline.
 `cargo run --release -p knot-model --example perf_fixtures -- <dir>` writes large generated files; a release launch with `KNOT_PERF_QUIT=1` in a
-throwaway `HOME` times it to its first frame; `scripts/perf-latency.swift <app>` times
+throwaway `HOME` times it to its first frame (keep its window uncovered: macOS
+paints no frames in a covered one, so it never quits); `scripts/perf-latency.swift <app>` times
 keystroke to frame in any running editor's window, `-v` printing each press
 (compile the Swift scripts with `swiftc -O`; they need Screen Recording, Accessibility, and System Events automation for
 the terminal); `scripts/perf-open.swift <app> [file]` times any editor's launch to its

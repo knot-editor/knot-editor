@@ -4,10 +4,10 @@
 
 use std::{collections::HashSet, ffi::OsStr};
 
-use gpui::{App, EntityId, Global, Window};
+use gpui::{App, AppContext as _, EntityId, Global, Window};
 
 /// The environment variable that quits Knot once the focused window has
-/// painted its first frame and every file launch named has shown: any value
+/// painted its first frame and the files launch named have shown: any value
 /// but empty or `0`.
 const QUIT_VARIABLE: &str = "KNOT_PERF_QUIT";
 
@@ -19,6 +19,10 @@ pub(crate) struct ApplicationPerf {
     window_painted: bool,
     /// The resource URIs of the files launch named that no frame showed yet.
     documents: HashSet<String>,
+    /// The resource URIs of the documents a frame showed before launch
+    /// committed its windows, as restored ones do.
+    shown_early: HashSet<String>,
+    committed: bool,
     /// The window whose first frame is logged once its native window opens.
     awaiting: Option<EntityId>,
     quitting: bool,
@@ -35,6 +39,24 @@ impl ApplicationPerf {
         Self {
             quit_after_first_frame: quit,
             ..Self::default()
+        }
+    }
+
+    /// Launch committed its windows and waits for `documents`.
+    fn commit(&mut self, documents: Vec<String>) {
+        let shown = std::mem::take(&mut self.shown_early);
+        self.documents = documents
+            .into_iter()
+            .filter(|document| !shown.contains(document))
+            .collect();
+        self.committed = true;
+    }
+
+    fn document_shown(&mut self, document: &str) {
+        if self.committed {
+            self.documents.remove(document);
+        } else {
+            self.shown_early.insert(document.to_owned());
         }
     }
 
@@ -62,11 +84,16 @@ pub(crate) fn after_first_frame(window: EntityId, documents: Vec<String>, cx: &m
     if !cx.has_global::<ApplicationPerf>() {
         return;
     }
-    let perf = cx.global_mut::<ApplicationPerf>();
-    if perf.quit_after_first_frame {
-        perf.documents = documents.into_iter().collect();
+    cx.global_mut::<ApplicationPerf>().commit(documents);
+    // A restored window's native window is already open.
+    match crate::app::product::native_window(window, cx) {
+        Some(native_window) => {
+            let _ = cx.update_window(native_window, |_, native_window, _| {
+                watch_next_frame(native_window)
+            });
+        }
+        None => cx.global_mut::<ApplicationPerf>().awaiting = Some(window),
     }
-    perf.awaiting = Some(window);
 }
 
 /// Watch the first frame of `window`, whose native window has just opened,
@@ -79,6 +106,10 @@ pub(crate) fn window_attached(window: EntityId, native_window: &mut Window, cx: 
         return;
     }
     cx.global_mut::<ApplicationPerf>().awaiting = None;
+    watch_next_frame(native_window);
+}
+
+fn watch_next_frame(native_window: &mut Window) {
     native_window.on_next_frame(|_, cx| {
         knot_model::perf::milestone("first frame painted");
         cx.global_mut::<ApplicationPerf>().window_painted = true;
@@ -88,6 +119,15 @@ pub(crate) fn window_attached(window: EntityId, native_window: &mut Window, cx: 
 
 /// Note that a frame showed the document of resource `document`.
 pub(crate) fn document_shown(document: &str, cx: &mut App) {
+    if cx.has_global::<ApplicationPerf>() {
+        cx.global_mut::<ApplicationPerf>().document_shown(document);
+        quit_when_painted(cx);
+    }
+}
+
+/// Stop waiting for a frame showing `document`, a file launch named that
+/// failed to open or that the next file opened in its window may cover.
+pub(crate) fn document_skipped(document: &str, cx: &mut App) {
     if cx.has_global::<ApplicationPerf>() {
         cx.global_mut::<ApplicationPerf>()
             .documents
@@ -128,5 +168,16 @@ mod tests {
         let mut perf = ApplicationPerf::quitting_after_first_frame(false);
         perf.window_painted = true;
         assert!(!perf.start_quit());
+    }
+
+    #[test]
+    fn launch_does_not_wait_for_a_document_shown_before_it_committed() {
+        let mut perf = ApplicationPerf::quitting_after_first_frame(true);
+        perf.document_shown("file:///restored");
+        perf.commit(vec!["file:///restored".into(), "file:///new".into()]);
+        perf.window_painted = true;
+        assert!(!perf.start_quit());
+        perf.document_shown("file:///new");
+        assert!(perf.start_quit());
     }
 }

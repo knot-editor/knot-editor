@@ -934,27 +934,79 @@ fn launch_logs_its_first_frame_once_and_quits_after_it_when_asked(cx: &mut TestA
         vec![OpenRequest::from_uri_for_product(uri("a/one.txt"))],
         cx,
     );
-    let frames = |cx: &mut TestAppContext| {
-        for native_window in cx.windows() {
-            cx.update_window(native_window, |_, window, cx| {
-                window.simulate_next_frame(cx);
-            })
-            .unwrap();
-        }
-        settle(cx);
-    };
     assert_eq!(log.count("startup windows committed"), 1);
     assert_eq!(log.count("first frame painted"), 0);
     assert!(!cx.read(|cx| host.read(cx).storage_stopping()));
 
-    frames(cx);
+    paint_frames(cx);
     assert_eq!(log.count("first frame painted"), 1);
     assert_eq!(log.count("first frame showing the document"), 1);
     assert!(cx.read(|cx| host.read(cx).storage_stopping()));
 
-    frames(cx);
+    paint_frames(cx);
     assert_eq!(log.count("first frame painted"), 1);
     assert_eq!(log.count("first frame showing the document"), 1);
+}
+
+/// Paint a frame in every native window, then settle.
+fn paint_frames(cx: &mut TestAppContext) {
+    for native_window in cx.windows() {
+        cx.update_window(native_window, |_, window, cx| {
+            window.simulate_next_frame(cx);
+        })
+        .unwrap();
+    }
+    settle(cx);
+}
+
+/// Start `launch` with the quit switch set, and whether it quits after a
+/// few frames.
+fn quits_once_painted(
+    launch: &Launch,
+    requests: Vec<OpenRequest>,
+    cx: &mut TestAppContext,
+) -> bool {
+    let host = cx.update(crate::app::extensions::host::install);
+    cx.set_global(crate::app::perf::ApplicationPerf::quitting_after_first_frame(true));
+    launch.start(requests, cx);
+    assert!(!cx.read(|cx| host.read(cx).storage_stopping()));
+    for _ in 0..3 {
+        paint_frames(cx);
+    }
+    cx.read(|cx| host.read(cx).storage_stopping())
+}
+
+#[gpui::test]
+fn quit_switch_quits_a_launch_with_a_restored_window(cx: &mut TestAppContext) {
+    let launch = Launch::windowed(cx);
+    launch.start(Vec::new(), cx);
+    let recorded = cx.update(window_record::record_for_quit).unwrap();
+    wait(recorded, cx).unwrap();
+    launch.reset(cx);
+
+    assert!(quits_once_painted(&launch, Vec::new(), cx));
+}
+
+#[gpui::test]
+fn quit_switch_does_not_wait_for_a_file_that_fails_to_open(cx: &mut TestAppContext) {
+    let launch = Launch::windowed(cx);
+    launch
+        .provider
+        .seed_file(uri("a/binary"), b"\xff\xfe")
+        .unwrap();
+    let request = OpenRequest::from_uri_for_product(uri("a/binary"));
+
+    assert!(quits_once_painted(&launch, vec![request], cx));
+}
+
+#[gpui::test]
+fn quit_switch_does_not_wait_for_a_file_another_covers(cx: &mut TestAppContext) {
+    let launch = Launch::windowed(cx);
+    let requests = ["a/one.txt", "b/two.txt"]
+        .map(|path| OpenRequest::from_uri_for_product(uri(path)))
+        .to_vec();
+
+    assert!(quits_once_painted(&launch, requests, cx));
 }
 
 #[gpui::test]

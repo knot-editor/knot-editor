@@ -368,12 +368,17 @@ fn place_batch(
     }
     for (window, requests) in queues {
         cx.spawn(async move |cx| {
-            for request in requests {
+            let mut requests = requests.into_iter().peekable();
+            while let Some(request) = requests.next() {
+                let document = request.uri().as_url().to_string();
                 let finished = window.update(cx, |window, cx| {
                     let target = OpenTarget::from_command(&window.capture_command_target(cx));
                     window.start_open_operation(request, target, false, cx)
                 });
-                drop(finished.await);
+                let opened = matches!(finished.await, Ok(Ok(_)));
+                if !opened || requests.peek().is_some() {
+                    cx.update(|cx| crate::app::perf::document_skipped(&document, cx));
+                }
             }
         })
         .detach();

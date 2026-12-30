@@ -65,16 +65,6 @@ hold the analyses that support some items.
     pass the modal's window and drop the main-window check in
     `src/app/product/modal.rs`.
 
-- **B007 — `KNOT_PERF_QUIT` never quits a launch with a restored window**
-  - Depends on: none
-  - Description: Launching twice in one profile with `KNOT_PERF_QUIT=1` hangs
-    the second launch: `first frame painted` is never logged. Probably the
-    restored window's native window attaches (`perf::window_attached`) before
-    launch calls `perf::after_first_frame`, so nothing awaits it. A launch
-    naming a file hung too, even in an empty profile, with the cause not
-    investigated. Until it is fixed, time only empty sessions, each in an
-    empty profile.
-
 ## Architecture and technical debt
 
 - **D265 — Faster highlighting of a minified file**
