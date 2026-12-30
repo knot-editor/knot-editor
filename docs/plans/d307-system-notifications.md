@@ -56,50 +56,14 @@ must not discard what the click needs.
   (D039).
 - Notifying about another Knot window while one is active.
 
-## Risk
+## Platform check
 
-macOS delivers only from an app bundle, never `cargo run`, and nobody has
-checked that the ad-hoc signature gets permission. Checkpoint 1 checks it. If it
-fails, stop and discuss, since signing belongs to D035.
+macOS delivers only from an app bundle, never `cargo run`. The review of
+checkpoint 1 passed with the ad-hoc signed bundle.
 
-## Checkpoint 1 🚧 — Existing terminal notices reach the system
+## Checkpoint 1 ✅ — Existing terminal notices reach the system
 
-- `notifications.system` setting.
-- The notice's opt-in with its optional click command, set by terminal notices.
-- Delivery while inactive, click handling, and withdrawal on activation.
-- The application identity, set at startup.
-
-**Implementation context**
-
-- `crates/knot-model/src/notifications.rs`: add `system: Option<SystemDelivery>`
-  to `NoticeSpec` and `Notice`, where `SystemDelivery` holds an optional
-  `StatusCommand` for the click. Put the qualifying rule and the title and body
-  here; the title falls back to the source.
-- `crates/knot-model/src/settings.rs`: define the setting beside
-  `NOTIFICATIONS_POPUPS`. Also add it to `docs/settings.md` and
-  `crates/knot-host/src/js/knot/settings.d.ts`.
-- `src/app/notifications.rs`: post from `raise` when `cx.active_window()` is
-  none, and keep the posted tags in a global. A tag holds a per-launch ID and
-  the notice ID, so a click on a leftover from an earlier run only opens Knot.
-- `src/app/product/launch.rs`, `run`: call `set_app_identity` with the bundle
-  identifier of `packaging/macos/Info.plist`, and register the response handler.
-- `src/app/product.rs`: withdraw in the activation observer of
-  `observe_extension_host`; `raise_terminal_notice` opts in with
-  `terminal.show`. Reuse `find_window`, `activate_window`, and the dispatch in
-  `run_notice_action` (`src/app/product/notifications.rs`).
-
-**Validation:** model tests for the rule and the text. Application tests in
-`src/app/product/tests/notifications.rs` and `terminal.rs`, using gpui's
-`delivered_system_notifications` and `simulate_system_notification_response`:
-active and inactive, setting off, not opted in, click on a terminal, click after
-withdrawal, closed window, stale tag. `just check`.
-
-**Review gate:** build the bundle with `scripts/build-macos-app.sh` and open it.
-In a terminal run `sleep 5; printf '\e]777;notify;Test;Hello\a'` and switch to
-another app. Allow notifications, repeat, and click. Repeat once more and return
-with Cmd+Tab: the notification is gone from the notification center.
-
-**Model:** Opus. Activation order and the platform check need judgment.
+Done: see [notifications](../architecture/workbench-and-lifecycle.md#notifications).
 
 ## Checkpoint 2 — Visible terminals notify while Knot is inactive
 
