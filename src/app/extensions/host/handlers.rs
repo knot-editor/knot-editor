@@ -26,7 +26,10 @@ use crate::app::composite_view::ScrollLink;
 pub(crate) use crate::app::extensions::buffers::BufferError;
 use crate::app::extensions::semantics::{SemanticError, ViewPresentation};
 use crate::app::icons::{ApplicationIcons, glyph_exists, refresh_icons};
-use crate::app::languages::{LanguageDefinition, LanguageQueries, editing::EditingDefinition};
+use crate::app::languages::{
+    LanguageDefinition, LanguageQueries,
+    editing::{BracketPair, CommentTokens, EditingDefinition},
+};
 use crate::app::menus::{ApplicationMenus, MenuItem, MenuLocation, MenuOwner};
 use crate::app::picker::{PickerHighlight, PickerRequest};
 use crate::app::product::PickerScope;
@@ -59,7 +62,7 @@ use knot_protocol::{
 };
 use knot_protocol::{
     ConfirmationResult, FolderPickerResult, InputResult, PickerItem, PickerResult, PickerRow,
-    PickerSection, PickerTab, ProviderIdentity, TreeAction, TreeProviderRegistrationId,
+    PickerSection, PickerTab, TreeAction, TreeProviderRegistrationId,
 };
 
 mod appearance;

@@ -58,9 +58,43 @@ type BlockRows = {
   highlights?: ReadonlyArray<BlockHighlight> | null | undefined;
 };
 
+type BracketPair = {
+  open: string;
+  close: string;
+  autoClose?: boolean | null | undefined;
+  newline?: boolean | null | undefined;
+  notIn?: ReadonlyArray<"string" | "comment"> | null | undefined;
+};
+
 type ByteRange = {
   startByteOffset: number;
   endByteOffset: number;
+};
+
+type Command = {
+  name: string;
+  arguments?: unknown | null | undefined;
+};
+
+type CommandOutcome = {
+  kind: "completed";
+} | {
+  kind: "unavailable";
+} | {
+  kind: "invalidTarget";
+} | {
+  kind: "invalidArgument";
+  message: string;
+} | {
+  kind: "cancelled";
+} | {
+  kind: "handlerFailure";
+  message: string;
+};
+
+type CommentTokens = {
+  line?: ReadonlyArray<string> | null | undefined;
+  block?: readonly [string, string] | null | undefined;
 };
 
 type ConnectorAction = {
@@ -216,6 +250,15 @@ type LabelPiece = {
   options?: ReadonlyArray<DropdownOption> | null | undefined;
 };
 
+type LanguageQueries = {
+  highlights: string;
+  injections?: string | null | undefined;
+  indents?: string | null | undefined;
+  folds?: string | null | undefined;
+  symbols?: string | null | undefined;
+  textobjects?: string | null | undefined;
+};
+
 type LayoutCommand = {
   command: string;
   arguments?: unknown | null | undefined;
@@ -303,6 +346,13 @@ type PopoverOptions = {
 
 type PresentationTarget = PaneTarget & { tab: string; presentation: string };
 
+type PresetBinding = {
+  key: string;
+  command: string | Command | null;
+  view?: string | null | undefined;
+  context?: string | null | undefined;
+};
+
 type ScrollLink = {
   first: string;
   second: string;
@@ -314,10 +364,21 @@ type SelectionOffsets = {
   caret: number;
 };
 
+type ServeOptions = {
+  triggerCharacters?: ReadonlyArray<string> | null | undefined;
+};
+
 type SessionEntry = {
   uri?: string | null | undefined;
   document?: string | null | undefined;
   capture?: string | null | undefined;
+};
+
+type SettingsScope = {
+  language?: string | null | undefined;
+  view?: string | null | undefined;
+  document?: string | null | undefined;
+  path?: string | null | undefined;
 };
 
 type SuspendedDocument = {
@@ -409,6 +470,9 @@ type ZoneOptions = {
 
 /** The named arguments of each host operation that takes them. */
 interface HostOperations {
+  acknowledgeDocumentSymbols: {
+    subscription: number;
+  };
   acknowledgeEditorBars: {
     authority: number;
   };
@@ -441,10 +505,30 @@ interface HostOperations {
     target: PresentationTarget;
     focus?: boolean | null | undefined;
   };
+  activeBuffer: {
+    target?: number | null | undefined;
+  };
   applyEdits: {
     buffer: number;
     edits: ReadonlyArray<TextEdit>;
     ifRevision: number;
+  };
+  associateLanguage: {
+    id: string;
+    fileExtensions?: ReadonlyArray<string> | null | undefined;
+    fileNames?: ReadonlyArray<string> | null | undefined;
+    interpreters?: ReadonlyArray<string> | null | undefined;
+  };
+  callCallback: {
+    handle: number;
+    argument: string;
+    window?: string | null | undefined;
+  };
+  callContract: {
+    client: number;
+    method: string;
+    argument: string;
+    window?: string | null | undefined;
   };
   captureLayout: {
     target: string;
@@ -462,8 +546,17 @@ interface HostOperations {
   closeTextSearch: {
     search: number;
   };
+  completeInlineCommand: {
+    invocation: number;
+    outcome: CommandOutcome;
+  };
   compositeTarget: {
     target: PresentationTarget;
+  };
+  contractClient: {
+    owner: string;
+    name: string;
+    schema: string;
   };
   copyFile: {
     from: string;
@@ -487,6 +580,12 @@ interface HostOperations {
   };
   createUntitled: {
     target?: DocumentDestination | null | undefined;
+  };
+  defineSetting: {
+    key: string;
+    type: "boolean" | "integer" | "number" | "string" | "strings" | "integers" | "integerOrString";
+    default: unknown;
+    description: string;
   };
   deleteFile: {
     uri: string;
@@ -686,6 +785,16 @@ interface HostOperations {
   getDocument: {
     id: string;
   };
+  getKeymapPreset: {
+    name: string;
+  };
+  getLanguage: {
+    id: string;
+  };
+  getSetting: {
+    key: string;
+    scope?: SettingsScope | null | undefined;
+  };
   getWindow: {
     target: string;
   };
@@ -701,6 +810,10 @@ interface HostOperations {
     parentId?: string | null | undefined;
     window?: string | null | undefined;
     key?: string | null | undefined;
+  };
+  invokeCommand: {
+    name: string;
+    arguments?: unknown | null | undefined;
   };
   isFileIgnored: {
     uri: string;
@@ -730,6 +843,9 @@ interface HostOperations {
     first: number;
     last: number;
   };
+  listCommands: {
+    view?: PresentationTarget | null | undefined;
+  };
   listFiles: {
     uri: string;
   };
@@ -748,6 +864,9 @@ interface HostOperations {
   };
   nextTextSearch: {
     search: number;
+  };
+  observeSetting: {
+    key: string;
   };
   openComposite: {
     target?: DocumentDestination | null | undefined;
@@ -816,8 +935,36 @@ interface HostOperations {
   recoveryRetain: {
     id: string;
   };
+  registerCommand: {
+    name: string;
+    title?: string | null | undefined;
+    description?: string | null | undefined;
+    palette?: boolean | null | undefined;
+    keywords?: ReadonlyArray<string> | null | undefined;
+    icon?: string | null | undefined;
+    when?: ReadonlyArray<string> | null | undefined;
+    opens?: boolean | null | undefined;
+  };
   registerComposite: {
     kind: string;
+  };
+  registerKeymapPreset: {
+    name: string;
+    title: string;
+    bindings: ReadonlyArray<PresetBinding>;
+  };
+  registerLanguage: {
+    id: string;
+    name: string;
+    grammar: string;
+    fileExtensions?: ReadonlyArray<string> | null | undefined;
+    fileNames?: ReadonlyArray<string> | null | undefined;
+    interpreters?: ReadonlyArray<string> | null | undefined;
+    queries: LanguageQueries;
+    comments?: CommentTokens | null | undefined;
+    brackets?: ReadonlyArray<BracketPair> | null | undefined;
+    autoCloseBefore?: string | null | undefined;
+    settings?: Readonly<Record<string, unknown>> | null | undefined;
   };
   registerView: {
     id: string;
@@ -828,6 +975,10 @@ interface HostOperations {
     newTab?: string | null | undefined;
     drop?: string | null | undefined;
     embedded?: boolean | null | undefined;
+  };
+  registerViewCommand: {
+    viewKind: string;
+    name: string;
   };
   releaseEditor: {
     authority: number;
@@ -870,6 +1021,10 @@ interface HostOperations {
     uri: string;
     target?: string | null | undefined;
   };
+  resetSetting: {
+    key: string;
+    scope?: SettingsScope | null | undefined;
+  };
   revealFile: {
     uri: string;
   };
@@ -888,10 +1043,27 @@ interface HostOperations {
     query: string;
     limit?: number | null | undefined;
   };
+  selectedTreeItem: {
+    target?: number | null | undefined;
+  };
+  serveContract: {
+    owner: string;
+    name: string;
+    schema: string;
+    options?: ServeOptions | null | undefined;
+  };
   setBufferText: {
     buffer: number;
     text: string;
     lineActions?: ReadonlyArray<ContributionCommand | null> | null | undefined;
+  };
+  setDocumentLanguage: {
+    id: string;
+    language?: string | null | undefined;
+  };
+  setSettings: {
+    values: Readonly<Record<string, unknown>>;
+    scope?: SettingsScope | null | undefined;
   };
   setViewActions: {
     registration: number;
@@ -970,20 +1142,48 @@ interface HostOperations {
   subscribeBufferChanges: {
     buffer: number;
   };
+  textObjectNeighbors: {
+    id: string;
+    offset: number;
+    object: "function" | "class" | "parameter" | "comment" | "tag";
+  };
+  textObjects: {
+    id: string;
+    range: ByteRange;
+    object: "function" | "class" | "parameter" | "comment" | "tag";
+  };
   toggleView: {
     registration: number;
     window?: string | null | undefined;
   };
+  unobserveSetting: {
+    subscription: number;
+  };
   unobserveWorkbench: {
     subscription: number;
   };
+  unregisterCommand: {
+    registration: number;
+  };
   unregisterComposite: {
     kind: string;
+  };
+  unregisterKeymapPreset: {
+    registration: number;
+  };
+  unregisterLanguage: {
+    registration: number;
+  };
+  unregisterProvider: {
+    registration: number;
   };
   unregisterView: {
     registration: number;
   };
   unsubscribeBufferChanges: {
+    subscription: number;
+  };
+  unwatchDocumentSymbols: {
     subscription: number;
   };
   unwatchFiles: {
@@ -1049,6 +1249,11 @@ interface HostOperations {
   wordAt: {
     buffer: number;
     offset: number;
+  };
+  workbenchSetKeyContext: {
+    name: string;
+    active: boolean;
+    window?: string | null | undefined;
   };
   writeFileText: {
     uri: string;

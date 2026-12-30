@@ -14,7 +14,14 @@ use serde::{Deserialize, Serialize};
 use super::canonical_key;
 use crate::editor::commands::{COPY_COMMAND, PASTE_COMMAND};
 use crate::keys::{Keystroke, Modifiers};
-use knot_protocol::{Command, CommandArgumentValue, ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{
+    Command, CommandArgumentValue, ExtensionId, ExtensionLifecycleId,
+    arguments::{
+        ArgumentValue, NamedTypes, ValueReader, check_not_empty, decode_field, expect_record,
+        field_type, object_type,
+    },
+    declarations::{DecodeError, HostArguments},
+};
 
 /// The command Go to File, which keeps its key in terminals.
 const GO_TO_FILE_COMMAND: &str = "workspace.go-to-file";
@@ -34,6 +41,66 @@ pub struct PresetBinding {
     /// A key context the focused view must have; only with a view.
     #[serde(default)]
     pub context: Option<String>,
+}
+
+/// What a key runs: a name, a command, or null to unbind it. Leaving it out is
+/// an error rather than an unbinding.
+struct PresetCommand(Option<Command>);
+
+impl ArgumentValue for PresetCommand {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        if reader.is_null() {
+            return Ok(Self(None));
+        }
+        let command = match reader.text() {
+            Some(name) => Command {
+                name: name.into(),
+                arguments: CommandArgumentValue::Null,
+            },
+            None if reader.is_record() => <Command as ArgumentValue>::decode(reader)?,
+            None => {
+                return Err(DecodeError::invalid(
+                    "must be a name, { name, arguments } or null",
+                ));
+            }
+        };
+        check_not_empty("name", command.name.as_ref())?;
+        Ok(Self(Some(command)))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        format!(
+            "string | {} | null",
+            <Command as ArgumentValue>::typescript(types)
+        )
+    }
+}
+
+impl ArgumentValue for PresetBinding {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        expect_record(reader)?;
+        let key: String = decode_field(reader, "key")?;
+        if canonical_key(&key).is_err() {
+            return Err(DecodeError::invalid("must be a valid key sequence").within("key"));
+        }
+        let PresetCommand(command) = decode_field(reader, "command")?;
+        Ok(Self {
+            key,
+            command,
+            view: decode_field(reader, "view")?,
+            context: decode_field(reader, "context")?,
+        })
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        let fields = [
+            field_type::<String>(types, "key", false),
+            field_type::<PresetCommand>(types, "command", false),
+            field_type::<Option<String>>(types, "view", false),
+            field_type::<Option<String>>(types, "context", false),
+        ];
+        types.declare("PresetBinding", object_type(&fields))
+    }
 }
 
 fn null_arguments() -> CommandArgumentValue {
@@ -92,8 +159,9 @@ impl PresetBinding {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Serialize, HostArguments)]
+#[serde(rename_all = "camelCase")]
+#[argument(check = KeymapPreset::check)]
 pub struct KeymapPreset {
     pub name: String,
     pub title: String,
@@ -101,30 +169,14 @@ pub struct KeymapPreset {
 }
 
 impl KeymapPreset {
-    /// Why the definition is invalid, if it is.
-    pub fn invalid_value(&self) -> Option<&'static str> {
-        if self.name.is_empty() {
-            return Some("keymap preset name must be nonempty");
-        }
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("name", &self.name)?;
         if self.name == KNOT_PRESET {
-            return Some("the knot keymap preset cannot be replaced");
+            return Err(
+                DecodeError::invalid("must not be knot, which cannot be replaced").within("name"),
+            );
         }
-        if self
-            .bindings
-            .iter()
-            .any(|binding| canonical_key(&binding.key).is_err())
-        {
-            return Some("keymap preset binding has an invalid key sequence");
-        }
-        if self.bindings.iter().any(|binding| {
-            binding
-                .command
-                .as_ref()
-                .is_some_and(|command| command.name.as_ref().is_empty())
-        }) {
-            return Some("keymap preset binding command name is empty");
-        }
-        None
+        Ok(())
     }
 }
 

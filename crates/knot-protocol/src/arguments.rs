@@ -157,6 +157,22 @@ impl ArgumentValue for String {
     }
 }
 
+/// One character, such as one that triggers a completion.
+impl ArgumentValue for char {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        let text = reader.text().unwrap_or_default();
+        let mut characters = text.chars();
+        match (characters.next(), characters.next()) {
+            (Some(character), None) => Ok(character),
+            _ => Err(DecodeError::invalid("must be a single character")),
+        }
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        String::typescript(types)
+    }
+}
+
 impl ArgumentValue for bool {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         reader
@@ -322,6 +338,12 @@ macro_rules! identity_arguments {
 identity_arguments!(
     crate::BufferHandle,
     crate::BufferSubscriptionId,
+    crate::CommandInvocationId,
+    crate::CommandRegistrationId,
+    crate::ContractClientId,
+    crate::ProviderRegistrationId,
+    crate::SettingsSubscriptionId,
+    crate::SymbolsSubscriptionId,
     crate::TreeProviderRegistrationId,
     crate::WatchSubscriptionId,
     crate::WorkbenchSubscriptionId,
@@ -331,7 +353,8 @@ identity_arguments!(
 const MAXIMUM_JSON_DEPTH: usize = 128;
 
 /// Plain data, read like any other value: a function or an `undefined` inside
-/// it is an error, and numbers stay doubles.
+/// it is an error. JavaScript has one kind of number, so a safe integer is
+/// read as one.
 impl ArgumentValue for serde_json::Value {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         decode_json(reader, 0)
@@ -360,6 +383,9 @@ fn decode_json(
         return Ok(boolean.into());
     }
     if let Some(number) = reader.number() {
+        if number.fract() == 0.0 && number.abs() <= MAX_SAFE_INTEGER {
+            return Ok((number as i64).into());
+        }
         return serde_json::Number::from_f64(number)
             .map(Value::Number)
             .ok_or_else(|| DecodeError::invalid("must be a finite number"));
@@ -487,6 +513,16 @@ impl<T: ArgumentValue> ArgumentValue for [T; 2] {
     }
 }
 
+impl<T: ArgumentValue> ArgumentValue for (T, T) {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        <[T; 2]>::decode(reader).map(Self::from)
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        <[T; 2]>::typescript(types)
+    }
+}
+
 impl<T: ArgumentValue> ArgumentValue for BTreeMap<String, T> {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         expect_record(reader)?;
@@ -530,6 +566,16 @@ impl ArgumentValue for crate::IconRef {
             "IconRef",
             "string | { file: string } | { folder: string }".into(),
         )
+    }
+}
+
+impl ArgumentValue for crate::CommandName {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        String::decode(reader).map(Self::from)
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        String::typescript(types)
     }
 }
 
@@ -1094,14 +1140,21 @@ type Row = {
     }
 
     #[test]
-    fn json_data_keeps_its_shape_with_numbers_as_doubles() {
-        let value = serde_json::json!({ "list": [1.0, "a", null, { "on": true }], "text": "t" });
-        assert_eq!(decode_test_value(&value), Ok(value));
+    fn json_data_keeps_its_shape_with_safe_integers_restored() {
+        let value = |integer: serde_json::Value| {
+            serde_json::json!({
+                "list": [integer, "a", null, { "on": true }], "half": 0.5, "large": 1e17,
+            })
+        };
+        assert_eq!(
+            decode_test_value(&value((-2.0).into())),
+            Ok(value((-2).into()))
+        );
     }
 
     #[test]
     fn json_data_has_a_depth_limit() {
-        let nested = |depth| (0..depth).fold(serde_json::json!(1.0), |value, _| [value].into());
+        let nested = |depth| (0..depth).fold(serde_json::json!(1), |value, _| [value].into());
         let deepest: serde_json::Value = nested(MAXIMUM_JSON_DEPTH);
         assert_eq!(decode_test_value(&deepest), Ok(deepest));
         assert!(
@@ -1145,6 +1198,14 @@ type Row = {
             error::<DocumentDestination>(value),
             "arguments has an unknown kind"
         );
+    }
+
+    #[test]
+    fn a_character_is_text_of_one() {
+        assert_eq!(decode_test_value(&"λ".into()), Ok('λ'));
+        for value in ["".into(), "ab".into(), serde_json::json!(1)] {
+            assert_eq!(error::<char>(value), "arguments must be a single character");
+        }
     }
 
     #[test]

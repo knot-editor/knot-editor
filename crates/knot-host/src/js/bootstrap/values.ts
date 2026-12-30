@@ -34,13 +34,6 @@ export function safeInteger(value: unknown) {
   return value;
 }
 
-export function byteRange(value: unknown) {
-  expectRecord(value, "range must be an object");
-  const startByteOffset = safeInteger(value.startByteOffset);
-  const endByteOffset = safeInteger(value.endByteOffset);
-  if (startByteOffset > endByteOffset) throw new RangeError("range endpoints must be ordered");
-  return { startByteOffset, endByteOffset };
-}
 export function arrayItems<T>(items: unknown, convert: (item: unknown) => T): T[] {
   if (!Array.isArray(items)) throw new TypeError("items must be an array");
   return Array.from(items, convert);

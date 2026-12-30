@@ -5,6 +5,7 @@
 
 use std::ops::Range;
 
+use knot_protocol::declarations::{DecodeError, HostArguments};
 use serde::{Deserialize, Serialize};
 
 /// Editing data as a language registration carries it and `languages.get`
@@ -21,10 +22,12 @@ pub struct EditingDefinition {
     pub auto_close_before: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize, HostArguments)]
 #[serde(deny_unknown_fields)]
+#[argument(check = CommentTokens::check)]
 pub struct CommentTokens {
     /// Every line comment token; the first is the one commenting inserts.
+    #[argument(default)]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub line: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -32,8 +35,9 @@ pub struct CommentTokens {
 }
 
 /// A bracket pair as registered; compiling resolves its defaults.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[argument(check = BracketPair::check)]
 pub struct BracketPair {
     pub open: String,
     pub close: String,
@@ -60,7 +64,35 @@ pub struct Bracket {
     pub not_in: Vec<SyntaxFamily>,
 }
 
+/// Checks the comment or bracket token at `path`.
+fn check_token(path: &str, token: &str) -> Result<(), DecodeError> {
+    if token.is_empty() || token.trim() != token {
+        return Err(
+            DecodeError::invalid("must be nonempty without surrounding whitespace").within(path),
+        );
+    }
+    Ok(())
+}
+
+impl CommentTokens {
+    fn check(&self) -> Result<(), DecodeError> {
+        for (index, token) in self.line.iter().enumerate() {
+            check_token(&format!("line[{index}]"), token)?;
+        }
+        if let Some((open, close)) = &self.block {
+            check_token("block[0]", open)?;
+            check_token("block[1]", close)?;
+        }
+        Ok(())
+    }
+}
+
 impl BracketPair {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_token("open", &self.open)?;
+        check_token("close", &self.close)
+    }
+
     fn resolve(&self) -> Bracket {
         Bracket {
             open: self.open.clone(),
@@ -72,7 +104,7 @@ impl BracketPair {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, HostArguments)]
 #[serde(rename_all = "lowercase")]
 pub enum SyntaxFamily {
     String,
@@ -90,34 +122,17 @@ pub struct EditingConfiguration {
 }
 
 impl EditingDefinition {
-    /// Why a comment or bracket token is invalid, if one is.
-    pub fn invalid_value(&self) -> Option<&'static str> {
-        let bad = |token: &str| token.is_empty() || token.trim() != token;
+    /// Checks the tokens of data that was not decoded from arguments, which
+    /// checks them itself.
+    pub fn check(&self) -> Result<(), DecodeError> {
         if let Some(comments) = &self.comments {
-            if comments.line.iter().any(|token| bad(token)) {
-                return Some(
-                    "comment and bracket tokens must be nonempty without surrounding whitespace",
-                );
-            }
-            if let Some((open, close)) = &comments.block
-                && (bad(open) || bad(close))
-            {
-                return Some(
-                    "comment and bracket tokens must be nonempty without surrounding whitespace",
-                );
-            }
+            comments.check().map_err(|error| error.within("comments"))?;
         }
-        if self
-            .brackets
-            .iter()
-            .flatten()
-            .any(|pair| bad(&pair.open) || bad(&pair.close))
-        {
-            return Some(
-                "comment and bracket tokens must be nonempty without surrounding whitespace",
-            );
+        for (index, pair) in self.brackets.iter().flatten().enumerate() {
+            pair.check()
+                .map_err(|error| error.within(&format!("brackets[{index}]")))?;
         }
-        None
+        Ok(())
     }
 
     pub fn resolve(&self) -> EditingConfiguration {

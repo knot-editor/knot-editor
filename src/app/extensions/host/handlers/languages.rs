@@ -85,37 +85,73 @@ impl LanguageError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-struct LanguageArguments(LanguageDefinition);
+/// A language as a package registers it.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = LanguageArguments::check)]
+struct LanguageArguments {
+    id: String,
+    name: String,
+    grammar: String,
+    #[argument(default)]
+    file_extensions: Vec<String>,
+    #[argument(default)]
+    file_names: Vec<String>,
+    #[argument(default)]
+    interpreters: Vec<String>,
+    queries: LanguageQueries,
+    comments: Option<CommentTokens>,
+    brackets: Option<Vec<BracketPair>>,
+    auto_close_before: Option<String>,
+    #[argument(default)]
+    settings: BTreeMap<String, serde_json::Value>,
+}
 
-impl HostArguments for LanguageArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self(LanguageDefinition {
+impl LanguageArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_language_id(&self.id)?;
+        check_file_extensions(&self.file_extensions)
+    }
+
+    fn definition(self) -> LanguageDefinition {
+        LanguageDefinition {
             info: LanguageInfo {
-                id: reader.text(2, "language id must be text")?,
-                name: reader.text(3, "language name must be text")?,
-                grammar: reader.text(4, "language grammar must be text")?,
-                file_extensions: reader.text_list(5)?,
-                file_names: reader.text_list(6)?,
-                interpreters: reader.text_list(7)?,
+                id: self.id,
+                name: self.name,
+                grammar: self.grammar,
+                file_extensions: self.file_extensions,
+                file_names: self.file_names,
+                interpreters: self.interpreters,
             },
-            queries: LanguageQueries {
-                highlights: reader.text(8, "highlights query must be text")?,
-                injections: reader.text(9, "injections query must be text")?,
-                indents: reader.text(10, "indents query must be text")?,
-                folds: reader.text(11, "folds query must be text")?,
-                symbols: reader.text(12, "symbols query must be text")?,
-                textobjects: reader.text(13, "textobjects query must be text")?,
+            queries: self.queries,
+            editing: EditingDefinition {
+                comments: self.comments,
+                brackets: self.brackets,
+                auto_close_before: self.auto_close_before,
             },
-            editing: serde_json::from_value::<EditingDefinition>(setting_value(
-                reader.command_arguments(14)?,
-            ))
-            .map_err(|_| DecodeError::Type("invalid language editing data"))?,
-            settings: match setting_value(reader.command_arguments(15)?) {
-                serde_json::Value::Object(settings) => settings,
-                _ => return Err(DecodeError::Type("language settings must be an object")),
-            },
-        }))
+            settings: self.settings.into_iter().collect(),
+        }
+    }
+}
+
+fn check_language_id(id: &str) -> Result<(), DecodeError> {
+    if id.is_empty() || id.contains(char::is_whitespace) {
+        return Err(
+            DecodeError::invalid("must be nonempty and contain no whitespace").within("id"),
+        );
+    }
+    Ok(())
+}
+
+fn check_file_extensions(extensions: &[String]) -> Result<(), DecodeError> {
+    match extensions
+        .iter()
+        .position(|extension| extension.is_empty() || extension.starts_with('.'))
+    {
+        Some(index) => Err(
+            DecodeError::invalid("must be nonempty and omit the leading dot")
+                .within(&format!("fileExtensions[{index}]")),
+        ),
+        None => Ok(()),
     }
 }
 
@@ -124,16 +160,16 @@ async fn register_language(
     context: HostContext,
     arguments: LanguageArguments,
 ) -> Result<u64, LanguageError> {
-    let arguments = arguments.0;
+    let definition = arguments.definition();
     let request = context.request;
-    let settings: Vec<_> = arguments.settings.clone().into_iter().collect();
+    let settings: Vec<_> = definition.settings.clone().into_iter().collect();
     // Large queries take tens of milliseconds to compile, and a package
     // registers many languages, so they compile in parallel off the foreground.
-    let grammar = arguments.info.grammar.clone();
+    let grammar = definition.info.grammar.clone();
     let language = context
         .application
         .background_executor()
-        .spawn(async move { arguments.compile() })
+        .spawn(async move { definition.compile() })
         .await
         .map_err(|error| LanguageError::from_syntax(error, grammar))?;
     let owner = crate::app::languages::LanguageOwner {
@@ -151,17 +187,22 @@ async fn register_language(
         .map_err(LanguageError::from)?
 }
 
-#[derive(Clone, Debug, PartialEq)]
-struct LanguageAssociationArguments(crate::app::languages::LanguageAssociation);
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = LanguageAssociationArguments::check)]
+struct LanguageAssociationArguments {
+    id: String,
+    #[argument(default)]
+    file_extensions: Vec<String>,
+    #[argument(default)]
+    file_names: Vec<String>,
+    #[argument(default)]
+    interpreters: Vec<String>,
+}
 
-impl HostArguments for LanguageAssociationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self(crate::app::languages::LanguageAssociation {
-            language: reader.text(2, "language id must be text")?,
-            file_extensions: reader.text_list(3)?,
-            file_names: reader.text_list(4)?,
-            interpreters: reader.text_list(5)?,
-        }))
+impl LanguageAssociationArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_language_id(&self.id)?;
+        check_file_extensions(&self.file_extensions)
     }
 }
 
@@ -172,25 +213,22 @@ async fn associate_language(
     context: HostContext,
     arguments: LanguageAssociationArguments,
 ) -> Result<u64, AccessError> {
-    let arguments = arguments.0;
+    let association = crate::app::languages::LanguageAssociation {
+        language: arguments.id,
+        file_extensions: arguments.file_extensions,
+        file_names: arguments.file_names,
+        interpreters: arguments.interpreters,
+    };
     let owner = crate::app::languages::LanguageOwner {
         extension: context.request.extension,
         lifecycle: context.request.lifecycle,
     };
-    context.foreground(|_, cx| crate::app::languages::associate(owner, arguments, cx))
+    context.foreground(|_, cx| crate::app::languages::associate(owner, association, cx))
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct LanguageRegistrationArguments {
     registration: u64,
-}
-
-impl HostArguments for LanguageRegistrationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            registration: reader.integer(2)?,
-        })
-    }
 }
 
 #[host_operation("unregisterLanguage")]
@@ -218,17 +256,9 @@ async fn list_languages(context: HostContext, _: ()) -> Result<Vec<LanguageInfo>
     context.foreground(|_, cx| crate::app::languages::list(cx))
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct LanguageId {
     id: String,
-}
-
-impl HostArguments for LanguageId {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            id: reader.text(2, "language id must be text")?,
-        })
-    }
 }
 
 #[host_operation("getLanguage")]
@@ -258,19 +288,10 @@ async fn list_grammars(context: HostContext, _: ()) -> Result<Vec<String>, Acces
     })
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct DocumentLanguageArguments {
     id: String,
     language: Option<String>,
-}
-
-impl HostArguments for DocumentLanguageArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            id: reader.text(2, "document identity must be text")?,
-            language: reader.optional_text(3, "language must be text or null")?,
-        })
-    }
 }
 
 #[host_operation("setDocumentLanguage")]
@@ -375,25 +396,18 @@ async fn document_symbols(
     })?
 }
 
-/// A document's text-object read: a range or offset, and the object's name.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct TextObjectArguments {
     id: String,
     range: ByteRange,
     object: knot_model::syntax::textobjects::TextObject,
 }
 
-impl HostArguments for TextObjectArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let id = reader.text(2, "document identity must be text")?;
-        let range = reader
-            .range(3)?
-            .ok_or(DecodeError::Type("range must be an object"))?;
-        let name = reader.text(4, "text object must be text")?;
-        let object = knot_model::syntax::textobjects::TextObject::from_name(&name)
-            .ok_or(DecodeError::Range("unknown text object"))?;
-        Ok(Self { id, range, object })
-    }
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct TextObjectNeighborArguments {
+    id: String,
+    offset: usize,
+    object: knot_model::syntax::textobjects::TextObject,
 }
 
 /// One object as extensions read it; a match without contents has no inner
@@ -502,10 +516,10 @@ async fn text_objects(
 #[host_operation("textObjectNeighbors")]
 async fn text_object_neighbors(
     context: HostContext,
-    arguments: TextObjectArguments,
+    arguments: TextObjectNeighborArguments,
 ) -> Result<TextObjectNeighborInfo, OpenError> {
     let (revision, objects) = current_text_objects(&context, &arguments.id).await?;
-    let neighbors = objects.neighbors(arguments.object, arguments.range.start_byte_offset);
+    let neighbors = objects.neighbors(arguments.object, arguments.offset);
     Ok(TextObjectNeighborInfo {
         revision,
         defined: objects.defines(arguments.object),
@@ -529,17 +543,9 @@ async fn watch_document_symbols(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SymbolsSubscriptionArguments {
     subscription: knot_protocol::SymbolsSubscriptionId,
-}
-
-impl HostArguments for SymbolsSubscriptionArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            subscription: knot_protocol::SymbolsSubscriptionId::new(reader.integer(2)?),
-        })
-    }
 }
 
 #[host_operation("unwatchDocumentSymbols")]

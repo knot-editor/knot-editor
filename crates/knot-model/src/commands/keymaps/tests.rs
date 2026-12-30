@@ -620,25 +620,62 @@ fn knot_is_native_and_the_fallback_for_unknown_selections() {
     );
     assert_eq!(presets.select("missing".into(), false), None);
     assert_eq!(presets.select("missing".into(), true), Some(native));
+}
+
+#[test]
+fn a_preset_argument_names_the_binding_that_is_wrong() {
+    use knot_protocol::{arguments::decode_test_value, declarations::DecodeError};
+    use serde_json::json;
+    let decode = |name: &str, binding: serde_json::Value| {
+        decode_test_value::<KeymapPreset>(
+            &json!({ "name": name, "title": "Title", "bindings": [binding] }),
+        )
+    };
+    let good = json!({ "key": "cmd-x", "command": null, "view": "editor" });
     assert_eq!(
-        preset(KNOT_PRESET, &[]).invalid_value(),
-        Some("the knot keymap preset cannot be replaced")
-    );
-    assert!(preset("", &[]).invalid_value().is_some());
-    assert!(
-        preset("bad", &[("bad-modifier-key", Some("x"), None)])
-            .invalid_value()
-            .is_some()
-    );
-    assert!(
-        preset("bad", &[("cmd-x", Some(""), None)])
-            .invalid_value()
-            .is_some()
+        decode("good", good.clone()).unwrap().bindings,
+        preset("good", &[("cmd-x", None, Some("editor"))]).bindings
     );
     assert_eq!(
-        preset("good", &[("cmd-x", None, Some("editor"))]).invalid_value(),
-        None
+        decode("good", json!({ "key": "cmd-x", "command": "x" })),
+        decode(
+            "good",
+            json!({ "key": "cmd-x", "command": { "name": "x" } })
+        ),
     );
+    for (name, binding, expected) in [
+        (
+            KNOT_PRESET,
+            good.clone(),
+            "name must not be knot, which cannot be replaced",
+        ),
+        ("", good, "name must not be empty"),
+        (
+            "bad",
+            json!({ "key": "bad-modifier-key", "command": "x" }),
+            "bindings[0].key must be a valid key sequence",
+        ),
+        (
+            "bad",
+            json!({ "key": "cmd-x", "command": "" }),
+            "bindings[0].command.name must not be empty",
+        ),
+        (
+            "bad",
+            json!({ "key": "cmd-x" }),
+            "bindings[0].command is required",
+        ),
+        (
+            "bad",
+            json!({ "key": "cmd-x", "command": 1 }),
+            "bindings[0].command must be a name, { name, arguments } or null",
+        ),
+    ] {
+        let Err(DecodeError::Field(error)) = decode(name, binding) else {
+            panic!("expected: {expected}");
+        };
+        assert_eq!(error.to_string(), expected);
+    }
 }
 
 #[test]

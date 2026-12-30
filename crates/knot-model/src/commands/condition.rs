@@ -3,7 +3,11 @@
 
 use std::sync::Arc;
 
-use knot_protocol::{CommandResourceKind, ExtensionKey};
+use knot_protocol::{
+    CommandResourceKind, ExtensionKey,
+    arguments::{ArgumentValue, NamedTypes, ValueReader},
+    declarations::DecodeError,
+};
 
 use crate::folder_config::OwnerScope;
 use crate::resource::ResourceUri;
@@ -101,6 +105,28 @@ impl std::fmt::Display for ConditionError {
 }
 
 impl std::error::Error for ConditionError {}
+
+/// A condition travels as the list of its terms.
+impl ArgumentValue for Condition {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        let terms = Vec::<String>::decode(reader)?;
+        terms
+            .iter()
+            .enumerate()
+            .map(|(index, term)| {
+                Self::parse_term(term).map_err(|_| {
+                    DecodeError::out_of_range("must be a valid condition term")
+                        .within(&format!("[{index}]"))
+                })
+            })
+            .collect::<Result<_, _>>()
+            .map(|terms| Self { terms })
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        Vec::<String>::typescript(types)
+    }
+}
 
 impl Condition {
     pub fn parse<S: AsRef<str>>(terms: &[S]) -> Result<Self, ConditionError> {

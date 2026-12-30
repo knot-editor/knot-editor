@@ -83,7 +83,6 @@ fn routed(bridge: &mut ExtensionCommandBridge, request: &HostRequest) -> RoutedT
         .operation
         .arguments::<declared::invoke_command>()
         .unwrap()
-        .command
         .clone();
     let target = bridge
         .catalog
@@ -215,9 +214,7 @@ fn routed_children_compose_and_reject_recursion() {
         first,
         4,
         Some(root.id),
-        operation::<declared::invoke_command>(declared::InvokeArguments {
-            command: command("fixture.inner"),
-        }),
+        operation::<declared::invoke_command>(command("fixture.inner")),
     );
     let (response, child, _pending_reply) = routed(&mut bridge, &inline);
     let child = child.unwrap();
@@ -229,9 +226,7 @@ fn routed_children_compose_and_reject_recursion() {
         first,
         5,
         Some(root.id),
-        operation::<declared::invoke_command>(declared::InvokeArguments {
-            command: command("fixture.inner"),
-        }),
+        operation::<declared::invoke_command>(command("fixture.inner")),
     );
     let (response, sibling, _pending_reply) = routed(&mut bridge, &sibling);
     let sibling = sibling.unwrap();
@@ -242,9 +237,7 @@ fn routed_children_compose_and_reject_recursion() {
         first,
         6,
         Some(child),
-        operation::<declared::invoke_command>(declared::InvokeArguments {
-            command: command("fixture.outer"),
-        }),
+        operation::<declared::invoke_command>(command("fixture.outer")),
     );
     assert!(matches!(
         routed(&mut bridge, &recursive).0.unwrap(),
@@ -266,9 +259,7 @@ fn routed_children_compose_and_reject_recursion() {
         first,
         7,
         Some(root.id),
-        operation::<declared::invoke_command>(declared::InvokeArguments {
-            command: command("fixture.other"),
-        }),
+        operation::<declared::invoke_command>(command("fixture.other")),
     );
     let (response, child, mut pending_reply) = routed(&mut bridge, &cross);
     assert!(response.is_none());
@@ -282,9 +273,7 @@ fn routed_children_compose_and_reject_recursion() {
         second,
         8,
         Some(child),
-        operation::<declared::invoke_command>(declared::InvokeArguments {
-            command: command("fixture.outer"),
-        }),
+        operation::<declared::invoke_command>(command("fixture.outer")),
     );
     assert!(matches!(
         routed(&mut bridge, &cycle).0.unwrap(),
@@ -297,9 +286,7 @@ fn routed_children_compose_and_reject_recursion() {
         second,
         9,
         Some(child),
-        operation::<declared::invoke_command>(declared::InvokeArguments {
-            command: command("fixture.inner"),
-        }),
+        operation::<declared::invoke_command>(command("fixture.inner")),
     );
     let (response, grandchild, mut reentry_reply) = routed(&mut bridge, &reentry);
     assert!(response.is_none());
@@ -337,16 +324,13 @@ fn window_child_settles_after_routed_dispatch() {
         owner,
         2,
         Some(root.id),
-        operation::<declared::invoke_command>(declared::InvokeArguments {
-            command: command("file.new"),
-        }),
+        operation::<declared::invoke_command>(command("file.new")),
     );
     let (send, mut pending_reply) = tokio::sync::oneshot::channel();
     let command = nested
         .operation
         .arguments::<declared::invoke_command>()
         .unwrap()
-        .command
         .clone();
     let (response, child) = bridge.handle_routed_child(
         &nested.context(),
@@ -423,9 +407,7 @@ fn concurrent_children_settle_their_parent_last_and_cancel_together() {
             first,
             id,
             Some(root.id),
-            operation::<declared::invoke_command>(declared::InvokeArguments {
-                command: command(name),
-            }),
+            operation::<declared::invoke_command>(command(name)),
         )
     };
     let (_, inline, _) = routed(&mut bridge, &child(2, "fixture.inner"));
@@ -452,9 +434,7 @@ fn concurrent_children_settle_their_parent_last_and_cancel_together() {
             first,
             id,
             Some(root.id),
-            operation::<declared::invoke_command>(declared::InvokeArguments {
-                command: command(name),
-            }),
+            operation::<declared::invoke_command>(command(name)),
         )
     };
     let (_, inline, _) = routed(&mut bridge, &child(4, "fixture.inner"));
@@ -534,9 +514,7 @@ fn context_authority_is_owned_by_the_live_invocation_tree() {
             first,
             7,
             Some(root.id),
-            operation::<declared::invoke_command>(declared::InvokeArguments {
-                command: command(name),
-            }),
+            operation::<declared::invoke_command>(command(name)),
         );
         let (_, child, _pending_reply) = routed(&mut bridge, &nested);
         let child = child.unwrap();

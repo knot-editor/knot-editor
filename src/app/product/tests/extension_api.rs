@@ -2129,3 +2129,73 @@ await commands.register("editor.outer", async () => {
     assert_eq!(rejected.len(), 1, "{rejected:?}");
     assert!(rejected[0].contains("WARN knot::config"), "{rejected:?}");
 }
+
+#[gpui::test]
+fn wrong_arguments_reject_with_the_path_of_the_bad_field(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let host = cx.update(crate::app::extensions::host::install);
+    let key = operations::install_operation_fixture(
+        &host,
+        r#"
+import { commands, completionContract, documents, keymaps, languages, settings, windows, workbench } from "knot";
+await commands.register("extension.arguments", async () => {
+  const window = (await windows.list())[0].target;
+  const run = () => {};
+  const range = { startByteOffset: 0, endByteOffset: 0 };
+  const language = (fields) => languages.register({ id: "x", name: "X", grammar: "rust", queries: { highlights: "" }, ...fields });
+  const setting = (fields) => settings.define({ key: "x", type: "integer", default: 1, description: "", ...fields });
+  const provider = { provideCompletions: () => ({ items: [] }) };
+  const cases = [
+    [() => commands.register(1, run), "TypeError: name must be text"],
+    [() => commands.register("x", run, { palette: 1 }), "TypeError: palette must be a boolean"],
+    [() => commands.register("x", run, { keywords: ["a", " "] }), "TypeError: keywords[1] must not be blank"],
+    [() => commands.register("x", run, { when: ["a", "resource:disk"] }), "RangeError: when[1] must be a valid condition term"],
+    [() => commands.registerForView("x", 1, run), "TypeError: name must be text"],
+    [() => commands.invoke(1), "TypeError: name must be text"],
+    [() => workbench.setKeyContext("", true, window), "TypeError: name must not be empty"],
+    [() => workbench.setKeyContext("x"), "TypeError: active is required"],
+    [() => keymaps.registerPreset({ name: "x", bindings: [{ key: "cmd-x" }] }), "TypeError: bindings[0].command is required"],
+    [() => keymaps.registerPreset({ name: "knot", bindings: [] }), "TypeError: name must not be knot, which cannot be replaced"],
+    [() => completionContract.serve(provider, { triggerCharacters: [".", "ab"] }), "TypeError: options.triggerCharacters[1] must be a single character"],
+    [() => completionContract.serve(provider, { other: 1 }), "TypeError: options.other is not a known field"],
+    [() => language({ id: "a b" }), "TypeError: id must be nonempty and contain no whitespace"],
+    [() => language({ queries: {} }), "TypeError: queries.highlights is required"],
+    [() => language({ comments: { block: ["<!--"] } }), "TypeError: comments.block must be a pair"],
+    [() => language({ comments: { line: ["//", " //"] } }), "TypeError: comments.line[1] must be nonempty without surrounding whitespace"],
+    [() => language({ brackets: [{ open: "(", close: ")", notIn: ["code"] }] }), `TypeError: brackets[0].notIn[0] must be "string" or "comment"`],
+    [() => languages.associate("x", { fileExtensions: ["a", ".b"] }), "TypeError: fileExtensions[1] must be nonempty and omit the leading dot"],
+    [() => documents.setLanguage(1, "x"), "TypeError: id must be text"],
+    [() => documents.textObjects("x", range, "word"), `TypeError: object must be "function", "class", "parameter", "comment" or "tag"`],
+    [() => documents.textObjectNeighbors("x", -1, "tag"), "RangeError: offset must be a nonnegative safe integer"],
+    [() => setting({ key: "" }), "TypeError: key must not be empty"],
+    [() => setting({ type: "list" }), `TypeError: type must be "boolean", "integer", "number", "string", "strings", "integers" or "integerOrString"`],
+    [() => setting({ default: 1.5 }), "TypeError: default must be of type integer"],
+    [() => settings.set("x", undefined), "TypeError: values.x must be JSON data"],
+    [() => settings.set({ "": 1 }), "TypeError: values must not have an empty key"],
+    [() => settings.set("x", 1, { language: 5 }), "TypeError: scope.language must be text"],
+    [() => settings.observe("", run), "TypeError: key must not be empty"],
+  ];
+  for (const [action, expected] of cases) {
+    let actual = "no error";
+    try { await action(); } catch (error) { actual = `${error.name}: ${error.message}`; }
+    if (actual !== expected) throw new Error(`expected ${expected}, got ${actual}`);
+  }
+  await setting({ key: "x.sizes", type: "integers", default: [1, 2] });
+  await setting({ key: "x.size", type: "integerOrString", default: "auto" });
+  await settings.set("x.size", 4);
+  if (await settings.get("x.size") !== 4) throw new Error("size not set");
+});
+"#,
+        "extension.arguments",
+        cx,
+    );
+    let (window, native_window) = operations::empty_headless_window(&documents, cx);
+    assert_eq!(
+        wait_for_command(
+            dispatch_product_command(&window, native_window, "extension.arguments", cx),
+            cx
+        ),
+        CommandOutcome::Completed
+    );
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+}

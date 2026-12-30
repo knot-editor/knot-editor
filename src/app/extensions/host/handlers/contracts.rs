@@ -2,49 +2,51 @@
 
 use super::*;
 
-/// A contract as a package's `serve` or `client` describes it: the package
-/// whose contract module defines it, its name, and that side's schema. A
-/// `serve` also declares its trigger characters, which a `client` leaves empty.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ContractArguments {
+/// A contract as a package's `serve` describes it: the package whose contract
+/// module defines it, its name, and the provider's schema.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ServeArguments::check)]
+pub(crate) struct ServeArguments {
     pub owner: String,
     pub name: String,
     pub schema: knot_model::contracts::ContractSchema,
-    pub trigger_characters: Vec<char>,
+    pub options: Option<ServeOptions>,
 }
-impl HostArguments for ContractArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            owner: reader.text(2, "contract owner must be text")?,
-            name: reader.text(3, "contract name must be text")?,
-            schema: knot_model::contracts::ContractSchema::parse(
-                &reader.text(4, "contract descriptor must be JSON text")?,
-            )
-            .map_err(|_| DecodeError::Type("invalid contract descriptor"))?,
-            trigger_characters: reader
-                .optional_text(5, "trigger characters must be text")?
-                .map(|characters| characters.chars().collect())
-                .unwrap_or_default(),
-        })
+
+impl ServeArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.options.is_some() && (self.owner != "knot" || self.name != "completion") {
+            return Err(
+                DecodeError::invalid("are only for the completion contract").within("options")
+            );
+        }
+        Ok(())
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// What a completion provider declares when it serves.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(strict)]
+pub(crate) struct ServeOptions {
+    #[argument(default)]
+    pub trigger_characters: Vec<char>,
+}
+
+/// A contract as a package's `client` describes it, with the consumer's schema.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct ClientArguments {
+    pub owner: String,
+    pub name: String,
+    pub schema: knot_model::contracts::ContractSchema,
+}
+
+/// The argument travels as JSON text, which goes to the provider unchanged.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct CallContractArguments {
     pub client: knot_protocol::ContractClientId,
     pub method: String,
     pub argument: String,
     pub window: Option<String>,
-}
-impl HostArguments for CallContractArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            client: knot_protocol::ContractClientId::new(reader.integer(2)?),
-            method: reader.text(3, "contract method must be text")?,
-            argument: reader.text(4, "contract argument must be JSON text")?,
-            window: reader.optional_text(5, "window target must be text")?,
-        })
-    }
 }
 
 #[derive(Debug, HostError)]
@@ -97,7 +99,7 @@ impl From<AccessError> for ContractCallError {
 #[host_operation("serveContract")]
 pub(crate) async fn serve_contract(
     context: HostContext,
-    arguments: ContractArguments,
+    arguments: ServeArguments,
 ) -> Result<knot_protocol::ProviderRegistrationId, SemanticError> {
     let request = context.request;
     context.foreground(|host, _| {
@@ -108,7 +110,10 @@ pub(crate) async fn serve_contract(
                 name: arguments.name,
                 schema: Arc::new(arguments.schema),
             },
-            arguments.trigger_characters,
+            arguments
+                .options
+                .map(|options| options.trigger_characters)
+                .unwrap_or_default(),
         )
     })?
 }
@@ -118,7 +123,7 @@ pub(crate) async fn serve_contract(
 #[host_operation("contractClient")]
 pub(crate) async fn contract_client(
     context: HostContext,
-    arguments: ContractArguments,
+    arguments: ClientArguments,
 ) -> Result<knot_protocol::ContractClientId, ContractClientError> {
     let request = context.request;
     context.foreground(|host, _| {
@@ -244,20 +249,11 @@ async fn settle_call(
     Ok(result)
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct CallCallbackArguments {
     pub handle: u64,
     pub argument: String,
     pub window: Option<String>,
-}
-impl HostArguments for CallCallbackArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            handle: reader.integer(2)?,
-            argument: reader.text(3, "callback argument must be JSON text")?,
-            window: reader.optional_text(4, "window target must be text")?,
-        })
-    }
 }
 
 /// Runs a callback a package received in a call or its result, in the
@@ -322,3 +318,32 @@ pub(crate) async fn call_callback(
 
 /// The one method of a callback's contract.
 pub(crate) const CALLBACK_METHOD: &str = "call";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use knot_protocol::arguments::decode_test_value;
+
+    #[test]
+    fn only_the_completion_contract_takes_options() {
+        let serve = |owner: &str, name: &str| {
+            decode_test_value::<ServeArguments>(&serde_json::json!({
+                "owner": owner,
+                "name": name,
+                "schema": r#"{"run":{"kind":"fn","argument":{"kind":"void"},"result":{"kind":"void"}}}"#,
+                "options": { "triggerCharacters": [".", ":"] },
+            }))
+        };
+        let served = serve("knot", "completion").unwrap();
+        assert_eq!(served.options.unwrap().trigger_characters, ['.', ':']);
+        for (owner, name) in [("knot", "paste.rust"), ("@example/a", "completion")] {
+            let Err(DecodeError::Field(error)) = serve(owner, name) else {
+                panic!("{owner} {name} takes options");
+            };
+            assert_eq!(
+                error.to_string(),
+                "options are only for the completion contract"
+            );
+        }
+    }
+}

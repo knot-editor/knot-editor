@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Component, Path};
 
-use knot_protocol::LanguageInfo;
+use knot_protocol::{LanguageInfo, declarations::DecodeError};
 use serde::Deserialize;
 
 use crate::{
@@ -231,7 +231,7 @@ pub(super) fn resolve_contributions(
             brackets: language.brackets.clone(),
             auto_close_before: language.auto_close_before.clone(),
         };
-        if let Some(cause) = editing.invalid_value() {
+        if let Err(DecodeError::Field(cause)) = editing.check() {
             return Err(format!("language {}: {cause}", language.id));
         }
         let id = &language.id;

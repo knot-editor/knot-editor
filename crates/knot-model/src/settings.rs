@@ -18,7 +18,14 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
+use knot_protocol::{
+    ExtensionId, ExtensionKey, ExtensionLifecycleId,
+    arguments::{
+        ArgumentValue, NamedTypes, ValueReader, decode_field, expect_record, field_type,
+        object_type,
+    },
+    declarations::DecodeError,
+};
 
 use crate::{folder_config::OwnerScope, resource::ResourceUri};
 
@@ -150,7 +157,7 @@ pub const PICKER_RESTORE_QUERY: &str = "picker.restoreQuery";
 pub const EXTENSIONS_DISABLED: &str = "extensions.disabled";
 
 /// The value type a definition accepts.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, knot_protocol::declarations::HostArguments)]
 pub enum SettingType {
     Boolean,
     Integer,
@@ -165,19 +172,6 @@ pub enum SettingType {
 }
 
 impl SettingType {
-    pub fn parse(name: &str) -> Option<Self> {
-        Some(match name {
-            "boolean" => Self::Boolean,
-            "integer" => Self::Integer,
-            "number" => Self::Number,
-            "string" => Self::String,
-            "strings" => Self::Strings,
-            "integers" => Self::Integers,
-            "integerOrString" => Self::IntegerOrString,
-            _ => return None,
-        })
-    }
-
     pub fn name(self) -> &'static str {
         match self {
             Self::Boolean => "boolean",
@@ -190,7 +184,7 @@ impl SettingType {
         }
     }
 
-    fn accepts(self, value: &Value) -> bool {
+    pub fn accepts(self, value: &Value) -> bool {
         match self {
             Self::Boolean => value.is_boolean(),
             Self::Integer => value.is_i64(),
@@ -242,6 +236,26 @@ pub struct SettingsScope {
     /// In a read's context, the resource the language defaults of a folder
     /// configuration must reach; writes leave it absent.
     pub resource: Option<ResourceUri>,
+}
+
+/// A scope from JavaScript, which never tells the resource.
+impl ArgumentValue for SettingsScope {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        expect_record(reader)?;
+        Ok(Self {
+            language: decode_field(reader, "language")?,
+            view: decode_field(reader, "view")?,
+            document: decode_field(reader, "document")?,
+            path: decode_field(reader, "path")?,
+            resource: None,
+        })
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        let fields = ["language", "view", "document", "path"]
+            .map(|name| field_type::<Option<String>>(types, name, false));
+        types.declare("SettingsScope", object_type(&fields))
+    }
 }
 
 impl SettingsScope {

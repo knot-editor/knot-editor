@@ -22,7 +22,9 @@ use std::{collections::HashMap, sync::Arc};
 
 use serde::Serialize;
 
-use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId, LanguageInfo};
+use knot_protocol::{
+    ExtensionId, ExtensionKey, ExtensionLifecycleId, LanguageInfo, declarations::HostArguments,
+};
 
 use crate::{
     buffer::BufferModel,
@@ -60,13 +62,18 @@ pub struct LanguageDefinition {
     pub settings: serde_json::Map<String, serde_json::Value>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, HostArguments)]
 pub struct LanguageQueries {
     pub highlights: String,
+    #[argument(default)]
     pub injections: String,
+    #[argument(default)]
     pub indents: String,
+    #[argument(default)]
     pub folds: String,
+    #[argument(default)]
     pub symbols: String,
+    #[argument(default)]
     pub textobjects: String,
 }
 

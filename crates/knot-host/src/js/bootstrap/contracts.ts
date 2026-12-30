@@ -59,7 +59,7 @@ export function contractModule(owner: string): Pick<typeof DeclaredContract, "s"
     return Object.freeze({
       name: contract.name,
       methods: contract.methods,
-      serve: (implementation: unknown, options?: unknown) =>
+      serve: (implementation: unknown, options?: Native) =>
         serveContract(owner, contract.name, descriptor, contract.methods, implementation, options),
       client: () => contractClient(owner, contract.name, descriptor, contract.methods),
     }) as unknown as DeclaredContract.Contract<M>;
@@ -138,33 +138,11 @@ function isMethod(implementation: Rec, method: string) {
     !(method in Object.prototype && handler === (Object.prototype as Rec)[method]);
 }
 
-// The trigger characters a completion provider declares in `serve`'s options,
-// joined for the host; no other contract takes options.
-function serveTriggerCharacters(owner: string, name: string, options: unknown): string {
-  if (options === undefined) return "";
-  if (owner !== "knot" || name !== "completion") {
-    throw new TypeError(`serve takes no options for ${name}`);
-  }
-  if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new TypeError("serve options must be an object");
-  }
-  const { triggerCharacters, ...rest } = options as Rec;
-  if (Object.keys(rest).length > 0) {
-    throw new TypeError(`unknown serve option ${Object.keys(rest)[0]}`);
-  }
-  if (triggerCharacters === undefined) return "";
-  if (!Array.isArray(triggerCharacters) ||
-      !triggerCharacters.every((character) => typeof character === "string" && [...character].length === 1)) {
-    throw new TypeError("triggerCharacters must be an array of single characters");
-  }
-  return triggerCharacters.join("");
-}
-
 // A served contract dispatches like a provider: the host validates each call
 // and runs the method through `__knotCallProvider`.
 async function serveContract(
   owner: string, name: string, descriptor: string, methods: DeclaredContract.ContractMethods, implementation: unknown,
-  options: unknown,
+  options: Native,
 ) {
   if (implementation === null || typeof implementation !== "object") {
     throw new TypeError(`serve requires an object with the methods of ${name}`);
@@ -174,17 +152,16 @@ async function serveContract(
       throw new TypeError(`serve requires a ${method} method for ${name}`);
     }
   }
-  const triggerCharacters = serveTriggerCharacters(owner, name, options);
   const registration = await registerCallable(
     (registration: number) => {
       providerImplementations.set(registration, implementation as Rec);
       servedMethods.set(registration, methods as unknown as Rec);
     },
-    () => request("serveContract", owner, name, descriptor, triggerCharacters));
+    () => request("serveContract", { owner, name, schema: descriptor, options }));
   const owned = ownership(() => {
     providerImplementations.delete(registration);
     servedMethods.delete(registration);
-  }, () => request("unregisterProvider", registration));
+  }, () => request("unregisterProvider", { registration }));
   return disposableHandle(owned);
 }
 
@@ -317,7 +294,7 @@ function callbackFunction(schema: Rec, handle: number) {
     const wire = await toWire(schema.argument as Rec, arguments_[0] ?? null);
     const argument = JSON.stringify(validateJsonValue(wire === undefined ? null : wire));
     const window = currentFrame()?.capture?.window ?? null;
-    const result = JSON.parse(await request("callCallback", handle, argument, window));
+    const result = JSON.parse(await request("callCallback", { handle, argument, window }));
     return (schema.result as Rec).kind === "void" ? undefined : fromWire(schema.result as Rec, result);
   };
   if (schema.disposable !== true) return call;
@@ -340,7 +317,7 @@ function registerCallback(schema: Rec, value: unknown): Promise<number> {
     function_ = async () => {
       await dispose.call(value);
       const handle = await sentCallbacks.get(owner)?.get(key);
-      if (handle !== undefined) await request("unregisterProvider", handle);
+      if (handle !== undefined) await request("unregisterProvider", { registration: handle });
       sentCallbacks.get(owner)?.delete(key);
       if (handle !== undefined) { providerImplementations.delete(handle); servedMethods.delete(handle); }
     };
@@ -360,7 +337,7 @@ function registerCallback(schema: Rec, value: unknown): Promise<number> {
         providerImplementations.set(registration, { call: (argument: unknown, context: unknown) => function_(argument, context) });
         servedMethods.set(registration, methods);
       },
-      () => request("serveContract", "knot", "callback", JSON.stringify(methods), ""));
+      () => request("serveContract", { owner: "knot", name: "callback", schema: JSON.stringify(methods) }));
     sent.set(key, registered);
   }
   return registered;
@@ -369,7 +346,7 @@ function registerCallback(schema: Rec, value: unknown): Promise<number> {
 // A client calls the registration the host bound it to; each call carries the
 // window of the command it runs in.
 async function contractClient(owner: string, name: string, descriptor: string, methods: DeclaredContract.ContractMethods) {
-  const client = await request("contractClient", owner, name, descriptor);
+  const client = await request("contractClient", { owner, name, schema: descriptor });
   const handle: Record<string, (...arguments_: unknown[]) => Promise<unknown>> = Object.create(null);
   for (const [method, schema] of Object.entries(methods)) {
     const returnsVoid = schema.result.kind === "void";
@@ -378,7 +355,7 @@ async function contractClient(owner: string, name: string, descriptor: string, m
       const wire = await toWire(schema.argument as unknown as Rec, arguments_[0] ?? null);
       const argument = JSON.stringify(validateJsonValue(wire === undefined ? null : wire));
       const window = currentFrame()?.capture?.window ?? null;
-      const result = JSON.parse(await request("callContract", client, method, argument, window));
+      const result = JSON.parse(await request("callContract", { client, method, argument, window }));
       return returnsVoid ? undefined : fromWire(schema.result as unknown as Rec, result);
     };
   }

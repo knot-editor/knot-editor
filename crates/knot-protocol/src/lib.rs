@@ -251,9 +251,12 @@ fn no_arguments() -> CommandArgumentValue {
 }
 
 /// A semantic command independent of its invocation source and native adapter.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 pub struct Command {
     pub name: CommandName,
+    #[argument(default)]
     pub arguments: CommandArgumentValue,
 }
 
@@ -300,8 +303,11 @@ impl declarations::HostArguments for KeybindingArguments {
 }
 
 /// The stable result of attempting to invoke a command.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[argument(tag = "kind")]
 pub enum CommandOutcome {
     Completed,
     Unavailable,

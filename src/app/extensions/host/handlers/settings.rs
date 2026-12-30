@@ -45,34 +45,25 @@ pub(super) fn setting_value(value: knot_protocol::CommandArgumentValue) -> serde
     knot_model::settings::restore_integers(serde_json::to_value(value).expect("validated JSON"))
 }
 
-pub(super) fn settings_scope(
-    reader: &mut dyn ArgumentReader,
-    index: usize,
-) -> Result<SettingsScope, DecodeError> {
-    Ok(SettingsScope {
-        language: reader.optional_text(index, "scope language must be text")?,
-        view: reader.optional_text(index + 1, "scope view must be text")?,
-        document: reader.optional_text(index + 2, "scope document must be text")?,
-        path: reader.optional_text(index + 3, "scope path must be text")?,
-        resource: None,
-    })
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = SettingDefinitionArguments::check)]
+struct SettingDefinitionArguments {
+    key: String,
+    r#type: SettingType,
+    default: serde_json::Value,
+    description: String,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-struct SettingDefinitionArguments(SettingDefinition);
-
-impl HostArguments for SettingDefinitionArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self(SettingDefinition {
-            key: reader.text(2, "setting key must be text")?,
-            value_type: SettingType::parse(&reader.text(3, "setting type must be text")?).ok_or(
-                DecodeError::Type(
-                    "setting type must be boolean, integer, number, string, strings, integers, or integerOrString",
-                ),
-            )?,
-            default: setting_value(reader.command_arguments(4)?),
-            description: reader.text(5, "setting description must be text")?,
-        }))
+impl SettingDefinitionArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("key", &self.key)?;
+        if !self.r#type.accepts(&self.default) {
+            return Err(
+                DecodeError::invalid(format!("must be of type {}", self.r#type.name()))
+                    .within("default"),
+            );
+        }
+        Ok(())
     }
 }
 
@@ -81,19 +72,24 @@ async fn define_setting(
     context: HostContext,
     arguments: SettingDefinitionArguments,
 ) -> Result<(), SettingError> {
-    let arguments = arguments.0;
+    let definition = SettingDefinition {
+        key: arguments.key,
+        value_type: arguments.r#type,
+        default: arguments.default,
+        description: arguments.description,
+    };
     let request = context.request;
     context.foreground(|host, cx| {
-        let key = arguments.key.clone();
+        let key = definition.key.clone();
         let owner = SettingOwner::Extension {
             extension: request.extension,
             lifecycle: request.lifecycle,
         };
-        let value_type = arguments.value_type;
+        let value_type = definition.value_type;
         let dropped = cx
             .default_global::<ApplicationSettings>()
             .0
-            .define(owner, arguments)
+            .define(owner, definition)
             .map_err(|error| SettingError::from_settings(error, &key))?;
         for scope in dropped {
             host.report_setting_warning(
@@ -109,21 +105,20 @@ async fn define_setting(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = SettingWrites::check)]
 pub(crate) struct SettingWrites {
-    values: Vec<(String, serde_json::Value)>,
+    values: BTreeMap<String, serde_json::Value>,
+    #[argument(default)]
     scope: SettingsScope,
 }
 
-impl HostArguments for SettingWrites {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let serde_json::Value::Object(values) = setting_value(reader.command_arguments(2)?) else {
-            return Err(DecodeError::Type("setting values must be an object"));
-        };
-        Ok(Self {
-            values: values.into_iter().collect(),
-            scope: settings_scope(reader, 3)?,
-        })
+impl SettingWrites {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.values.contains_key("") {
+            return Err(DecodeError::invalid("must not have an empty key").within("values"));
+        }
+        Ok(())
     }
 }
 
@@ -133,7 +128,7 @@ async fn set_settings(context: HostContext, arguments: SettingWrites) -> Result<
     context.foreground(|host, cx| {
         let settings = &mut cx.default_global::<ApplicationSettings>().0;
         let keys = settings
-            .set_all(arguments.values, &arguments.scope)
+            .set_all(arguments.values.into_iter().collect(), &arguments.scope)
             .map_err(|(key, error)| SettingError::from_settings(error, &key))?;
         for key in keys {
             host.setting_changed(&key);
@@ -145,18 +140,17 @@ async fn set_settings(context: HostContext, arguments: SettingWrites) -> Result<
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = SettingLookup::check)]
 pub(crate) struct SettingLookup {
     key: String,
+    #[argument(default)]
     scope: SettingsScope,
 }
 
-impl HostArguments for SettingLookup {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            key: reader.text(2, "setting key must be text")?,
-            scope: settings_scope(reader, 3)?,
-        })
+impl SettingLookup {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("key", &self.key)
     }
 }
 
@@ -208,16 +202,15 @@ async fn reset_setting(context: HostContext, arguments: SettingLookup) -> Result
     })
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = SettingKey::check)]
 pub(crate) struct SettingKey {
     key: String,
 }
 
-impl HostArguments for SettingKey {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            key: reader.text(2, "setting key must be text")?,
-        })
+impl SettingKey {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("key", &self.key)
     }
 }
 
@@ -230,17 +223,9 @@ async fn observe_setting(
     context.foreground(|host, _| host.observe_setting(arguments.key, key))
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SettingSubscription {
     subscription: SettingsSubscriptionId,
-}
-
-impl HostArguments for SettingSubscription {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            subscription: SettingsSubscriptionId::new(reader.integer(2)?),
-        })
-    }
 }
 
 #[host_operation("unobserveSetting")]

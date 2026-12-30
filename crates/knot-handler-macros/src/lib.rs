@@ -464,7 +464,7 @@ impl ArgumentFields {
                 }
             }
             let ty = &field.ty;
-            let name = camel_case(&ident.to_string());
+            let name = camel_case(&syn::ext::IdentExt::unraw(ident).to_string());
             let decoder = match (has_default, default) {
                 (_, Some(value)) => quote! {
                     decode_field::<Option<#ty>>(reader, #name)?.unwrap_or(#value)

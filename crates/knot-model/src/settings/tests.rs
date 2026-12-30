@@ -134,8 +134,8 @@ fn an_indent_size_accepts_an_integer_or_text() {
         );
     }
     assert_eq!(
-        SettingType::parse("integerOrString"),
-        Some(SettingType::IntegerOrString)
+        knot_protocol::arguments::decode_test_value(&json!("integerOrString")),
+        Ok(SettingType::IntegerOrString)
     );
 }
 

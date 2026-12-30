@@ -175,7 +175,8 @@ declare module "knot" {
      * cancelling the command cancels each of them; a handler already running
      * in the command's own ancestry is unavailable.
      * @throws HostError with ContextUnavailable outside a command, or Cancelled
-     * for transport cancellation; TypeError for non-JSON-compatible arguments.
+     * for transport cancellation; TypeError for arguments that are not JSON
+     * data or nest more than 128 deep.
      */
     invoke(name: string, arguments_?: JsonValue): Promise<CommandOutcome>;
     /** The commands the palette lists, by title: the ones that did not opt out

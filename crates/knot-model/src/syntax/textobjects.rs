@@ -18,7 +18,7 @@ use super::{Layer, StreamingIterator, SyntaxLanguageError, SyntaxQuery, SyntaxSt
 use knot_core::buffer::TextSnapshot;
 
 /// The objects a `textobjects` query can capture.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, knot_protocol::declarations::HostArguments)]
 pub enum TextObject {
     Function,
     Class,

@@ -5,6 +5,10 @@
 
 use std::{collections::BTreeMap, fmt, sync::Arc};
 
+use knot_protocol::{
+    arguments::{ArgumentValue, NamedTypes, ValueReader},
+    declarations::DecodeError,
+};
 use serde_json::{Map, Value};
 
 /// The largest integer JavaScript represents exactly, as elsewhere on the
@@ -87,6 +91,18 @@ impl fmt::Display for DescriptorError {
 }
 
 impl std::error::Error for DescriptorError {}
+
+/// A schema travels as its descriptor in JSON text.
+impl ArgumentValue for ContractSchema {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        Self::parse(&String::decode(reader)?)
+            .map_err(|error| DecodeError::invalid(format!("is refused: {error}")))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        String::typescript(types)
+    }
+}
 
 impl ContractSchema {
     /// Compiles the `methods` object of a contract value.

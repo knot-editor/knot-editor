@@ -1,128 +1,25 @@
 import { disposableHandle, ownership } from "./ownership.js";
 import { callable, inTurn, registerCallable, request } from "./requests.js";
-import {
-  arrayItems, byteRange, expectFunction, expectRecord, type Fn, optionalText, type Rec, record, safeInteger, string,
-  textList,
-} from "./values.js";
+import { expectFunction, type Fn, type Opts, record } from "./values.js";
 
-export async function setDocumentLanguage(id: unknown, language: unknown) {
-  await request("setDocumentLanguage", string(id, "document identity must be text"),
-    optionalText(language));
+export async function setDocumentLanguage(id: Native, language: Native) {
+  await request("setDocumentLanguage", { id, language });
 }
 
-function languageId(value: unknown) {
-  const id = string(value, "language id must be text");
-  if (id.length === 0 || /\s/.test(id)) {
-    throw new TypeError("language id must be nonempty and contain no whitespace");
-  }
-  return id;
+function ownLanguage(registration: Native) {
+  return disposableHandle(ownership(() => {}, () => request("unregisterLanguage", { registration })));
 }
-function languagePatterns(value: Rec) {
-  const fileExtensions = textList(value.fileExtensions, "file extensions must be text");
-  if (fileExtensions.some((extension) => extension.length === 0 || extension.startsWith("."))) {
-    throw new TypeError("file extensions must be nonempty and omit the leading dot");
-  }
-  const fileNames = textList(value.fileNames, "file names must be text");
-  const interpreters = textList(value.interpreters, "interpreters must be text");
-  return [fileExtensions, fileNames, interpreters];
-}
-export async function associateLanguage(id: unknown, patterns: unknown) {
-  const language = languageId(id);
-  const claimed = languagePatterns(record(patterns, "languages.associate requires patterns"));
-  const association = await request("associateLanguage", language, ...claimed);
-  const owned = ownership(() => {}, () => request("unregisterLanguage", association));
-  return disposableHandle(owned);
-}
-function editingToken(value: unknown, message: string) {
-  const token = string(value, message);
-  if (token.length === 0 || token.trim() !== token) {
-    throw new TypeError("comment and bracket tokens must be nonempty without surrounding whitespace");
-  }
-  return token;
-}
-function bracketPair(value: unknown) {
-  expectRecord(value, "brackets must be objects");
-  const pair: {
-    open: string; close: string; autoClose?: boolean; newline?: boolean; notIn?: ("string" | "comment")[];
-  } = {
-    open: editingToken(value.open, "bracket open must be text"),
-    close: editingToken(value.close, "bracket close must be text"),
-  };
-  for (const key of ["autoClose", "newline"] as const) {
-    const flagValue = value[key];
-    if (flagValue === undefined) continue;
-    if (typeof flagValue !== "boolean") throw new TypeError(`bracket ${key} must be a boolean`);
-    pair[key] = flagValue;
-  }
-  if (value.notIn !== undefined) {
-    pair.notIn = arrayItems(value.notIn, (family: unknown): "string" | "comment" => {
-      if (family !== "string" && family !== "comment") {
-        throw new TypeError('bracket notIn entries must be "string" or "comment"');
-      }
-      return family;
-    });
-  }
-  return pair;
-}
-// Absent fields stay absent, so languages.get returns them as registered.
-function languageEditing(value: Rec) {
-  const editing: {
-    comments?: { line?: string[]; block?: string[] };
-    brackets?: ReturnType<typeof bracketPair>[];
-    autoCloseBefore?: string;
-  } = {};
-  if (value.comments !== undefined) {
-    const comments = record(value.comments, "language comments must be an object");
-    const target: { line?: string[]; block?: string[] } = {};
-    editing.comments = target;
-    if (comments.line !== undefined) {
-      target.line = arrayItems(comments.line,
-        (item: unknown) => editingToken(item, "line comment tokens must be text"));
-    }
-    if (comments.block !== undefined) {
-      const block = arrayItems(comments.block,
-        (item: unknown) => editingToken(item, "block comment tokens must be text"));
-      if (block.length !== 2) throw new TypeError("a block comment must be [open, close]");
-      target.block = block;
-    }
-  }
-  if (value.brackets !== undefined) editing.brackets = arrayItems(value.brackets, bracketPair);
-  if (value.autoCloseBefore !== undefined) {
-    editing.autoCloseBefore = string(value.autoCloseBefore, "autoCloseBefore must be text");
-  }
-  return editing;
+export async function associateLanguage(id: Native, patterns: unknown) {
+  const { fileExtensions, fileNames, interpreters }: Opts = record(patterns, "languages.associate requires patterns");
+  return ownLanguage(await request("associateLanguage", { id, fileExtensions, fileNames, interpreters }));
 }
 export async function registerLanguage(definition: unknown) {
-  const value = record(definition, "languages.register requires a language object");
-  const id = languageId(value.id);
-  const name = string(value.name, "language name must be text");
-  const grammar = string(value.grammar, "language grammar must be text");
-  const [fileExtensions, fileNames, interpreters] = languagePatterns(value);
-  const queries = record(value.queries, "language queries must be an object");
-  const highlights = string(queries.highlights, "highlights query must be text");
-  const injections = queries.injections === undefined
-    ? ""
-    : string(queries.injections, "injections query must be text");
-  const indents = queries.indents === undefined
-    ? ""
-    : string(queries.indents, "indents query must be text");
-  const folds = queries.folds === undefined
-    ? ""
-    : string(queries.folds, "folds query must be text");
-  const symbols = queries.symbols === undefined
-    ? ""
-    : string(queries.symbols, "symbols query must be text");
-  const textobjects = queries.textobjects === undefined
-    ? ""
-    : string(queries.textobjects, "textobjects query must be text");
-  const editing = languageEditing(value);
-  const settings = value.settings === undefined
-    ? {}
-    : record(value.settings, "language settings must be an object");
-  const registration = await request("registerLanguage", id, name, grammar, fileExtensions,
-    fileNames, interpreters, highlights, injections, indents, folds, symbols, textobjects, editing, settings);
-  const owned = ownership(() => {}, () => request("unregisterLanguage", registration));
-  return disposableHandle(owned);
+  const {
+    id, name, grammar, fileExtensions, fileNames, interpreters, queries, comments, brackets, autoCloseBefore, settings,
+  }: Opts = record(definition, "languages.register requires a language object");
+  return ownLanguage(await request("registerLanguage", {
+    id, name, grammar, fileExtensions, fileNames, interpreters, queries, comments, brackets, autoCloseBefore, settings,
+  }));
 }
 
 function deepFreeze<T>(value: T): T {
@@ -132,8 +29,8 @@ function deepFreeze<T>(value: T): T {
   }
   return value;
 }
-export async function getLanguage(id: unknown) {
-  return deepFreeze(await request("getLanguage", string(id, "language id must be text")));
+export async function getLanguage(id: Native) {
+  return deepFreeze(await request("getLanguage", { id }));
 }
 export async function languageForFile(uri: Native) {
   return request("languageForFile", { uri });
@@ -166,16 +63,8 @@ export async function documentSymbols(id: Native) {
   const result = await request("documentSymbols", { id });
   return Object.freeze({ revision: result.revision, symbols: Object.freeze(result.symbols.map(symbolFromNative)) });
 }
-const TEXT_OBJECTS = ["function", "class", "parameter", "comment", "tag"];
-function textObjectName(value: unknown) {
-  if (typeof value !== "string" || !TEXT_OBJECTS.includes(value)) {
-    throw new TypeError("text object must be function, class, parameter, comment, or tag");
-  }
-  return value;
-}
-export async function textObjects(id: unknown, range: unknown, object: unknown) {
-  const result = await request("textObjects", string(id, "document identity must be text"),
-    byteRange(range), textObjectName(object));
+export async function textObjects(id: Native, range: Native, object: Native) {
+  const result = await request("textObjects", { id, range, object });
   return Object.freeze({
     revision: result.revision,
     defined: result.defined,
@@ -185,10 +74,8 @@ export async function textObjects(id: unknown, range: unknown, object: unknown) 
     }))),
   });
 }
-export async function textObjectNeighbors(id: unknown, offset: unknown, object: unknown) {
-  const at = safeInteger(offset);
-  const result = await request("textObjectNeighbors", string(id, "document identity must be text"),
-    { startByteOffset: at, endByteOffset: at }, textObjectName(object));
+export async function textObjectNeighbors(id: Native, offset: Native, object: Native) {
+  const result = await request("textObjectNeighbors", { id, offset, object });
   return Object.freeze({
     revision: result.revision, defined: result.defined,
     previousStart: result.previousStart, nextStart: result.nextStart,
@@ -202,14 +89,14 @@ export async function onDidChangeDocumentSymbols(id: Native, listener: unknown) 
     (subscription: number) => symbolsListeners.set(subscription, { listener: listener as Fn }),
     () => request("watchDocumentSymbols", { id }));
   const owned = ownership(() => symbolsListeners.delete(subscription),
-    () => request("unwatchDocumentSymbols", subscription));
+    () => request("unwatchDocumentSymbols", { subscription }));
   return disposableHandle(owned);
 }
 globalThis.__knotDispatchSymbolsChange = async (subscription) => {
   const entry = await callable(symbolsListeners, subscription);
   if (!entry) return;
   await inTurn(entry, "turn", async () => {
-    await request("acknowledgeDocumentSymbols", subscription);
+    await request("acknowledgeDocumentSymbols", { subscription });
     await entry.listener();
   });
 };

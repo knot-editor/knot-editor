@@ -437,10 +437,7 @@ fn personal_config_phases_share_one_awaited_lifecycle() {
     };
     assert_eq!(
         request.operation,
-        operation::<declared::register_command>(declared::RegisterCommandArguments {
-            name: "knot.config.test".into(),
-            metadata: "knot.config.test".into(),
-        })
+        operation::<declared::register_command>("knot.config.test".into())
     );
     pool.respond(HostResponse {
         extension: runtime.extension,
@@ -2123,18 +2120,17 @@ fn native_json_transport_preserves_deep_plain_data_without_custom_conversion() {
       const items = [42];
       Object.defineProperty(items, "0", { value: 42, enumerable: false });
       let data = { toJSON: "literal field", items, plain: Object.assign(Object.create(null), { enabled: true }) };
-      for (let index = 0; index < 300; index++) data = { next: data };
+      for (let index = 0; index < 100; index++) data = { next: data };
       if ((await commands.invoke("plain-child", data)).kind !== "completed") throw new Error("plain JSON failed");
     "#,
     );
     let request = pool.receive_request().unwrap();
-    let command = &request
+    let command = request
         .operation
         .arguments::<declared::invoke_command>()
-        .expect("command invocation")
-        .command;
+        .expect("command invocation");
     let mut data = &command.arguments;
-    for _ in 0..300 {
+    for _ in 0..100 {
         let CommandArgumentValue::Object(object) = data else {
             panic!("lost JSON depth");
         };
@@ -3398,14 +3394,14 @@ fn install_semantic_providers(
         .unwrap();
     assert_eq!(
         completion.operation,
-        operation::<declared::serve_contract>(declared::ContractArguments {
+        operation::<declared::serve_contract>(declared::ServeArguments {
             owner: "knot".into(),
             name: "completion".into(),
             schema: knot_model::contracts::ContractSchema::parse(
                 r#"{"provideCompletions":{"kind":"fn","argument":{"kind":"object","fields":{"document":{"kind":"string"},"revision":{"kind":"int"},"cursorByteOffset":{"kind":"int"},"prefix":{"kind":"string"},"languageId":{"kind":"union","options":[{"kind":"string"},{"kind":"null"}]},"trigger":{"kind":"object","fields":{"kind":{"kind":"enum","values":["invoked","typed","character"]},"character":{"kind":"optional","schema":{"kind":"string"}}}}}},"result":{"kind":"object","fields":{"items":{"kind":"array","items":{"kind":"object","fields":{"label":{"kind":"string"},"insertText":{"kind":"string"},"kind":{"kind":"optional","schema":{"kind":"enum","values":["text","word","keyword","snippet","function","method","constructor","variable","constant","field","property","class","interface","struct","enum","module","type","unit","value","file","folder","color","event","operator","reference"]}},"detail":{"kind":"optional","schema":{"kind":"string"}},"filterText":{"kind":"optional","schema":{"kind":"string"}}}}},"incomplete":{"kind":"optional","schema":{"kind":"boolean"}}}}}}"#
             )
             .unwrap(),
-            trigger_characters: Vec::new(),
+            options: None,
         })
     );
     pool.respond(HostResponse {
@@ -3796,10 +3792,7 @@ fn command_registration_delivers_arguments_and_captured_buffer() {
     assert_eq!(request.invocation, None);
     assert_eq!(
         request.operation,
-        operation::<declared::register_command>(declared::RegisterCommandArguments {
-            name: "knot.fixture.arguments".into(),
-            metadata: "knot.fixture.arguments".into(),
-        })
+        operation::<declared::register_command>("knot.fixture.arguments".into())
     );
     pool.respond(HostResponse {
         extension: runtime.extension,
@@ -4408,10 +4401,7 @@ await commands.register("early.outer", async () => {
     let registration = pool.receive_request().unwrap();
     assert_eq!(
         registration.operation,
-        operation::<declared::register_command>(declared::RegisterCommandArguments {
-            name: "early.inner".into(),
-            metadata: "early.inner".into(),
-        })
+        operation::<declared::register_command>("early.inner".into())
     );
     let early = pool
         .invoke_command(runtime, command_invocation(runtime, 2, inner), None)
@@ -4487,10 +4477,7 @@ await commands.register("early.outer", async () => {
     let next = pool.receive_request().unwrap();
     assert_eq!(
         next.operation,
-        operation::<declared::register_command>(declared::RegisterCommandArguments {
-            name: "early.later".into(),
-            metadata: "early.later".into(),
-        })
+        operation::<declared::register_command>("early.later".into())
     );
     assert_eq!(early.wait().unwrap(), CommandOutcome::Completed);
     pool.respond(HostResponse {
