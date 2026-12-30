@@ -369,7 +369,7 @@ async function editTree(registration: number, newRow: unknown, id: unknown, opti
   );
   const result = validate == null ? await edit(null) : await withSurfaceCallback(async (current: unknown) => {
     const message = await validate(current);
-    return nativeBindings.answer("fieldFeedback", {
+    return nativeBindings.encodeAnswer("fieldFeedback", {
       message: message == null ? null : string(message, "edit validate must return text or nothing"),
     });
   }, edit);

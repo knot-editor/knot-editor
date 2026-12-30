@@ -63,7 +63,7 @@ export async function showPicker(options: Opts) {
     if (!Array.isArray(value)) expectRecord(value, "picker onQuery must return rows or an object with rows");
     const { rows, sections, footer, tab }: Opts = Array.isArray(value) ? { rows: value } : value;
     if (tab != null && tab !== event.tab && list.tabs?.some((declared: Native) => declared.id === tab)) more = false;
-    const text = nativeBindings.answer("pickerAnswer", {
+    const text = nativeBindings.encodeAnswer("pickerAnswer", {
       rows, sections: sections ?? list.sections, footer, tab, more, opens: onOpen != null,
     });
     return { text, more };
@@ -115,7 +115,7 @@ export async function showPicker(options: Opts) {
         await invokeCommand(event.command, undefined);
         return null;
       }
-      return nativeBindings.answer("pickerLevel", await openLevel(event.path));
+      return nativeBindings.encodeAnswer("pickerLevel", await openLevel(event.path));
     }
     await onHighlight(event.id, Object.freeze(event.path));
     return null;
@@ -136,9 +136,9 @@ export async function showInput(options: Opts) {
   expectFunction(onChange, "input onChange must be a function");
   const result = await withSurfaceCallback(async (value: unknown) => {
     const answer = (await onChange(value)) ?? {};
-    if (typeof answer === "string") return nativeBindings.answer("fieldFeedback", { message: answer });
+    if (typeof answer === "string") return nativeBindings.encodeAnswer("fieldFeedback", { message: answer });
     expectRecord(answer, "input onChange must return text, an object, or nothing");
-    return nativeBindings.answer("fieldFeedback", answer);
+    return nativeBindings.encodeAnswer("fieldFeedback", answer);
   }, open);
   return Object.freeze(result);
 }

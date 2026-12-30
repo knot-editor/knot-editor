@@ -241,9 +241,9 @@ pub fn host_request_callback<'s, 'i>(
     result.set(resolver.get_promise(scope).into());
 }
 
-/// `answer(kind, value)` checks what a surface's callback returned and returns
+/// `encodeAnswer(kind, value)` checks what a surface's callback returned and returns
 /// it as JSON text, or throws with the path of the bad field.
-pub(super) fn answer_callback<'s, 'i>(
+pub(super) fn encode_answer_callback<'s, 'i>(
     scope: &mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
     arguments: v8::FunctionCallbackArguments<'s>,
     mut result: v8::ReturnValue,

@@ -1093,11 +1093,11 @@ fn probe(script: &str) -> String {
     let global = context.global(scope);
     let request = v8::Function::new(scope, host_request_callback).unwrap();
     let decoded = v8::Function::new(scope, decoded).unwrap();
-    let answer = v8::Function::new(scope, answer_callback).unwrap();
+    let encode_answer = v8::Function::new(scope, encode_answer_callback).unwrap();
     for (name, function) in [
         ("request", request),
         ("decoded", decoded),
-        ("answer", answer),
+        ("encodeAnswer", encode_answer),
     ] {
         let name = v8::String::new(scope, name).unwrap();
         global.set(scope, name.into(), function.into()).unwrap();
@@ -1240,10 +1240,10 @@ fn nested_values_ignore_unknown_fields_and_never_convert() {
     );
 }
 
-/// What `answer` returns for a callback's `value`, or the error it throws.
+/// What `encodeAnswer` returns for a callback's `value`, or the error it throws.
 fn probe_answer(kind: &str, value: &str) -> String {
     probe(&format!(
-        "try {{ globalThis.result = answer('{kind}', {value}); }}
+        "try {{ globalThis.result = encodeAnswer('{kind}', {value}); }}
          catch (error) {{ globalThis.result = `${{error.name}}: ${{error.message}}`; }}"
     ))
 }

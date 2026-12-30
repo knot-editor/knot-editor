@@ -4,7 +4,7 @@ import { currentFrame, type Frame, withFrame } from "./frames.js";
 // The callback a command passes to a native surface it opens (picker
 // highlights and queries, input values, tree-edit validation). The surface
 // calls it as tasks of this package while the command awaits the surface's
-// result, and returns its answer as JSON text (`nativeBindings.answer`), or
+// result, and returns its answer as JSON text (`nativeBindings.encodeAnswer`), or
 // null for none; each call runs in the command's frame, so it has the command's
 // authority until the surface settles, and a call still running afterwards
 // keeps only the command's root. A failing call stops further calls and

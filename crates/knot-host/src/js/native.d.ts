@@ -20,7 +20,7 @@ type NativeBindings = {
   request(invocation: unknown, operation: string, ...arguments_: unknown[]): Promise<Native>;
   /** Checks what a surface's callback answered and returns it as JSON text.
    * Throws with the path of a bad field. */
-  answer<K extends keyof HostAnswers>(kind: K, value: HostAnswers[K]): string;
+  encodeAnswer<K extends keyof HostAnswers>(kind: K, value: HostAnswers[K]): string;
   /** Reads the current frame, or installs one when given an argument. */
   frame(): NativeFrame | null | undefined;
   frame(frame: NativeFrame | null | undefined): void;
