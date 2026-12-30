@@ -65,33 +65,10 @@ checkpoint 1 passed with the ad-hoc signed bundle.
 
 Done: see [notifications](../architecture/workbench-and-lifecycle.md#notifications).
 
-## Checkpoint 2 🚧 — Visible terminals notify while Knot is inactive
+## Checkpoint 2 ✅ — Visible terminals notify while Knot is inactive
 
-- A blocked, done, or failed program, or a command terminal's end, raises its
-  notice when the tab is hidden or Knot is inactive.
-- Activating a window marks read the notices of the terminals it shows.
-
-**Implementation context**
-
-- `src/app/product.rs`: `raise_terminal_attention` holds the hidden-tab test.
-  The activation observer marks notices read; `see_terminal_results` shows how
-  to list the shown terminals.
-- `crates/knot-model/src/notifications.rs`: find a terminal's notices by their
-  click command, then use `mark_read`.
-- Tab marks and "seen" results keep their current rules.
-- Update the rationale in `docs/decisions/workbench-and-lifecycle.md#terminal`,
-  which says that only a hidden tab raises notices.
-
-**Validation:** extend `a_hidden_terminals_results_and_end_raise_notices` in
-`src/app/product/tests/terminal.rs`: shown and active raises nothing, shown and
-inactive raises and posts, returning marks it read, and returning with another
-tab shown leaves it unread. `just check`.
-
-**Review gate:** in the bundle, give Claude Code a task in a visible terminal
-and switch app. A notification arrives when it finishes or asks, and back in
-Knot no unread notice is left.
-
-**Model:** Sonnet. A small change on tested seams.
+Done: see [notifications](../architecture/workbench-and-lifecycle.md#notifications)
+and [program status](../architecture/terminal.md#program-status).
 
 ## Checkpoint 3 — Extensions opt in
 
