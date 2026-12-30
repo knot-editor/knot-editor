@@ -283,7 +283,7 @@ touches.
   title; command terminals take a program and arguments, gated by `process`, with
   a reuse key, and Rerun repeats them as opened; file locations are detected natively and resolved only while the link
   modifier is held; program status only from the program's own reports, with
-  notices for hidden tabs; user
+  notices for hidden tabs or an inactive Knot; user
   preferences as new-session defaults, scrollback deferred for engine support.
 - [Composite views and the diff package](decisions/workbench-and-lifecycle.md#composite-views-and-the-diff-package):
   views lay out their own contents as data with identified children; the diff is

@@ -224,6 +224,23 @@ impl NotificationStore {
         self.notices.iter().filter(|notice| !notice.read).count()
     }
 
+    /// The unread notices whose system notification runs one of `commands`
+    /// when clicked.
+    pub fn unread_opening(&self, commands: &[StatusCommand]) -> Vec<u64> {
+        self.notices
+            .iter()
+            .filter(|notice| {
+                !notice.read
+                    && notice
+                        .system
+                        .as_ref()
+                        .and_then(|system| system.command.as_ref())
+                        .is_some_and(|command| commands.contains(command))
+            })
+            .map(|notice| notice.id)
+            .collect()
+    }
+
     /// Mark notices read, which closes their popups; whether any changed.
     pub fn mark_read(&mut self, ids: &[u64]) -> bool {
         let mut changed = false;

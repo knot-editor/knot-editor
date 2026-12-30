@@ -2412,6 +2412,8 @@ fn a_hidden_terminals_results_and_end_raise_notices(cx: &mut TestAppContext) {
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
+    cx.update(super::super::notifications::install_system);
+    notifications::activate(native_window, cx);
     let run = |line: &str, cx: &mut TestAppContext| {
         let spec = CommandSpec {
             program: "/bin/sh".into(),
@@ -2540,6 +2542,38 @@ fn a_hidden_terminals_results_and_end_raise_notices(cx: &mut TestAppContext) {
     ended(cx);
     expected.push((Severity::Info, "Finished".to_owned()));
     assert_eq!(raised(cx), expected);
+
+    // While Knot is inactive the shown tab raises them too, and they reach the
+    // system.
+    let last_read = |cx: &TestAppContext| {
+        cx.read(|cx| {
+            let store = &cx.global::<ApplicationNotifications>().0;
+            store.notices().last().unwrap().read
+        })
+    };
+    run("read -r line; exit 3", cx);
+    notifications::deactivate(cx);
+    report("blocked", cx);
+    expected.push((Severity::Warning, "Needs your input".to_owned()));
+    wait_until_eq(cx, |cx| raised(cx), expected.clone());
+    assert_eq!(cx.delivered_system_notifications().len(), 1);
+    assert!(!last_read(cx));
+
+    // Returning to the terminal reads its notice.
+    notifications::activate(native_window, cx);
+    assert!(last_read(cx));
+    assert!(cx.delivered_system_notifications().is_empty());
+
+    // Returning to another tab does not.
+    notifications::deactivate(cx);
+    enter(cx);
+    ended(cx);
+    expected.push((Severity::Error, "Failed: exit code 3".to_owned()));
+    assert_eq!(raised(cx), expected);
+    assert_eq!(cx.delivered_system_notifications().len(), 1);
+    show(other_tab, cx);
+    notifications::activate(native_window, cx);
+    assert!(!last_read(cx));
 }
 
 #[gpui::test]

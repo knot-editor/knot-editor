@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use gpui::{App, BorrowAppContext as _, Global, SharedString, SystemNotification};
 
 pub(crate) use knot_model::notifications::*;
+use knot_model::status_bar::StatusCommand;
 
 #[derive(Default)]
 pub(crate) struct ApplicationNotifications(pub(crate) NotificationStore);
@@ -80,6 +81,18 @@ pub(crate) fn withdraw_system(cx: &mut App) {
     }
 }
 
+/// Mark read the notices whose system notification runs one of `commands`
+/// when clicked.
+pub(crate) fn mark_opening_read(commands: &[StatusCommand], cx: &mut App) {
+    let ids = cx
+        .try_global::<ApplicationNotifications>()
+        .map(|notifications| notifications.0.unread_opening(commands))
+        .unwrap_or_default();
+    if !ids.is_empty() {
+        update(cx, |store| store.mark_read(&ids));
+    }
+}
+
 /// Mark the notice of the clicked system notification `tag` read and return
 /// what the click opens; none when the notice is gone or from another run.
 pub(crate) fn click_system(tag: &str, cx: &mut App) -> Option<SystemClick> {
@@ -100,7 +113,7 @@ pub(crate) fn click_system(tag: &str, cx: &mut App) -> Option<SystemClick> {
 pub(crate) fn action(title: &str, name: &str) -> NoticeAction {
     NoticeAction {
         title: title.into(),
-        command: knot_model::status_bar::StatusCommand {
+        command: StatusCommand {
             name: name.into(),
             arguments: knot_protocol::CommandArgumentValue::Null,
         },

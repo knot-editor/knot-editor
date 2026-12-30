@@ -65,7 +65,7 @@ checkpoint 1 passed with the ad-hoc signed bundle.
 
 Done: see [notifications](../architecture/workbench-and-lifecycle.md#notifications).
 
-## Checkpoint 2 — Visible terminals notify while Knot is inactive
+## Checkpoint 2 🚧 — Visible terminals notify while Knot is inactive
 
 - A blocked, done, or failed program, or a command terminal's end, raises its
   notice when the tab is hidden or Knot is inactive.

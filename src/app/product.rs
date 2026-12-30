@@ -1287,6 +1287,7 @@ impl KnotWindow {
                 if window.is_window_active() {
                     cx.global::<ApplicationWindows>().activate(cx.entity_id());
                     super::notifications::withdraw_system(cx);
+                    this.read_shown_terminal_notices(cx);
                     this.show_next_trust_ask(cx);
                     cx.defer(launch::refresh_menu_availability);
                     document_watch::recheck_all(cx);
@@ -1575,17 +1576,39 @@ impl KnotWindow {
             .map(|record| record.state)
     }
 
-    /// Mark the results of the terminals whose tabs are shown as seen.
-    fn see_terminal_results(&self, cx: &mut App) {
+    /// The terminals whose tabs are shown.
+    fn shown_terminals(&self, cx: &App) -> Vec<TerminalSessionId> {
         let workbench = self.workbench.read(cx);
-        let shown = workbench
+        workbench
             .tabs()
             .filter_map(|tab| match tab.surface_id() {
                 TabSurfaceId::Terminal(id) if workbench.terminal_shown(id) => Some(id),
                 _ => None,
             })
+            .collect()
+    }
+
+    /// Mark read the notices of the terminals whose tabs are shown.
+    fn read_shown_terminal_notices(&self, cx: &mut App) {
+        let commands = self
+            .shown_terminals(cx)
+            .into_iter()
+            .map(Self::show_terminal_command)
             .collect::<Vec<_>>();
-        for id in shown {
+        crate::app::notifications::mark_opening_read(&commands, cx);
+    }
+
+    /// The command that shows terminal `id`.
+    fn show_terminal_command(id: TerminalSessionId) -> knot_model::status_bar::StatusCommand {
+        knot_model::status_bar::StatusCommand {
+            name: crate::app::commands::dispatch::SHOW_TERMINAL_COMMAND.into(),
+            arguments: commands::TerminalArgument::argument(id),
+        }
+    }
+
+    /// Mark the results of the terminals whose tabs are shown as seen.
+    fn see_terminal_results(&self, cx: &mut App) {
+        for id in self.shown_terminals(cx) {
             let session = cx
                 .global::<ApplicationTerminalSessions>()
                 .0
@@ -1982,7 +2005,7 @@ impl KnotWindow {
     }
 
     /// Raise a notice that a terminal's program is blocked or has a result,
-    /// unless its tab is shown, where the user sees it.
+    /// unless its tab is shown while Knot is active, where the user sees it.
     fn raise_terminal_attention(
         id: TerminalSessionId,
         state: knot_model::program_status::State,
@@ -1997,9 +2020,10 @@ impl KnotWindow {
             State::Error => (Severity::Error, "Failed"),
             State::Idle | State::Working | State::Paused => return,
         };
-        let hidden = Self::terminal_window(id, cx)
-            .is_some_and(|window| !window.read(cx).workbench.read(cx).terminal_shown(id));
-        if hidden {
+        let unseen = cx.active_window().is_none()
+            || Self::terminal_window(id, cx)
+                .is_some_and(|window| !window.read(cx).workbench.read(cx).terminal_shown(id));
+        if unseen {
             let message = if message.is_empty() { default } else { message };
             Self::raise_terminal_notice(id, severity, None, message.to_owned(), cx);
         }
@@ -2021,10 +2045,7 @@ impl KnotWindow {
         let title = title.or_else(|| Self::terminal_session_label(id, cx));
         let action = NoticeAction {
             title: "Show Terminal".into(),
-            command: knot_model::status_bar::StatusCommand {
-                name: crate::app::commands::dispatch::SHOW_TERMINAL_COMMAND.into(),
-                arguments: commands::TerminalArgument::argument(id),
-            },
+            command: Self::show_terminal_command(id),
         };
         crate::app::notifications::raise(
             NoticeSpec {

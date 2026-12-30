@@ -230,6 +230,32 @@ fn a_system_click_marks_its_notice_read_and_names_what_to_open() {
 }
 
 #[test]
+fn unread_notices_are_found_by_what_their_click_runs() {
+    let mut store = NotificationStore::default();
+    let show = |terminal: f64| StatusCommand {
+        name: "terminal.show".into(),
+        arguments: knot_protocol::CommandArgumentValue::Number(terminal),
+    };
+    let mut raise = |command: Option<StatusCommand>| {
+        store.raise(
+            NoticeSpec {
+                system: Some(SystemDelivery { command }),
+                ..spec("m")
+            },
+            at(0),
+        )
+    };
+    let first = raise(Some(show(1.)));
+    let read = raise(Some(show(1.)));
+    let second = raise(Some(show(2.)));
+    raise(Some(show(3.)));
+    raise(None);
+    store.mark_read(&[read]);
+    assert_eq!(store.unread_opening(&[show(1.), show(2.)]), [first, second]);
+    assert!(store.unread_opening(&[]).is_empty());
+}
+
+#[test]
 fn severity_names_round_trip() {
     for severity in [Severity::Info, Severity::Warning, Severity::Error] {
         assert_eq!(

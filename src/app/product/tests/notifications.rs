@@ -529,7 +529,7 @@ fn system_spec(window: Option<gpui::AnyWindowHandle>) -> NoticeSpec {
     }
 }
 
-fn activate(native_window: gpui::AnyWindowHandle, cx: &mut TestAppContext) {
+pub(super) fn activate(native_window: gpui::AnyWindowHandle, cx: &mut TestAppContext) {
     cx.update_window(native_window, |_, window, _| window.activate_window())
         .unwrap();
     settle(cx);

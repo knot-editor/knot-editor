@@ -141,11 +141,11 @@ process ends, or when output is quiet and the foreground process group is not
 the one that led at the last report, which covers a killed program without
 shell integration.
 
-When the tab is not shown, a notice is raised as the summary of the records
-becomes blocked (`warning`), done (`info`), or error (`error`), and when a
-command terminal's program ends, unless the program reported that same result.
-A run killed to be replaced raises none, and neither does progress. The
-notice carries the tab's label and the program's message, times out whatever
+When the tab is not shown, or no Knot window is active, a notice is raised as
+the summary of the records becomes blocked (`warning`), done (`info`), or error
+(`error`), and when a command terminal's program ends, unless the program
+reported that same result. A run killed to be replaced raises none, and neither
+does progress. The notice carries the tab's label and the program's message, times out whatever
 its severity, since the tab keeps the mark, and offers Show Terminal.
 
 ## Mouse and links

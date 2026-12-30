@@ -217,6 +217,7 @@ activation it causes, so it looks the notice up in the store: a tag names the
 run and the notice. The click shows the notice's window, runs its command, and
 marks it read; without that window, or for a notice of an earlier run, it only
 shows the most recently active window. macOS delivers only from an app bundle.
+Activating a window also marks read the notices of the terminals it shows.
 
 A native operation that fails with no other visible effect (Save, Open,
 Reopen, Add Folder, recovery, Restart Extension, tab relocation, shell
