@@ -154,7 +154,7 @@ One checkpoint per line. Each migrates its operations and removes the facade che
 - **12.** ✅ Documents, windows, workspaces, and files. `documentSymbols`, `watchDocumentSymbols`, `languageForFile`, and `recoveryRetain` are already migrated.
 - **13.** ✅ Buffers, and the editor's selection, scrolling, folds, undo groups, and recordings. Buffer contributions move with the decorations of 14, whose items they share. In a release build, reading the arguments of `setSelection` takes 1 µs, from 0.15 µs, and those of `selection` 0.5 µs, from 0.1 µs; the Vim suite takes 2.2 s, from 2.1 s, within the variation between runs.
 - **14.** ✅ Editor decorations, blocks, annotations, bars, popovers, and zones.
-- **15.** 🚧 Trees, views, composites, and modals. The facade still checks the items tree providers answer, until 18.
+- **15.** ✅ Trees, views, composites, and modals. The facade still checks the items tree providers answer, until 18.
 - **16.** Commands, keymap presets, contracts, languages, and settings.
 - **17.** Themes, icons, status items, menus, notices, decorations, storage, recovery, processes, and web views.
 
