@@ -40,7 +40,8 @@ else
     cargo build -p knot-app
 fi
 
-target_dir="${CARGO_TARGET_DIR:-$repo_root/target}"
+target_dir="$(cargo metadata --format-version 1 --no-deps |
+    plutil -extract target_directory raw -o - -)"
 app="$target_dir/$profile/Knot.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$target_dir/$profile/knot" "$app/Contents/MacOS/knot"
