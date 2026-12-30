@@ -21,6 +21,10 @@ type NativeBindings = {
   /** Checks what a surface's callback answered and returns it as JSON text.
    * Throws with the path of a bad field. */
   encodeAnswer(kind: "fieldFeedback" | "pickerAnswer" | "pickerLevel", value: unknown): string;
+  /** Checks the page a tree provider answered, for a view with `columns`
+   * columns, and hands it to the request being served. Throws with the path of
+   * a bad field. */
+  answerTree(page: { items: readonly unknown[]; more: unknown; columns: number }): void;
   /** Reads the current frame, or installs one when given an argument. */
   frame(): NativeFrame | null | undefined;
   frame(frame: NativeFrame | null | undefined): void;
@@ -38,7 +42,7 @@ declare var __knotInvokeCommand: (
 declare var __knotCancelCommand: (invocation: Native) => boolean;
 declare var __knotRequestTreeChildren: (
   registration: number, window: Native, instance: unknown, parentId: Native, after: Native, count: Native, key: Native,
-) => Promise<Native>;
+) => Promise<{ error: string } | undefined>;
 declare var __knotCancelProvider: (root: number) => void;
 declare var __knotCallProvider: (registration: number, method: string, argument: string, window: Native) => Promise<Native>;
 declare var __knotDispatchSettingChange: (subscription: number, key: string) => Promise<void>;

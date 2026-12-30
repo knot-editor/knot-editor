@@ -1279,6 +1279,7 @@ impl RuntimeCapsule {
                     request,
                     result,
                     completed,
+                    ..
                 } => {
                     completed.store(true, Ordering::Release);
                     let _ = result.send(Ok(tree_failure(&request, &error)));
@@ -1327,11 +1328,12 @@ impl RuntimeCapsule {
             }
             ActiveCompletion::Tree {
                 request,
+                page,
                 result,
                 completed,
             } => {
                 let response = match rejection {
-                    None => tree_response_from_v8(scope, request, value),
+                    None => tree_response_from_v8(scope, request, page, value),
                     Some(error) => tree_failure(&request, &error),
                 };
                 if let Err(error) = &response.result {

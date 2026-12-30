@@ -52,7 +52,7 @@ fn styled_label(
     selected: bool,
     theme: &knot_model::theme::Theme,
 ) -> StyledText {
-    StyledText::new(item.label.clone())
+    StyledText::new(item.label.text.clone())
         .with_highlights(label_highlights(item, matches, selected, theme))
 }
 
@@ -65,7 +65,7 @@ pub(super) fn label_highlights(
     selected: bool,
     theme: &knot_model::theme::Theme,
 ) -> Vec<(Range<usize>, HighlightStyle)> {
-    let pieces = item.label_styles.iter().map(|piece| {
+    let pieces = item.label.styles.iter().map(|piece| {
         let mut style = theme.paint_text_style(&piece.style);
         if selected {
             style.color = None;
@@ -371,7 +371,7 @@ impl TreeView {
 
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn selected_label(&self) -> Option<String> {
-        Some(self.state.item(self.state.selected()?)?.label.clone())
+        Some(self.state.item(self.state.selected()?)?.label.text.clone())
     }
 
     #[cfg(test)]
@@ -492,7 +492,7 @@ impl TreeView {
         self.state
             .rows()
             .items()
-            .find(|(_, item)| item.label == label)
+            .find(|(_, item)| item.label.text == label)
             .map(|(_, item)| item.id.clone())
     }
 
@@ -608,7 +608,7 @@ impl TreeView {
         self.state
             .children(&None)
             .iter()
-            .map(|item| item.label.clone())
+            .map(|item| item.label.text.clone())
             .collect()
     }
 
@@ -711,7 +711,7 @@ impl TreeView {
         self.state
             .rows()
             .items()
-            .map(|(_, item)| item.label.clone())
+            .map(|(_, item)| item.label.text.clone())
             .collect()
     }
 
@@ -1567,15 +1567,17 @@ impl Render for TreeView {
                                             if look.section_title == Some(TreeGroupStyle::Caps) =>
                                         {
                                             crate::app::typography::spaced_text(
-                                                &item.label.to_uppercase(),
+                                                &item.label.text.to_uppercase(),
                                                 design_system::list::GROUP_LETTER_SPACING,
                                             )
                                             .overflow_hidden()
                                         }
-                                        (None, None) if !item.label_styles.is_empty() => div()
+                                        (None, None) if !item.label.styles.is_empty() => div()
                                             .truncate()
                                             .child(styled_label(item, &[], is_selected, theme)),
-                                        (None, None) => div().truncate().child(item.label.clone()),
+                                        (None, None) => {
+                                            div().truncate().child(item.label.text.clone())
+                                        }
                                     }
                                     .when(has_detail, |label| {
                                         label.h(zoom::rems(design_system::list::FIRST_LINE_HEIGHT))
@@ -1600,7 +1602,9 @@ impl Render for TreeView {
                                             .mt(zoom::rems(design_system::list::DETAIL_SPACE_ABOVE))
                                             .line_height(relative(1.4))
                                             .when_some(item.detail_max_lines, |detail, lines| {
-                                                detail.line_clamp(lines as usize).text_ellipsis()
+                                                detail
+                                                    .line_clamp(lines.get().into())
+                                                    .text_ellipsis()
                                             })
                                             .max_w(zoom::rems(
                                                 design_system::list::DETAIL_MAX_WIDTH,

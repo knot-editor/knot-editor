@@ -12,7 +12,6 @@ fn item(id: &str) -> TreeItem {
     TreeItem {
         id: id.into(),
         label: id.into(),
-        label_styles: Vec::new(),
         description: None,
         tooltip: None,
         detail: None,
@@ -119,7 +118,7 @@ fn refresh(tree: &mut TreeState) -> TreeEffect {
 fn labels(tree: &TreeState) -> Vec<String> {
     tree.rows()
         .items()
-        .map(|(_, item)| item.label.clone())
+        .map(|(_, item)| item.label.text.clone())
         .collect()
 }
 

@@ -11,7 +11,7 @@ pub mod arguments;
 pub mod contributions;
 pub mod declarations;
 
-use std::{borrow::Borrow, collections::BTreeMap, fmt, ops::Range, sync::Arc};
+use std::{borrow::Borrow, collections::BTreeMap, fmt, num::NonZeroU8, ops::Range, sync::Arc};
 
 /// An extension-owned identity, opaque outside the host boundary.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -244,10 +244,6 @@ impl From<serde_json::Value> for CommandArgumentValue {
             ),
         }
     }
-}
-
-fn no_arguments() -> CommandArgumentValue {
-    CommandArgumentValue::Null
 }
 
 /// A semantic command independent of its invocation source and native adapter.
@@ -592,8 +588,7 @@ pub struct StyledRange {
 }
 
 /// Whether a tree item can be expanded.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, declarations::HostArguments)]
 pub enum TreeCollapsibleState {
     #[default]
     None,
@@ -609,6 +604,14 @@ pub enum IconRef {
     Name(String),
     File { file: String },
     Folder { folder: String },
+}
+
+/// Whether `name` is a valid icon identifier (`letters`, `digits`, `.`, `-`, `_`).
+pub fn is_icon_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
 }
 
 impl From<&str> for IconRef {
@@ -664,8 +667,7 @@ impl TreeAction {
 }
 
 /// Whether a tree row is ordinary selectable content or a group header.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, declarations::HostArguments)]
 pub enum TreeItemKind {
     #[default]
     Item,
@@ -673,8 +675,7 @@ pub enum TreeItemKind {
 }
 
 /// How a group draws its title.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, declarations::HostArguments)]
 pub enum TreeGroupStyle {
     /// Small, uppercase, and muted, with a line above it after other rows.
     #[default]
@@ -686,8 +687,7 @@ pub enum TreeGroupStyle {
 }
 
 /// What a row's resource decoration colors.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, declarations::HostArguments)]
 pub enum TreeDecorationColor {
     /// The label and the badge.
     #[default]
@@ -697,14 +697,13 @@ pub enum TreeDecorationColor {
 }
 
 /// The resource a tree row stands for.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, declarations::HostArguments)]
 pub struct TreeResource {
     pub uri: String,
     pub kind: TreeResourceKind,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, declarations::HostArguments)]
 pub enum TreeResourceKind {
     File,
     Folder,
@@ -728,105 +727,105 @@ pub enum CommandResourceKind {
 }
 
 /// Renderer-neutral semantics for one extension-provided tree item.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, declarations::HostArguments)]
+#[argument(check = TreeItem::check)]
 pub struct TreeItem {
     pub id: String,
-    pub label: String,
-    /// Styled parts of `label`, sorted and apart, on char boundaries.
-    #[serde(default)]
-    pub label_styles: Vec<StyledRange>,
-    #[serde(default)]
+    pub label: contributions::StyledText,
     pub description: Option<String>,
     /// Plain text shown while the pointer is over the row.
-    #[serde(default)]
     pub tooltip: Option<String>,
     /// Muted text under the label; it wraps, and the row grows to fit it.
-    #[serde(default)]
     pub detail: Option<String>,
     /// How many lines the detail may wrap over before it is cut off; without
     /// it the whole text shows.
-    #[serde(default)]
-    pub detail_max_lines: Option<u8>,
+    pub detail_max_lines: Option<NonZeroU8>,
     /// An unknown name paints the fallback icon.
-    #[serde(default)]
     pub icon: Option<IconRef>,
-    #[serde(default)]
     pub collapsible_state: TreeCollapsibleState,
-    #[serde(default)]
     pub command: Option<String>,
     /// Passed to the row's command with the gesture that activated it.
-    #[serde(default = "no_arguments")]
+    #[argument(default)]
     pub arguments: CommandArgumentValue,
-    #[serde(default)]
+    #[argument(default)]
     pub kind: TreeItemKind,
     /// How a group draws its title.
-    #[serde(default)]
+    #[argument(default)]
     pub group_style: TreeGroupStyle,
     /// The row can take the selection; arrows skip a row that cannot, and
     /// clicking it selects nothing.
-    #[serde(default = "selectable")]
+    #[argument(default = true)]
     pub selectable: bool,
     /// Set the row off as a header: a rounded band, and room above it unless
     /// it opens the tree.
-    #[serde(default)]
+    #[argument(default)]
     pub header: bool,
     /// Paint the row dimmed, as for an ignored file.
-    #[serde(default)]
+    #[argument(default)]
     pub muted: bool,
     /// Paint the label in a heavier weight, as for an unread entry.
-    #[serde(default)]
+    #[argument(default)]
     pub bold: bool,
     /// Show a spinner in place of the row's icon while its content loads.
-    #[serde(default)]
+    #[argument(default)]
     pub loading: bool,
-    #[serde(default)]
     pub status_text: Option<String>,
     /// A key binding as `display_key` formats one, shown as a chip per key.
-    #[serde(default)]
     pub keys: Option<String>,
     /// The theme color key of an icon that chooses no color.
-    #[serde(default)]
     pub icon_color: Option<String>,
     /// The theme color key of the row's badge.
-    #[serde(default)]
     pub badge: Option<String>,
     /// Texts in tinted pills: in the icon's slot for a row without an icon,
     /// after the status text for one with an icon.
-    #[serde(default)]
+    #[argument(default)]
     pub pills: Vec<PickerBadge>,
     /// The row's part of a graph drawn before its content, such as a commit
     /// graph.
-    #[serde(default)]
     pub graph: Option<TreeGraph>,
     /// Muted texts at the row's end, one per column the view declares from
     /// the first.
-    #[serde(default)]
+    #[argument(default)]
     pub cells: Vec<String>,
-    #[serde(default)]
+    #[argument(default)]
     pub actions: Vec<TreeAction>,
     /// The row can be dragged onto a `drop_target` row of its tree.
-    #[serde(default)]
+    #[argument(default)]
     pub draggable: bool,
     /// A dragged row can be dropped onto this row.
-    #[serde(default)]
+    #[argument(default)]
     pub drop_target: bool,
     /// The resource the row stands for: commands invoked on the row act on
     /// it, and a `draggable` row with one can be dropped onto the editor
     /// area, which opens it.
-    #[serde(default)]
     pub resource: Option<TreeResource>,
     /// Painted in place of the decoration of the row's resource.
-    #[serde(default)]
     pub decoration: Option<ResolvedDecoration>,
     /// What the decoration colors.
-    #[serde(default)]
+    #[argument(default)]
     pub decoration_color: TreeDecorationColor,
 }
 
+impl TreeItem {
+    /// Checks that the names of the row's icon and of its actions' icons can be
+    /// those of an icon.
+    fn check(&self) -> Result<(), declarations::DecodeError> {
+        let check = |icon: &Option<IconRef>| match icon {
+            Some(IconRef::Name(name)) if !is_icon_name(name) => {
+                Err(declarations::DecodeError::invalid("must be a valid icon name").within("icon"))
+            }
+            _ => Ok(()),
+        };
+        check(&self.icon)?;
+        for (index, action) in self.actions.iter().enumerate() {
+            check(&action.icon).map_err(|error| error.within(&format!("actions[{index}]")))?;
+        }
+        Ok(())
+    }
+}
+
 /// What the badge of a resource's or a row's decoration shows.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Badge {
     /// The name of an icon in the icon registry.
     Icon(String),
@@ -835,7 +834,8 @@ pub enum Badge {
 }
 
 /// What a surface paints for one resource or row.
-#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, declarations::HostArguments)]
+#[argument(strict)]
 pub struct ResolvedDecoration {
     pub color: Option<String>,
     pub badge: Option<Badge>,
@@ -844,19 +844,19 @@ pub struct ResolvedDecoration {
 
 /// One row's part of a graph that runs down the rows: its dot, and the lines
 /// through the upper and the lower half of the row.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, declarations::HostArguments)]
 pub struct TreeGraph {
     pub dot: TreeGraphDot,
     /// Lines from the row's top edge to its middle.
-    #[serde(default)]
+    #[argument(default)]
     pub above: Vec<TreeGraphLine>,
     /// Lines from the row's middle to its bottom edge.
-    #[serde(default)]
+    #[argument(default)]
     pub below: Vec<TreeGraphLine>,
 }
 
 /// A graph's dot at the middle of a row.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, declarations::HostArguments)]
 pub struct TreeGraphDot {
     /// Lanes count from 0 at the left.
     pub lane: u16,
@@ -866,16 +866,12 @@ pub struct TreeGraphDot {
 
 /// A graph's line through half a row, from the lane at its upper end to the
 /// lane at its lower end.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, declarations::HostArguments)]
 pub struct TreeGraphLine {
     pub from: u16,
     pub to: u16,
     /// A theme color key.
     pub color: String,
-}
-
-fn selectable() -> bool {
-    true
 }
 
 /// Native content a contributed view definition provides in each window.
@@ -1966,22 +1962,8 @@ pub struct BufferChange {
 mod tests {
     use super::{
         ByteRange, Command, CommandArgumentValue, CommandInvocationId, CommandInvokeDispatch,
-        CommandOutcome, CommandRegistrationId, TextEdit, TreeItem,
+        CommandOutcome, CommandRegistrationId, TextEdit,
     };
-
-    #[test]
-    fn tree_item_tooltip_round_trips_and_defaults_to_none() {
-        let item: TreeItem = serde_json::from_str(
-            r#"{"id":"a","label":"a","tooltip":"/work/a","collapsibleState":"none"}"#,
-        )
-        .unwrap();
-        assert_eq!(item.tooltip.as_deref(), Some("/work/a"));
-        let json = serde_json::to_string(&item).unwrap();
-        assert_eq!(serde_json::from_str::<TreeItem>(&json).unwrap(), item);
-        let bare: TreeItem =
-            serde_json::from_str(r#"{"id":"a","label":"a","collapsibleState":"none"}"#).unwrap();
-        assert_eq!(bare.tooltip, None);
-    }
 
     #[test]
     fn command_round_trips_json_compatible_arguments() {

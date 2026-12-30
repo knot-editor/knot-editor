@@ -9,7 +9,7 @@ use serde::Deserialize;
 use crate::{
     commands::keymaps::KeymapPresetSpec,
     editing::{BracketPair, CommentTokens, EditingDefinition},
-    icons::{IconDefinition, IconSpec, is_icon_name},
+    icons::{IconDefinition, IconSpec},
     languages::{LanguageDefinition, LanguageQueries},
     theme::ColorDefinition,
     themes::{ThemeDefinition, color_default},
@@ -184,7 +184,7 @@ pub(super) fn resolve_contributions(
 
     let mut icons = Vec::with_capacity(contributes.icons.len());
     for (name, spec) in &contributes.icons {
-        if !is_icon_name(name) {
+        if !knot_protocol::is_icon_name(name) {
             return Err(format!(
                 "icon {name:?}: icon name must use letters, digits, and . - _"
             ));

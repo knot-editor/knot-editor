@@ -7,9 +7,11 @@
 use std::{
     collections::BTreeMap,
     fmt,
-    num::{NonZeroU32, NonZeroU64},
+    num::{NonZeroU8, NonZeroU32, NonZeroU64},
     ops::Range,
 };
+
+use unicode_segmentation::UnicodeSegmentation;
 
 use crate::declarations::DecodeError;
 
@@ -230,6 +232,45 @@ impl ArgumentValue for NonZeroU64 {
 impl ArgumentValue for NonZeroU32 {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         NonZeroU64::decode(reader).map(|number| Self::try_from(number).unwrap_or(Self::MAX))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
+    }
+}
+
+/// Decodes an integer from `minimum` to `maximum`.
+fn decode_between(
+    reader: &mut dyn ValueReader,
+    minimum: u64,
+    maximum: u64,
+) -> Result<u64, DecodeError> {
+    let number = reader
+        .number()
+        .ok_or_else(|| DecodeError::invalid("must be a number"))?;
+    if number.fract() == 0.0 && (minimum as f64..=maximum as f64).contains(&number) {
+        Ok(number as u64)
+    } else {
+        Err(DecodeError::out_of_range(format!(
+            "must be an integer from {minimum} to {maximum}"
+        )))
+    }
+}
+
+impl ArgumentValue for u16 {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        decode_between(reader, 0, Self::MAX.into()).map(|number| number as Self)
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
+    }
+}
+
+impl ArgumentValue for NonZeroU8 {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        let number = decode_between(reader, 1, u8::MAX.into())?;
+        Ok(Self::new(number as u8).expect("at least one"))
     }
 
     fn typescript(types: &mut NamedTypes) -> String {
@@ -600,7 +641,9 @@ impl ArgumentValue for crate::IconRef {
     }
 }
 
-/// Whether the badge can be painted is up to what holds it.
+/// The longest text badge, in grapheme clusters.
+const MAXIMUM_BADGE_GRAPHEMES: usize = 2;
+
 impl ArgumentValue for crate::Badge {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         let problem = || DecodeError::invalid("must be { icon } or { text }");
@@ -608,9 +651,21 @@ impl ArgumentValue for crate::Badge {
             return Err(problem());
         }
         check_fields(reader, &["icon", "text"])?;
-        match (decode_field(reader, "icon")?, decode_field(reader, "text")?) {
-            (Some(icon), None) => Ok(Self::Icon(icon)),
-            (None, Some(text)) => Ok(Self::Text(text)),
+        let icon: Option<String> = decode_field(reader, "icon")?;
+        let text: Option<String> = decode_field(reader, "text")?;
+        match (icon, text) {
+            (Some(icon), None) => {
+                check_not_empty("icon", &icon)?;
+                Ok(Self::Icon(icon))
+            }
+            (None, Some(text)) => {
+                if !(1..=MAXIMUM_BADGE_GRAPHEMES).contains(&text.graphemes(true).count()) {
+                    return Err(
+                        DecodeError::invalid("must be one or two characters").within("text")
+                    );
+                }
+                Ok(Self::Text(text))
+            }
             _ => Err(problem()),
         }
     }
@@ -1275,6 +1330,27 @@ type Row = {
         assert_eq!(
             error::<Badge>(serde_json::json!({ "text": "M", "color": "error" })),
             "color is not a known field"
+        );
+    }
+
+    #[test]
+    fn a_badge_is_short_enough_to_paint() {
+        use crate::Badge;
+        for text in ["M", "MM", "👨‍👩‍👧é"] {
+            assert_eq!(
+                decode_test_value(&serde_json::json!({ "text": text })),
+                Ok(Badge::Text(text.into()))
+            );
+        }
+        for text in ["", "MMM"] {
+            assert_eq!(
+                error::<Badge>(serde_json::json!({ "text": text })),
+                "text must be one or two characters"
+            );
+        }
+        assert_eq!(
+            error::<Badge>(serde_json::json!({ "icon": "" })),
+            "icon must not be empty"
         );
     }
 

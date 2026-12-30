@@ -162,7 +162,7 @@ One checkpoint per line. Each migrates its operations and removes the facade che
 - **Review gate:** the domain's tests pass with only error wording changed, and `operations.d.ts` shows its operations.
 - **Model:** Sonnet 5.6; repeats an agreed pattern. Opus 5.6 for 13, on the hot path.
 
-#### 18. Provider answers
+#### 18. 🚧 Provider answers
 
 - **Why:** a tree item is checked twice, by `treeItem` in `views.ts` and by the hand-written decoder in `engine/marshal.rs`. It comes after 17, which derives the decorations that tree items carry.
 - **Go:** derive the decoder of tree items and remove `treeItem` and the helpers only it uses. Decode straight into the Rust type instead of through JSON text, because trees can be large. The facade keeps the callbacks.

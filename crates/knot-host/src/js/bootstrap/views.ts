@@ -5,136 +5,7 @@ import { disposableHandle, ownership } from "./ownership.js";
 import { callable, inTurn, registerCallable, request, whenRegistered } from "./requests.js";
 import { withSurfaceCallback } from "./surfaces.js";
 import { optionalWindowAuthority, windowTarget } from "./targets.js";
-import {
-  arrayItems, expectFunction, expectRecord, flag, type Fn, iconRef, iterableItems, optionalText, type Opts, type Rec,
-  record, safeInteger, string, styledText, token, validateJsonValue,
-} from "./values.js";
-
-function treeActionOrder(value: unknown) {
-  if (typeof value !== "number" || !Number.isInteger(value)) throw new TypeError("tree action order must be an integer");
-  return value;
-}
-function treeAction(value: unknown) {
-  expectRecord(value, "tree action must be an object");
-  return {
-    label: string(value.label, "tree action label must be text"),
-    command: string(value.command, "tree action command must be text"),
-    icon: iconRef(value.icon),
-    menuOnly: value.menuOnly == null ? false : flag(value.menuOnly, "tree action menuOnly must be a boolean"),
-    group: value.group == null ? null : string(value.group, "tree action group must be text"),
-    order: value.order == null ? 0 : treeActionOrder(value.order),
-    showOnHover: value.showOnHover == null ? false : flag(value.showOnHover, "tree action showOnHover must be a boolean"),
-    toggled: value.toggled == null ? false : flag(value.toggled, "tree action toggled must be a boolean"),
-    arguments: value.arguments === undefined ? null : validateJsonValue(value.arguments),
-  };
-}
-function treeActions(value: unknown) {
-  return value == null ? [] : arrayItems(value, treeAction);
-}
-function treeResource(value: unknown) {
-  if (value == null) return null;
-  expectRecord(value, "tree item resource must be an object");
-  const kind = token(value.kind, ["file", "folder"]);
-  if (kind === null) throw new TypeError("tree item resource kind is required");
-  return { uri: string(value.uri, "tree item resource URI must be text"), kind };
-}
-function treeGraphLine(value: unknown) {
-  expectRecord(value, "tree graph line must be an object");
-  return {
-    from: safeInteger(value.from),
-    to: safeInteger(value.to),
-    color: string(value.color, "tree graph line color must be a theme color key"),
-  };
-}
-function treeGraph(value: unknown) {
-  if (value == null) return null;
-  expectRecord(value, "tree item graph must be an object");
-  expectRecord(value.dot, "tree graph dot must be an object");
-  return {
-    dot: {
-      lane: safeInteger(value.dot.lane),
-      color: string(value.dot.color, "tree graph dot color must be a theme color key"),
-    },
-    above: value.above == null ? [] : arrayItems(value.above, treeGraphLine),
-    below: value.below == null ? [] : arrayItems(value.below, treeGraphLine),
-  };
-}
-function treePill(value: unknown) {
-  expectRecord(value, "tree item pill must be an object");
-  return {
-    text: string(value.text, "tree item pill text must be text"),
-    color: string(value.color, "tree item pill color must be a theme color key"),
-  };
-}
-const DECORATION_FIELDS = ["color", "badge", "tooltip"];
-function treeDecoration(value: unknown) {
-  if (value == null) return null;
-  const entry = record(value, "tree item decoration must be an object");
-  for (const field of Object.keys(entry)) {
-    if (!DECORATION_FIELDS.includes(field)) throw new TypeError(`unknown decoration field: ${field}`);
-  }
-  let badge: Rec | null = null;
-  if (entry.badge != null) {
-    const given = record(entry.badge, "decoration badge must be { icon } or { text }");
-    const keys = Object.keys(given);
-    if (keys.length !== 1 || (keys[0] !== "icon" && keys[0] !== "text")) {
-      throw new TypeError("decoration badge must be { icon } or { text }");
-    }
-    const name = string(given[keys[0]], `decoration badge ${keys[0]} must be text`);
-    if (keys[0] === "icon") {
-      if (name.length === 0) throw new TypeError("decoration badge icon must be nonempty");
-    } else {
-      const length = [...new Intl.Segmenter().segment(name)].length;
-      if (length < 1 || length > 2) throw new TypeError("decoration badge text must be one or two characters");
-    }
-    badge = { [keys[0]]: name };
-  }
-  return { color: optionalText(entry.color), badge, tooltip: optionalText(entry.tooltip) };
-}
-// An item of a tree that declares `columns` columns.
-function treeItem(value: unknown, columns: number) {
-  expectRecord(value, "tree item must be an object");
-  const collapsibleState = token(value.collapsibleState, ["none", "collapsed", "expanded"]);
-  if (collapsibleState === null) throw new TypeError("collapsibleState is required");
-  const kind = token(value.kind, ["item", "group"]);
-  const groupStyle = token(value.groupStyle, ["caps", "bold"]);
-  const decorationColor = token(value.decorationColor, ["label", "badge"]);
-  const cells = value.cells == null ? []
-    : arrayItems(value.cells, (cell) => string(cell, "tree item cell must be text"));
-  if (cells.length > columns) throw new RangeError("tree item has more cells than its view has columns");
-  return {
-    id: string(value.id, "tree item ID must be text"),
-    label: styledText(value.label, "tree item label"),
-    description: optionalText(value.description),
-    tooltip: optionalText(value.tooltip),
-    detail: optionalText(value.detail),
-    detailMaxLines: value.detailMaxLines == null ? null : safeInteger(value.detailMaxLines),
-    icon: iconRef(value.icon),
-    collapsibleState,
-    command: optionalText(value.command),
-    arguments: value.arguments === undefined ? null : validateJsonValue(value.arguments),
-    kind: kind === null ? "item" : kind,
-    groupStyle: groupStyle === null ? "caps" : groupStyle,
-    selectable: value.selectable == null ? true : flag(value.selectable, "tree item selectable must be a boolean"),
-    header: value.header == null ? false : flag(value.header, "tree item header must be a boolean"),
-    muted: value.muted == null ? false : flag(value.muted, "tree item muted must be a boolean"),
-    bold: value.bold == null ? false : flag(value.bold, "tree item bold must be a boolean"),
-    loading: value.loading == null ? false : flag(value.loading, "tree item loading must be a boolean"),
-    statusText: optionalText(value.statusText),
-    keys: optionalText(value.keys),
-    iconColor: optionalText(value.iconColor),
-    badge: optionalText(value.badge),
-    pills: value.pills == null ? [] : arrayItems(value.pills, treePill),
-    graph: treeGraph(value.graph),
-    cells,
-    actions: treeActions(value.actions),
-    draggable: value.draggable == null ? false : flag(value.draggable, "tree item draggable must be a boolean"),
-    dropTarget: value.dropTarget == null ? false : flag(value.dropTarget, "tree item dropTarget must be a boolean"),
-    resource: treeResource(value.resource),
-    decoration: treeDecoration(value.decoration),
-    decorationColor: decorationColor === null ? "label" : decorationColor,
-  };
-}
+import { expectFunction, type Fn, type Opts, record, string } from "./values.js";
 
 const treeProviders = new Map<number, { provider: { getChildren: Fn }; columns: number }>();
 type TreeSelectionEntry = { listeners: Set<Fn>; watching: Promise<unknown> | null; turn?: Promise<unknown> };
@@ -304,12 +175,14 @@ export async function dispatchViewShown(registration: number) {
 }
 
 /** A provider's answer as a page: a plain iterable is all the children. */
-function treePage(answer: unknown): { items: unknown; more: boolean } {
-  if (answer === null || typeof answer !== "object" || Symbol.iterator in answer || !("items" in answer)) {
-    return { items: answer, more: false };
+function treePage(answer: unknown): { items: unknown[]; more: unknown } {
+  const page = answer !== null && typeof answer === "object" && !(Symbol.iterator in answer) && "items" in answer;
+  const { items, more } = page ? answer as { items: unknown; more?: unknown } : { items: answer, more: false };
+  if (items == null || typeof items === "string" ||
+      typeof (items as Partial<Iterable<unknown>>)[Symbol.iterator] !== "function") {
+    throw new TypeError("provider result must be an iterable of items");
   }
-  const { items, more } = answer as { items: unknown; more?: unknown };
-  return { items, more: flag(more, "a tree page's more must be a boolean") };
+  return { items: Array.from(items as Iterable<unknown>), more };
 }
 
 globalThis.__knotRequestTreeChildren = async (registration, window, instance, parentId, after, count, key) => {
@@ -326,8 +199,7 @@ globalThis.__knotRequestTreeChildren = async (registration, window, instance, pa
       after,
       count,
     }));
-    const page = treePage(answer);
-    return { items: iterableItems(page.items, (item) => treeItem(item, tree.columns)), more: page.more };
+    nativeBindings.answerTree({ ...treePage(answer), columns: tree.columns });
   } catch (error) {
     return { error: errorStack(error) };
   }

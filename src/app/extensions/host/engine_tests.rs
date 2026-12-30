@@ -1269,6 +1269,8 @@ fn a_tree_provider_answers_in_pages() {
           if (parent === "last") return { items: [], more: false };
           if (parent === "no-more") return { items: [] };
           if (parent === "no-items") return { more: true };
+          if (parent === "waiting") return new Promise((resolve) => { globalThis.answerWaiting = () => resolve([row("late")]); });
+          if (parent === "releasing") { answerWaiting(); return [row("early")]; }
           return [row("whole")];
         },
       } } });
@@ -1301,15 +1303,34 @@ fn a_tree_provider_answers_in_pages() {
             .result
     };
     let next = children("page", Some("r9"), 0).unwrap();
-    assert_eq!(next.items[0].label, r#"["r9",0]"#);
+    assert_eq!(next.items[0].label.text, r#"["r9",0]"#);
     assert!(next.more);
     let refreshed = children("page", None, 120).unwrap();
-    assert_eq!(refreshed.items[0].label, "[null,120]");
+    assert_eq!(refreshed.items[0].label.text, "[null,120]");
     assert_eq!(children("last", None, 0).unwrap(), Default::default());
     let whole = children("whole", None, 0).unwrap();
     assert_eq!((whole.items.len(), whole.more), (1, false));
     assert!(children("no-more", None, 0).is_err());
     assert!(children("no-items", None, 0).is_err());
+    // Each of two requests served at once gets its own page.
+    let start = |parent: &str| {
+        let request = TreeChildrenRequest {
+            registration,
+            window: "1".into(),
+            view: knot_protocol::ViewId::new(1),
+            key: None,
+            parent_id: Some(parent.into()),
+            after: None,
+            count: 0,
+            generation: 1,
+        };
+        pool.request_tree_children(runtime, request).unwrap()
+    };
+    let (waiting, releasing) = (start("waiting"), start("releasing"));
+    for (request, label) in [(releasing, "early"), (waiting, "late")] {
+        let page = request.wait().unwrap().result.unwrap();
+        assert_eq!(page.items[0].label.text, label);
+    }
     pool.shutdown();
 }
 
@@ -1359,7 +1380,13 @@ fn tree_item_tooltip_reaches_native_and_must_be_text() {
             .result;
         match expected {
             Some(tooltip) => assert_eq!(result.unwrap().items[0].tooltip.as_deref(), Some(tooltip)),
-            None => assert!(result.is_err()),
+            None => {
+                let message = result.unwrap_err().message;
+                assert!(
+                    message.starts_with("TypeError: items[0].tooltip must be text"),
+                    "{message}"
+                );
+            }
         }
     }
     pool.shutdown();
@@ -1415,7 +1442,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
         .result
     };
     let item = children("good").unwrap().items.remove(0);
-    assert_eq!(item.label, "Fix é tag");
+    assert_eq!(item.label.text, "Fix é tag");
     assert_eq!(
         item.decoration,
         Some(knot_protocol::ResolvedDecoration {
@@ -1440,7 +1467,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
     );
     // Unstyled and empty pieces leave no range; ranges are in bytes.
     assert_eq!(
-        item.label_styles,
+        item.label.styles,
         [
             StyledRange {
                 range: 4..6,

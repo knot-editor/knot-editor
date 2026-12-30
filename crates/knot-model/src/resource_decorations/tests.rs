@@ -292,27 +292,6 @@ fn removing_a_source_or_lifecycle_removes_its_decorations() {
 }
 
 #[test]
-fn badge_text_holds_one_or_two_grapheme_clusters() {
-    let text = |text: &str| ResourceDecoration {
-        badge: Some(Badge::Text(text.into())),
-        ..ResourceDecoration::default()
-    };
-    assert!(text("M").check().is_ok());
-    assert!(text("MM").check().is_ok());
-    assert!(text("👨‍👩‍👧é").check().is_ok());
-    assert!(!text("").check().is_ok());
-    assert!(!text("MMM").check().is_ok());
-    assert!(
-        !ResourceDecoration {
-            badge: Some(Badge::Icon(String::new())),
-            ..ResourceDecoration::default()
-        }
-        .check()
-        .is_ok()
-    );
-}
-
-#[test]
 fn a_folder_configurations_decorations_stop_at_its_root() {
     let owner = DecorationOwner {
         extension: ExtensionId::new(1),

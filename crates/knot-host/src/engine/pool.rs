@@ -898,6 +898,10 @@ pub(super) fn initialize_extension_context(
         v8::String::new(scope, "encodeAnswer").ok_or_else(|| state.status_error())?;
     let encode_answer =
         v8::Function::new(scope, encode_answer_callback).ok_or_else(|| state.status_error())?;
+    let answer_tree_name =
+        v8::String::new(scope, "answerTree").ok_or_else(|| state.status_error())?;
+    let answer_tree =
+        v8::Function::new(scope, answer_tree_callback).ok_or_else(|| state.status_error())?;
     let log_name = v8::String::new(scope, "log").ok_or_else(|| state.status_error())?;
     let log = v8::Function::new(scope, log_callback).ok_or_else(|| state.status_error())?;
     let platform_name = v8::String::new(scope, "platform").ok_or_else(|| state.status_error())?;
@@ -929,6 +933,7 @@ pub(super) fn initialize_extension_context(
     if bindings.set(scope, request_name.into(), request.into()) != Some(true)
         || bindings.set(scope, keybinding_name.into(), keybinding.into()) != Some(true)
         || bindings.set(scope, encode_answer_name.into(), encode_answer.into()) != Some(true)
+        || bindings.set(scope, answer_tree_name.into(), answer_tree.into()) != Some(true)
         || bindings.set(scope, log_name.into(), log.into()) != Some(true)
         || bindings.set(scope, platform_name.into(), platform.into()) != Some(true)
         || bindings.set(scope, home_uri_name.into(), home_uri) != Some(true)

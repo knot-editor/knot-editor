@@ -161,7 +161,7 @@ impl ArgumentValue for IconName {
 }
 
 fn check_icon_name(name: &str) -> Result<(), DecodeError> {
-    if knot_model::icons::is_icon_name(name) {
+    if knot_protocol::is_icon_name(name) {
         Ok(())
     } else {
         Err(DecodeError::invalid(

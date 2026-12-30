@@ -21,10 +21,6 @@ export function string(value: unknown, message: string) {
   if (typeof value !== "string") throw new TypeError(message);
   return value;
 }
-export function flag(value: unknown, message: string) {
-  if (typeof value !== "boolean") throw new TypeError(message);
-  return value;
-}
 export function isNonNegativeInteger(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0;
 }
@@ -37,65 +33,6 @@ export function safeInteger(value: unknown) {
 export function arrayItems<T>(items: unknown, convert: (item: unknown) => T): T[] {
   if (!Array.isArray(items)) throw new TypeError("items must be an array");
   return Array.from(items, convert);
-}
-export function optionalText(value: unknown) {
-  return value == null ? null : string(value, "expected text or null");
-}
-export function iconRef(value: unknown) {
-  if (value == null || typeof value === "string") return value ?? null;
-  expectRecord(value, "icon must be a name, { file } or { folder }");
-  if (value.file != null) return { file: string(value.file, "icon file must be text") };
-  return { folder: string(value.folder, "icon folder must be text") };
-}
-export function token<const T extends string>(value: unknown, allowed: readonly T[]): T | null {
-  if (value == null) return null;
-  if (!allowed.includes(value as T)) throw new TypeError("invalid semantic token");
-  return value as T;
-}
-/** The `fontWeight` and `fontStyle` that `value` gives. */
-function fontFace(value: Rec, what: string) {
-  const face: Rec = {};
-  if (value.fontWeight != null) {
-    const weight = value.fontWeight;
-    if (!Number.isInteger(weight) || (weight as number) < 100 || (weight as number) > 900) {
-      throw new TypeError(`${what} fontWeight must be an integer from 100 to 900`);
-    }
-    face.fontWeight = weight;
-  }
-  if (value.fontStyle != null) {
-    if (value.fontStyle !== "normal" && value.fontStyle !== "italic") {
-      throw new TypeError(`${what} fontStyle must be "normal" or "italic"`);
-    }
-    face.fontStyle = value.fontStyle;
-  }
-  return face;
-}
-/** The `color`, font, `underline`, and `strikethrough` that `value` gives. */
-function textStyle(value: Rec, what: string) {
-  const style: Rec = fontFace(value, what);
-  if (value.color != null) style.color = string(value.color, `${what} color must be a color key`);
-  if (value.underline != null) style.underline = flag(value.underline, `${what} underline must be a boolean`);
-  if (value.strikethrough != null) {
-    style.strikethrough = flag(value.strikethrough, `${what} strikethrough must be a boolean`);
-  }
-  return style;
-}
-/** Text given as a string or as styled `{ text }` pieces. */
-export function styledText(value: unknown, what: string) {
-  if (typeof value === "string") return value;
-  if (!Array.isArray(value)) throw new TypeError(`${what} must be text or an array of { text } pieces`);
-  return value.map((piece: unknown) => {
-    expectRecord(piece, `${what} piece must be an object`);
-    return { text: string(piece.text, `${what} piece text must be text`), ...textStyle(piece, what) };
-  });
-}
-
-export function iterableItems<T>(value: unknown, convert: (item: unknown) => T): T[] {
-  if (value == null || typeof value === "string" ||
-      typeof (value as Partial<Iterable<unknown>>)[Symbol.iterator] !== "function") {
-    throw new TypeError("provider result must be an iterable of items");
-  }
-  return Array.from(value as Iterable<unknown>, convert);
 }
 
 type Json = null | string | number | boolean | readonly Json[] | { readonly [key: string]: Json };

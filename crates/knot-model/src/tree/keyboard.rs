@@ -224,7 +224,7 @@ impl TreeState {
         let labels = rows
             .items()
             .filter(|(_, item)| item.selectable)
-            .map(|(_, item)| (&item.id, &item.label))
+            .map(|(_, item)| (&item.id, &item.label.text))
             .collect::<Vec<_>>();
         let styles = [MatchStyle::Substring, MatchStyle::Flex];
         // Speed search ignores case, so the query is never smart-cased.

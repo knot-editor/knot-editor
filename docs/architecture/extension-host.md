@@ -360,12 +360,13 @@ the facade, which otherwise fails to compile against the old types. Rust alone
 checks shapes and the rules between data fields, such as unique IDs, and names
 the path of a bad field; the facade keeps callbacks, handles, and the rules
 about callbacks. The [answers](../../crates/knot-protocol/src/answers.rs) of
-picker and input callbacks derive from the same structs: when a callback
+picker, input, and tree callbacks are derived the same way: when a callback
 returns, the facade passes its value to a synchronous native binding, which
-throws in the callback's own call. An unknown field is an error only at the top
+throws in the callback's own call. The binding returns the answer of a picker or
+input as JSON text, and keeps a tree's page with the request being served. An unknown field is an error only at the top
 level, which the facade builds, and in the types marked `strict`: the controls
 of a layout, the options of a contract's `serve`, icon definitions, the syntax
-styles of a theme, and resource decorations. Other operations read positional
+styles of a theme, and the decorations of resources and rows. Other operations read positional
 arguments.
 
 The V8 boundary decodes recognized typed fields without conversion hooks and

@@ -27,10 +27,6 @@ pub trait ArgumentReader {
     fn outcome(&mut self, index: usize) -> Result<crate::CommandOutcome, DecodeError>;
     fn range(&mut self, index: usize) -> Result<Option<crate::ByteRange>, DecodeError>;
     fn edits(&mut self, index: usize) -> Result<Vec<crate::TextEdit>, DecodeError>;
-    fn contributions(
-        &mut self,
-        index: usize,
-    ) -> Result<Vec<crate::EditorContribution>, DecodeError>;
     fn optional_text(
         &mut self,
         index: usize,

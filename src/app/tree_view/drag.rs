@@ -85,7 +85,7 @@ pub(super) fn row_hooks(
             id: id.clone(),
             resource: item.resource.as_ref().map(|resource| resource.uri.clone()),
             arguments: item.arguments.clone(),
-            label: item.label.clone().into(),
+            label: item.label.text.clone().into(),
         };
         let tree = entity.downgrade();
         row.on_drag(drag, move |drag, _, _, cx| {

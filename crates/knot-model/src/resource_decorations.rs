@@ -10,23 +10,14 @@
 
 use std::collections::HashMap;
 
-use unicode_segmentation::UnicodeSegmentation;
-
 pub use knot_protocol::{Badge, ResolvedDecoration};
-use knot_protocol::{
-    ExtensionId, ExtensionKey, ExtensionLifecycleId,
-    arguments::check_not_empty,
-    declarations::{DecodeError, HostArguments},
-};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId, declarations::HostArguments};
 
 use crate::{buffer::decoration_precedence, folder_config::OwnerScope, resource::ResourceUri};
 
-/// The longest text badge, in grapheme clusters.
-pub const MAX_BADGE_GRAPHEMES: usize = 2;
-
 /// One source's decoration of one resource.
 #[derive(Clone, Debug, Default, Eq, PartialEq, HostArguments)]
-#[argument(strict, check = ResourceDecoration::check)]
+#[argument(strict)]
 pub struct ResourceDecoration {
     /// A theme color key that tints the label.
     pub color: Option<String>,
@@ -35,26 +26,6 @@ pub struct ResourceDecoration {
     /// Whether the color also tints the ancestors of the resource.
     #[argument(default)]
     pub propagate: bool,
-}
-
-impl ResourceDecoration {
-    /// Checks that a text badge holds one or two grapheme clusters, and an icon
-    /// badge a name.
-    fn check(&self) -> Result<(), DecodeError> {
-        match &self.badge {
-            Some(Badge::Text(text))
-                if !(1..=MAX_BADGE_GRAPHEMES).contains(&text.graphemes(true).count()) =>
-            {
-                Err(DecodeError::invalid("must be one or two characters")
-                    .within("text")
-                    .within("badge"))
-            }
-            Some(Badge::Icon(name)) => {
-                check_not_empty("icon", name).map_err(|error| error.within("badge"))
-            }
-            _ => Ok(()),
-        }
-    }
 }
 
 /// The extension lifecycle that owns a source.

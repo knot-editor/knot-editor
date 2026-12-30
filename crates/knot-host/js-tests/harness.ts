@@ -35,6 +35,7 @@ export function stubBindings(options: StubOptions = {}): Stub {
         return options.respond?.(call) ?? null;
       },
       encodeAnswer: (_kind, value) => JSON.stringify(value),
+      answerTree() {},
       frame: ((...given: unknown[]) => {
         if (given.length === 0) return stub.frame;
         stub.frame = given[0];

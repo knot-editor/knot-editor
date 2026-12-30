@@ -72,8 +72,7 @@ impl LongTree {
 fn row(index: usize) -> TreeItem {
     TreeItem {
         id: format!("{index:040x}"),
-        label: format!("Commit message number {index}"),
-        label_styles: Vec::new(),
+        label: format!("Commit message number {index}").into(),
         description: None,
         tooltip: None,
         detail: None,

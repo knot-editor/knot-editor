@@ -94,10 +94,20 @@ impl ArgumentValue for TextStyle {
 
 /// Text given whole or as pieces in their own style, with the byte range of
 /// each piece that has one.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct StyledText {
     pub text: String,
+    /// Sorted and apart, on char boundaries.
     pub styles: Vec<StyledRange>,
+}
+
+impl<T: Into<String>> From<T> for StyledText {
+    fn from(text: T) -> Self {
+        Self {
+            text: text.into(),
+            styles: Vec::new(),
+        }
+    }
 }
 
 struct TextPiece {

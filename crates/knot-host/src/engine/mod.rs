@@ -42,13 +42,10 @@ use knot_protocol::declarations::{HostError, HostFailure, TransportError};
 use knot_protocol::{
     ApplicationChange, ApplicationEvent, BufferChange, BufferHandle, BufferSubscriptionId,
     ByteRange, Command, CommandArgumentValue, CommandInvocation, CommandInvocationId,
-    CommandOutcome, ContributionChange, ContributionCommand, Decoration, DecorationStyle,
-    EditorContribution, EditorEvent, ExtensionId, FontFace, GutterMark, GutterStyle, HostRequest,
-    HostResponse, KeybindingMutation, ProviderCallRequest, ProviderCallResponse, ProviderIdentity,
-    RequestId, SettingsSubscriptionId, SnapshotText, StyledRange, SurfaceCallbackRequest,
-    SymbolsSubscriptionId, TextEdit, TextSnapshot, TextStyle, TreeAction, TreeChildrenPage,
-    TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState, TreeDecorationColor,
-    TreeGroupStyle, TreeItem, TreeItemKind, TreeProviderError, VirtualText, VirtualTextPlacement,
+    CommandOutcome, EditorEvent, ExtensionId, HostRequest, HostResponse, KeybindingMutation,
+    ProviderCallRequest, ProviderCallResponse, ProviderIdentity, RequestId, SettingsSubscriptionId,
+    SnapshotText, SurfaceCallbackRequest, SymbolsSubscriptionId, TextEdit, TextSnapshot,
+    TreeChildrenPage, TreeChildrenRequest, TreeChildrenResponse, TreeProviderError,
     WatchSubscriptionId, WorkbenchSubscriptionId,
 };
 
@@ -494,6 +491,8 @@ enum ActiveCompletion {
     Command(ResultSender<CommandOutcome>),
     Tree {
         request: TreeChildrenRequest,
+        /// What the provider answered, once it has.
+        page: Option<TreeChildrenPage>,
         result: ResultSender<TreeChildrenResponse>,
         completed: Arc<AtomicBool>,
     },
@@ -602,6 +601,7 @@ impl ProviderCall {
                 ..
             } => ActiveCompletion::Tree {
                 request,
+                page: None,
                 result,
                 completed,
             },

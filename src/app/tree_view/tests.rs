@@ -50,7 +50,6 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
     TreeItem {
         id: id.into(),
         label: label.into(),
-        label_styles: Vec::new(),
         description: None,
         tooltip: None,
         detail: None,
@@ -464,7 +463,7 @@ fn plain(id: &str) -> TreeItem {
 fn detailed(id: &str, detail: &str, max_lines: Option<u8>) -> TreeItem {
     let mut row = plain(id);
     row.detail = Some(detail.into());
-    row.detail_max_lines = max_lines;
+    row.detail_max_lines = max_lines.and_then(std::num::NonZeroU8::new);
     row
 }
 
@@ -1187,7 +1186,7 @@ fn label_pieces_style_their_ranges_under_the_typeahead_matches() {
     );
     let mut row = plain("r");
     row.label = "fix tag".into();
-    row.label_styles = vec![StyledRange {
+    row.label.styles = vec![StyledRange {
         range: 4..7,
         style: TextStyle {
             color: Some(color::TEXT_ACCENT.into()),
@@ -1327,7 +1326,7 @@ fn cells_line_up_at_every_width_and_shrink_before_the_rest(cx: &mut TestAppConte
     // Neither long content, a graph, pills, nor a nested or missing cell
     // moves the columns.
     let mut long = plain("long");
-    long.label = "a long subject ".repeat(20);
+    long.label = "a long subject ".repeat(20).into();
     long.graph = Some(graph(1, &[(0, 0), (1, 1)], &[(1, 0)]));
     long.pills = pills(&["main", "origin/main"]);
     long.badge = Some("warning".into());

@@ -14,7 +14,6 @@ fn row(id: &str, resource: Option<&str>) -> TreeItem {
     TreeItem {
         id: id.into(),
         label: id.into(),
-        label_styles: Vec::new(),
         description: None,
         tooltip: None,
         detail: None,

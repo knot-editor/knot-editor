@@ -1,14 +1,14 @@
-//! What the callbacks of pickers and text fields answer: the decoding the
-//! facade asks for when a callback returns, and the rules between the fields of
-//! an answer or of a picker's arguments.
+//! What the callbacks of pickers, text fields, and trees answer: the decoding
+//! the facade asks for when a callback returns, and the rules between the fields
+//! of an answer or of a picker's arguments.
 
 use std::collections::HashSet;
 
 use crate::{
     FieldFeedback, PickerAction, PickerAnswer, PickerItem, PickerLevel, PickerRow, PickerSection,
-    PickerTab,
+    PickerTab, TreeChildrenPage, TreeItem,
     arguments::{ArgumentValue, NamedTypes, ValueReader, decode_field},
-    declarations::DecodeError,
+    declarations::{DecodeError, HostArguments},
 };
 
 /// One kind of answer the facade can encode.
@@ -42,6 +42,37 @@ pub fn encode(name: &str, reader: &mut dyn ValueReader) -> Result<String, Decode
     (kind.encode)(reader)
 }
 
+/// The page a tree provider answered with, and how many columns its view has.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = TreeAnswer::check)]
+struct TreeAnswer {
+    items: Vec<TreeItem>,
+    more: bool,
+    columns: usize,
+}
+
+impl TreeAnswer {
+    fn check(&self) -> Result<(), DecodeError> {
+        match self
+            .items
+            .iter()
+            .position(|item| item.cells.len() > self.columns)
+        {
+            Some(index) => Err(
+                DecodeError::out_of_range("must not outnumber the view's columns")
+                    .within(&format!("items[{index}].cells")),
+            ),
+            None => Ok(()),
+        }
+    }
+}
+
+/// Decodes the current value as the answer of a tree provider.
+pub fn tree_page(reader: &mut dyn ValueReader) -> Result<TreeChildrenPage, DecodeError> {
+    let TreeAnswer { items, more, .. } = ArgumentValue::decode(reader)?;
+    Ok(TreeChildrenPage { items, more })
+}
+
 /// An item with the fields of a row beside its own.
 impl ArgumentValue for PickerRow {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
@@ -56,7 +87,7 @@ impl ArgumentValue for PickerRow {
         let matches = <Option<Vec<[usize; 2]>>>::typescript(types);
         let definition = format!(
             "{} & {{ labelMatches?: {matches} | undefined; descriptionMatches?: {matches} | undefined }}",
-            PickerItem::typescript(types)
+            <PickerItem as ArgumentValue>::typescript(types)
         );
         types.declare("PickerRow", definition)
     }
@@ -200,6 +231,72 @@ mod tests {
             Ok(()) => "none".into(),
             Err(DecodeError::Field(error)) => error.to_string(),
             Err(error) => panic!("a field error: {error:?}"),
+        }
+    }
+
+    fn tree_page(item: serde_json::Value) -> Result<TreeItem, String> {
+        let mut value = serde_json::json!({
+            "items": [{ "id": "a", "label": "A", "collapsibleState": "none" }],
+            "more": false,
+            "columns": 1,
+        });
+        let fields = value["items"][0].as_object_mut().unwrap();
+        fields.extend(item.as_object().unwrap().clone());
+        match crate::arguments::decode_test_value::<TreeAnswer>(&value) {
+            Ok(mut answer) => Ok(answer.items.remove(0)),
+            Err(DecodeError::Field(error)) => Err(error.to_string()),
+            Err(error) => panic!("a field error: {error:?}"),
+        }
+    }
+
+    #[test]
+    fn a_tree_item_needs_only_an_id_a_label_and_a_state() {
+        use crate::{TreeDecorationColor, TreeGroupStyle, TreeItemKind};
+        let item = tree_page(serde_json::json!({ "selectable": null, "unknown": 1 })).unwrap();
+        assert!(item.selectable);
+        assert!(!item.header && !item.draggable && item.cells.is_empty());
+        assert_eq!(item.kind, TreeItemKind::Item);
+        assert_eq!(item.group_style, TreeGroupStyle::Caps);
+        assert_eq!(item.decoration_color, TreeDecorationColor::Label);
+    }
+
+    #[test]
+    fn a_wrong_part_of_a_tree_item_is_named_by_its_path() {
+        for (item, expected) in [
+            (
+                serde_json::json!({ "collapsibleState": null }),
+                r#"items[0].collapsibleState must be "none", "collapsed" or "expanded""#,
+            ),
+            (
+                serde_json::json!({ "detailMaxLines": 0 }),
+                "items[0].detailMaxLines must be an integer from 1 to 255",
+            ),
+            (
+                serde_json::json!({ "graph": { "dot": { "lane": 65536, "color": "c" } } }),
+                "items[0].graph.dot.lane must be an integer from 0 to 65535",
+            ),
+            (
+                serde_json::json!({ "icon": "bad icon" }),
+                "items[0].icon must be a valid icon name",
+            ),
+            (
+                serde_json::json!({ "actions": [{ "label": "A", "command": "c", "icon": "" }] }),
+                "items[0].actions[0].icon must be a valid icon name",
+            ),
+            (
+                serde_json::json!({ "decoration": { "badge": { "text": "ABC" } } }),
+                "items[0].decoration.badge.text must be one or two characters",
+            ),
+            (
+                serde_json::json!({ "decoration": { "propagate": true } }),
+                "items[0].decoration.propagate is not a known field",
+            ),
+            (
+                serde_json::json!({ "cells": ["a", "b"] }),
+                "items[0].cells must not outnumber the view's columns",
+            ),
+        ] {
+            assert_eq!(tree_page(item).unwrap_err(), expected);
         }
     }
 

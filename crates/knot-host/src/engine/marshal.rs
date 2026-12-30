@@ -249,21 +249,66 @@ pub(super) fn encode_answer_callback<'s, 'i>(
     mut result: v8::ReturnValue,
 ) {
     let kind = arguments.get(0).to_rust_string_lossy(scope);
+    let text = decode_argument(scope, &arguments, 1, |reader| {
+        knot_protocol::answers::encode(&kind, reader)
+    });
+    let Some(text) = text else { return };
+    match dynamic_v8_string(scope, &text) {
+        Some(text) => result.set(text.into()),
+        None => throw_decode_error(scope, &DecodeError::Range("the answer is too large")),
+    }
+}
+
+/// `answerTree(value)` checks the page a tree provider returned and hands it to
+/// the request the running continuation serves, or throws with the path of the
+/// bad field.
+pub(super) fn answer_tree_callback<'s, 'i>(
+    scope: &mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
+    arguments: v8::FunctionCallbackArguments<'s>,
+    _: v8::ReturnValue,
+) {
+    let page = decode_argument(scope, &arguments, 0, knot_protocol::answers::tree_page);
+    let Some(page) = page else { return };
+    let Some(root) = frame_root(scope) else {
+        return;
+    };
+    let Some(state) = scope.get_slot::<Arc<RuntimeLocalState>>() else {
+        return;
+    };
+    if let Some(ActiveExecution {
+        completion: ActiveCompletion::Tree { page: answer, .. },
+        ..
+    }) = state.active.lock().get_mut(&root)
+    {
+        *answer = Some(page);
+    }
+}
+
+/// Decodes the argument at `index`, or throws and returns `None`.
+fn decode_argument<'s, 'i, T>(
+    scope: &mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
+    arguments: &v8::FunctionCallbackArguments<'s>,
+    index: i32,
+    decode: impl FnOnce(&mut dyn ValueReader) -> Result<T, DecodeError>,
+) -> Option<T> {
     let mut reader = DeclarationReader {
         scope,
-        arguments: &arguments,
-        entered: vec![arguments.get(1)],
+        arguments,
+        entered: vec![arguments.get(index)],
     };
-    let error = match knot_protocol::answers::encode(&kind, &mut reader) {
-        Ok(text) => match dynamic_v8_string(scope, &text) {
-            Some(text) => return result.set(text.into()),
-            None => DecodeError::Range("the answer is too large"),
-        },
-        Err(DecodeError::Thrown) => return,
-        Err(error) => error,
-    };
-    if !scope.is_execution_terminating() {
-        let exception = decode_exception(scope, &error);
+    match decode(&mut reader) {
+        Ok(value) => Some(value),
+        Err(error) => {
+            throw_decode_error(scope, &error);
+            None
+        }
+    }
+}
+
+/// Throws the author-side exception for `error`, unless one is pending.
+fn throw_decode_error(scope: &mut v8::PinScope<'_, '_>, error: &DecodeError) {
+    if !matches!(error, DecodeError::Thrown) && !scope.is_execution_terminating() {
+        let exception = decode_exception(scope, error);
         scope.throw_exception(exception);
     }
 }
@@ -714,10 +759,6 @@ impl knot_protocol::declarations::ArgumentReader for DeclarationReader<'_, '_, '
     fn edits(&mut self, index: usize) -> Result<Vec<TextEdit>, DecodeError> {
         text_edits(self.scope, self.arguments.get(index as i32)).map_err(declaration_decode_error)
     }
-    fn contributions(&mut self, index: usize) -> Result<Vec<EditorContribution>, DecodeError> {
-        editor_contributions(self.scope, self.arguments.get(index as i32))
-            .map_err(declaration_decode_error)
-    }
 
     fn optional_text(
         &mut self,
@@ -917,135 +958,6 @@ pub(super) fn text_edits(
         });
     }
     Ok(edits)
-}
-
-pub(super) fn editor_contributions(
-    scope: &mut v8::PinnedRef<'_, v8::HandleScope>,
-    value: v8::Local<'_, v8::Value>,
-) -> Result<Vec<EditorContribution>, BoundaryError> {
-    let error = "UnsupportedOperation";
-    let array = v8::Local::<v8::Array>::try_from(value).map_err(|_| error)?;
-    let mut contributions = Vec::with_capacity(array.length() as usize);
-    for index in 0..array.length() {
-        let value = array.get_index(scope, index).ok_or(error)?;
-        let object = v8::Local::<v8::Object>::try_from(value).map_err(|_| error)?;
-        let range_value = property(scope, object, "range", error)?;
-        let range = byte_range(scope, range_value)?;
-        let decoration_value = property(scope, object, "decoration", error)?;
-        let decoration = if decoration_value.is_null_or_undefined() {
-            None
-        } else {
-            let decoration =
-                v8::Local::<v8::Object>::try_from(decoration_value).map_err(|_| error)?;
-            let color_value = property(scope, decoration, "color", error)?;
-            let style_value = property(scope, decoration, "style", error)?;
-            let style = match required_string(scope, style_value, error)?.as_str() {
-                "background" => DecorationStyle::Background,
-                "line" => DecorationStyle::Line,
-                "underline" => DecorationStyle::Underline,
-                "wavy" => DecorationStyle::Wavy,
-                "text" => DecorationStyle::Text,
-                _ => return Err(error.into()),
-            };
-            Some(Decoration {
-                color: required_string(scope, color_value, error)?,
-                style,
-                font: font_face(scope, decoration)?,
-            })
-        };
-        let gutter_value = property(scope, object, "gutter", error)?;
-        let gutter = if gutter_value.is_null_or_undefined() {
-            None
-        } else {
-            let gutter = v8::Local::<v8::Object>::try_from(gutter_value).map_err(|_| error)?;
-            let color_value = property(scope, gutter, "color", error)?;
-            let style_value = property(scope, gutter, "style", error)?;
-            let style = match required_string(scope, style_value, error)?.as_str() {
-                "dot" => GutterStyle::Dot,
-                "bar" => GutterStyle::Bar,
-                "deletion" => GutterStyle::Deletion,
-                _ => return Err(error.into()),
-            };
-            let hover_value = property(scope, gutter, "hover", error)?;
-            let hover = if hover_value.is_null_or_undefined() {
-                None
-            } else {
-                Some(required_string(scope, hover_value, error)?)
-            };
-            Some(GutterMark {
-                color: required_string(scope, color_value, error)?,
-                style,
-                hover,
-            })
-        };
-        let command_value = property(scope, object, "command", error)?;
-        let command = if command_value.is_null_or_undefined() {
-            None
-        } else {
-            let command = v8::Local::<v8::Object>::try_from(command_value).map_err(|_| error)?;
-            let name_value = property(scope, command, "name", error)?;
-            let arguments_value = property(scope, command, "arguments", error)?;
-            let CommandArgumentValue::Object(arguments) =
-                command_argument_from_v8(scope, arguments_value)?
-            else {
-                return Err(error.into());
-            };
-            Some(ContributionCommand {
-                name: required_string(scope, name_value, error)?,
-                arguments,
-            })
-        };
-        let change_value = property(scope, object, "change", error)?;
-        let change = if change_value.is_null_or_undefined() {
-            None
-        } else {
-            Some(
-                match required_string(scope, change_value, error)?.as_str() {
-                    "added" => ContributionChange::Added,
-                    "modified" => ContributionChange::Modified,
-                    "removed" => ContributionChange::Removed,
-                    _ => return Err(error.into()),
-                },
-            )
-        };
-        let virtual_text_value = property(scope, object, "virtualText", error)?;
-        let virtual_text = if virtual_text_value.is_null_or_undefined() {
-            None
-        } else {
-            let virtual_text =
-                v8::Local::<v8::Object>::try_from(virtual_text_value).map_err(|_| error)?;
-            let (text, styles) = styled_text(scope, virtual_text, "text")?;
-            let placement_value = property(scope, virtual_text, "placement", error)?;
-            let placement = match required_string(scope, placement_value, error)?.as_str() {
-                "before" => VirtualTextPlacement::Before,
-                "after" => VirtualTextPlacement::After,
-                "endOfLine" => VirtualTextPlacement::EndOfLine,
-                "rightAligned" => VirtualTextPlacement::RightAligned,
-                _ => return Err(error.into()),
-            };
-            let hover_value = property(scope, virtual_text, "hover", error)?;
-            let hover = if hover_value.is_null_or_undefined() {
-                None
-            } else {
-                Some(required_string(scope, hover_value, error)?)
-            };
-            Some(VirtualText {
-                text,
-                styles,
-                placement,
-                hover,
-            })
-        };
-        contributions.push(EditorContribution {
-            range,
-            decoration,
-            gutter,
-            command,
-            change,
-            virtual_text,
-        });
-    }
-    Ok(contributions)
 }
 
 pub(super) enum JsonFrame<'s> {
@@ -1325,480 +1237,21 @@ pub(super) fn optional_text_property<'s>(
     optional_string(scope, value, "property must be text or null")
 }
 
-fn optional_number_property<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-    name: &str,
-) -> Result<f64, BoundaryError> {
-    let value = property(scope, object, name, "invalid number property")?;
-    if value.is_null_or_undefined() {
-        return Ok(0.0);
-    }
-    match value.number_value(scope) {
-        Some(number) if value.is_number() => Ok(number),
-        _ => Err(BoundaryError::Type("property must be a number")),
-    }
-}
-
-pub(super) fn provider_items_from_v8<'s, T>(
-    scope: &mut v8::PinScope<'s, '_>,
-    value: v8::Local<'s, v8::Value>,
-    mut convert: impl FnMut(
-        &mut v8::PinScope<'s, '_>,
-        v8::Local<'s, v8::Value>,
-    ) -> Result<T, BoundaryError>,
-) -> Result<Vec<T>, String> {
-    let object = v8::Local::<v8::Object>::try_from(value)
-        .map_err(|_| "semantic provider result must be an object".to_owned())?;
-    let error_key =
-        v8::String::new(scope, "error").ok_or_else(|| "invalid provider result".to_owned())?;
-    if object.has_own_property(scope, error_key.into()) == Some(true)
-        && let Some(error) =
-            optional_text_property(scope, object, "error").map_err(|error| error.to_string())?
-    {
-        return Err(error);
-    }
-    let values = property(scope, object, "items", "provider result is missing items")
-        .map_err(|error| error.to_string())?;
-    let values = v8::Local::<v8::Array>::try_from(values)
-        .map_err(|_| "semantic provider items must be an array".to_owned())?;
-    let mut items = Vec::with_capacity(values.length() as usize);
-    for index in 0..values.length() {
-        let value = values
-            .get_index(scope, index)
-            .ok_or_else(|| "invalid provider item".to_owned())?;
-        items.push(convert(scope, value).map_err(|error| error.to_string())?);
-    }
-    Ok(items)
-}
-
-/// Property `name` as a list, each value converted; empty when it is absent.
-fn list_property<'s, T>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-    name: &str,
-    mut convert: impl FnMut(
-        &mut v8::PinScope<'s, '_>,
-        v8::Local<'s, v8::Value>,
-    ) -> Result<T, BoundaryError>,
-) -> Result<Vec<T>, BoundaryError> {
-    let value = property(scope, object, name, "invalid list property")?;
-    if value.is_null_or_undefined() {
-        return Ok(Vec::new());
-    }
-    let array = v8::Local::<v8::Array>::try_from(value)
-        .map_err(|_| BoundaryError::Type("property must be an array"))?;
-    let mut values = Vec::with_capacity(array.length() as usize);
-    for index in 0..array.length() {
-        let value = array.get_index(scope, index).ok_or("invalid list item")?;
-        values.push(convert(scope, value)?);
-    }
-    Ok(values)
-}
-
-fn pill_from_v8<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    value: v8::Local<'s, v8::Value>,
-) -> Result<knot_protocol::PickerBadge, BoundaryError> {
-    let pill = v8::Local::<v8::Object>::try_from(value)
-        .map_err(|_| BoundaryError::Type("tree item pill must be an object"))?;
-    Ok(knot_protocol::PickerBadge {
-        text: string_property(scope, pill, "text")?,
-        color: string_property(scope, pill, "color")?,
-    })
-}
-
-fn graph_property<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-) -> Result<Option<knot_protocol::TreeGraph>, BoundaryError> {
-    let value = property(scope, object, "graph", "invalid tree item graph")?;
-    if value.is_null_or_undefined() {
-        return Ok(None);
-    }
-    let graph = v8::Local::<v8::Object>::try_from(value)
-        .map_err(|_| BoundaryError::Type("tree item graph must be an object"))?;
-    let dot = property(scope, graph, "dot", "invalid tree graph dot")?;
-    let dot = v8::Local::<v8::Object>::try_from(dot)
-        .map_err(|_| BoundaryError::Type("tree graph dot must be an object"))?;
-    Ok(Some(knot_protocol::TreeGraph {
-        dot: knot_protocol::TreeGraphDot {
-            lane: lane_property(scope, dot, "lane")?,
-            color: string_property(scope, dot, "color")?,
-        },
-        above: list_property(scope, graph, "above", graph_line_from_v8)?,
-        below: list_property(scope, graph, "below", graph_line_from_v8)?,
-    }))
-}
-
-fn graph_line_from_v8<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    value: v8::Local<'s, v8::Value>,
-) -> Result<knot_protocol::TreeGraphLine, BoundaryError> {
-    let line = v8::Local::<v8::Object>::try_from(value)
-        .map_err(|_| BoundaryError::Type("tree graph line must be an object"))?;
-    Ok(knot_protocol::TreeGraphLine {
-        from: lane_property(scope, line, "from")?,
-        to: lane_property(scope, line, "to")?,
-        color: string_property(scope, line, "color")?,
-    })
-}
-
-fn lane_property<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-    name: &str,
-) -> Result<u16, BoundaryError> {
-    let value = property(scope, object, name, "invalid tree graph lane")?;
-    value
-        .number_value(scope)
-        .filter(|lane| lane.fract() == 0. && (0. ..=f64::from(u16::MAX)).contains(lane))
-        .map(|lane| lane as u16)
-        .ok_or(BoundaryError::Type(
-            "a tree graph lane must be an integer from 0 to 65535",
-        ))
-}
-
-fn tree_resource_property<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-) -> Result<Option<knot_protocol::TreeResource>, BoundaryError> {
-    let value = property(scope, object, "resource", "invalid tree item resource")?;
-    if value.is_null_or_undefined() {
-        return Ok(None);
-    }
-    let resource = v8::Local::<v8::Object>::try_from(value)
-        .map_err(|_| BoundaryError::Type("tree item resource must be an object"))?;
-    let kind = match string_property(scope, resource, "kind")?.as_str() {
-        "file" => knot_protocol::TreeResourceKind::File,
-        "folder" => knot_protocol::TreeResourceKind::Folder,
-        _ => return Err(BoundaryError::Type("invalid tree item resource kind")),
-    };
-    Ok(Some(knot_protocol::TreeResource {
-        uri: string_property(scope, resource, "uri")?,
-        kind,
-    }))
-}
-
-/// A row's decoration, whose form the bootstrap has checked.
-fn tree_decoration_property<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-) -> Result<Option<knot_protocol::ResolvedDecoration>, BoundaryError> {
-    let value = property(scope, object, "decoration", "invalid tree item decoration")?;
-    if value.is_null_or_undefined() {
-        return Ok(None);
-    }
-    let decoration = v8::Local::<v8::Object>::try_from(value)
-        .map_err(|_| BoundaryError::Type("tree item decoration must be an object"))?;
-    let badge = property(scope, decoration, "badge", "invalid decoration badge")?;
-    let badge = if badge.is_null_or_undefined() {
-        None
-    } else {
-        let badge = v8::Local::<v8::Object>::try_from(badge)
-            .map_err(|_| BoundaryError::Type("decoration badge must be an object"))?;
-        Some(match optional_text_property(scope, badge, "icon")? {
-            Some(icon) => knot_protocol::Badge::Icon(icon),
-            None => knot_protocol::Badge::Text(string_property(scope, badge, "text")?),
-        })
-    };
-    Ok(Some(knot_protocol::ResolvedDecoration {
-        color: optional_text_property(scope, decoration, "color")?,
-        badge,
-        tooltip: optional_text_property(scope, decoration, "tooltip")?,
-    }))
-}
-
-pub(super) fn tree_item_from_v8<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    value: v8::Local<'s, v8::Value>,
-) -> Result<TreeItem, BoundaryError> {
-    let object =
-        v8::Local::<v8::Object>::try_from(value).map_err(|_| "tree item must be an object")?;
-    let collapsible_state = match string_property(scope, object, "collapsibleState")?.as_str() {
-        "none" => TreeCollapsibleState::None,
-        "collapsed" => TreeCollapsibleState::Collapsed,
-        "expanded" => TreeCollapsibleState::Expanded,
-        _ => return Err(BoundaryError::Type("invalid tree collapsible state")),
-    };
-    let kind = match optional_text_property(scope, object, "kind")? {
-        None => TreeItemKind::Item,
-        Some(kind) => match kind.as_str() {
-            "item" => TreeItemKind::Item,
-            "group" => TreeItemKind::Group,
-            _ => return Err(BoundaryError::Type("invalid tree item kind")),
-        },
-    };
-    let group_style = match optional_text_property(scope, object, "groupStyle")? {
-        None => TreeGroupStyle::Caps,
-        Some(style) => match style.as_str() {
-            "caps" => TreeGroupStyle::Caps,
-            "bold" => TreeGroupStyle::Bold,
-            _ => return Err(BoundaryError::Type("invalid tree item groupStyle")),
-        },
-    };
-    let decoration_color = match optional_text_property(scope, object, "decorationColor")? {
-        None => TreeDecorationColor::Label,
-        Some(color) => match color.as_str() {
-            "label" => TreeDecorationColor::Label,
-            "badge" => TreeDecorationColor::Badge,
-            _ => return Err(BoundaryError::Type("invalid tree item decorationColor")),
-        },
-    };
-    let icon = icon_name_property(scope, object)?;
-    let (label, label_styles) = styled_text(scope, object, "label")?;
-    Ok(TreeItem {
-        id: string_property(scope, object, "id")?,
-        label,
-        label_styles,
-        description: optional_text_property(scope, object, "description")?,
-        tooltip: optional_text_property(scope, object, "tooltip")?,
-        detail: optional_text_property(scope, object, "detail")?,
-        detail_max_lines: optional_detail_max_lines(scope, object)?,
-        collapsible_state,
-        icon,
-        command: optional_text_property(scope, object, "command")?,
-        arguments: optional_argument_property(scope, object, "arguments")?,
-        kind,
-        group_style,
-        selectable: flag_property_or(scope, object, "selectable", true)?,
-        header: optional_flag_property(scope, object, "header")?,
-        muted: optional_flag_property(scope, object, "muted")?,
-        bold: optional_flag_property(scope, object, "bold")?,
-        loading: optional_flag_property(scope, object, "loading")?,
-        status_text: optional_text_property(scope, object, "statusText")?,
-        keys: optional_text_property(scope, object, "keys")?,
-        icon_color: optional_text_property(scope, object, "iconColor")?,
-        badge: optional_text_property(scope, object, "badge")?,
-        pills: list_property(scope, object, "pills", pill_from_v8)?,
-        graph: graph_property(scope, object)?,
-        cells: list_property(scope, object, "cells", |scope, cell| {
-            required_string(scope, cell, "tree item cell must be text")
-        })?,
-        actions: tree_actions_from_v8(scope, object, "actions")?,
-        draggable: optional_flag_property(scope, object, "draggable")?,
-        drop_target: optional_flag_property(scope, object, "dropTarget")?,
-        resource: tree_resource_property(scope, object)?,
-        decoration: tree_decoration_property(scope, object)?,
-        decoration_color,
-    })
-}
-
-/// The weight and slant an object's `fontWeight` and `fontStyle` ask for.
-pub(super) fn font_face<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-) -> Result<FontFace, BoundaryError> {
-    let weight = property(scope, object, "fontWeight", "invalid fontWeight")?;
-    let weight = if weight.is_null_or_undefined() {
-        None
-    } else {
-        let invalid = BoundaryError::Type("fontWeight must be an integer from 100 to 900");
-        let weight = weight
-            .number_value(scope)
-            .filter(|weight| weight.fract() == 0. && (100. ..=900.).contains(weight))
-            .ok_or(invalid)?;
-        Some(weight as u16)
-    };
-    let italic = match optional_text_property(scope, object, "fontStyle")?.as_deref() {
-        None | Some("normal") => false,
-        Some("italic") => true,
-        Some(_) => return Err(BoundaryError::Type("fontStyle is \"normal\" or \"italic\"")),
-    };
-    Ok(FontFace { weight, italic })
-}
-
-/// A piece of text's style: its `color` key, font, `underline`, and
-/// `strikethrough`.
-fn text_style<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-) -> Result<TextStyle, BoundaryError> {
-    Ok(TextStyle {
-        color: optional_text_property(scope, object, "color")?,
-        font: font_face(scope, object)?,
-        underline: optional_flag_property(scope, object, "underline")?,
-        strikethrough: optional_flag_property(scope, object, "strikethrough")?,
-    })
-}
-
-/// Property `name` as text: a string, or styled pieces that join into the
-/// text, with the byte range and style of each piece that has one.
-fn styled_text<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-    name: &str,
-) -> Result<(String, Vec<StyledRange>), BoundaryError> {
-    let value = property(scope, object, name, "invalid text")?;
-    if value.is_string() {
-        return Ok((value.to_rust_string_lossy(scope), Vec::new()));
-    }
-    let invalid = "text must be a string or an array of { text } pieces";
-    let pieces = v8::Local::<v8::Array>::try_from(value).map_err(|_| invalid)?;
-    let (mut text, mut styles) = (String::new(), Vec::new());
-    for index in 0..pieces.length() {
-        let piece = pieces.get_index(scope, index).ok_or(invalid)?;
-        let piece = v8::Local::<v8::Object>::try_from(piece).map_err(|_| invalid)?;
-        let start = text.len();
-        text.push_str(&string_property(scope, piece, "text")?);
-        let style = text_style(scope, piece)?;
-        if start < text.len() && style != TextStyle::default() {
-            styles.push(StyledRange {
-                range: start..text.len(),
-                style,
-            });
-        }
-    }
-    Ok((text, styles))
-}
-
-/// An icon reference: an icon name, or an object with a `file` or `folder`
-/// name.
-fn icon_name_property<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-) -> Result<Option<knot_protocol::IconRef>, BoundaryError> {
-    let value = property(scope, object, "icon", "invalid icon")?;
-    if value.is_null_or_undefined() {
-        return Ok(None);
-    }
-    let valid = |name: &str| {
-        !name.is_empty()
-            && name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
-    };
-    let invalid = BoundaryError::Type("invalid icon name");
-    if let Ok(name) = v8::Local::<v8::String>::try_from(value) {
-        let name = name.to_rust_string_lossy(scope);
-        return if valid(&name) {
-            Ok(Some(knot_protocol::IconRef::Name(name)))
-        } else {
-            Err(invalid)
-        };
-    }
-    let reference = v8::Local::<v8::Object>::try_from(value)
-        .map_err(|_| BoundaryError::Type("invalid icon"))?;
-    if let Some(file) = optional_text_property(scope, reference, "file")? {
-        return Ok(Some(knot_protocol::IconRef::File { file }));
-    }
-    match optional_text_property(scope, reference, "folder")? {
-        Some(folder) => Ok(Some(knot_protocol::IconRef::Folder { folder })),
-        None => Err(BoundaryError::Type("an icon needs a name, file, or folder")),
-    }
-}
-
-fn optional_detail_max_lines<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-) -> Result<Option<u8>, BoundaryError> {
-    let value = property(scope, object, "detailMaxLines", "invalid detail line cap")?;
-    if value.is_null_or_undefined() {
-        return Ok(None);
-    }
-    let lines = value
-        .number_value(scope)
-        .filter(|lines| lines.fract() == 0. && (1. ..=255.).contains(lines))
-        .ok_or(BoundaryError::Type(
-            "detailMaxLines must be an integer from 1 to 255",
-        ))?;
-    Ok(Some(lines as u8))
-}
-
-fn optional_flag_property<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-    name: &str,
-) -> Result<bool, BoundaryError> {
-    flag_property_or(scope, object, name, false)
-}
-
-/// A tree item flag, `default` when absent.
-fn flag_property_or<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-    name: &str,
-    default: bool,
-) -> Result<bool, BoundaryError> {
-    let value = property(scope, object, name, "invalid tree item flag")?;
-    if value.is_null_or_undefined() {
-        Ok(default)
-    } else if value.is_boolean() {
-        Ok(value.is_true())
-    } else {
-        Err(BoundaryError::Type("tree item flag must be a boolean"))
-    }
-}
-
-fn optional_argument_property<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-    name: &str,
-) -> Result<CommandArgumentValue, BoundaryError> {
-    let value = property(scope, object, name, "invalid tree item arguments")?;
-    if value.is_null_or_undefined() {
-        Ok(CommandArgumentValue::Null)
-    } else {
-        command_argument_from_v8(scope, value)
-    }
-}
-
-pub(super) fn tree_actions_from_v8<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    object: v8::Local<'s, v8::Object>,
-    name: &str,
-) -> Result<Vec<TreeAction>, BoundaryError> {
-    let value = property(scope, object, name, "invalid tree actions")?;
-    if value.is_null_or_undefined() {
-        return Ok(Vec::new());
-    }
-    let array = v8::Local::<v8::Array>::try_from(value)
-        .map_err(|_| BoundaryError::Type("tree actions must be an array"))?;
-    let mut actions = Vec::with_capacity(array.length() as usize);
-    for index in 0..array.length() {
-        let value = array.get_index(scope, index).ok_or("invalid tree action")?;
-        actions.push(tree_action_from_v8(scope, value)?);
-    }
-    Ok(actions)
-}
-
-pub(super) fn tree_action_from_v8<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    value: v8::Local<'s, v8::Value>,
-) -> Result<TreeAction, BoundaryError> {
-    let object =
-        v8::Local::<v8::Object>::try_from(value).map_err(|_| "tree action must be an object")?;
-    let arguments = property(scope, object, "arguments", "invalid tree action arguments")?;
-    let arguments = if arguments.is_null_or_undefined() {
-        CommandArgumentValue::Null
-    } else {
-        command_argument_from_v8(scope, arguments)?
-    };
-    Ok(TreeAction {
-        label: string_property(scope, object, "label")?,
-        command: string_property(scope, object, "command")?,
-        arguments,
-        icon: icon_name_property(scope, object)?,
-        menu_only: optional_flag_property(scope, object, "menuOnly")?,
-        group: optional_text_property(scope, object, "group")?,
-        order: optional_number_property(scope, object, "order")?,
-        show_on_hover: optional_flag_property(scope, object, "showOnHover")?,
-        toggled: optional_flag_property(scope, object, "toggled")?,
-    })
-}
-
+/// Reads the tree callback's answer: `{ error: text }`, or nothing when it
+/// handed over its `page`.
 pub(super) fn tree_response_from_v8<'s>(
     scope: &mut v8::PinScope<'s, '_>,
     request: TreeChildrenRequest,
+    page: Option<TreeChildrenPage>,
     value: v8::Local<'s, v8::Value>,
 ) -> TreeChildrenResponse {
-    let result = provider_items_from_v8(scope, value, tree_item_from_v8).and_then(|items| {
-        let more = v8::Local::<v8::Object>::try_from(value)
-            .map_err(|_| BoundaryError::Type("tree provider result must be an object"))
-            .and_then(|page| optional_flag_property(scope, page, "more"))
-            .map_err(|error| error.to_string())?;
-        Ok(TreeChildrenPage { items, more })
-    });
+    let error = v8::Local::<v8::Object>::try_from(value)
+        .ok()
+        .and_then(|answer| string_property(scope, answer, "error").ok());
+    let result = match error {
+        Some(message) => Err(message),
+        None => page.ok_or_else(|| "the tree provider's answer has no page".to_owned()),
+    };
     TreeChildrenResponse {
         registration: request.registration,
         window: request.window,

@@ -96,15 +96,16 @@ tables. Explicit error codes survive Rust renames. Short foreground requests run
 in the dispatch turn rather than on the executor, to preserve the order of key
 commands and typed text.
 
-The answers of picker and input callbacks share their rows with the arguments
-that open those surfaces, so the same derived structs decode both; a second
-validator in the facade would drift and word its errors differently.
+The answers of picker, input, and tree callbacks use the same derived structs as
+arguments, and share types such as rows and actions with them; a second
+validator in the facade would drift and word its errors differently. A tree
+answer decodes straight into its Rust type, because it can hold thousands of
+rows; the others travel as JSON text.
 
-Other values crossing between callbacks and Rust, such as provider results, command
-outcomes, and listener events, keep one hand-written decoder per type: no
-handler descriptor exists in that direction to drive generation, and the
-declaration reader delegates to the same decoders, so each type has exactly one
-conversion.
+The results of contract methods are checked only against the contract's schema,
+which packages define at run time, so no Rust struct can describe them. Command
+outcomes and listener events are built by the facade or by Rust rather than by
+authors, and keep one hand-written conversion per type.
 
 References: [extension host](../architecture/extension-host.md#handler-declarations-and-transport)
 and [commands](../architecture/commands.md).
