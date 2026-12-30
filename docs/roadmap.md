@@ -585,13 +585,12 @@ Kakoune mode could use them too. The
     select supported shells and integration setup, and give the semantic
     prompts (OSC 133) that libghostty already parses a product contract.
 
-- **D307 — System notifications**
+- **D307 — System notifications** 🚧
   - Depends on: none
   - Description: A notice, including one a terminal program asks for, shows
-    only inside Knot, so it is missed while another app is active. Send it to
-    the system's notification center when Knot is not the active app, with a
-    click that brings up its window and runs its main action, such as showing
-    the terminal. Decide which notices qualify, and let extensions ask for it.
+    only inside Knot, so it is missed while another app is active. Send the
+    notices that ask for it to the system's notification center when Knot is
+    not the active app. See the [plan](plans/d307-system-notifications.md).
 
 - **D196 — Images in terminals**
   - Depends on: none
