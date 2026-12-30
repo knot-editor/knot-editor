@@ -1,6 +1,6 @@
 # D307 — System notifications
 
-Status: 🚧 agreed, not started. Source: [roadmap](../roadmap.md), D307.
+Status: 🚧 in progress. Source: [roadmap](../roadmap.md), D307.
 Current behavior: [notifications](../architecture/workbench-and-lifecycle.md#notifications),
 [terminal](../architecture/terminal.md#program-status).
 
@@ -62,7 +62,7 @@ macOS delivers only from an app bundle, never `cargo run`, and nobody has
 checked that the ad-hoc signature gets permission. Checkpoint 1 checks it. If it
 fails, stop and discuss, since signing belongs to D035.
 
-## Checkpoint 1 — Existing terminal notices reach the system
+## Checkpoint 1 🚧 — Existing terminal notices reach the system
 
 - `notifications.system` setting.
 - The notice's opt-in with its optional click command, set by terminal notices.

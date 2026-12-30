@@ -107,6 +107,7 @@ pub(super) fn open(spec: FloatingSpec, cx: &mut App) -> Task<Result<WindowHandle
             quit_on_close: spec.quit_on_close,
             _activation: cx.observe_window_activation(native_window, |_, window, cx| {
                 if window.is_window_active() {
+                    crate::app::notifications::withdraw_system(cx);
                     cx.defer(launch::refresh_menu_availability);
                 }
             }),

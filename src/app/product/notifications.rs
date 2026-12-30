@@ -12,10 +12,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+use super::launch::dispatch_launch_request;
 use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::icons::{AppIcon, defined_icon};
 use crate::app::notifications::{self, ApplicationNotifications, Notice, Position, Severity};
+use crate::app::status_bar::StatusCommand;
 use crate::app::theme::{chrome, color, theme};
 use crate::app::{design_system, settings, zoom};
 
@@ -34,6 +36,40 @@ const RING_FRAME: Duration = Duration::from_millis(50);
 const DEFAULT_TIMEOUT: f32 = 8.;
 const MIN_TIMEOUT: f32 = 0.5;
 const DEFAULT_MAX_VISIBLE: usize = 3;
+
+/// The bundle identifier in `packaging/macos/Info.plist`, which also names
+/// Knot to the notification center on Windows.
+const APP_IDENTIFIER: &str = "com.knot-editor";
+
+/// Name Knot to the system's notification center and follow clicks on its
+/// notifications.
+pub(super) fn install_system(cx: &mut App) {
+    cx.set_app_identity(APP_IDENTIFIER, "Knot");
+    cx.on_system_notification_response(|response, cx| open_clicked(&response.tag, cx));
+}
+
+/// Show the window of the clicked system notification `tag` and run the
+/// notice's command there. Without that window, only show the most recently
+/// active one.
+fn open_clicked(tag: &str, cx: &mut App) {
+    let (window, command) = notifications::click_system(tag, cx)
+        .and_then(|click| match click.window {
+            Some(id) => find_window(&id, cx).map(|window| (Some(window), click.command)),
+            None => Some((None, click.command)),
+        })
+        .unwrap_or_default();
+    let Some(window) = window.or_else(|| windows_by_activation(cx).into_iter().next()) else {
+        dispatch_launch_request(None, cx);
+        return;
+    };
+    window.update(cx, |window, cx| {
+        window.activate_window(cx);
+        if let Some(command) = command {
+            window.run_notice_command(command, cx);
+        }
+    });
+    cx.activate(true);
+}
 
 /// How much of an auto-dismissing popup's timeout has passed.
 struct Countdown {
@@ -278,17 +314,21 @@ impl KnotWindow {
             .and_then(|notice| notice.actions.get(index))
             .map(|action| action.command.clone());
         if let Some(command) = command {
-            let target = self.capture_command_target(cx);
-            self.dispatch_command(
-                knot_protocol::Command {
-                    name: command.name.into(),
-                    arguments: command.arguments,
-                },
-                target,
-                cx,
-            );
+            self.run_notice_command(command, cx);
         }
         self.close_notice(id, cx);
+    }
+
+    fn run_notice_command(&mut self, command: StatusCommand, cx: &mut Context<Self>) {
+        let target = self.capture_command_target(cx);
+        self.dispatch_command(
+            knot_protocol::Command {
+                name: command.name.into(),
+                arguments: command.arguments,
+            },
+            target,
+            cx,
+        );
     }
 
     /// Whether this window shows the notification history panel.

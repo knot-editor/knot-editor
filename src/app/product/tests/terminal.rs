@@ -2388,6 +2388,18 @@ fn a_terminal_notification_becomes_a_notice_that_shows_the_terminal(cx: &mut Tes
     );
     assert_eq!(wait_for_command(show, cx), CommandOutcome::Completed);
     assert_eq!(active(cx), first_tab);
+
+    // So does a click on its system notification.
+    cx.update(super::super::notifications::install_system);
+    notifications::deactivate(cx);
+    write(second, b"\x1b]777;notify;Build;done again\x07", cx);
+    wait_until_eq(cx, |cx| cx.delivered_system_notifications().len(), 1);
+    let posted = cx.delivered_system_notifications().remove(0);
+    assert_eq!(posted.title, "Build");
+    assert_eq!(posted.body, "done again");
+    notifications::click_system(posted.tag, cx);
+    assert_eq!(cx.read(|cx| cx.active_window()), Some(native_window));
+    assert_ne!(active(cx), first_tab);
 }
 
 #[cfg(unix)]

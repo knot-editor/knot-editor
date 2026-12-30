@@ -355,6 +355,7 @@ fn open_dialog(
                         {
                             cx.global::<ApplicationWindows>()
                                 .activate(parent.entity_id());
+                            crate::app::notifications::withdraw_system(cx);
                             cx.defer(launch::refresh_menu_availability);
                         }
                     }),

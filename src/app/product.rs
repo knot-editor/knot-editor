@@ -230,7 +230,7 @@ impl TerminalSessions {
     }
 }
 
-use crate::app::notifications::{NoticeAction, NoticeSpec, Severity};
+use crate::app::notifications::{NoticeAction, NoticeSpec, Severity, SystemDelivery};
 pub(crate) use knot_model::workbench::closure::CloseKind as ProtectedCloseKind;
 use knot_model::workbench::closure::{
     Approval as CloseApproval, ApprovalKind as CloseApprovalKind, ViewKey as ProtectedViewKey,
@@ -1286,6 +1286,7 @@ impl KnotWindow {
                 super::extensions::host::application_changed(cx);
                 if window.is_window_active() {
                     cx.global::<ApplicationWindows>().activate(cx.entity_id());
+                    super::notifications::withdraw_system(cx);
                     this.show_next_trust_ask(cx);
                     cx.defer(launch::refresh_menu_availability);
                     document_watch::recheck_all(cx);
@@ -2031,9 +2032,12 @@ impl KnotWindow {
                 title,
                 severity,
                 auto_dismiss: Some(true),
-                actions: vec![action],
                 target: Some(window_id(window.entity_id())),
                 source: "Knot".into(),
+                system: Some(SystemDelivery {
+                    command: Some(action.command.clone()),
+                }),
+                actions: vec![action],
             },
             cx,
         );
@@ -4017,6 +4021,7 @@ pub(super) fn raise_notice(
             actions,
             target: Some(window),
             source: "Knot".into(),
+            system: None,
         },
         cx,
     );

@@ -71,6 +71,29 @@ pub struct NoticeAction {
     pub command: StatusCommand,
 }
 
+/// A notice's request to also reach the system's notification center while no
+/// Knot window is active.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SystemDelivery {
+    /// What a click runs in the notice's window, besides showing the window.
+    pub command: Option<StatusCommand>,
+}
+
+/// The text of a system notification.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SystemText {
+    pub title: String,
+    pub body: String,
+}
+
+/// What a click on a notice's system notification opens.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SystemClick {
+    /// The window to show; the most recently active one when none.
+    pub window: Option<String>,
+    pub command: Option<StatusCommand>,
+}
+
 /// What a caller says when it raises a notice.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct NoticeSpec {
@@ -84,6 +107,8 @@ pub struct NoticeSpec {
     pub target: Option<String>,
     /// The package that raised the notice, or Knot for native ones.
     pub source: String,
+    /// Whether the notice may reach the system's notification center.
+    pub system: Option<SystemDelivery>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -96,6 +121,7 @@ pub struct Notice {
     pub actions: Vec<NoticeAction>,
     pub target: Option<String>,
     pub source: String,
+    pub system: Option<SystemDelivery>,
     pub time: SystemTime,
     pub read: bool,
     /// Whether the popup was closed, or the notice marked read, everywhere.
@@ -105,6 +131,16 @@ pub struct Notice {
 }
 
 impl Notice {
+    /// The system notification to post for the notice, if it asked for one,
+    /// the `notifications.system` setting is `enabled`, and no Knot window is
+    /// active.
+    pub fn system_text(&self, enabled: bool, knot_active: bool) -> Option<SystemText> {
+        (self.system.is_some() && enabled && !knot_active).then(|| SystemText {
+            title: self.title.clone().unwrap_or_else(|| self.source.clone()),
+            body: self.message.clone(),
+        })
+    }
+
     /// What extensions observe of the notice.
     pub fn info(&self) -> NoticeInfo {
         NoticeInfo {
@@ -163,6 +199,7 @@ impl NotificationStore {
             actions: spec.actions,
             target: spec.target,
             source: spec.source,
+            system: spec.system,
             time,
             read: false,
             closed: false,
@@ -198,6 +235,21 @@ impl NotificationStore {
             }
         }
         changed
+    }
+
+    /// Mark the notice of a clicked system notification read and return what
+    /// the click opens; none when the notice left the history.
+    pub fn click_system(&mut self, id: u64) -> Option<SystemClick> {
+        let notice = self.get(id)?;
+        let click = SystemClick {
+            window: notice.target.clone(),
+            command: notice
+                .system
+                .as_ref()
+                .and_then(|system| system.command.clone()),
+        };
+        self.mark_read(&[id]);
+        Some(click)
     }
 
     pub fn mark_all_read(&mut self) -> bool {

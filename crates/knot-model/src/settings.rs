@@ -121,6 +121,9 @@ pub const BREADCRUMBS_ICONS: &str = "breadcrumbs.icons";
 pub const STATUS_BAR_HIDDEN_ITEMS: &str = "statusBar.hiddenItems";
 /// Whether notices pop up as cards in the window.
 pub const NOTIFICATIONS_POPUPS: &str = "notifications.popups";
+/// Whether notices that ask for it reach the system's notification center
+/// while Knot is not the active app.
+pub const NOTIFICATIONS_SYSTEM: &str = "notifications.system";
 /// The window corner or edge popups stack from: `bottomRight`, `bottomLeft`,
 /// `topRight`, `topLeft`, or `topCenter`.
 pub const NOTIFICATIONS_POSITION: &str = "notifications.position";
@@ -651,6 +654,12 @@ fn native_definitions() -> Vec<SettingDefinition> {
             value_type: SettingType::Boolean,
             default: true.into(),
             description: "Show notices as popup cards; with false they are only recorded".into(),
+        },
+        SettingDefinition {
+            key: NOTIFICATIONS_SYSTEM.into(),
+            value_type: SettingType::Boolean,
+            default: true.into(),
+            description: "Send terminal notices to the system's notification center while Knot is not the active app".into(),
         },
         text(
             NOTIFICATIONS_POSITION,

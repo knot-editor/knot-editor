@@ -2,10 +2,12 @@
 //! its actions run, and the settings that shape the stack.
 use super::*;
 use crate::app::{
-    notifications::{self, ApplicationNotifications, NoticeAction, NoticeSpec, Severity},
+    notifications::{
+        self, ApplicationNotifications, NoticeAction, NoticeSpec, Severity, SystemDelivery,
+    },
     settings::{
         ApplicationSettings, NOTIFICATIONS_MAX_VISIBLE, NOTIFICATIONS_POPUPS,
-        NOTIFICATIONS_POSITION, NOTIFICATIONS_TIMEOUT, STATUS_BAR_VISIBLE,
+        NOTIFICATIONS_POSITION, NOTIFICATIONS_SYSTEM, NOTIFICATIONS_TIMEOUT, STATUS_BAR_VISIBLE,
     },
     status_bar::StatusCommand,
 };
@@ -509,4 +511,146 @@ fn open_personal_configuration_opens_post_init(cx: &mut TestAppContext) {
             .collect::<Vec<_>>()
     });
     assert!(texts.contains(&"// personal\n".to_string()), "{texts:?}");
+}
+
+/// A notice for `window` that asks for the system and hides the status bar
+/// when clicked.
+fn system_spec(window: Option<gpui::AnyWindowHandle>) -> NoticeSpec {
+    NoticeSpec {
+        title: Some("Build".into()),
+        target: window.map(super::super::test_window_id),
+        system: Some(SystemDelivery {
+            command: Some(StatusCommand {
+                name: "workbench.toggle-status-bar".into(),
+                arguments: CommandArgumentValue::Null,
+            }),
+        }),
+        ..spec("all green", Severity::Info)
+    }
+}
+
+fn activate(native_window: gpui::AnyWindowHandle, cx: &mut TestAppContext) {
+    cx.update_window(native_window, |_, window, _| window.activate_window())
+        .unwrap();
+    settle(cx);
+}
+
+/// Leave Knot for another app.
+pub(super) fn deactivate(cx: &mut TestAppContext) {
+    if let Some(active) = cx.read(|cx| cx.active_window()) {
+        VisualTestContext::from_window(active, cx).deactivate_window();
+    }
+    settle(cx);
+}
+
+fn delivered(cx: &TestAppContext) -> Vec<(String, String)> {
+    cx.delivered_system_notifications()
+        .into_iter()
+        .map(|posted| (posted.title.into(), posted.body.into()))
+        .collect()
+}
+
+pub(super) fn click_system(tag: gpui::SharedString, cx: &mut TestAppContext) {
+    cx.simulate_system_notification_response(gpui::SystemNotificationResponse {
+        tag,
+        action_id: None,
+    });
+    settle(cx);
+}
+
+fn status_bar(cx: &TestAppContext) -> bool {
+    cx.read(|cx| crate::app::settings::boolean(STATUS_BAR_VISIBLE, cx))
+}
+
+#[gpui::test]
+fn only_an_inactive_knot_posts_the_notices_that_ask_for_it(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    cx.update(super::super::notifications::install_system);
+    let (_, native_window) = new_window(&documents, cx);
+    activate(native_window, cx);
+    raise(system_spec(None), cx);
+    assert!(delivered(cx).is_empty());
+
+    deactivate(cx);
+    raise(spec("not asked", Severity::Error), cx);
+    set_setting(NOTIFICATIONS_SYSTEM, serde_json::json!(false), cx);
+    raise(system_spec(None), cx);
+    assert!(delivered(cx).is_empty());
+
+    set_setting(NOTIFICATIONS_SYSTEM, serde_json::json!(true), cx);
+    set_setting(NOTIFICATIONS_POPUPS, serde_json::json!(false), cx);
+    raise(system_spec(None), cx);
+    assert_eq!(delivered(cx), [("Build".into(), "all green".into())]);
+}
+
+#[gpui::test]
+fn activating_any_window_withdraws_the_system_notifications(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    cx.update(super::super::notifications::install_system);
+    let (_, first) = new_window(&documents, cx);
+    let (_, second) = new_window(&documents, cx);
+    activate(first, cx);
+    deactivate(cx);
+    let ids = [
+        raise(system_spec(Some(first)), cx),
+        raise(system_spec(None), cx),
+    ];
+    assert_eq!(delivered(cx).len(), 2);
+    activate(second, cx);
+    assert!(delivered(cx).is_empty());
+    assert!(ids.iter().all(|id| !is_read(*id, cx)));
+}
+
+#[gpui::test]
+fn a_system_click_opens_the_notices_window_even_after_withdrawal(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    cx.update(super::super::notifications::install_system);
+    let (_, first) = new_window(&documents, cx);
+    let (_, second) = new_window(&documents, cx);
+    activate(first, cx);
+    activate(second, cx);
+
+    for returns_first in [false, true] {
+        deactivate(cx);
+        let bar = status_bar(cx);
+        let id = raise(system_spec(Some(first)), cx);
+        let tag = cx.delivered_system_notifications()[0].tag.clone();
+        if returns_first {
+            activate(second, cx);
+            assert!(delivered(cx).is_empty());
+        }
+        click_system(tag, cx);
+        assert_eq!(cx.read(|cx| cx.active_window()), Some(first));
+        assert!(is_read(id, cx));
+        assert_ne!(status_bar(cx), bar);
+        assert!(delivered(cx).is_empty());
+    }
+}
+
+#[gpui::test]
+fn a_system_click_without_its_window_or_notice_only_shows_the_last_window(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    cx.update(super::super::notifications::install_system);
+    let (_, last) = new_window(&documents, cx);
+    let (closing, closing_native) = new_window(&documents, cx);
+    activate(last, cx);
+    deactivate(cx);
+    let id = raise(system_spec(Some(closing_native)), cx);
+    let tag = cx.delivered_system_notifications()[0].tag.clone();
+    cx.update_window(closing_native, |_, window, _| window.remove_window())
+        .unwrap();
+    drop(closing);
+    settle(cx);
+    let bar = status_bar(cx);
+    click_system(tag, cx);
+    assert_eq!(cx.read(|cx| cx.active_window()), Some(last));
+    assert!(is_read(id, cx));
+
+    // A leftover of an earlier run never names a notice of this one.
+    deactivate(cx);
+    let id = raise(system_spec(None), cx);
+    click_system(format!("earlier-run/{id}").into(), cx);
+    assert_eq!(cx.read(|cx| cx.active_window()), Some(last));
+    assert!(!is_read(id, cx));
+    assert_eq!(status_bar(cx), bar);
 }

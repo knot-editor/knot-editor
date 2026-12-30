@@ -508,6 +508,7 @@ impl ProductExtensionHost {
                 actions: vec![notifications::action("Open Log", "app.open-log")],
                 target: None,
                 source: "Knot".into(),
+                system: None,
             },
             cx,
         );

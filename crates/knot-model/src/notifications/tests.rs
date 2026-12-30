@@ -166,6 +166,70 @@ fn observed_info_carries_the_notice_as_data() {
 }
 
 #[test]
+fn only_a_notice_that_asks_reaches_the_system_while_knot_is_inactive() {
+    let mut store = NotificationStore::default();
+    let asking = store.raise(
+        NoticeSpec {
+            system: Some(SystemDelivery::default()),
+            ..spec("asking")
+        },
+        at(0),
+    );
+    let silent = store.raise(spec("silent"), at(0));
+    let asking = store.get(asking).unwrap();
+    assert!(asking.system_text(true, false).is_some());
+    assert_eq!(asking.system_text(true, true), None);
+    assert_eq!(asking.system_text(false, false), None);
+    assert_eq!(store.get(silent).unwrap().system_text(true, false), None);
+}
+
+#[test]
+fn system_text_is_titled_by_the_notice_or_its_source() {
+    let mut store = NotificationStore::default();
+    let mut text = |title: Option<&str>| {
+        let id = store.raise(
+            NoticeSpec {
+                title: title.map(Into::into),
+                system: Some(SystemDelivery::default()),
+                ..spec("all green")
+            },
+            at(0),
+        );
+        let text = store.get(id).unwrap().system_text(true, false).unwrap();
+        (text.title, text.body)
+    };
+    assert_eq!(text(Some("Build")), ("Build".into(), "all green".into()));
+    assert_eq!(text(None), ("Knot".into(), "all green".into()));
+}
+
+#[test]
+fn a_system_click_marks_its_notice_read_and_names_what_to_open() {
+    let mut store = NotificationStore::default();
+    let command = StatusCommand {
+        name: "terminal.show".into(),
+        arguments: knot_protocol::CommandArgumentValue::Null,
+    };
+    let id = store.raise(
+        NoticeSpec {
+            target: Some("w1".into()),
+            system: Some(SystemDelivery {
+                command: Some(command.clone()),
+            }),
+            ..spec("m")
+        },
+        at(0),
+    );
+    let click = SystemClick {
+        window: Some("w1".into()),
+        command: Some(command),
+    };
+    assert_eq!(store.click_system(id), Some(click));
+    assert!(store.get(id).unwrap().read);
+    store.dismiss(id);
+    assert_eq!(store.click_system(id), None);
+}
+
+#[test]
 fn severity_names_round_trip() {
     for severity in [Severity::Info, Severity::Warning, Severity::Error] {
         assert_eq!(

@@ -158,6 +158,9 @@ declare module "knot" {
     /** Whether notices pop up as cards in the window; with false they are
      * only recorded. Native default true. */
     "notifications.popups": boolean;
+    /** Whether terminal notices reach the system's notification center while
+     * Knot is not the active app. Native default true. */
+    "notifications.system": boolean;
     /** Where popups stack from. Native default "bottomRight". */
     "notifications.position": "bottomRight" | "bottomLeft" | "topRight" | "topLeft" | "topCenter";
     /** Seconds before a popup that dismisses itself hides. Native default 8. */

@@ -424,6 +424,7 @@ pub(crate) async fn show_notice(
             actions: arguments.actions,
             target: arguments.target,
             source,
+            system: None,
         };
         Ok(notifications::raise(spec, cx))
     })?

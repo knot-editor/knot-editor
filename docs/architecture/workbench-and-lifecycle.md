@@ -208,6 +208,16 @@ stripe button (`setBadge`) that is red while an unread notice is an error and
 blue while any other is unread. Popups can be turned off with `notifications.popups`,
 for a package that presents notices itself.
 
+A notice whose raiser asks for it, as terminal notices do, is also posted to
+the system's notification center while no Knot window is active, unless
+`notifications.system` is off. The model decides which notices qualify and
+what a click opens; `src/app/notifications.rs` posts through gpui. Activating
+any Knot window withdraws what this run posted. A click may arrive after the
+activation it causes, so it looks the notice up in the store: a tag names the
+run and the notice. The click shows the notice's window, runs its command, and
+marks it read; without that window, or for a notice of an earlier run, it only
+shows the most recently active window. macOS delivers only from an app bundle.
+
 A native operation that fails with no other visible effect (Save, Open,
 Reopen, Add Folder, recovery, Restart Extension, tab relocation, shell
 commands) raises a notice from Knot in the window where it ran
