@@ -1883,6 +1883,17 @@ await commands.register("api.arguments", async ({ buffer, editor }) => {
     [() => editor.setKeyContext("", true), "TypeError: name must not be empty"],
     [() => editor.setCursorStyle("beam"), `TypeError: style must be "bar", "block" or "underline"`],
     [() => editor.restoreViewState({ anchor: 0, caret: 0, top: 0, scrollX: NaN }), "TypeError: state.scrollX must be a finite number"],
+    [() => buffer.contributions.replace([{ range, gutter: { color: "info" } }], revision), "TypeError: items[0].gutter.style is required"],
+    [() => buffer.contributions.replace([]), "TypeError: revision options are required"],
+    [() => editor.setDecorations([{ range }], revision), "TypeError: items[0] must have a decoration, a gutter mark or virtual text"],
+    [() => editor.setBlocks([{ line: 0, source: {}, lines: { start: 0, end: 1 } }]), "TypeError: block rows source must be a buffer"],
+    [() => editor.setBlocks([{ line: 0, source: buffer, lines: { start: 1, end: 0 } }]), "RangeError: blocks[0].lines must not end before they start"],
+    [() => editor.setAnnotations([{ lines: { start: 0, end: 1 }, text: "a\nb" }]), "TypeError: items[0].text must be on one line"],
+    [() => editor.setAnnotations([{ lines: { start: 0, end: 2 }, text: "" }, { lines: { start: 1, end: 2 }, text: "" }]), "RangeError: items must not overlap"],
+    [() => editor.openBar("", {}), "TypeError: id must not be empty"],
+    [() => editor.openBar("x", { fields: [{ id: "a" }, { id: "a" }] }), "RangeError: bar.fields[1].id must be unique"],
+    [() => editor.openBar("x", { buttons: [{ id: "b", icon: "i", command: { name: "" } }] }), "TypeError: bar.buttons[0].command.name must not be empty"],
+    [() => editor.focusBarField("x", "a", { text: 1 }), "TypeError: text must be text"],
   ];
   for (const [action, expected] of cases) {
     let actual = "no error";

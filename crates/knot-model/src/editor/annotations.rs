@@ -5,13 +5,17 @@
 //! The lane shows the latest nonempty set. Presentation state, never
 //! recorded.
 
-use knot_protocol::{ContributionCommand, ExtensionKey};
+use knot_protocol::{
+    ContributionCommand, ExtensionKey,
+    contributions::{check_hover, check_one_line},
+};
 
 use super::*;
 
 /// One run of the lane: `text` on the first of `lines` (`end` exclusive),
 /// with `hover` and `command` over all of them.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = Annotation::check)]
 pub struct Annotation {
     pub lines: Range<usize>,
     pub text: String,
@@ -21,6 +25,16 @@ pub struct Annotation {
     pub background: Option<String>,
     pub hover: Option<String>,
     pub command: Option<ContributionCommand>,
+}
+
+impl Annotation {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.lines.is_empty() {
+            return Err(DecodeError::out_of_range("must not be empty").within("lines"));
+        }
+        check_one_line(&self.text)?;
+        check_hover(self.hover.as_ref())
+    }
 }
 
 /// One lifecycle's annotations on this view, each anchored by its lines.

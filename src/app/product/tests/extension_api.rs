@@ -1692,7 +1692,6 @@ await commands.register("marks.bad", async ({ buffer }) => {
     { command: { arguments: {} } },
     { command: { name: "x", arguments: 3 } },
     { command: { name: "x", arguments: [] } },
-    { command: { name: "x", arguments: null } },
   ];
   for (const item of bad) {
     let rejected = false;

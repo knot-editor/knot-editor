@@ -2,12 +2,70 @@
 // changing a struct, run it before using the change in the facade, whose type
 // check would otherwise fail the build that generates this file.
 
+type Annotation = {
+  lines: LineRange;
+  text: string;
+  color?: string | null | undefined;
+  background?: string | null | undefined;
+  hover?: string | null | undefined;
+  command?: ContributionCommand | null | undefined;
+};
+
+type BarButton = {
+  id: string;
+  icon: IconRef;
+  tooltip?: string | null | undefined;
+  command: BarCommand;
+};
+
+type BarCommand = {
+  name: string;
+  arguments?: unknown | null | undefined;
+};
+
+type BarField = {
+  id: string;
+  placeholder?: string | null | undefined;
+  history?: ReadonlyArray<string> | null | undefined;
+  text?: string | null | undefined;
+};
+
+type BarSpec = {
+  fields?: ReadonlyArray<BarField> | null | undefined;
+  toggles?: ReadonlyArray<BarToggle> | null | undefined;
+  buttons?: ReadonlyArray<BarButton> | null | undefined;
+  message?: string | null | undefined;
+};
+
+type BarToggle = {
+  id: string;
+  icon: IconRef;
+  tooltip?: string | null | undefined;
+  active?: boolean | null | undefined;
+  command: BarCommand;
+};
+
+type BlockHighlight = {
+  range: ByteRange;
+  color: string;
+};
+
+type BlockRows = {
+  line: number;
+  source: number;
+  lines: LineRange;
+  color?: string | null | undefined;
+  highlights?: ReadonlyArray<BlockHighlight> | null | undefined;
+};
+
 type ByteRange = {
   startByteOffset: number;
   endByteOffset: number;
 };
 
 type ContributionCommand = string | { name: string; arguments?: Readonly<Record<string, unknown>> | null | undefined };
+
+type Decoration = { color: string; style: "background" | "line" | "underline" | "wavy" | "text" } & FontFace;
 
 type DestinationWindow = {
   roots: ReadonlyArray<string>;
@@ -18,12 +76,31 @@ type DestinationWindow = {
 
 type DocumentDestination = { kind: "window"; window: string } | { kind: "pane" } & PaneTarget | { kind: "view" } & PresentationTarget;
 
+type EditorContribution = {
+  range: ByteRange;
+  decoration?: Decoration | null | undefined;
+  gutter?: GutterMark | null | undefined;
+  command?: ContributionCommand | null | undefined;
+  change?: "added" | "modified" | "removed" | null | undefined;
+  virtualText?: VirtualText | null | undefined;
+};
+
 type FoldLines = {
   start: number;
   end: number;
 };
 
+type FontFace = { fontWeight?: number | null | undefined; fontStyle?: "normal" | "italic" | null | undefined };
+
+type GutterMark = {
+  color: string;
+  style: "dot" | "bar" | "deletion";
+  hover?: string | null | undefined;
+};
+
 type IconRef = string | { file: string } | { folder: string };
+
+type LineRange = { start: number; end: number };
 
 type PaneTarget = { window: string; workbench: string; pane: string };
 
@@ -106,6 +183,17 @@ type TextEdit = {
   text: string;
 };
 
+type TextPiece = { text: string } & TextStyle;
+
+type TextStyle = { color?: string | null | undefined; underline?: boolean | null | undefined; strikethrough?: boolean | null | undefined } & FontFace;
+
+type ViewDecoration = {
+  range: ByteRange;
+  decoration?: Decoration | null | undefined;
+  gutter?: GutterMark | null | undefined;
+  virtualText?: VirtualText | null | undefined;
+};
+
 type ViewNodeTarget = {
   window: string;
   view: string;
@@ -117,6 +205,8 @@ type ViewStateOffsets = {
   top: number;
   scrollX: number;
 };
+
+type VirtualText = { text: string | ReadonlyArray<TextPiece>; placement: "before" | "after" | "endOfLine" | "rightAligned"; hover?: string | null | undefined };
 
 /** The named arguments of each host operation that takes them. */
 interface HostOperations {
@@ -203,6 +293,10 @@ interface HostOperations {
   documentSymbols: {
     id: string;
   };
+  editorBarFields: {
+    authority: number;
+    id: string;
+  };
   editorBeginRecording: {
     authority: number;
   };
@@ -213,6 +307,18 @@ interface HostOperations {
     authority: number;
     line: number;
     column: number;
+  };
+  editorCloseBar: {
+    authority: number;
+    id: string;
+  };
+  editorClosePopover: {
+    authority: number;
+    id: string;
+  };
+  editorCloseZone: {
+    authority: number;
+    id: string;
   };
   editorColumnAtCells: {
     authority: number;
@@ -228,6 +334,12 @@ interface HostOperations {
   editorFocus: {
     authority: number;
   };
+  editorFocusBarField: {
+    authority: number;
+    id: string;
+    field: string;
+    text?: string | null | undefined;
+  };
   editorFold: {
     authority: number;
     range: FoldLines;
@@ -238,6 +350,11 @@ interface HostOperations {
   };
   editorFolds: {
     authority: number;
+  };
+  editorOpenBar: {
+    authority: number;
+    id: string;
+    bar: BarSpec;
   };
   editorPreparePaste: {
     authority: number;
@@ -273,9 +390,22 @@ interface HostOperations {
     authority: number;
     lines?: number | null | undefined;
   };
+  editorSetAnnotations: {
+    authority: number;
+    items: ReadonlyArray<Annotation>;
+  };
+  editorSetBlocks: {
+    authority: number;
+    blocks: ReadonlyArray<BlockRows>;
+  };
   editorSetCursorStyle: {
     authority: number;
     style?: "bar" | "block" | "underline" | null | undefined;
+  };
+  editorSetDecorations: {
+    authority: number;
+    items: ReadonlyArray<ViewDecoration>;
+    ifRevision: number;
   };
   editorSetKeyContext: {
     authority: number;
@@ -428,6 +558,11 @@ interface HostOperations {
     range?: ByteRange | null | undefined;
     limit?: number | null | undefined;
     ifRevision?: number | null | undefined;
+  };
+  replaceEditorContributions: {
+    buffer: number;
+    items: ReadonlyArray<EditorContribution>;
+    ifRevision: number;
   };
   replaceWindows: {
     suspend: ReadonlyArray<SuspendedDocument>;

@@ -41,16 +41,9 @@ export function byteRange(value: unknown) {
   if (startByteOffset > endByteOffset) throw new RangeError("range endpoints must be ordered");
   return { startByteOffset, endByteOffset };
 }
-export function revision(options?: Opts) {
-  return safeInteger(record(options, "revision options are required").ifRevision);
-}
 export function arrayItems<T>(items: unknown, convert: (item: unknown) => T): T[] {
   if (!Array.isArray(items)) throw new TypeError("items must be an array");
   return Array.from(items, convert);
-}
-export function historyEntries(value: unknown) {
-  if (value == null) return [];
-  return arrayItems(value, (entry: unknown) => string(entry, "history entries must be text"));
 }
 export function optionalText(value: unknown) {
   return value == null ? null : string(value, "expected text or null");
@@ -67,7 +60,7 @@ export function token<const T extends string>(value: unknown, allowed: readonly 
   return value as T;
 }
 /** The `fontWeight` and `fontStyle` that `value` gives. */
-export function fontFace(value: Rec, what: string) {
+function fontFace(value: Rec, what: string) {
   const face: Rec = {};
   if (value.fontWeight != null) {
     const weight = value.fontWeight;

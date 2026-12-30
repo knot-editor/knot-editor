@@ -351,7 +351,7 @@ impl ExtensionBufferBridge {
                         extension: request.extension,
                         lifecycle: request.lifecycle,
                     },
-                    &arguments.contributions,
+                    &arguments.items,
                     arguments.if_revision,
                 )
                 .map_err(map_contribution_error)?;
@@ -728,7 +728,7 @@ mod tests {
                         &request(extension, lifecycle, 2),
                         ContributionArguments {
                             buffer,
-                            contributions: vec![EditorContribution {
+                            items: vec![EditorContribution {
                                 range: ByteRange {
                                     start_byte_offset: 0,
                                     end_byte_offset: 1
@@ -806,7 +806,7 @@ mod tests {
                 &request(extension, lifecycle, 2),
                 ContributionArguments {
                     buffer,
-                    contributions: vec![EditorContribution {
+                    items: vec![EditorContribution {
                         range: ByteRange {
                             start_byte_offset: 1,
                             end_byte_offset: 3,
@@ -873,7 +873,7 @@ mod tests {
                 &request(extension, lifecycle, 5),
                 ContributionArguments {
                     buffer,
-                    contributions: vec![replacement.clone()],
+                    items: vec![replacement.clone()],
                     if_revision: 2,
                 },
                 || false,
@@ -902,7 +902,7 @@ mod tests {
                 &request(extension, lifecycle, 8),
                 ContributionArguments {
                     buffer,
-                    contributions: vec![replacement],
+                    items: vec![replacement],
                     if_revision: 2,
                 },
                 || false,

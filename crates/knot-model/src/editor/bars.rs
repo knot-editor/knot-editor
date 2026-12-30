@@ -5,30 +5,45 @@
 //! bar shows and which field, if any, has the editor's focus instead of its
 //! text. Presentation state, never recorded.
 
-use knot_protocol::{CommandArgumentValue, ExtensionKey, IconRef};
+use knot_protocol::{
+    CommandArgumentValue, ExtensionKey, IconRef,
+    arguments::check_not_empty,
+    declarations::{DecodeError, HostArguments},
+};
 
 /// A single-line text field of a bar.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, HostArguments)]
 pub struct BarField {
     /// Names the field within its bar.
     pub id: String,
     /// Shown while the field is empty.
+    #[argument(default)]
     pub placeholder: String,
     /// Earlier entries, newest first, that Up and Down recall into the field.
+    #[argument(default)]
     pub history: Vec<String>,
     /// The text the field starts with when it is new.
+    #[argument(default)]
     pub text: String,
 }
 
 /// The command a click on a toggle or button runs.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = BarCommand::check)]
 pub struct BarCommand {
     pub name: String,
+    #[argument(default)]
     pub arguments: CommandArgumentValue,
 }
 
+impl BarCommand {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("name", &self.name)
+    }
+}
+
 /// An icon button of a bar that runs a command.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub struct BarButton {
     /// Names the button within its bar; unique among the bar's controls.
     pub id: String,
@@ -39,58 +54,63 @@ pub struct BarButton {
 
 /// An icon button of a bar that shows whether an option is on. The extension
 /// flips `active` by updating the bar.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub struct BarToggle {
     /// Names the toggle within its bar; unique among the bar's controls.
     pub id: String,
     pub icon: IconRef,
     pub tooltip: Option<String>,
+    #[argument(default)]
     pub active: bool,
     pub command: BarCommand,
 }
 
 /// What a bar shows: fields, then toggles, a line of text, and buttons.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, HostArguments)]
+#[argument(check = BarSpec::check)]
 pub struct BarSpec {
+    #[argument(default)]
     pub fields: Vec<BarField>,
+    #[argument(default)]
     pub toggles: Vec<BarToggle>,
+    #[argument(default)]
     pub buttons: Vec<BarButton>,
     /// A line of text after the fields.
     pub message: Option<String>,
 }
 
 impl BarSpec {
-    /// Why the spec is invalid: a field, toggle, or button ID is empty, or
-    /// repeated among the fields or among the toggles and buttons.
-    pub fn problem(&self) -> Option<&'static str> {
-        let fields = self.fields.iter().map(|field| field.id.as_str());
-        let controls = self
-            .toggles
-            .iter()
-            .map(|toggle| toggle.id.as_str())
-            .chain(self.buttons.iter().map(|button| button.id.as_str()));
-        for (ids, empty, repeated) in [
-            (
-                fields.collect::<Vec<_>>(),
-                "bar field id must not be empty",
-                "bar field ids must be unique",
-            ),
-            (
-                controls.collect::<Vec<_>>(),
-                "bar toggle and button ids must not be empty",
-                "bar toggle and button ids must be unique",
-            ),
-        ] {
-            for (index, id) in ids.iter().enumerate() {
-                if id.is_empty() {
-                    return Some(empty);
-                }
-                if ids[..index].contains(id) {
-                    return Some(repeated);
-                }
+    /// Checks that no ID is empty or repeated, among the fields or among the
+    /// toggles and buttons.
+    fn check(&self) -> Result<(), DecodeError> {
+        fn check_ids<'a>(
+            ids: impl Iterator<Item = (&'static str, usize, &'a String)>,
+        ) -> Result<(), DecodeError> {
+            let mut seen = Vec::new();
+            for (list, index, id) in ids {
+                let problem = if id.is_empty() {
+                    "must not be empty"
+                } else if seen.contains(&id) {
+                    "must be unique"
+                } else {
+                    seen.push(id);
+                    continue;
+                };
+                return Err(
+                    DecodeError::out_of_range(problem).within(&format!("{list}[{index}].id"))
+                );
             }
+            Ok(())
         }
-        None
+        let fields = self.fields.iter().enumerate();
+        check_ids(fields.map(|(index, field)| ("fields", index, &field.id)))?;
+        let toggles = self.toggles.iter().enumerate();
+        let buttons = self.buttons.iter().enumerate();
+        check_ids(
+            toggles
+                .map(|(index, toggle)| ("toggles", index, &toggle.id))
+                .chain(buttons.map(|(index, button)| ("buttons", index, &button.id))),
+        )
     }
 }
 
@@ -356,9 +376,17 @@ mod tests {
 
     #[test]
     fn field_ids_must_be_present_and_unique() {
-        assert_eq!(spec(&["a", "b"]).problem(), None);
-        assert!(spec(&[""]).problem().is_some());
-        assert!(spec(&["a", "a"]).problem().is_some());
+        let problem = |spec: BarSpec| match spec.check() {
+            Ok(()) => String::new(),
+            Err(DecodeError::Field(error)) => {
+                assert!(error.out_of_range);
+                error.to_string()
+            }
+            Err(error) => panic!("a field error: {error:?}"),
+        };
+        assert_eq!(problem(spec(&["a", "b"])), "");
+        assert_eq!(problem(spec(&[""])), "fields[0].id must not be empty");
+        assert_eq!(problem(spec(&["a", "a"])), "fields[1].id must be unique");
 
         let command = || BarCommand {
             name: "x".into(),
@@ -383,17 +411,22 @@ mod tests {
             ..spec(&["a"])
         };
         // Controls share a namespace across toggles and buttons, apart from fields.
-        assert_eq!(with(vec![toggle("a")], vec![button("b")]).problem(), None);
-        assert!(
-            with(vec![toggle("a")], vec![button("a")])
-                .problem()
-                .is_some()
-        );
-        assert!(with(vec![toggle("")], vec![]).problem().is_some());
-        assert!(
-            with(vec![], vec![button("b"), button("b")])
-                .problem()
-                .is_some()
-        );
+        for (spec, expected) in [
+            (with(vec![toggle("a")], vec![button("b")]), ""),
+            (
+                with(vec![toggle("a")], vec![button("a")]),
+                "buttons[0].id must be unique",
+            ),
+            (
+                with(vec![toggle("")], vec![]),
+                "toggles[0].id must not be empty",
+            ),
+            (
+                with(vec![], vec![button("b"), button("b")]),
+                "buttons[1].id must be unique",
+            ),
+        ] {
+            assert_eq!(problem(spec), expected);
+        }
     }
 }

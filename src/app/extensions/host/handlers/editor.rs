@@ -397,10 +397,7 @@ pub(crate) struct SetKeyContextArguments {
 
 impl SetKeyContextArguments {
     fn check(&self) -> Result<(), DecodeError> {
-        if self.name.is_empty() {
-            return Err(DecodeError::invalid("must not be empty").within("name"));
-        }
-        Ok(())
+        check_not_empty("name", &self.name)
     }
 }
 /// Set or clear the caller's key context on the captured editor. The
@@ -420,45 +417,11 @@ pub(crate) async fn editor_set_key_context(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SetDecorationsArguments {
     pub authority: EditorAuthority,
     pub items: Vec<knot_model::editor::ViewDecoration>,
     pub if_revision: u64,
-}
-impl HostArguments for SetDecorationsArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::read(reader, 2)?;
-        let items = reader
-            .contributions(3)?
-            .into_iter()
-            .map(|contribution| match contribution {
-                EditorContribution {
-                    range,
-                    decoration,
-                    gutter,
-                    command: None,
-                    change: None,
-                    virtual_text,
-                } if decoration.is_some() || gutter.is_some() || virtual_text.is_some() => {
-                    Ok(knot_model::editor::ViewDecoration {
-                        range,
-                        decoration,
-                        gutter,
-                        virtual_text,
-                    })
-                }
-                _ => Err(DecodeError::Type(
-                    "view decorations need a decoration, a gutter mark, or virtual text, and no command",
-                )),
-            })
-            .collect::<Result<_, _>>()?;
-        Ok(Self {
-            authority,
-            items,
-            if_revision: reader.integer(4)?,
-        })
-    }
 }
 
 /// Replace the caller's decorations on the captured editor, which only that
@@ -485,62 +448,38 @@ pub(crate) async fn editor_set_decorations(
     })?
 }
 
-/// One block of rows, as the package sends it.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct BlockRowsWire {
-    line: usize,
-    source: u64,
-    start: usize,
-    end: usize,
+/// Lines of a source buffer to show above a line, banded in a color, with
+/// stronger backgrounds over byte ranges of the source.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = BlockRows::check)]
+struct BlockRows {
+    line: Count,
+    source: BufferHandle,
+    lines: std::ops::Range<usize>,
     color: Option<String>,
-    #[serde(default)]
-    highlights: Vec<BlockHighlightWire>,
+    #[argument(default)]
+    highlights: Vec<BlockHighlight>,
 }
 
-/// A stronger background over a byte range of a block's source.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct BlockHighlightWire {
-    range: BlockHighlightRange,
+impl BlockRows {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.lines.start > self.lines.end {
+            return Err(DecodeError::out_of_range("must not end before they start").within("lines"));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+struct BlockHighlight {
+    range: ByteRange,
     color: String,
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct BlockHighlightRange {
-    start_byte_offset: usize,
-    end_byte_offset: usize,
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SetBlocksArguments {
     pub authority: EditorAuthority,
-    blocks: Vec<BlockRowsWire>,
-}
-impl HostArguments for SetBlocksArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::read(reader, 2)?;
-        let json = reader.text(3, "blocks must be text")?;
-        let blocks: Vec<BlockRowsWire> =
-            serde_json::from_str(&json).map_err(|_| DecodeError::Type("blocks are invalid"))?;
-        if blocks.iter().any(|block| block.start > block.end) {
-            return Err(DecodeError::Range(
-                "a block's lines must not end before they start",
-            ));
-        }
-        if blocks.iter().any(|block| {
-            block
-                .highlights
-                .iter()
-                .any(|mark| mark.range.start_byte_offset > mark.range.end_byte_offset)
-        }) {
-            return Err(DecodeError::Range(
-                "a highlight must not end before it starts",
-            ));
-        }
-        Ok(Self { authority, blocks })
-    }
+    blocks: Vec<BlockRows>,
 }
 
 /// Replace the caller's block rows on the captured editor: lines of source
@@ -562,7 +501,7 @@ pub(crate) async fn editor_set_blocks(
                 .buffers
                 .model(
                     &request,
-                    BufferHandle::new(block.source),
+                    block.source,
                     || commands.is_cancelled(request.invocation),
                     cx,
                 )
@@ -571,9 +510,9 @@ pub(crate) async fn editor_set_blocks(
                     _ => AccessError::Cancelled.into(),
                 })?;
             rows.push(crate::app::editor::BlockRows {
-                line: block.line,
+                line: block.line.saturating_size(),
                 source,
-                lines: block.start..block.end,
+                lines: block.lines,
                 key: block.color,
                 marks: block
                     .highlights
@@ -592,54 +531,21 @@ pub(crate) async fn editor_set_blocks(
     })?
 }
 
-/// One run of the annotation lane, as the package sends it.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct AnnotationWire {
-    start: usize,
-    end: usize,
-    text: String,
-    color: Option<String>,
-    background: Option<String>,
-    hover: Option<String>,
-    command: Option<knot_protocol::ContributionCommand>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = SetAnnotationsArguments::check)]
 pub(crate) struct SetAnnotationsArguments {
     pub authority: EditorAuthority,
     items: Vec<knot_model::editor::Annotation>,
 }
-impl HostArguments for SetAnnotationsArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::read(reader, 2)?;
-        let json = reader.text(3, "annotations must be text")?;
-        let wire: Vec<AnnotationWire> = serde_json::from_str(&json)
-            .map_err(|_| DecodeError::Type("annotations are invalid"))?;
-        let mut items: Vec<_> = wire
-            .into_iter()
-            .map(|item| knot_model::editor::Annotation {
-                lines: item.start..item.end,
-                text: item.text,
-                color: item.color,
-                background: item.background,
-                hover: item.hover,
-                command: item.command,
-            })
-            .collect();
-        if items.iter().any(|item| item.lines.is_empty()) {
-            return Err(DecodeError::Range(
-                "an annotation's lines must not be empty",
-            ));
+
+impl SetAnnotationsArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        let mut lines: Vec<_> = self.items.iter().map(|item| &item.lines).collect();
+        lines.sort_by_key(|lines| lines.start);
+        if lines.windows(2).any(|pair| pair[1].start < pair[0].end) {
+            return Err(DecodeError::out_of_range("must not overlap").within("items"));
         }
-        items.sort_by_key(|item| item.lines.start);
-        if items
-            .windows(2)
-            .any(|pair| pair[1].lines.start < pair[0].lines.end)
-        {
-            return Err(DecodeError::Range("annotations must not overlap"));
-        }
-        Ok(Self { authority, items })
+        Ok(())
     }
 }
 
@@ -652,10 +558,12 @@ pub(crate) async fn editor_set_annotations(
     arguments: SetAnnotationsArguments,
 ) -> Result<(), AccessError> {
     let request = context.request;
+    let mut items = arguments.items;
+    items.sort_by_key(|item| item.lines.start);
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
         let owner = ExtensionKey::new(request.extension, request.lifecycle);
-        host.set_editor_annotations(owner, editor, arguments.items, cx);
+        host.set_editor_annotations(owner, editor, items, cx);
         Ok(())
     })?
 }
@@ -695,132 +603,37 @@ impl From<AccessError> for BarError {
     }
 }
 
-/// What a bar shows, as `openBar` receives it.
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BarSpecValue {
-    #[serde(default)]
-    fields: Vec<BarFieldValue>,
-    #[serde(default)]
-    toggles: Vec<BarToggleValue>,
-    #[serde(default)]
-    buttons: Vec<BarButtonValue>,
-    #[serde(default)]
-    message: Option<String>,
+/// One of the caller's bars, popovers, or zones on an editor.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = PartArguments::check)]
+pub(crate) struct PartArguments {
+    pub authority: EditorAuthority,
+    pub id: String,
 }
 
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BarCommandValue {
-    name: String,
-    arguments: knot_protocol::CommandArgumentValue,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BarToggleValue {
-    id: String,
-    icon: knot_protocol::IconRef,
-    tooltip: Option<String>,
-    active: bool,
-    command: BarCommandValue,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BarButtonValue {
-    id: String,
-    icon: knot_protocol::IconRef,
-    tooltip: Option<String>,
-    command: BarCommandValue,
-}
-
-impl From<BarCommandValue> for knot_model::editor::bars::BarCommand {
-    fn from(value: BarCommandValue) -> Self {
-        Self {
-            name: value.name,
-            arguments: value.arguments,
-        }
+impl PartArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("id", &self.id)
     }
 }
 
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BarFieldValue {
-    id: String,
-    #[serde(default)]
-    placeholder: String,
-    #[serde(default)]
-    history: Vec<String>,
-    #[serde(default)]
-    text: String,
-}
-
-fn bar_id(reader: &mut dyn ArgumentReader, index: usize) -> Result<String, DecodeError> {
-    let id = reader.text(index, "bar id must be text")?;
-    if id.is_empty() {
-        return Err(DecodeError::Range("bar id must not be empty"));
-    }
-    Ok(id)
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = OpenBarArguments::check)]
 pub(crate) struct OpenBarArguments {
     pub authority: EditorAuthority,
     pub id: String,
-    pub spec: knot_model::editor::bars::BarSpec,
+    pub bar: knot_model::editor::bars::BarSpec,
 }
-impl HostArguments for OpenBarArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        use knot_model::editor::bars::{BarButton, BarField, BarSpec, BarToggle};
-        let authority = EditorAuthority::read(reader, 2)?;
-        let id = bar_id(reader, 3)?;
-        let value: BarSpecValue =
-            serde_json::from_value(setting_value(reader.command_arguments(4)?))
-                .map_err(|_| DecodeError::Type("invalid bar"))?;
-        let spec = BarSpec {
-            fields: value
-                .fields
-                .into_iter()
-                .map(|field| BarField {
-                    id: field.id,
-                    placeholder: field.placeholder,
-                    history: field.history,
-                    text: field.text,
-                })
-                .collect(),
-            toggles: value
-                .toggles
-                .into_iter()
-                .map(|toggle| BarToggle {
-                    id: toggle.id,
-                    icon: toggle.icon,
-                    tooltip: toggle.tooltip,
-                    active: toggle.active,
-                    command: toggle.command.into(),
-                })
-                .collect(),
-            buttons: value
-                .buttons
-                .into_iter()
-                .map(|button| BarButton {
-                    id: button.id,
-                    icon: button.icon,
-                    tooltip: button.tooltip,
-                    command: button.command.into(),
-                })
-                .collect(),
-            message: value.message,
-        };
-        if let Some(problem) = spec.problem() {
-            return Err(DecodeError::Range(problem));
-        }
-        Ok(Self {
-            authority,
-            id,
-            spec,
-        })
+
+impl OpenBarArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("id", &self.id)
     }
+}
+
+/// `text` on one line, as a bar's field holds it.
+fn field_text(text: &str) -> String {
+    text.replace(['\r', '\n'], "")
 }
 
 /// Open the caller's bar on the captured editor, or update it in place. The
@@ -831,26 +644,16 @@ pub(crate) async fn editor_open_bar(
     arguments: OpenBarArguments,
 ) -> Result<(), AccessError> {
     let request = context.request;
+    let mut bar = arguments.bar;
+    for field in &mut bar.fields {
+        field.text = field_text(&field.text);
+    }
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
         let owner = ExtensionKey::new(request.extension, request.lifecycle);
-        host.open_editor_bar(owner, editor, &arguments.id, arguments.spec, cx);
+        host.open_editor_bar(owner, editor, &arguments.id, bar, cx);
         Ok(())
     })?
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct BarArguments {
-    pub authority: EditorAuthority,
-    pub id: String,
-}
-impl HostArguments for BarArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::read(reader, 2)?,
-            id: bar_id(reader, 3)?,
-        })
-    }
 }
 
 /// Close the caller's bar on the captured editor; closing a bar that is not
@@ -858,7 +661,7 @@ impl HostArguments for BarArguments {
 #[host_operation("editorCloseBar")]
 pub(crate) async fn editor_close_bar(
     context: HostContext,
-    arguments: BarArguments,
+    arguments: PartArguments,
 ) -> Result<(), AccessError> {
     let request = context.request;
     context.foreground(|host, cx| {
@@ -929,26 +732,12 @@ pub(crate) async fn editor_open_popover(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct PopoverArguments {
-    pub authority: EditorAuthority,
-    pub id: String,
-}
-impl HostArguments for PopoverArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::read(reader, 2)?,
-            id: popover_id(reader, 3)?,
-        })
-    }
-}
-
 /// Close the caller's popover on the captured editor; closing a popover that
 /// is not open does nothing.
 #[host_operation("editorClosePopover")]
 pub(crate) async fn editor_close_popover(
     context: HostContext,
-    arguments: PopoverArguments,
+    arguments: PartArguments,
 ) -> Result<(), AccessError> {
     let request = context.request;
     context.foreground(|host, cx| {
@@ -979,21 +768,18 @@ pub(crate) async fn editor_focus(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = FocusBarFieldArguments::check)]
 pub(crate) struct FocusBarFieldArguments {
     pub authority: EditorAuthority,
     pub id: String,
     pub field: String,
     pub text: Option<String>,
 }
-impl HostArguments for FocusBarFieldArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::read(reader, 2)?,
-            id: bar_id(reader, 3)?,
-            field: reader.text(4, "bar field id must be text")?,
-            text: reader.optional_text(5, "bar field text must be text")?,
-        })
+
+impl FocusBarFieldArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("id", &self.id)
     }
 }
 
@@ -1010,7 +796,7 @@ pub(crate) async fn editor_focus_bar_field(
         let owner = ExtensionKey::new(request.extension, request.lifecycle);
         let field =
             knot_model::editor::bars::BarFieldRef::new(owner, arguments.id, arguments.field);
-        let text = arguments.text.map(|text| text.replace(['\r', '\n'], ""));
+        let text = arguments.text.as_deref().map(field_text);
         editor
             .update(cx, |editor, cx| editor.focus_bar_field(field, text, cx))
             .then_some(())
@@ -1031,7 +817,7 @@ impl HostSuccess for BarFieldTexts {
 #[host_operation("editorBarFields")]
 pub(crate) async fn editor_bar_fields(
     context: HostContext,
-    arguments: BarArguments,
+    arguments: PartArguments,
 ) -> Result<BarFieldTexts, BarError> {
     let request = context.request;
     context.foreground(|host, cx| {
@@ -1177,26 +963,12 @@ pub(crate) async fn editor_open_zone(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ZoneArguments {
-    pub authority: EditorAuthority,
-    pub id: String,
-}
-impl HostArguments for ZoneArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::read(reader, 2)?,
-            id: zone_id(reader, 3)?,
-        })
-    }
-}
-
 /// Close the caller's zone on the captured editor; closing a zone that is not
 /// open does nothing.
 #[host_operation("editorCloseZone")]
 pub(crate) async fn editor_close_zone(
     context: HostContext,
-    arguments: ZoneArguments,
+    arguments: PartArguments,
 ) -> Result<(), AccessError> {
     let request = context.request;
     context.foreground(|host, cx| {

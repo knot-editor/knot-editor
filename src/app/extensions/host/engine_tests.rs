@@ -2337,7 +2337,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
         request.operation,
         operation::<declared::replace_editor_contributions>(declared::ContributionArguments {
             buffer: BufferHandle::new(3),
-            contributions: vec![EditorContribution {
+            items: vec![EditorContribution {
                 range: ByteRange {
                     start_byte_offset: 0,
                     end_byte_offset: 2

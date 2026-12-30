@@ -21,20 +21,11 @@ pub(crate) struct BufferArguments {
 pub(crate) struct SubscriptionArguments {
     pub subscription: BufferSubscriptionId,
 }
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ContributionArguments {
     pub buffer: BufferHandle,
-    pub contributions: Vec<EditorContribution>,
+    pub items: Vec<EditorContribution>,
     pub if_revision: u64,
-}
-impl HostArguments for ContributionArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            buffer: BufferHandle::new(reader.integer(2)?),
-            contributions: reader.contributions(3)?,
-            if_revision: reader.integer(4)?,
-        })
-    }
 }
 
 #[host_operation("snapshot")]

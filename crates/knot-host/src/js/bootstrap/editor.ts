@@ -1,21 +1,15 @@
-import { lineItems } from "./buffers.js";
+import { bufferHandles, lineItems } from "./buffers.js";
 import { compositeLayoutJson, compositeToolbar } from "./composites.js";
-import { annotation, blockRows, viewDecoration } from "./contributions.js";
 import { hostError } from "./errors.js";
 import { dispatchModal } from "./modals.js";
 import { disposableHandle, ownership } from "./ownership.js";
 import { inTurn, registerCallable, request, whenRegistered } from "./requests.js";
 import { liveViewNodes } from "./targets.js";
 import {
-  arrayItems, expectFunction, expectRecord, type Fn, historyEntries, isNonNegativeInteger, isObject, type Opts,
-  type Rec, record, revision, string,
+  arrayItems, expectFunction, expectRecord, type Fn, isNonNegativeInteger, isObject, type Opts, type Rec, record,
 } from "./values.js";
 import { dispatchTreeSelection, dispatchViewShown } from "./views.js";
 
-function barId(value: unknown) {
-  if (typeof value !== "string" || value === "") throw new TypeError("bar id must be a non-empty string");
-  return value;
-}
 function popoverId(value: unknown) {
   if (typeof value !== "string" || value === "") throw new TypeError("popover id must be a non-empty string");
   return value;
@@ -33,58 +27,11 @@ function zoneId(value: unknown) {
   if (typeof value !== "string" || value === "") throw new TypeError("zone id must be a non-empty string");
   return value;
 }
-function barCommand(value: unknown) {
-  expectRecord(value, "bar command must be an object");
-  const name = string(value.name, "bar command name must be a string");
-  if (name === "") throw new TypeError("bar command name must not be empty");
-  return { name, arguments: value.arguments ?? null };
-}
-function barControl(value: unknown, kind: unknown) {
-  expectRecord(value, `bar ${kind} must be an object`);
-  const tooltip = value.tooltip ?? null;
-  if (tooltip !== null && typeof tooltip !== "string") throw new TypeError(`bar ${kind} tooltip must be a string`);
-  const icon = value.icon;
-  if (typeof icon !== "string" && (icon === null || typeof icon !== "object")) {
-    throw new TypeError(`bar ${kind} icon must be an icon reference`);
-  }
-  return {
-    id: string(value.id, `bar ${kind} id must be a string`),
-    icon,
-    tooltip,
-    command: barCommand(value.command),
-  };
-}
-function barList(value: unknown, name: unknown) {
-  const list = value ?? [];
-  if (!Array.isArray(list)) throw new TypeError(`bar ${name} must be an array`);
-  return list;
-}
-function barValue(value: unknown) {
-  expectRecord(value, "bar must be an object");
-  const fields = barList(value.fields, "fields");
-  const message = value.message ?? null;
-  if (message !== null && typeof message !== "string") throw new TypeError("bar message must be a string or null");
-  return {
-    fields: fields.map((field) => {
-      expectRecord(field, "bar field must be an object");
-      const placeholder = field.placeholder ?? "";
-      const text = string(field.text ?? "", "bar field text must be a string");
-      return {
-        id: string(field.id, "bar field id must be a string"),
-        placeholder: string(placeholder, "bar field placeholder must be a string"),
-        history: historyEntries(field.history),
-        text: text.replace(/[\r\n]/g, ""),
-      };
-    }),
-    toggles: barList(value.toggles, "toggles").map((toggle) => {
-      const control = barControl(toggle, "toggle");
-      const active = toggle.active ?? false;
-      if (typeof active !== "boolean") throw new TypeError("bar toggle active must be a boolean");
-      return { ...control, active };
-    }),
-    buttons: barList(value.buttons, "buttons").map((button) => barControl(button, "button")),
-    message,
-  };
+function blockRows(value: unknown): Native {
+  const { line, source, lines, color, highlights } = record(value, "block rows must be an object");
+  const buffer = isObject(source) ? bufferHandles.get(source) : undefined;
+  if (buffer === undefined) throw new TypeError("block rows source must be a buffer");
+  return { line, source: buffer, lines, color, highlights };
 }
 
 function selectionFromNative(value: Native) {
@@ -154,26 +101,24 @@ export function editorFor(authority: Native) {
     async setKeyContext(name: Native, active: Native) {
       await request("editorSetKeyContext", { authority, name, active });
     },
-    async setDecorations(items: unknown, options?: Opts) {
-      const converted = arrayItems(items, viewDecoration);
-      await request("editorSetDecorations", authority, converted, revision(options));
+    async setDecorations(items: Native, options?: Opts) {
+      const { ifRevision }: Opts = record(options, "revision options are required");
+      await request("editorSetDecorations", { authority, items, ifRevision });
     },
     async setBlocks(blocks: unknown) {
-      const converted = arrayItems(blocks, blockRows);
-      await request("editorSetBlocks", authority, JSON.stringify(converted));
+      await request("editorSetBlocks", { authority, blocks: arrayItems(blocks, blockRows) });
     },
-    async setAnnotations(items: unknown) {
-      const converted = arrayItems(items, annotation);
-      await request("editorSetAnnotations", authority, JSON.stringify(converted));
+    async setAnnotations(items: Native) {
+      await request("editorSetAnnotations", { authority, items });
     },
     async setCursorStyle(style: Native) {
       await request("editorSetCursorStyle", { authority, style });
     },
-    async openBar(id: unknown, bar: unknown) {
-      await request("editorOpenBar", authority, barId(id), barValue(bar));
+    async openBar(id: Native, bar: Native) {
+      await request("editorOpenBar", { authority, id, bar });
     },
-    async closeBar(id: unknown) {
-      await request("editorCloseBar", authority, barId(id));
+    async closeBar(id: Native) {
+      await request("editorCloseBar", { authority, id });
     },
     async openPopover(id: unknown, popover: unknown) {
       expectRecord(popover, "popover must be an object");
@@ -198,8 +143,8 @@ export function editorFor(authority: Native) {
       });
       await request("editorOpenPopover", authority, popoverId(id), start, end, options, compositeLayoutJson(popover.layout, "popover"));
     },
-    async closePopover(id: unknown) {
-      await request("editorClosePopover", authority, popoverId(id));
+    async closePopover(id: Native) {
+      await request("editorClosePopover", { authority, id });
     },
     async openZone(id: unknown, zone: unknown) {
       expectRecord(zone, "zone must be an object");
@@ -222,19 +167,17 @@ export function editorFor(authority: Native) {
       });
       await request("editorOpenZone", authority, zoneId(id), line, options, compositeLayoutJson(zone.layout, "popover"));
     },
-    async closeZone(id: unknown) {
-      await request("editorCloseZone", authority, zoneId(id));
+    async closeZone(id: Native) {
+      await request("editorCloseZone", { authority, id });
     },
     async focus() {
       await request("editorFocus", { authority });
     },
-    async focusBarField(id: unknown, field: unknown, options?: Opts) {
-      const text = options?.text ?? null;
-      if (text !== null && typeof text !== "string") throw new TypeError("bar field text must be a string");
-      await request("editorFocusBarField", authority, barId(id), string(field, "bar field id must be a string"), text);
+    async focusBarField(id: Native, field: Native, options?: Opts) {
+      await request("editorFocusBarField", { authority, id, field, text: options?.text });
     },
-    async barFields(id: unknown) {
-      return Object.freeze(await request("editorBarFields", authority, barId(id)));
+    async barFields(id: Native) {
+      return Object.freeze(await request("editorBarFields", { authority, id }));
     },
     async beginUndoGroup() {
       const group = await request("editorBeginUndoGroup", { authority });

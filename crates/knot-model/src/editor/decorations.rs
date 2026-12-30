@@ -10,12 +10,24 @@ use crate::buffer::ContributionError;
 
 /// One decoration of a view's set: `decoration` painted, `gutter` marked,
 /// and `virtual_text` drawn over `range`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ViewDecoration::check)]
 pub struct ViewDecoration {
     pub range: ByteRange,
     pub decoration: Option<Decoration>,
     pub gutter: Option<GutterMark>,
     pub virtual_text: Option<VirtualText>,
+}
+
+impl ViewDecoration {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.decoration.is_none() && self.gutter.is_none() && self.virtual_text.is_none() {
+            return Err(DecodeError::invalid(
+                "must have a decoration, a gutter mark or virtual text",
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// One lifecycle's decorations on this view, each anchored by its range.

@@ -1,8 +1,7 @@
-import { contribution } from "./contributions.js";
 import { disposableHandle, ownership } from "./ownership.js";
 import { callable, inTurn, registerCallable, request } from "./requests.js";
 import {
-  arrayItems, expectFunction, type Fn, type Opts, record, revision, safeInteger,
+  expectFunction, type Fn, type Opts, record, safeInteger,
 } from "./values.js";
 
 const buffers = new Map<Native, Native>();
@@ -91,11 +90,11 @@ export function bufferFor(handle: Native) {
 
   const contributionOwnership = ownership(() => {}, () => request("disposeEditorContributions", { buffer: handle }));
   const contributions = Object.freeze({
-    async replace(items: unknown, options?: Opts) {
+    async replace(items: Native, options?: Opts) {
       contributionOwnership.assertActive();
-      const converted = arrayItems(items, contribution);
-      const ifRevision = revision(options);
-      await contributionOwnership.track(request("replaceEditorContributions", handle, converted, ifRevision));
+      const { ifRevision }: Opts = record(options, "revision options are required");
+      await contributionOwnership.track(
+        request("replaceEditorContributions", { buffer: handle, items, ifRevision }));
     },
     [Symbol.asyncDispose]: () => contributionOwnership.dispose(),
   });

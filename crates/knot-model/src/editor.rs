@@ -52,7 +52,7 @@ pub use wrap::{
 
 use knot_protocol::{
     arguments::{ArgumentValue, NamedTypes, ValueReader},
-    declarations::DecodeError,
+    declarations::{DecodeError, HostArguments},
 };
 use std::{
     cell::RefCell,
@@ -316,7 +316,7 @@ impl ArgumentValue for Reveal {
 }
 
 /// How the caret is drawn.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, HostArguments)]
 pub enum CaretShape {
     /// A thin vertical bar before the character.
     #[default]
@@ -325,23 +325,6 @@ pub enum CaretShape {
     Block,
     /// A line under the character under the caret.
     Underline,
-}
-
-impl ArgumentValue for CaretShape {
-    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
-        match reader.text().as_deref() {
-            Some("bar") => Ok(Self::Bar),
-            Some("block") => Ok(Self::Block),
-            Some("underline") => Ok(Self::Underline),
-            _ => Err(DecodeError::invalid(
-                r#"must be "bar", "block" or "underline""#,
-            )),
-        }
-    }
-
-    fn typescript(_: &mut NamedTypes) -> String {
-        r#""bar" | "block" | "underline""#.into()
-    }
 }
 
 /// One editor's state over a shared buffer: selection, scrolling and the
