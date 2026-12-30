@@ -3,14 +3,9 @@ import { bufferFor } from "./buffers.js";
 import { hostError } from "./errors.js";
 import { isObject, record } from "./values.js";
 
-/** Whether `target` is a target object registered in `table`. */
-export function isLive(table: WeakMap<object, unknown>, target: unknown): boolean {
-  return typeof target === "object" && target !== null && table.has(target);
-}
-
 const liveWindows = new WeakMap<object, Native>();
 const livePanes = new WeakMap<object, Native>();
-export const livePresentations = new WeakMap<object, Native>();
+const livePresentations = new WeakMap<object, Native>();
 const windowTargets = new Map<Native, WindowTarget>();
 const panesByKey = new Map<string, PaneTarget>();
 const presentationsByKey = new Map<string, ViewTarget>();
@@ -112,10 +107,13 @@ export function destinationAuthority(options?: unknown) {
   if (window) return { kind: "window" as const, window: window.window };
   const pane = livePanes.get(target);
   if (pane) return { kind: "pane" as const, window: pane.window.window, workbench: pane.workbench, pane: pane.pane };
-  const view = livePresentations.get(target);
-  if (view) return { kind: "view" as const, window: view.pane.window.window, workbench: view.pane.workbench,
-    pane: view.pane.pane, tab: view.tab, presentation: view.presentation };
-  hostError("InvalidTarget");
+  return { kind: "view" as const, ...viewAuthority(target) };
+}
+export function viewAuthority(target: unknown) {
+  const view = isObject(target) ? livePresentations.get(target) : undefined;
+  if (!view) hostError("InvalidTarget");
+  return { window: view.pane.window.window, workbench: view.pane.workbench, pane: view.pane.pane,
+    tab: view.tab, presentation: view.presentation };
 }
 export function documentPresentationFromNative(value: Native) {
   const presentation = value.presentation;

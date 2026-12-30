@@ -76,9 +76,10 @@ impl Harness {
         let caller = self.caller();
         let admitted = cx.update(|cx| {
             super::super::sessions::replace_windows(
-                serde_json::from_value(request).unwrap(),
+                knot_protocol::arguments::decode_test_value(&request).unwrap(),
                 OWNER.into(),
                 Some(caller),
+                super::super::sessions::MissingRoots::Reject,
                 move |result| *sink.borrow_mut() = Some(result),
                 cx,
             )

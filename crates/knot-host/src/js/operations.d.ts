@@ -2,9 +2,23 @@
 // changing a struct, run it before using the change in the facade, whose type
 // check would otherwise fail the build that generates this file.
 
-type DocumentDestination = { kind: "window"; window: string } | { kind: "pane"; window: string; workbench: string; pane: string } | { kind: "view"; window: string; workbench: string; pane: string; tab: string; presentation: string };
+type DestinationWindow = {
+  roots: ReadonlyArray<string>;
+  entries: ReadonlyArray<SessionEntry>;
+  selected?: number | null | undefined;
+  layout?: unknown | null | undefined;
+};
+
+type DocumentDestination = { kind: "window"; window: string } | { kind: "pane" } & PaneTarget | { kind: "view" } & PresentationTarget;
+
+type DocumentSelection = {
+  anchor: number;
+  caret: number;
+};
 
 type IconRef = string | { file: string } | { folder: string };
+
+type PaneTarget = { window: string; workbench: string; pane: string };
 
 type PickerAction = {
   id: string;
@@ -62,12 +76,98 @@ type PickerToggle = {
   toggled?: boolean | null | undefined;
 };
 
+type PresentationTarget = PaneTarget & { tab: string; presentation: string };
+
+type SessionEntry = {
+  uri?: string | null | undefined;
+  document?: string | null | undefined;
+  capture?: string | null | undefined;
+};
+
+type SuspendedDocument = {
+  document: string;
+  capture?: string | null | undefined;
+};
+
 /** The named arguments of each host operation that takes them. */
 interface HostOperations {
+  captureLayout: {
+    target: string;
+  };
+  closePresentation: {
+    target: PresentationTarget;
+    discard?: boolean | null | undefined;
+  };
+  closeTextSearch: {
+    search: number;
+  };
+  copyFile: {
+    from: string;
+    to: string;
+  };
+  createDirectory: {
+    uri: string;
+  };
+  createFile: {
+    uri: string;
+  };
+  createUntitled: {
+    target?: DocumentDestination | null | undefined;
+  };
+  deleteFile: {
+    uri: string;
+    permanent?: boolean | null | undefined;
+  };
+  documentSymbols: {
+    id: string;
+  };
+  focusWindow: {
+    target: string;
+  };
+  getDocument: {
+    id: string;
+  };
+  getWindow: {
+    target: string;
+  };
+  getWorkspace: {
+    target: string;
+  };
+  isFileIgnored: {
+    uri: string;
+  };
+  isFolderTrusted: {
+    uri: string;
+  };
+  languageForFile: {
+    uri: string;
+  };
+  listFiles: {
+    uri: string;
+  };
+  loadDocument: {
+    uri: string;
+    target?: DocumentDestination | null | undefined;
+  };
   matchCandidates: {
     query: string;
     candidates: ReadonlyArray<string>;
     styles?: ReadonlyArray<string> | null | undefined;
+  };
+  nextTextSearch: {
+    search: number;
+  };
+  openDocument: {
+    uri: string;
+    target?: DocumentDestination | null | undefined;
+    preview?: boolean | null | undefined;
+    focus?: boolean | null | undefined;
+    selection?: DocumentSelection | null | undefined;
+    reveal?: "nearest" | "center" | "always-center" | "top" | "bottom" | null | undefined;
+  };
+  openFolder: {
+    uri: string;
+    target?: string | null | undefined;
   };
   openTerminal: {
     cwd?: string | null | undefined;
@@ -81,8 +181,62 @@ interface HostOperations {
     append?: boolean | null | undefined;
     windowsVerbatimArguments?: boolean | null | undefined;
   };
+  openWindow: {
+    roots?: ReadonlyArray<string> | null | undefined;
+  };
   pickFolder: {
     target?: string | null | undefined;
+  };
+  presentDocument: {
+    id: string;
+    target?: DocumentDestination | null | undefined;
+  };
+  readFileText: {
+    uri: string;
+  };
+  recoveryRetain: {
+    id: string;
+  };
+  reloadDocument: {
+    id: string;
+  };
+  renameFile: {
+    from: string;
+    to: string;
+  };
+  replaceWindows: {
+    suspend: ReadonlyArray<SuspendedDocument>;
+    windows: ReadonlyArray<DestinationWindow>;
+    release?: ReadonlyArray<string> | null | undefined;
+    focus?: number | null | undefined;
+  };
+  replaceWorkspaceRoots: {
+    roots: ReadonlyArray<string>;
+    target?: string | null | undefined;
+  };
+  requestFolderTrust: {
+    uri: string;
+    target?: string | null | undefined;
+  };
+  revealFile: {
+    uri: string;
+  };
+  saveDocument: {
+    id: string;
+    uri?: string | null | undefined;
+  };
+  searchFiles: {
+    directories: ReadonlyArray<string>;
+    query: string;
+    limit?: number | null | undefined;
+  };
+  setWindowAccent: {
+    target: string;
+    color?: string | null | undefined;
+  };
+  setWindowTitle: {
+    target: string;
+    text?: string | null | undefined;
   };
   showConfirmation: {
     title: string;
@@ -119,5 +273,40 @@ interface HostOperations {
     acceptsQuery?: boolean | null | undefined;
     restoreQuery?: boolean | null | undefined;
     badgeSide?: "start" | "end" | null | undefined;
+  };
+  startTextSearch: {
+    directories: ReadonlyArray<string>;
+    query: string;
+    caseSensitive?: boolean | null | undefined;
+    wholeWord?: boolean | null | undefined;
+    regex?: boolean | null | undefined;
+    include?: ReadonlyArray<string> | null | undefined;
+    exclude?: ReadonlyArray<string> | null | undefined;
+    limit?: number | null | undefined;
+    group?: string | null | undefined;
+  };
+  statFile: {
+    uri: string;
+  };
+  unobserveWorkbench: {
+    subscription: number;
+  };
+  unwatchFiles: {
+    subscription: number;
+  };
+  watchDocumentSymbols: {
+    id: string;
+  };
+  watchFileIndex: {
+    uri: string;
+  };
+  watchFiles: {
+    uri: string;
+    recursive?: boolean | null | undefined;
+    includeHidden?: boolean | null | undefined;
+  };
+  writeFileText: {
+    uri: string;
+    text: string;
   };
 }

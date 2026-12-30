@@ -396,25 +396,14 @@ impl HostArguments for SetSelectionArguments {
             authority: EditorAuthority::decode(reader, 2)?,
             anchor: reader.integer(3)?,
             caret: reader.integer(4)?,
-            reveal: decode_reveal(&reader.text(5, "reveal must be text")?)?,
+            reveal: crate::app::editor::Reveal::from_name(&reader.text(5, "reveal must be text")?)
+                .ok_or(DecodeError::Range(
+                    "reveal must be nearest, center, always-center, top, or bottom",
+                ))?,
             jump: reader
                 .optional_boolean(6, "jump must be a boolean")?
                 .unwrap_or(false),
         })
-    }
-}
-
-pub(super) fn decode_reveal(text: &str) -> Result<crate::app::editor::Reveal, DecodeError> {
-    use crate::app::editor::Reveal;
-    match text {
-        "nearest" => Ok(Reveal::Nearest),
-        "center" => Ok(Reveal::Center),
-        "always-center" => Ok(Reveal::AlwaysCenter),
-        "top" => Ok(Reveal::Top),
-        "bottom" => Ok(Reveal::Bottom),
-        _ => Err(DecodeError::Range(
-            "reveal must be nearest, center, always-center, top, or bottom",
-        )),
     }
 }
 

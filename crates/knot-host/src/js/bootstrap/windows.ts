@@ -5,8 +5,7 @@ import {
   documentFromNative, presentationTarget, windowAuthority, windowFromNative, windowTarget, workspaceFromNative,
 } from "./targets.js";
 import {
-  arrayItems, expectFunction, expectRecord, type Fn, isObject, optionalText, type Opts, record, safeInteger, string,
-  validateJsonValue,
+  arrayItems, expectFunction, type Fn, isObject, type Opts, record, validateJsonValue,
 } from "./values.js";
 
 export function findView(window: unknown, target: unknown) {
@@ -38,7 +37,7 @@ export async function listWindows() {
 }
 
 export async function getWindow(target: unknown) {
-  const value = await request("getWindow", windowAuthority(target));
+  const value = await request("getWindow", { target: windowAuthority(target) });
   return value === null ? null : windowFromNative(value);
 }
 export function workspaceDestination(options?: Opts) {
@@ -46,68 +45,32 @@ export function workspaceDestination(options?: Opts) {
   const target = record(options, "workspace options must be an object").target;
   return target === undefined ? null : windowAuthority(target);
 }
-export async function openFolder(uri: unknown, options?: Opts) {
-  return workspaceFromNative(await request("openFolder", string(uri, "resource URI must be text"), workspaceDestination(options)));
+export async function openFolder(uri: Native, options?: Opts) {
+  return workspaceFromNative(await request("openFolder", { uri, target: workspaceDestination(options) }));
 }
-export async function replaceWorkspaceRoots(roots: unknown, options?: Opts) {
-  const uris = arrayItems(roots, (uri: unknown) => string(uri, "workspace root URI must be text"));
-  return workspaceFromNative(await request("replaceWorkspaceRoots", uris, workspaceDestination(options)));
+export async function replaceWorkspaceRoots(roots: Native, options?: Opts) {
+  return workspaceFromNative(await request("replaceWorkspaceRoots", { roots, target: workspaceDestination(options) }));
 }
 
 export async function openWindow(options?: Opts) {
-  const roots = options === undefined
-    ? undefined
-    : record(options, "window options must be an object").roots;
-  const uris = roots === undefined ? [] : arrayItems(roots, (uri: unknown) => string(uri, "workspace root URI must be text"));
-  return windowFromNative(await request("openWindow", uris));
+  const { roots }: Opts = options === undefined ? {} : record(options, "window options must be an object");
+  return windowFromNative(await request("openWindow", { roots }));
 }
 export async function focusWindow(target: unknown) {
-  await request("focusWindow", windowAuthority(target));
+  await request("focusWindow", { target: windowAuthority(target) });
 }
-export async function setWindowTitle(text: unknown, scope: unknown) {
-  const title = text === null ? null : string(text, "window title must be text or null");
-  await request("setWindowTitle", windowAuthority(record(scope, "window title scope must be an object").window), title);
+export async function setWindowTitle(text: Native, scope: unknown) {
+  const target = windowAuthority(record(scope, "window title scope must be an object").window);
+  await request("setWindowTitle", { target, text });
 }
-export async function setWindowAccent(color: unknown, scope: unknown) {
-  const key = color === null ? null : string(color, "window accent must be a color key or null");
-  await request("setWindowAccent", windowAuthority(record(scope, "window accent scope must be an object").window), key);
-}
-function sessionEntry(value: unknown) {
-  expectRecord(value, "session entry must be an object");
-  const entry = {
-    uri: optionalText(value.uri),
-    document: optionalText(value.document),
-    capture: optionalText(value.capture),
-  };
-  if (entry.uri === null && entry.document === null) {
-    throw new TypeError("session entry requires a uri or document");
-  }
-  return entry;
-}
-function optionalIndex(value: unknown) {
-  return value == null ? null : safeInteger(value);
+export async function setWindowAccent(color: Native, scope: unknown) {
+  const target = windowAuthority(record(scope, "window accent scope must be an object").window);
+  await request("setWindowAccent", { target, color });
 }
 export async function replaceWindows(options: Opts) {
-  expectRecord(options, "replaceWindows requires options");
-  const suspend = arrayItems(options.suspend, (value: unknown) => {
-    expectRecord(value, "suspended document must be an object");
-    return {
-      document: string(value.document, "document identity must be text"),
-      capture: optionalText(value.capture),
-    };
-  });
-  const windows = arrayItems(options.windows, (value: unknown) => {
-    expectRecord(value, "destination window must be an object");
-    return {
-      roots: arrayItems(value.roots, (uri: unknown) => string(uri, "workspace root URI must be text")),
-      entries: arrayItems(value.entries, sessionEntry),
-      selected: optionalIndex(value.selected),
-      layout: value.layout == null ? null : validateJsonValue(value.layout),
-    };
-  });
-  const release = options.release == null ? [] : arrayItems(options.release, windowAuthority);
+  const { suspend, windows, release, focus }: Opts = record(options, "replaceWindows requires options");
   const value = await request("replaceWindows", {
-    suspend, windows, release, focus: optionalIndex(options.focus),
+    suspend, windows, release: release == null ? null : arrayItems(release, windowAuthority), focus,
   });
   return Object.freeze({
     protected: value.protected,
@@ -119,10 +82,10 @@ export async function replaceWindows(options: Opts) {
   });
 }
 export async function captureLayout(target: unknown) {
-  return validateJsonValue(await request("captureLayout", windowAuthority(target))) as Native;
+  return validateJsonValue(await request("captureLayout", { target: windowAuthority(target) })) as Native;
 }
 export async function getWorkspace(target: unknown) {
-  const value = await request("getWorkspace", windowAuthority(target));
+  const value = await request("getWorkspace", { target: windowAuthority(target) });
   return value === null ? null : workspaceFromNative(value);
 }
 
@@ -150,7 +113,7 @@ export async function observeWorkbench(listener: unknown) {
     (value: Native) => applicationListeners.set(value.subscription, listener),
     () => request("observeWorkbench"));
   const owned = ownership(() => applicationListeners.delete(value.subscription),
-    () => request("unobserveWorkbench", value.subscription));
+    () => request("unobserveWorkbench", { subscription: value.subscription }));
   return Object.freeze({ snapshot: applicationSnapshotFromNative(value.snapshot), watermark: value.watermark,
     [Symbol.asyncDispose]: () => owned.dispose() });
 }

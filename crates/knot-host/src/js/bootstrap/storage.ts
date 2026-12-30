@@ -62,8 +62,8 @@ function captureFromNative(value: Native) {
 export async function recoveryList() {
   return Object.freeze((await request("recoveryList")).map(captureFromNative));
 }
-export async function recoveryRetain(document: unknown) {
-  return captureFromNative(await request("recoveryRetain", string(document, "document identity must be text")));
+export async function recoveryRetain(id: Native) {
+  return captureFromNative(await request("recoveryRetain", { id }));
 }
 export async function recoveryRelease(id: unknown) {
   return await request("recoveryRelease", string(id, "capture identity must be text"));

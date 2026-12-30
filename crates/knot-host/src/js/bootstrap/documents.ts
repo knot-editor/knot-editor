@@ -1,49 +1,32 @@
-import { hostError } from "./errors.js";
 import { disposableHandle, ownership } from "./ownership.js";
 import { inTurn, request } from "./requests.js";
 import {
-  destinationAuthority, documentFromNative, documentPresentationFromNative, isLive, livePresentations,
-  presentationFromNative, windowAuthority,
+  destinationAuthority, documentFromNative, documentPresentationFromNative, presentationFromNative,
+  viewAuthority, windowAuthority,
 } from "./targets.js";
-import { expectFunction, expectRecord, type Fn, type Opts, record, safeInteger, string } from "./values.js";
+import { expectFunction, type Fn, type Opts, record } from "./values.js";
 import { observeWorkbench } from "./windows.js";
 
 export async function closePresentation(target: unknown, options?: Opts) {
-  if (!isLive(livePresentations, target)) hostError("InvalidTarget");
-  const discard = options === undefined ? undefined : record(options, "close options must be an object").discard;
-  if (discard !== undefined && typeof discard !== "boolean") throw new TypeError("discard must be a boolean");
-  return Object.freeze(await request("closePresentation", destinationAuthority({ target }), discard ?? null));
+  const { discard }: Opts = options === undefined ? {} : record(options, "close options must be an object");
+  return Object.freeze(await request("closePresentation", { target: viewAuthority(target), discard }));
 }
 
 export async function createUntitled(options?: Opts) {
-  return documentPresentationFromNative(await request("createUntitled", destinationAuthority(options)));
+  return documentPresentationFromNative(await request("createUntitled", { target: destinationAuthority(options) }));
 }
-export async function presentDocument(id: unknown, options?: Opts) {
-  return documentPresentationFromNative(await request("presentDocument", string(id, "document identity must be text"), destinationAuthority(options)));
+export async function presentDocument(id: Native, options?: Opts) {
+  return documentPresentationFromNative(await request("presentDocument", { id, target: destinationAuthority(options) }));
 }
-export async function openDocument(uri: unknown, options?: Opts) {
-  const preview = options === undefined ? undefined : record(options, "destination options must be an object").preview;
-  if (preview !== undefined && typeof preview !== "boolean") throw new TypeError("preview must be a boolean");
-  const focus = options === undefined ? undefined : options.focus;
-  if (focus !== undefined && typeof focus !== "boolean") throw new TypeError("focus must be a boolean");
-  const selection = options?.selection;
-  let anchor = null, caret = null, reveal = null;
-  if (selection !== undefined) {
-    expectRecord(selection, "selection must be an object");
-    anchor = safeInteger(selection.anchor);
-    caret = safeInteger(selection.caret);
-    reveal = options?.reveal ?? "center";
-    if (reveal !== "nearest" && reveal !== "center" && reveal !== "always-center" && reveal !== "top" && reveal !== "bottom") {
-      throw new TypeError('reveal must be "nearest", "center", "always-center", "top" or "bottom"');
-    }
-  }
-  const value = await request("openDocument", string(uri, "resource URI must be text"), destinationAuthority(options),
-    preview ?? null, focus ?? null, anchor, caret, reveal);
-  return documentPresentationFromNative(value);
+export async function openDocument(uri: Native, options?: Opts) {
+  const target = destinationAuthority(options);
+  const { preview, focus, selection, reveal } = options ?? {};
+  return documentPresentationFromNative(
+    await request("openDocument", { uri, target, preview, focus, selection, reveal }));
 }
 
-export async function loadDocument(uri: unknown, options?: Opts) {
-  return documentFromNative(await request("loadDocument", string(uri, "resource URI must be text"), destinationAuthority(options)));
+export async function loadDocument(uri: Native, options?: Opts) {
+  return documentFromNative(await request("loadDocument", { uri, target: destinationAuthority(options) }));
 }
 
 export async function openTerminal(options?: Opts) {
@@ -58,25 +41,24 @@ export async function openTerminal(options?: Opts) {
   return presentationFromNative(tab);
 }
 
-export async function reloadDocument(id: unknown) {
-  await request("reloadDocument", string(id, "document identity must be text"));
+export async function reloadDocument(id: Native) {
+  await request("reloadDocument", { id });
 }
-export async function saveDocument(id: unknown, options?: Opts) {
-  const uri = options === undefined ? undefined : record(options, "save options must be an object").uri;
-  await request("saveDocument", string(id, "document identity must be text"),
-    uri === undefined ? null : string(uri, "resource URI must be text"));
+export async function saveDocument(id: Native, options?: Opts) {
+  const { uri }: Opts = options === undefined ? {} : record(options, "save options must be an object");
+  await request("saveDocument", { id, uri });
 }
 
 export async function listDocuments() {
   return Object.freeze((await request("listDocuments")).map(documentFromNative));
 }
-export async function getDocument(id: unknown) {
-  const value = await request("getDocument", string(id, "document identity must be text"));
+export async function getDocument(id: Native) {
+  const value = await request("getDocument", { id });
   return value === null ? null : documentFromNative(value);
 }
 
 export async function lastFocusedDocument(target: unknown) {
-  const value = await request("getWindow", windowAuthority(target));
+  const value = await request("getWindow", { target: windowAuthority(target) });
   if (value === null || value.lastFocusedDocument === null) return null;
   return getDocument(value.lastFocusedDocument);
 }

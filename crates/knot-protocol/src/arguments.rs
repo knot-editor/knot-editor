@@ -4,7 +4,7 @@
 //! `#[derive(HostArguments)]` implements both from one struct. A leaf type with
 //! rules of its own implements [`ArgumentValue`] by hand.
 
-use std::{collections::BTreeMap, fmt};
+use std::{collections::BTreeMap, fmt, num::NonZeroU64};
 
 use crate::declarations::DecodeError;
 
@@ -176,6 +176,101 @@ impl ArgumentValue for usize {
     }
 }
 
+impl ArgumentValue for NonZeroU64 {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        u64::decode(reader)
+            .ok()
+            .and_then(Self::new)
+            .ok_or_else(|| DecodeError::invalid("must be a positive integer"))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
+    }
+}
+
+/// The identities the host hands out travel as their numbers.
+macro_rules! identity_arguments {
+    ($($identity:ty),* $(,)?) => {$(
+        impl ArgumentValue for $identity {
+            fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+                u64::decode(reader).map(Self::new)
+            }
+
+            fn typescript(types: &mut NamedTypes) -> String {
+                u64::typescript(types)
+            }
+        }
+    )*};
+}
+
+identity_arguments!(crate::WorkbenchSubscriptionId, crate::WatchSubscriptionId);
+
+/// How deep a JSON value may nest, which also ends the decoding of a cycle.
+const MAXIMUM_JSON_DEPTH: usize = 128;
+
+/// Plain data, read like any other value: a function or an `undefined` inside
+/// it is an error, and numbers stay doubles.
+impl ArgumentValue for serde_json::Value {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        decode_json(reader, 0)
+    }
+
+    fn typescript(_: &mut NamedTypes) -> String {
+        "unknown".into()
+    }
+}
+
+fn decode_json(
+    reader: &mut dyn ValueReader,
+    depth: usize,
+) -> Result<serde_json::Value, DecodeError> {
+    use serde_json::Value;
+    if depth > MAXIMUM_JSON_DEPTH {
+        return Err(DecodeError::invalid("is nested too deeply"));
+    }
+    if reader.is_null() {
+        return Ok(Value::Null);
+    }
+    if let Some(text) = reader.text() {
+        return Ok(text.into());
+    }
+    if let Some(boolean) = reader.boolean() {
+        return Ok(boolean.into());
+    }
+    if let Some(number) = reader.number() {
+        return serde_json::Number::from_f64(number)
+            .map(Value::Number)
+            .ok_or_else(|| DecodeError::invalid("must be a finite number"));
+    }
+    if let Some(length) = reader.length() {
+        return (0..length)
+            .map(|index| {
+                reader.enter_item(index)?;
+                let item = decode_json(reader, depth + 1)
+                    .map_err(|error| error.within(&format!("[{index}]")))?;
+                reader.leave();
+                Ok(item)
+            })
+            .collect::<Result<_, _>>()
+            .map(Value::Array);
+    }
+    if !reader.is_record() {
+        return Err(DecodeError::invalid("must be JSON data"));
+    }
+    reader
+        .keys()?
+        .into_iter()
+        .map(|key| {
+            reader.enter_field(&key)?;
+            let value = decode_json(reader, depth + 1).map_err(|error| error.within(&key))?;
+            reader.leave();
+            Ok((key, value))
+        })
+        .collect::<Result<_, _>>()
+        .map(Value::Object)
+}
+
 /// An optional field takes `null` as left out.
 impl<T: ArgumentValue> ArgumentValue for Option<T> {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
@@ -274,40 +369,74 @@ impl ArgumentValue for crate::IconRef {
     }
 }
 
+/// A window's target travels as its identity.
+impl ArgumentValue for crate::WindowTarget {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        String::decode(reader).map(|window| Self { window })
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        String::typescript(types)
+    }
+}
+
+impl ArgumentValue for crate::PaneTarget {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        expect_record(reader)?;
+        Ok(Self {
+            window: decode_field(reader, "window")?,
+            workbench: decode_field(reader, "workbench")?,
+            pane: decode_field(reader, "pane")?,
+        })
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        types.declare(
+            "PaneTarget",
+            "{ window: string; workbench: string; pane: string }".into(),
+        )
+    }
+}
+
+impl ArgumentValue for crate::PresentationTarget {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        Ok(Self {
+            pane: crate::PaneTarget::decode(reader)?,
+            tab: decode_field(reader, "tab")?,
+            presentation: decode_field(reader, "presentation")?,
+        })
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        let pane = crate::PaneTarget::typescript(types);
+        types.declare(
+            "PresentationTarget",
+            format!("{pane} & {{ tab: string; presentation: string }}"),
+        )
+    }
+}
+
 /// The destinations the facade resolves its opaque targets to.
 impl ArgumentValue for crate::DocumentDestination {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         expect_record(reader)?;
-        let kind: String = decode_field(reader, "kind")?;
-        let window = crate::WindowTarget {
-            window: decode_field(reader, "window")?,
-        };
-        if kind == "window" {
-            return Ok(Self::Window(window));
-        }
-        let pane = crate::PaneTarget {
-            window,
-            workbench: decode_field(reader, "workbench")?,
-            pane: decode_field(reader, "pane")?,
-        };
-        match kind.as_str() {
-            "pane" => Ok(Self::Pane(pane)),
-            "view" => Ok(Self::View(crate::PresentationTarget {
-                pane,
-                tab: decode_field(reader, "tab")?,
-                presentation: decode_field(reader, "presentation")?,
-            })),
+        match decode_field::<String>(reader, "kind")?.as_str() {
+            "window" => decode_field(reader, "window").map(Self::Window),
+            "pane" => crate::PaneTarget::decode(reader).map(Self::Pane),
+            "view" => crate::PresentationTarget::decode(reader).map(Self::View),
             _ => Err(DecodeError::invalid("has an unknown kind")),
         }
     }
 
     fn typescript(types: &mut NamedTypes) -> String {
-        let kinds = [
-            r#"{ kind: "window"; window: string }"#,
-            r#"{ kind: "pane"; window: string; workbench: string; pane: string }"#,
-            r#"{ kind: "view"; window: string; workbench: string; pane: string; tab: string; presentation: string }"#,
-        ];
-        types.declare("DocumentDestination", kinds.join(" | "))
+        let pane = crate::PaneTarget::typescript(types);
+        let view = crate::PresentationTarget::typescript(types);
+        types.declare(
+            "DocumentDestination",
+            format!(
+                r#"{{ kind: "window"; window: string }} | {{ kind: "pane" }} & {pane} | {{ kind: "view" }} & {view}"#
+            ),
+        )
     }
 }
 
@@ -391,6 +520,76 @@ pub fn object_type(fields: &[String]) -> String {
     format!("{{\n  {fields}\n}}")
 }
 
+/// Decodes a value from JSON instead of JavaScript.
+#[cfg(any(test, feature = "test-support"))]
+pub fn decode_test_value<T: ArgumentValue>(value: &serde_json::Value) -> Result<T, DecodeError> {
+    T::decode(&mut JsonReader(vec![Some(value)]))
+}
+
+/// The entered values, of which the last is the current one. A field left out
+/// is `None`.
+#[cfg(any(test, feature = "test-support"))]
+struct JsonReader<'a>(Vec<Option<&'a serde_json::Value>>);
+
+#[cfg(any(test, feature = "test-support"))]
+impl<'a> JsonReader<'a> {
+    fn current(&self) -> Option<&'a serde_json::Value> {
+        *self.0.last().expect("an entered value")
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl ValueReader for JsonReader<'_> {
+    fn is_undefined(&self) -> bool {
+        self.current().is_none()
+    }
+
+    fn is_null(&self) -> bool {
+        self.current().is_some_and(serde_json::Value::is_null)
+    }
+
+    fn is_record(&self) -> bool {
+        self.current().is_some_and(serde_json::Value::is_object)
+    }
+
+    fn text(&mut self) -> Option<String> {
+        self.current()?.as_str().map(str::to_owned)
+    }
+
+    fn boolean(&self) -> Option<bool> {
+        self.current()?.as_bool()
+    }
+
+    fn number(&self) -> Option<f64> {
+        self.current()?.as_f64()
+    }
+
+    fn length(&self) -> Option<u32> {
+        self.current()?.as_array().map(|items| items.len() as u32)
+    }
+
+    fn keys(&mut self) -> Result<Vec<String>, DecodeError> {
+        let fields = self.current().and_then(serde_json::Value::as_object);
+        Ok(fields.expect("a record").keys().cloned().collect())
+    }
+
+    fn enter_field(&mut self, name: &str) -> Result<(), DecodeError> {
+        self.0
+            .push(self.current().and_then(|value| value.get(name)));
+        Ok(())
+    }
+
+    fn enter_item(&mut self, index: u32) -> Result<(), DecodeError> {
+        self.0
+            .push(self.current().and_then(|value| value.get(index as usize)));
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.0.pop();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -442,6 +641,82 @@ type Row = {
         types.declare("Row", "string".into());
         types.declare("Row", "string".into());
         types.declare("Row", "number".into());
+    }
+
+    /// The message of the error that decoding `value` gives.
+    fn error<T: ArgumentValue + fmt::Debug>(value: serde_json::Value) -> String {
+        match decode_test_value::<T>(&value) {
+            Err(DecodeError::Field(error)) => error.to_string(),
+            other => panic!("expected a field error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_positive_integer_excludes_zero() {
+        assert_eq!(
+            decode_test_value(&serde_json::json!(2)),
+            Ok(NonZeroU64::new(2).unwrap())
+        );
+        for value in [serde_json::json!(0), serde_json::json!(1.5), "1".into()] {
+            assert_eq!(
+                error::<NonZeroU64>(value),
+                "arguments must be a positive integer"
+            );
+        }
+    }
+
+    #[test]
+    fn json_data_keeps_its_shape_with_numbers_as_doubles() {
+        let value = serde_json::json!({ "list": [1.0, "a", null, { "on": true }], "text": "t" });
+        assert_eq!(decode_test_value(&value), Ok(value));
+    }
+
+    #[test]
+    fn json_data_has_a_depth_limit() {
+        let nested = |depth| (0..depth).fold(serde_json::json!(1.0), |value, _| [value].into());
+        let deepest: serde_json::Value = nested(MAXIMUM_JSON_DEPTH);
+        assert_eq!(decode_test_value(&deepest), Ok(deepest));
+        assert!(
+            error::<serde_json::Value>(nested(MAXIMUM_JSON_DEPTH + 1))
+                .ends_with(" is nested too deeply")
+        );
+    }
+
+    #[test]
+    fn a_destination_has_the_fields_of_its_kind() {
+        use crate::{DocumentDestination, PaneTarget, PresentationTarget, WindowTarget};
+        let pane = PaneTarget {
+            window: WindowTarget { window: "w".into() },
+            workbench: "b".into(),
+            pane: "p".into(),
+        };
+        let mut value = serde_json::json!({
+            "kind": "view", "window": "w", "workbench": "b", "pane": "p",
+            "tab": "t", "presentation": "v",
+        });
+        for (kind, expected) in [
+            (
+                "window",
+                DocumentDestination::Window(WindowTarget { window: "w".into() }),
+            ),
+            ("pane", DocumentDestination::Pane(pane.clone())),
+            (
+                "view",
+                DocumentDestination::View(PresentationTarget {
+                    pane,
+                    tab: "t".into(),
+                    presentation: "v".into(),
+                }),
+            ),
+        ] {
+            value["kind"] = kind.into();
+            assert_eq!(decode_test_value(&value), Ok(expected));
+        }
+        value["kind"] = "tab".into();
+        assert_eq!(
+            error::<DocumentDestination>(value),
+            "arguments has an unknown kind"
+        );
     }
 
     #[test]

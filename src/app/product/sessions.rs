@@ -18,55 +18,58 @@ use crate::app::recovery::{RestoreOutcome, RestoredResource, StagedRestore};
 use crate::app::workbench::ArrangedTab;
 use knot_model::window_layout::{PlannedTab, WindowLayout};
 use knot_protocol::WindowTarget;
-use knot_protocol::declarations::HostError as _;
+use knot_protocol::declarations::{DecodeError, HostArguments, HostError as _};
 
 /// One document presented in a window leaving its current window, with the
 /// capture that retains its text when its final view is removed.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SuspendedDocument {
     pub(crate) document: String,
     pub(crate) capture: Option<String>,
 }
 
 /// One document reference of a destination window.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = SessionEntry::check)]
 pub(crate) struct SessionEntry {
     pub(crate) uri: Option<String>,
     pub(crate) document: Option<String>,
     pub(crate) capture: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+impl SessionEntry {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.uri.is_none() && self.document.is_none() {
+            return Err(DecodeError::invalid("requires a uri or document"));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct DestinationWindow {
     pub(crate) roots: Vec<String>,
     pub(crate) entries: Vec<SessionEntry>,
-    #[serde(default, deserialize_with = "index")]
     pub(crate) selected: Option<usize>,
     /// A captured [`WindowLayout`]; decoded at admission and ignored when its
     /// version or shape is unsupported.
-    #[serde(default)]
     pub(crate) layout: Option<serde_json::Value>,
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ReplaceWindowsRequest {
     pub(crate) suspend: Vec<SuspendedDocument>,
     pub(crate) windows: Vec<DestinationWindow>,
-    #[serde(default)]
+    #[argument(default)]
     pub(crate) release: Vec<String>,
-    #[serde(default, deserialize_with = "index")]
     pub(crate) focus: Option<usize>,
-    /// Native startup restoration drops roots that no longer exist instead of
-    /// rejecting every window.
-    #[serde(skip)]
-    pub(crate) drop_missing_roots: bool,
 }
 
-/// Transported JSON numbers are doubles; the facade validates them as
-/// nonnegative safe integers.
-fn index<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<usize>, D::Error> {
-    use serde::Deserialize;
-    Ok(Option::<f64>::deserialize(deserializer)?.map(|value| value as usize))
+/// What a replacement does about roots that no longer exist.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum MissingRoots {
+    Reject,
+    Drop,
 }
 
 /// How one destination entry was resolved.
@@ -160,6 +163,7 @@ pub(crate) fn replace_windows(
     request: ReplaceWindowsRequest,
     owner: String,
     caller: Option<operations::OperationCaller>,
+    missing_roots: MissingRoots,
     completion: impl FnOnce(Result<ReplaceWindowsResult, ReplaceError>) + 'static,
     cx: &mut App,
 ) -> Result<(), ReplaceError> {
@@ -199,7 +203,7 @@ pub(crate) fn replace_windows(
     let providers = KnotWindow::filesystems(cx);
     let live = live_entries(&request, cx);
     cx.spawn(async move |cx| {
-        let staged = stage(&request, roots, live, &owner, providers, cx).await;
+        let staged = stage(&request, roots, missing_roots, live, &owner, providers, cx).await;
         let committed = cx.update(|cx| {
             KnotWindow::set_protected_closure_active(false, cx);
             let (roots, entries) = staged?;
@@ -280,6 +284,7 @@ type StagedWindows = (
 async fn stage(
     request: &ReplaceWindowsRequest,
     roots: Vec<Vec<super::super::resource::ResourceUri>>,
+    missing_roots: MissingRoots,
     live: Vec<Vec<bool>>,
     owner: &str,
     providers: Arc<FileSystemProviderRegistry>,
@@ -297,7 +302,7 @@ async fn stage(
             .await
             {
                 Ok(OpenResource::Directory(uri)) => directories.push(uri),
-                _ if request.drop_missing_roots => {}
+                _ if missing_roots == MissingRoots::Drop => {}
                 Ok(_) => return Err(OpenError::ResourceWrongKind.into()),
                 Err(error) => return Err(operations::resource_error(error).into()),
             }
@@ -868,10 +873,10 @@ pub(crate) fn restore_windows(
             windows,
             release: Vec::new(),
             focus,
-            drop_missing_roots: true,
         },
         String::new(),
         None,
+        MissingRoots::Drop,
         completion,
         cx,
     )

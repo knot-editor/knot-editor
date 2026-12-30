@@ -9,6 +9,52 @@ use crate::app::extensions;
 use crate::app::filesystem::{FileBatches, FileVisitor};
 
 #[gpui::test]
+fn wrong_arguments_reject_with_the_path_of_the_bad_field(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let host = cx.update(extensions::host::install);
+    let key = install_operation_fixture(
+        &host,
+        r#"
+import { commands, documents, files, windows, workbench } from "knot";
+await commands.register("files.arguments", async () => {
+  const uri = "file:///a";
+  const target = (await windows.list())[0].target;
+  const cases = [
+    [() => files.readText(42), "TypeError: uri must be text"],
+    [() => files.search([uri, 1], "a"), "TypeError: directories[1] must be text"],
+    [() => files.search(uri, "a", { limit: 0 }), "TypeError: limit must be a positive integer"],
+    [() => files.searchText(uri, "a", { include: "*.rs" })[Symbol.asyncIterator]().next(), "TypeError: include must be an array"],
+    [() => files.watch(uri, () => {}, { recursive: 1 }), "TypeError: recursive must be a boolean"],
+    [() => documents.open(uri, { selection: { anchor: 0, caret: -1 } }), "RangeError: selection.caret must be a nonnegative safe integer"],
+    [() => documents.open(uri, { reveal: "middle" }), `TypeError: reveal must be "nearest", "center", "always-center", "top" or "bottom"`],
+    [() => windows.setAccent(7, { window: target }), "TypeError: color must be text"],
+    [() => workbench.replaceWindows({ suspend: [], windows: [{ roots: [], entries: [{ capture: "c" }] }] }),
+      "TypeError: windows[0].entries[0] requires a uri or document"],
+    [() => workbench.replaceWindows({ suspend: [], windows: [{ roots: [], entries: [], layout: { a: [undefined] } }] }),
+      "TypeError: windows[0].layout.a[0] must be JSON data"],
+  ];
+  for (const [action, expected] of cases) {
+    let actual = "no error";
+    try { await action(); } catch (error) { actual = `${error.name}: ${error.message}`; }
+    if (actual !== expected) throw new Error(`expected ${expected}, got ${actual}`);
+  }
+});
+"#,
+        "files.arguments",
+        cx,
+    );
+    let (window, native_window) = empty_headless_window(&documents, cx);
+    assert_eq!(
+        wait_for_command(
+            dispatch_product_command(&window, native_window, "files.arguments", cx),
+            cx
+        ),
+        CommandOutcome::Completed
+    );
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
+}
+
+#[gpui::test]
 fn files_read_list_and_stat_stored_resources_but_search_sees_unsaved_edits(
     cx: &mut TestAppContext,
 ) {

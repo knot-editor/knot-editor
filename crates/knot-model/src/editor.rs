@@ -50,6 +50,10 @@ pub use wrap::{
     shows_on_row,
 };
 
+use knot_protocol::{
+    arguments::{ArgumentValue, NamedTypes, ValueReader},
+    declarations::DecodeError,
+};
 use std::{
     cell::RefCell,
     ops::Range,
@@ -258,10 +262,7 @@ pub struct EditorViewState {
 }
 
 impl knot_protocol::declarations::HostSuccess for EditorViewState {
-    fn encode(
-        self,
-    ) -> Result<knot_protocol::declarations::EncodedValue, knot_protocol::declarations::DecodeError>
-    {
+    fn encode(self) -> Result<knot_protocol::declarations::EncodedValue, DecodeError> {
         knot_protocol::declarations::encode_json(self)
     }
 }
@@ -281,6 +282,37 @@ pub enum Reveal {
     /// Put the caret's line at the bottom of the viewport, as far as the text
     /// allows.
     Bottom,
+}
+
+impl Reveal {
+    /// The reveal that extensions call `name`.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "nearest" => Some(Self::Nearest),
+            "center" => Some(Self::Center),
+            "always-center" => Some(Self::AlwaysCenter),
+            "top" => Some(Self::Top),
+            "bottom" => Some(Self::Bottom),
+            _ => None,
+        }
+    }
+}
+
+impl ArgumentValue for Reveal {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        reader
+            .text()
+            .and_then(|name| Self::from_name(&name))
+            .ok_or_else(|| {
+                DecodeError::invalid(
+                    r#"must be "nearest", "center", "always-center", "top" or "bottom""#,
+                )
+            })
+    }
+
+    fn typescript(_: &mut NamedTypes) -> String {
+        r#""nearest" | "center" | "always-center" | "top" | "bottom""#.into()
+    }
 }
 
 /// How the caret is drawn.

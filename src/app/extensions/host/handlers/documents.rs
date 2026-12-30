@@ -2,36 +2,24 @@
 
 use super::*;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct OpenArguments {
     uri: String,
     target: Option<knot_protocol::DocumentDestination>,
+    #[argument(default)]
     preview: bool,
-    focus: bool,
-    selection: Option<(u64, u64, crate::app::editor::Reveal)>,
+    /// Whether the document takes the focus; it does when absent.
+    focus: Option<bool>,
+    selection: Option<DocumentSelection>,
+    /// How the selection scrolls into view; to the center when absent.
+    reveal: Option<crate::app::editor::Reveal>,
 }
 
-impl HostArguments for OpenArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            uri: reader.text(2, "resource URI must be text")?,
-            target: reader.destination(3)?,
-            preview: reader
-                .optional_boolean(4, "preview must be a boolean")?
-                .unwrap_or(false),
-            focus: reader
-                .optional_boolean(5, "focus must be a boolean")?
-                .unwrap_or(true),
-            selection: match reader.optional_integer(6)? {
-                None => None,
-                Some(anchor) => Some((
-                    anchor,
-                    reader.integer(7)?,
-                    decode_reveal(&reader.text(8, "reveal must be text")?)?,
-                )),
-            },
-        })
-    }
+/// The selection a document opens with, as offsets.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+struct DocumentSelection {
+    anchor: u64,
+    caret: u64,
 }
 
 #[host_operation("openDocument")]
@@ -42,14 +30,20 @@ async fn open_document(
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let host = context.host.clone();
     let request = context.request;
+    let reveal = arguments
+        .reveal
+        .unwrap_or(crate::app::editor::Reveal::Center);
+    let selection = arguments
+        .selection
+        .map(|selection| (selection.anchor, selection.caret, reveal));
     context.foreground(move |state, cx| {
         let destination = state.document_destination(&request, arguments.target, cx)?;
         product::operations::open_document(
             arguments.uri,
             destination,
-            arguments.selection,
+            selection,
             arguments.preview,
-            arguments.focus,
+            arguments.focus.unwrap_or(true),
             product::operations::OperationCaller {
                 host,
                 key: ExtensionKey::new(request.extension, request.lifecycle),
@@ -68,19 +62,10 @@ async fn open_document(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct LoadArguments {
     uri: String,
     target: Option<knot_protocol::DocumentDestination>,
-}
-
-impl HostArguments for LoadArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            uri: reader.text(2, "resource URI must be text")?,
-            target: reader.destination(3)?,
-        })
-    }
 }
 
 #[host_operation("loadDocument")]
@@ -200,32 +185,14 @@ async fn open_terminal(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct DocumentLookup {
     pub id: String,
 }
 
-impl HostArguments for DocumentLookup {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            id: reader.text(2, "document identity must be text")?,
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct WindowLookup {
     pub target: knot_protocol::WindowTarget,
-}
-
-impl HostArguments for WindowLookup {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            target: knot_protocol::WindowTarget {
-                window: reader.text(2, "window target must be text")?,
-            },
-        })
-    }
 }
 
 #[host_operation("listDocuments")]
@@ -296,17 +263,9 @@ pub(crate) async fn observe_workbench(
     })
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct WorkbenchSubscription {
     pub subscription: knot_protocol::WorkbenchSubscriptionId,
-}
-
-impl HostArguments for WorkbenchSubscription {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            subscription: knot_protocol::WorkbenchSubscriptionId::new(reader.integer(2)?),
-        })
-    }
 }
 
 #[host_operation("unobserveWorkbench")]
@@ -323,17 +282,9 @@ pub(crate) async fn unobserve_workbench(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct DestinationArguments {
     pub target: Option<knot_protocol::DocumentDestination>,
-}
-
-impl HostArguments for DestinationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            target: reader.destination(2)?,
-        })
-    }
 }
 
 #[host_operation("createUntitled")]
@@ -349,19 +300,10 @@ pub(crate) async fn create_untitled(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct PresentArguments {
     pub id: String,
     pub target: Option<knot_protocol::DocumentDestination>,
-}
-
-impl HostArguments for PresentArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            id: reader.text(2, "document identity must be text")?,
-            target: reader.destination(3)?,
-        })
-    }
 }
 
 #[host_operation("presentDocument")]
@@ -396,28 +338,10 @@ impl From<OpenError> for WorkspaceError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct WorkspaceArguments {
     pub roots: Vec<String>,
     pub target: Option<knot_protocol::WindowTarget>,
-}
-
-fn read_window(
-    reader: &mut dyn ArgumentReader,
-    index: usize,
-) -> Result<Option<knot_protocol::WindowTarget>, DecodeError> {
-    Ok(reader
-        .optional_text(index, "window target must be text")?
-        .map(|window| knot_protocol::WindowTarget { window }))
-}
-
-impl HostArguments for WorkspaceArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            roots: reader.text_list(2)?,
-            target: read_window(reader, 3)?,
-        })
-    }
 }
 
 #[host_operation("replaceWorkspaceRoots")]
@@ -451,19 +375,10 @@ pub(crate) async fn replace_workspace_roots(
     context.foreground(|_, _| result).map_err(Into::into)
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct FolderArguments {
     pub uri: String,
     pub target: Option<knot_protocol::WindowTarget>,
-}
-
-impl HostArguments for FolderArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            uri: reader.text(2, "resource URI must be text")?,
-            target: read_window(reader, 3)?,
-        })
-    }
 }
 
 #[host_operation("openFolder")]
@@ -511,22 +426,11 @@ impl HostArguments for ViewTargetArguments {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct CloseArguments {
     target: knot_protocol::PresentationTarget,
+    #[argument(default)]
     discard: bool,
-}
-
-impl HostArguments for CloseArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let ViewTargetArguments { target } = ViewTargetArguments::decode(reader)?;
-        Ok(Self {
-            target,
-            discard: reader
-                .optional_boolean(3, "discard must be a boolean")?
-                .unwrap_or(false),
-        })
-    }
 }
 
 #[host_operation("closePresentation")]
@@ -810,21 +714,6 @@ impl From<RecoveryError> for ReplaceError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ReplaceWindowsArguments {
-    request: product::sessions::ReplaceWindowsRequest,
-}
-
-impl HostArguments for ReplaceWindowsArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let request = serde_json::to_value(reader.command_arguments(2)?)
-            .ok()
-            .and_then(|value| serde_json::from_value(value).ok())
-            .ok_or(DecodeError::Type("invalid window replacement"))?;
-        Ok(Self { request })
-    }
-}
-
 impl HostSuccess for product::sessions::ReplaceWindowsResult {
     fn encode(self) -> Result<EncodedValue, DecodeError> {
         encode_json(self)
@@ -834,7 +723,7 @@ impl HostSuccess for product::sessions::ReplaceWindowsResult {
 #[host_operation("replaceWindows")]
 async fn replace_windows(
     context: HostContext,
-    arguments: ReplaceWindowsArguments,
+    arguments: product::sessions::ReplaceWindowsRequest,
 ) -> Result<product::sessions::ReplaceWindowsResult, ReplaceError> {
     let owner = context.recovery_owner()?;
     let (sender, receiver) = tokio::sync::oneshot::channel();
@@ -846,9 +735,10 @@ async fn replace_windows(
     };
     context.foreground(|_, cx| {
         product::sessions::replace_windows(
-            arguments.request,
+            arguments,
             owner,
             Some(caller),
+            product::sessions::MissingRoots::Reject,
             move |result| {
                 let _ = sender.send(result);
             },
@@ -858,17 +748,10 @@ async fn replace_windows(
     receiver.await.map_err(|_| AccessError::Cancelled)?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct OpenWindowArguments {
+    #[argument(default)]
     pub roots: Vec<String>,
-}
-
-impl HostArguments for OpenWindowArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            roots: reader.text_list(2)?,
-        })
-    }
 }
 
 #[host_operation("openWindow")]
@@ -920,21 +803,17 @@ async fn focus_window(context: HostContext, arguments: WindowLookup) -> Result<(
     context.foreground(|_, cx| product::sessions::focus_window(&arguments.target, cx))?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct WindowTitleUpdate {
     target: knot_protocol::WindowTarget,
     text: Option<String>,
 }
 
-impl HostArguments for WindowTitleUpdate {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            target: knot_protocol::WindowTarget {
-                window: reader.text(2, "window target must be text")?,
-            },
-            text: reader.optional_text(3, "window title must be text or null")?,
-        })
-    }
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct WindowAccentUpdate {
+    target: knot_protocol::WindowTarget,
+    /// A color key.
+    color: Option<String>,
 }
 
 #[host_operation("setWindowTitle")]
@@ -957,7 +836,7 @@ async fn set_window_title(
 #[host_operation("setWindowAccent")]
 async fn set_window_accent(
     context: HostContext,
-    arguments: WindowTitleUpdate,
+    arguments: WindowAccentUpdate,
 ) -> Result<(), AccessError> {
     let (extension, lifecycle) = (context.request.extension, context.request.lifecycle);
     context.foreground(|_, cx| {
@@ -965,30 +844,14 @@ async fn set_window_accent(
             &arguments.target,
             extension,
             lifecycle,
-            arguments.text,
+            arguments.color,
             cx,
         )
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct DocumentIdArguments {
-    pub(super) id: String,
-}
-
-impl HostArguments for DocumentIdArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            id: reader.text(2, "document identity must be text")?,
-        })
-    }
-}
-
 #[host_operation("reloadDocument")]
-async fn reload_document(
-    context: HostContext,
-    arguments: DocumentIdArguments,
-) -> Result<(), OpenError> {
+async fn reload_document(context: HostContext, arguments: DocumentLookup) -> Result<(), OpenError> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     context.foreground(move |_, cx| {
         product::operations::reload_document(
@@ -1002,19 +865,10 @@ async fn reload_document(
     receiver.await.map_err(|_| AccessError::Cancelled)?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SaveDocumentArguments {
     id: String,
     uri: Option<String>,
-}
-
-impl HostArguments for SaveDocumentArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            id: reader.text(2, "document identity must be text")?,
-            uri: reader.optional_text(3, "resource URI must be text or null")?,
-        })
-    }
 }
 
 #[host_operation("saveDocument")]

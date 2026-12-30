@@ -135,8 +135,8 @@ function deepFreeze<T>(value: T): T {
 export async function getLanguage(id: unknown) {
   return deepFreeze(await request("getLanguage", string(id, "language id must be text")));
 }
-export async function languageForFile(uri: unknown) {
-  return request("languageForFile", string(uri, "resource URI must be text"));
+export async function languageForFile(uri: Native) {
+  return request("languageForFile", { uri });
 }
 export async function listLanguages() {
   return Object.freeze((await request("listLanguages")).map((language: Native) => Object.freeze({
@@ -162,8 +162,8 @@ function symbolFromNative(symbol: Native): Native {
     children: Object.freeze(symbol.children.map(symbolFromNative)),
   });
 }
-export async function documentSymbols(id: unknown) {
-  const result = await request("documentSymbols", string(id, "document identity must be text"));
+export async function documentSymbols(id: Native) {
+  const result = await request("documentSymbols", { id });
   return Object.freeze({ revision: result.revision, symbols: Object.freeze(result.symbols.map(symbolFromNative)) });
 }
 const TEXT_OBJECTS = ["function", "class", "parameter", "comment", "tag"];
@@ -196,12 +196,11 @@ export async function textObjectNeighbors(id: unknown, offset: unknown, object: 
   });
 }
 const symbolsListeners = new Map<number, { listener: Fn; turn?: Promise<unknown> }>();
-export async function onDidChangeDocumentSymbols(id: unknown, listener: unknown) {
-  const document = string(id, "document identity must be text");
+export async function onDidChangeDocumentSymbols(id: Native, listener: unknown) {
   expectFunction(listener, "onDidChangeSymbols requires a listener");
   const subscription = await registerCallable(
     (subscription: number) => symbolsListeners.set(subscription, { listener: listener as Fn }),
-    () => request("watchDocumentSymbols", document));
+    () => request("watchDocumentSymbols", { id }));
   const owned = ownership(() => symbolsListeners.delete(subscription),
     () => request("unwatchDocumentSymbols", subscription));
   return disposableHandle(owned);

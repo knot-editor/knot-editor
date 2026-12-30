@@ -363,7 +363,7 @@ impl HostSuccess for DocumentSymbols {
 #[host_operation("documentSymbols")]
 async fn document_symbols(
     context: HostContext,
-    arguments: DocumentIdArguments,
+    arguments: DocumentLookup,
 ) -> Result<DocumentSymbols, OpenError> {
     context.foreground(|_, cx| {
         let buffer = document_buffer(&arguments.id, cx)?;
@@ -520,7 +520,7 @@ async fn text_object_neighbors(
 #[host_operation("watchDocumentSymbols")]
 async fn watch_document_symbols(
     context: HostContext,
-    arguments: DocumentIdArguments,
+    arguments: DocumentLookup,
 ) -> Result<knot_protocol::SymbolsSubscriptionId, OpenError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
     context.foreground(|host, cx| {

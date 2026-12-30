@@ -2,17 +2,9 @@
 
 use super::*;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct FileUriArguments {
     pub(super) uri: String,
-}
-
-impl HostArguments for FileUriArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            uri: reader.text(2, "resource URI must be text")?,
-        })
-    }
 }
 
 fn file_kind(kind: knot_model::filesystem::ResourceKind) -> knot_protocol::FileKind {
@@ -70,21 +62,11 @@ const DEFAULT_SEARCH_LIMIT: u64 = 100;
 /// The most results a `files.search` returns.
 const MAXIMUM_SEARCH_LIMIT: u64 = 1000;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SearchFilesArguments {
     directories: Vec<String>,
     query: String,
-    limit: Option<u64>,
-}
-
-impl HostArguments for SearchFilesArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            directories: reader.text_list(2)?,
-            query: reader.text(3, "search query must be text")?,
-            limit: reader.optional_integer(4)?,
-        })
-    }
+    limit: Option<std::num::NonZeroU64>,
 }
 
 #[host_operation("searchFiles")]
@@ -104,8 +86,8 @@ async fn search_files(
     let query = Query::new(&arguments.query, &styles_from_names(&styles));
     let limit = arguments
         .limit
-        .unwrap_or(DEFAULT_SEARCH_LIMIT)
-        .clamp(1, MAXIMUM_SEARCH_LIMIT) as usize;
+        .map_or(DEFAULT_SEARCH_LIMIT, std::num::NonZeroU64::get)
+        .min(MAXIMUM_SEARCH_LIMIT) as usize;
     let mut search = knot_model::files::Search::new(&query, limit);
     for directory in &arguments.directories {
         let indexed = match indexed_uri(&context, &providers, directory).await {
@@ -158,19 +140,10 @@ async fn is_folder_trusted(
     Ok(context.foreground(|_, cx| crate::app::workspace_trust::is_trusted(&folder, cx))?)
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct TrustRequestArguments {
     uri: String,
     target: Option<String>,
-}
-
-impl HostArguments for TrustRequestArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            uri: reader.text(2, "resource URI must be text")?,
-            target: reader.optional_text(3, "window target must be text")?,
-        })
-    }
 }
 
 /// Failures of `workspaces.requestTrust`.
@@ -269,25 +242,13 @@ pub(super) async fn indexed_uri(
     Some((index, uri))
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct WatchFilesArguments {
     uri: String,
+    #[argument(default)]
     recursive: bool,
+    #[argument(default)]
     include_hidden: bool,
-}
-
-impl HostArguments for WatchFilesArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            uri: reader.text(2, "resource URI must be text")?,
-            recursive: reader
-                .optional_boolean(3, "watch recursive must be a boolean")?
-                .unwrap_or(false),
-            include_hidden: reader
-                .optional_boolean(4, "watch includeHidden must be a boolean")?
-                .unwrap_or(false),
-        })
-    }
 }
 
 #[host_operation("watchFiles")]
@@ -344,17 +305,9 @@ async fn watch_file_index(
         })
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct WatchSubscription {
     subscription: knot_protocol::WatchSubscriptionId,
-}
-
-impl HostArguments for WatchSubscription {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            subscription: knot_protocol::WatchSubscriptionId::new(reader.integer(2)?),
-        })
-    }
 }
 
 #[host_operation("unwatchFiles")]
@@ -406,19 +359,10 @@ async fn create_file(
     Ok(uri.to_string())
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct WriteFileArguments {
     uri: String,
     text: String,
-}
-
-impl HostArguments for WriteFileArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            uri: reader.text(2, "resource URI must be text")?,
-            text: reader.text(3, "file text must be text")?,
-        })
-    }
 }
 
 #[host_operation("writeFileText")]
@@ -463,19 +407,10 @@ async fn create_directory(
     Ok(uri.to_string())
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct RenameFileArguments {
     from: String,
     to: String,
-}
-
-impl HostArguments for RenameFileArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            from: reader.text(2, "resource URI must be text")?,
-            to: reader.text(3, "resource URI must be text")?,
-        })
-    }
 }
 
 #[host_operation("renameFile")]
@@ -523,21 +458,11 @@ async fn reveal_file(context: HostContext, arguments: FileUriArguments) -> Resul
     Ok(())
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct DeleteFileArguments {
     uri: String,
+    #[argument(default)]
     permanent: bool,
-}
-
-impl HostArguments for DeleteFileArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            uri: reader.text(2, "resource URI must be text")?,
-            permanent: reader
-                .optional_boolean(3, "delete permanent must be a boolean")?
-                .unwrap_or(false),
-        })
-    }
 }
 
 #[host_operation("deleteFile")]

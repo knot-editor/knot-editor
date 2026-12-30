@@ -27,41 +27,23 @@ const DEFAULT_LIMIT: u64 = 1000;
 /// The most lines a `files.searchText` returns.
 const MAXIMUM_LIMIT: u64 = 100_000;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SearchTextArguments {
     directories: Vec<String>,
     query: String,
-    options: knot_model::buffer::FindOptions,
-    filter: files::FileFilter,
-    limit: Option<u64>,
+    #[argument(default)]
+    case_sensitive: bool,
+    #[argument(default)]
+    whole_word: bool,
+    #[argument(default)]
+    regex: bool,
+    #[argument(default)]
+    include: Vec<String>,
+    #[argument(default)]
+    exclude: Vec<String>,
+    limit: Option<std::num::NonZeroU64>,
+    /// The group whose running search this one stops.
     group: Option<String>,
-}
-
-impl HostArguments for SearchTextArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            directories: reader.text_list(2)?,
-            query: reader.text(3, "search query must be text")?,
-            options: knot_model::buffer::FindOptions {
-                case_sensitive: reader
-                    .optional_boolean(4, "caseSensitive must be a boolean")?
-                    .unwrap_or(false),
-                whole_word: reader
-                    .optional_boolean(5, "wholeWord must be a boolean")?
-                    .unwrap_or(false),
-                regex: reader
-                    .optional_boolean(6, "regex must be a boolean")?
-                    .unwrap_or(false),
-                per_line: false,
-            },
-            filter: files::FileFilter {
-                include: reader.text_list(7)?,
-                exclude: reader.text_list(8)?,
-            },
-            limit: reader.optional_integer(9)?,
-            group: reader.optional_text(10, "search group must be text")?,
-        })
-    }
 }
 
 /// Failures of a `files.searchText`.
@@ -234,17 +216,9 @@ impl TextSearches {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct TextSearchReference {
     search: u64,
-}
-
-impl HostArguments for TextSearchReference {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            search: reader.integer(2)?,
-        })
-    }
 }
 
 fn caller(context: &HostContext) -> ExtensionKey {
@@ -386,12 +360,22 @@ async fn run_search(
     arguments: &SearchTextArguments,
     events: &UnboundedSender<Event>,
 ) -> Result<bool, TextSearchError> {
+    let options = knot_model::buffer::FindOptions {
+        case_sensitive: arguments.case_sensitive,
+        whole_word: arguments.whole_word,
+        regex: arguments.regex,
+        per_line: false,
+    };
+    let filter = files::FileFilter {
+        include: arguments.include.clone(),
+        exclude: arguments.exclude.clone(),
+    };
     let mut search = TextSearch {
-        query: TextQuery::new(&arguments.query, arguments.options, &arguments.filter)?,
+        query: TextQuery::new(&arguments.query, options, &filter)?,
         limit: arguments
             .limit
-            .unwrap_or(DEFAULT_LIMIT)
-            .clamp(1, MAXIMUM_LIMIT) as usize,
+            .map_or(DEFAULT_LIMIT, std::num::NonZeroU64::get)
+            .min(MAXIMUM_LIMIT) as usize,
         unsaved: Arc::new(texts.unsaved),
         cancel,
     };

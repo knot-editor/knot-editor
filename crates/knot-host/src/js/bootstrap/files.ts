@@ -2,7 +2,7 @@ import { hostError } from "./errors.js";
 import { withFrame } from "./frames.js";
 import { disposableHandle, ownership } from "./ownership.js";
 import { callable, registerCallable, request } from "./requests.js";
-import { arrayItems, expectFunction, type Fn, type Opts, record, string } from "./values.js";
+import { expectFunction, type Fn, type Opts, record } from "./values.js";
 import { workspaceDestination } from "./windows.js";
 
 const watchListeners = new Map<number, Fn>();
@@ -10,24 +10,26 @@ const watchListeners = new Map<number, Fn>();
 export function folderConfigRoot() {
   return request("folderConfigRoot");
 }
-export function isFolderTrusted(uri: unknown) {
-  return request("isFolderTrusted", string(uri, "resource URI must be text"));
+export function isFolderTrusted(uri: Native) {
+  return request("isFolderTrusted", { uri });
 }
-export function requestFolderTrust(uri: unknown, options?: Opts) {
-  return request("requestFolderTrust", string(uri, "resource URI must be text"), workspaceDestination(options));
+export async function requestFolderTrust(uri: Native, options?: Opts) {
+  return request("requestFolderTrust", { uri, target: workspaceDestination(options) });
 }
-export function readFileText(uri: unknown) {
-  return request("readFileText", string(uri, "resource URI must be text"));
+export function readFileText(uri: Native) {
+  return request("readFileText", { uri });
 }
-export async function listFiles(uri: unknown) {
-  const entries = await request("listFiles", string(uri, "resource URI must be text"));
+export async function listFiles(uri: Native) {
+  const entries = await request("listFiles", { uri });
   return Object.freeze(entries.map((entry: Native) => Object.freeze({ uri: entry.uri, name: entry.name, kind: entry.kind, ignored: entry.ignored })));
 }
-export async function searchFiles(uri: unknown, query: unknown, options?: Opts) {
-  const limit = options == null ? null : record(options, "search options must be an object").limit ?? null;
-  if (limit !== null && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1)) throw new TypeError("search limit must be a positive integer");
-  const directories = typeof uri === "string" ? [uri] : arrayItems(uri, (item: unknown) => string(item, "resource URI must be text"));
-  const found = await request("searchFiles", directories, string(query, "search query must be text"), limit);
+// A search reads one directory or several in order.
+function searchDirectories(uri: Native) {
+  return typeof uri === "string" ? [uri] : uri;
+}
+export async function searchFiles(uri: Native, query: Native, options?: Opts) {
+  const { limit }: Opts = options == null ? {} : record(options, "search options must be an object");
+  const found = await request("searchFiles", { directories: searchDirectories(uri), query, limit });
   return Object.freeze({
     results: Object.freeze(found.results.map((hit: Native) => Object.freeze({
       uri: hit.uri,
@@ -63,35 +65,19 @@ async function* readItems<T>(
     if (!ended) await withFrame(null, () => close(id));
   }
 }
-export function searchText(uri: unknown, query: unknown, options?: Opts) {
-  const settings = options == null ? {} : record(options, "search options must be an object");
-  const limit = settings.limit ?? null;
-  if (limit !== null && (typeof limit !== "number" || !Number.isInteger(limit) || limit < 1)) throw new TypeError("search limit must be a positive integer");
-  const flag = (value: unknown, message: string) => {
-    if (value != null && typeof value !== "boolean") throw new TypeError(message);
-    return value === true;
-  };
-  const globs = (value: unknown) => value == null ? [] : arrayItems(value, (glob: unknown) => string(glob, "search globs must be text"));
-  const directories = typeof uri === "string" ? [uri] : arrayItems(uri, (item: unknown) => string(item, "resource URI must be text"));
-  const arguments_ = [
-    directories,
-    string(query, "search query must be text"),
-    flag(settings.caseSensitive, "caseSensitive must be a boolean"),
-    flag(settings.wholeWord, "wholeWord must be a boolean"),
-    flag(settings.regex, "regex must be a boolean"),
-    globs(settings.include),
-    globs(settings.exclude),
-    limit,
-    settings.group == null ? null : string(settings.group, "search group must be text"),
-  ];
+export function searchText(uri: Native, query: Native, options?: Opts) {
+  const { caseSensitive, wholeWord, regex, include, exclude, limit, group }: Opts =
+    options == null ? {} : record(options, "search options must be an object");
   return readItems(
-    () => request("startTextSearch", ...arguments_),
-    async (id) => {
-      const read = await request("nextTextSearch", id);
+    () => request("startTextSearch", {
+      directories: searchDirectories(uri), query, caseSensitive, wholeWord, regex, include, exclude, limit, group,
+    }),
+    async (search) => {
+      const read = await request("nextTextSearch", { search });
       if (read.kind === "stopped") hostError("Cancelled");
       return read.kind === "ended" ? null : textSearchBatch(read);
     },
-    (id) => request("closeTextSearch", id),
+    (search) => request("closeTextSearch", { search }),
   );
 }
 function textSearchBatch(found: Native) {
@@ -110,68 +96,53 @@ function textSearchBatch(found: Native) {
     more: found.more,
   });
 }
-export function isFileIgnored(uri: unknown) {
-  return request("isFileIgnored", string(uri, "resource URI must be text"));
+export function isFileIgnored(uri: Native) {
+  return request("isFileIgnored", { uri });
 }
-export async function watchFiles(uri: unknown, listener: unknown, options?: Opts) {
-  string(uri, "resource URI must be text");
+async function watching(listener: Fn, start: () => Promise<number>) {
+  const subscription = await registerCallable(
+    (subscription: number) => watchListeners.set(subscription, listener), start);
+  return disposableHandle(ownership(() => watchListeners.delete(subscription),
+    () => request("unwatchFiles", { subscription })));
+}
+export async function watchFiles(uri: Native, listener: unknown, options?: Opts) {
   expectFunction(listener, "files.watch requires a listener");
-  const settings = options === undefined ? {} : record(options, "watch options must be an object");
-  const recursive = settings.recursive ?? false;
-  if (typeof recursive !== "boolean") throw new TypeError("watch recursive must be a boolean");
-  const includeHidden = settings.includeHidden ?? false;
-  if (typeof includeHidden !== "boolean") throw new TypeError("watch includeHidden must be a boolean");
-  const subscription = await registerCallable(
-    (subscription: number) => watchListeners.set(subscription, listener),
-    () => request("watchFiles", uri, recursive, includeHidden));
-  const owned = ownership(() => watchListeners.delete(subscription),
-    () => request("unwatchFiles", subscription));
-  return disposableHandle(owned);
+  const { recursive, includeHidden }: Opts =
+    options === undefined ? {} : record(options, "watch options must be an object");
+  return watching(listener, () => request("watchFiles", { uri, recursive, includeHidden }));
 }
-export async function onFileIndexChanged(root: unknown, listener: unknown) {
-  string(root, "resource URI must be text");
+export async function onFileIndexChanged(root: Native, listener: unknown) {
   expectFunction(listener, "files.onIndexChanged requires a listener");
-  const subscription = await registerCallable(
-    (subscription: number) => watchListeners.set(subscription, listener),
-    () => request("watchFileIndex", root));
-  const owned = ownership(() => watchListeners.delete(subscription),
-    () => request("unwatchFiles", subscription));
-  return disposableHandle(owned);
+  return watching(listener, () => request("watchFileIndex", { uri: root }));
 }
 globalThis.__knotDispatchWatchChange = async (subscription, uris) => {
   const listener = await callable(watchListeners, subscription);
   if (listener) await listener(Object.freeze([...uris]));
 };
 
-export async function statFile(uri: unknown) {
-  const stat = await request("statFile", string(uri, "resource URI must be text"));
+export async function statFile(uri: Native) {
+  const stat = await request("statFile", { uri });
   return stat === null ? null : Object.freeze({ kind: stat.kind, version: stat.version });
 }
-export function createFile(uri: unknown) {
-  return request("createFile", string(uri, "resource URI must be text"));
+export function createFile(uri: Native) {
+  return request("createFile", { uri });
 }
-export function writeFileText(uri: unknown, text: unknown) {
-  return request("writeFileText", string(uri, "resource URI must be text"),
-    string(text, "file text must be text"));
+export function writeFileText(uri: Native, text: Native) {
+  return request("writeFileText", { uri, text });
 }
-export function createDirectory(uri: unknown) {
-  return request("createDirectory", string(uri, "resource URI must be text"));
+export function createDirectory(uri: Native) {
+  return request("createDirectory", { uri });
 }
-export function renameFile(from: unknown, to: unknown) {
-  return request("renameFile",
-    string(from, "resource URI must be text"), string(to, "resource URI must be text"));
+export function renameFile(from: Native, to: Native) {
+  return request("renameFile", { from, to });
 }
-export function copyFile(from: unknown, to: unknown) {
-  return request("copyFile",
-    string(from, "resource URI must be text"), string(to, "resource URI must be text"));
+export function copyFile(from: Native, to: Native) {
+  return request("copyFile", { from, to });
 }
-export async function revealFile(uri: unknown) {
-  await request("revealFile", string(uri, "resource URI must be text"));
+export async function revealFile(uri: Native) {
+  await request("revealFile", { uri });
 }
-export async function deleteFile(uri: unknown, options?: Opts) {
-  const permanent = options === undefined
-    ? false
-    : record(options, "delete options must be an object").permanent ?? false;
-  if (typeof permanent !== "boolean") throw new TypeError("delete permanent must be a boolean");
-  await request("deleteFile", string(uri, "resource URI must be text"), permanent);
+export async function deleteFile(uri: Native, options?: Opts) {
+  const { permanent }: Opts = options === undefined ? {} : record(options, "delete options must be an object");
+  await request("deleteFile", { uri, permanent });
 }

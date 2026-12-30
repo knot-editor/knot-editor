@@ -147,11 +147,10 @@ declare module "knot" {
      * holds the first lines in that order. An empty query matches nothing. An
      * open document with unsaved edits is searched as its buffer reads, in
      * place of its stored file.
-     * @throws TypeError at once for invalid options. A read rejects with
-     * HostError: Cancelled when a
-     * later search in the same `group` started, InvalidQuery for
-     * an invalid regular expression (`details.message`), InvalidGlob for an
-     * invalid include or exclude glob, InvalidUri, ResourceNotFound,
+     * A read rejects with TypeError for invalid arguments, or HostError:
+     * Cancelled when a later search in the same `group` started, InvalidQuery
+     * for an invalid regular expression (`details.message`), InvalidGlob for
+     * an invalid include or exclude glob, InvalidUri, ResourceNotFound,
      * ResourceWrongKind for a file, or ProviderFailure. */
     searchText(
       uri: string | readonly string[],
