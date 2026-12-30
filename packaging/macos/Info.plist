@@ -10,7 +10,7 @@
     <string>knot.icns</string>
     <key>CFBundleIdentifier</key>
     <string>com.knot-editor</string>
-    <key>CFBundlecaret</key>
+    <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
     <string>Knot</string>
@@ -21,7 +21,7 @@
     <key>CFBundleVersion</key>
     <string>1</string>
     <key>LSApplicationCategoryType</key>
-    <string>public.appategory.developer-tools</string>
+    <string>public.app-category.developer-tools</string>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
