@@ -347,7 +347,7 @@ semantic data, which handlers adapt without invoking commands or querying focus
 afterward. Open/save/root behavior belongs to [documents](documents-and-persistence.md);
 closure belongs to [workbench lifecycle](workbench-and-lifecycle.md).
 
-An operation declares its named arguments as one struct deriving
+An operation with arguments declares them as one struct deriving
 [`HostArguments`](../../crates/knot-protocol/src/arguments.rs), which gives both
 its decoder and the type the facade's `request` checks. The generated types are
 checked in as
@@ -366,8 +366,7 @@ throws in the callback's own call. The binding returns the answer of a picker or
 input as JSON text, and keeps a tree's page with the request being served. An unknown field is an error only at the top
 level, which the facade builds, and in the types marked `strict`: the controls
 of a layout, the options of a contract's `serve`, icon definitions, the syntax
-styles of a theme, and the decorations of resources and rows. Other operations read positional
-arguments.
+styles of a theme, and the decorations of resources and rows.
 
 The V8 boundary decodes recognized typed fields without conversion hooks and
 rejects numeric precision loss. Typed native failures supply stable public codes;

@@ -171,7 +171,7 @@ Tree items decode straight into their Rust types, as the [handler declarations d
 - No other callback answer moves: Rust alone checks contract results against their schema, the facade builds command outcomes itself, and what listeners return is ignored.
 - The positional `contributions` reader, which had no callers, is already gone.
 
-#### 19. Remove the positional reader
+#### 19. 🚧 Remove the positional reader
 
 - Delete `ArgumentReader`'s positional methods and any helper left unused.
 - Update `docs/architecture/extension-host.md`, the guide for adding an operation, and the handler declarations decision. Then remove this plan and the roadmap item.

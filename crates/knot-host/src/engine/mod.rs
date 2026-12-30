@@ -40,13 +40,13 @@ use super::{
 use knot_protocol::ExtensionKey;
 use knot_protocol::declarations::{HostError, HostFailure, TransportError};
 use knot_protocol::{
-    ApplicationChange, ApplicationEvent, BufferChange, BufferHandle, BufferSubscriptionId,
-    ByteRange, Command, CommandArgumentValue, CommandInvocation, CommandInvocationId,
-    CommandOutcome, EditorEvent, ExtensionId, HostRequest, HostResponse, KeybindingMutation,
-    ProviderCallRequest, ProviderCallResponse, ProviderIdentity, RequestId, SettingsSubscriptionId,
-    SnapshotText, SurfaceCallbackRequest, SymbolsSubscriptionId, TextEdit, TextSnapshot,
-    TreeChildrenPage, TreeChildrenRequest, TreeChildrenResponse, TreeProviderError,
-    WatchSubscriptionId, WorkbenchSubscriptionId,
+    ApplicationChange, ApplicationEvent, BufferChange, BufferHandle, BufferSubscriptionId, Command,
+    CommandArgumentValue, CommandInvocation, CommandInvocationId, CommandOutcome, EditorEvent,
+    ExtensionId, HostRequest, HostResponse, KeybindingMutation, ProviderCallRequest,
+    ProviderCallResponse, ProviderIdentity, RequestId, SettingsSubscriptionId, SnapshotText,
+    SurfaceCallbackRequest, SymbolsSubscriptionId, TextSnapshot, TreeChildrenPage,
+    TreeChildrenRequest, TreeChildrenResponse, TreeProviderError, WatchSubscriptionId,
+    WorkbenchSubscriptionId,
 };
 
 static V8_INITIALIZATION: Once = Once::new();

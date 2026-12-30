@@ -167,7 +167,8 @@ touches.
 - [Extension timers](decisions/extension-host.md#extension-timers): Node
   semantics in a host-owned table; a required driver sleeps and calls back.
 - [Handler declarations](decisions/extension-host.md#handler-declarations):
-  annotated async handlers generate adapters; no registration tables.
+  annotated async handlers generate adapters; no registration tables; Rust
+  argument structs generate the decoders and the facade's types.
 - [Installed extension directories](decisions/extension-host.md#installed-extension-directories):
   inspectable built JavaScript with a JSONC manifest; isolates never share
   modules.

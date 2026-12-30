@@ -409,9 +409,9 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
         }
         impl ::knot_protocol::declarations::HostArguments for #ident {
             fn decode(
-                reader: &mut dyn ::knot_protocol::declarations::ArgumentReader,
+                reader: &mut dyn ::knot_protocol::arguments::ValueReader,
             ) -> Result<Self, ::knot_protocol::declarations::DecodeError> {
-                ::knot_protocol::arguments::decode_named(reader.named(), &[#(#names),*])
+                ::knot_protocol::arguments::decode_named(reader, &[#(#names),*])
             }
             fn typescript(
                 types: &mut ::knot_protocol::arguments::NamedTypes,

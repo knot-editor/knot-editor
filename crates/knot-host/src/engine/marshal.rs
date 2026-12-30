@@ -293,7 +293,6 @@ fn decode_argument<'s, 'i, T>(
 ) -> Option<T> {
     let mut reader = DeclarationReader {
         scope,
-        arguments,
         entered: vec![arguments.get(index)],
     };
     match decode(&mut reader) {
@@ -571,67 +570,13 @@ pub(super) fn parse_keybinding_mutation<'s, 'i>(
     }
 }
 
-pub(super) fn document_destination_from_v8<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    value: v8::Local<'s, v8::Value>,
-) -> Result<Option<knot_protocol::DocumentDestination>, BoundaryError> {
-    use knot_protocol::{DocumentDestination, PaneTarget, PresentationTarget, WindowTarget};
-    if value.is_null_or_undefined() {
-        return Ok(None);
-    }
-    let object = v8::Local::<v8::Object>::try_from(value)
-        .map_err(|_| BoundaryError::Type("invalid destination"))?;
-    let window = WindowTarget {
-        window: string_property(scope, object, "window")?,
-    };
-    let kind = string_property(scope, object, "kind")?;
-    if kind == "window" {
-        return Ok(Some(DocumentDestination::Window(window)));
-    }
-    let pane = PaneTarget {
-        window,
-        workbench: string_property(scope, object, "workbench")?,
-        pane: string_property(scope, object, "pane")?,
-    };
-    match kind.as_str() {
-        "pane" => Ok(Some(DocumentDestination::Pane(pane))),
-        "view" => Ok(Some(DocumentDestination::View(PresentationTarget {
-            pane,
-            tab: string_property(scope, object, "tab")?,
-            presentation: string_property(scope, object, "presentation")?,
-        }))),
-        _ => Err(BoundaryError::Type("invalid destination kind")),
-    }
-}
-
-pub(super) fn workspace_root_uris<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    value: v8::Local<'s, v8::Value>,
-) -> Result<Vec<String>, BoundaryError> {
-    let array = v8::Local::<v8::Array>::try_from(value)
-        .map_err(|_| BoundaryError::Type("workspace roots must be an array"))?;
-    let mut roots = Vec::with_capacity(array.length() as usize);
-    for index in 0..array.length() {
-        let uri = array
-            .get_index(scope, index)
-            .ok_or("invalid workspace root")?;
-        roots.push(required_string(
-            scope,
-            uri,
-            "workspace root URI must be text",
-        )?);
-    }
-    Ok(roots)
-}
-
 /// How deep the values of one call may nest, which bounds the stack that
 /// decoding a value holding its own kind takes.
 const MAXIMUM_VALUE_DEPTH: usize = 256;
 
 pub(super) struct DeclarationReader<'a, 's, 'i> {
     scope: &'a mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
-    arguments: &'a v8::FunctionCallbackArguments<'s>,
-    /// The named arguments followed by the values entered inside them.
+    /// The value being decoded, followed by the values entered inside it.
     entered: Vec<v8::Local<'s, v8::Value>>,
 }
 
@@ -729,81 +674,6 @@ impl ValueReader for DeclarationReader<'_, '_, '_> {
     }
 }
 
-impl knot_protocol::declarations::ArgumentReader for DeclarationReader<'_, '_, '_> {
-    fn named(&mut self) -> &mut dyn ValueReader {
-        self.entered = vec![self.arguments.get(2)];
-        self
-    }
-
-    fn optional_integer(&mut self, index: usize) -> Result<Option<u64>, DecodeError> {
-        optional_u64(
-            self.scope,
-            self.arguments.get(index as i32),
-            "InvalidTarget",
-        )
-        .map_err(declaration_decode_error)
-    }
-    fn command_arguments(&mut self, index: usize) -> Result<CommandArgumentValue, DecodeError> {
-        command_argument_from_v8(self.scope, self.arguments.get(index as i32))
-            .map_err(declaration_decode_error)
-    }
-    fn outcome(&mut self, index: usize) -> Result<CommandOutcome, DecodeError> {
-        command_outcome_from_v8(self.scope, self.arguments.get(index as i32))
-            .map_err(|_| DecodeError::Type("UnsupportedOperation"))
-    }
-
-    fn range(&mut self, index: usize) -> Result<Option<ByteRange>, DecodeError> {
-        optional_byte_range(self.scope, self.arguments.get(index as i32))
-            .map_err(declaration_decode_error)
-    }
-    fn edits(&mut self, index: usize) -> Result<Vec<TextEdit>, DecodeError> {
-        text_edits(self.scope, self.arguments.get(index as i32)).map_err(declaration_decode_error)
-    }
-
-    fn optional_text(
-        &mut self,
-        index: usize,
-        message: &'static str,
-    ) -> Result<Option<String>, DecodeError> {
-        optional_string(self.scope, self.arguments.get(index as i32), message)
-            .map_err(declaration_decode_error)
-    }
-    fn optional_boolean(
-        &mut self,
-        index: usize,
-        message: &'static str,
-    ) -> Result<Option<bool>, DecodeError> {
-        let value = self.arguments.get(index as i32);
-        if value.is_null_or_undefined() {
-            Ok(None)
-        } else if value.is_boolean() {
-            Ok(Some(value.is_true()))
-        } else {
-            Err(DecodeError::Type(message))
-        }
-    }
-    fn text_list(&mut self, index: usize) -> Result<Vec<String>, DecodeError> {
-        workspace_root_uris(self.scope, self.arguments.get(index as i32))
-            .map_err(declaration_decode_error)
-    }
-
-    fn integer(&mut self, index: usize) -> Result<u64, DecodeError> {
-        argument_u64(self.scope, self.arguments, index as i32).map_err(declaration_decode_error)
-    }
-
-    fn text(&mut self, index: usize, message: &'static str) -> Result<String, DecodeError> {
-        required_string(self.scope, self.arguments.get(index as i32), message)
-            .map_err(declaration_decode_error)
-    }
-    fn destination(
-        &mut self,
-        index: usize,
-    ) -> Result<Option<knot_protocol::DocumentDestination>, DecodeError> {
-        document_destination_from_v8(self.scope, self.arguments.get(index as i32))
-            .map_err(declaration_decode_error)
-    }
-}
-
 pub(super) fn declaration_decode_error(error: BoundaryError) -> DecodeError {
     match error {
         BoundaryError::Type(message) => DecodeError::Type(message),
@@ -821,8 +691,7 @@ pub(super) fn parse_host_operation<'s, 'i>(
     if let Some(descriptor) = knot_protocol::declarations::registry().get(&operation) {
         let request = descriptor.decode(&mut DeclarationReader {
             scope,
-            arguments,
-            entered: Vec::new(),
+            entered: vec![arguments.get(2)],
         })?;
         return Ok((request, descriptor.name));
     }
@@ -839,14 +708,6 @@ pub(super) fn optional_u64(
     } else {
         value_u64(scope, value, error).map(Some)
     }
-}
-
-pub(super) fn argument_u64(
-    scope: &mut v8::PinnedRef<'_, v8::HandleScope>,
-    arguments: &v8::FunctionCallbackArguments,
-    index: i32,
-) -> Result<u64, BoundaryError> {
-    value_u64(scope, arguments.get(index), "UnsupportedOperation")
 }
 
 pub fn value_u64(
@@ -868,15 +729,6 @@ pub fn value_u64(
         return Err(BoundaryError::Range("expected a nonnegative safe integer"));
     }
     Ok(number as u64)
-}
-
-pub(super) fn value_usize(
-    scope: &mut v8::PinnedRef<'_, v8::HandleScope>,
-    value: v8::Local<'_, v8::Value>,
-    error: &'static str,
-) -> Result<usize, BoundaryError> {
-    usize::try_from(value_u64(scope, value, error)?)
-        .map_err(|_| BoundaryError::Range("integer exceeds native coordinates"))
 }
 
 pub(super) fn property<'s>(
@@ -910,54 +762,6 @@ pub(super) fn optional_string(
     } else {
         required_string(scope, value, error).map(Some)
     }
-}
-
-pub(super) fn optional_byte_range<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    value: v8::Local<'s, v8::Value>,
-) -> Result<Option<ByteRange>, BoundaryError> {
-    if value.is_null_or_undefined() {
-        return Ok(None);
-    }
-    byte_range(scope, value).map(Some)
-}
-
-pub(super) fn byte_range<'s>(
-    scope: &mut v8::PinScope<'s, '_>,
-    value: v8::Local<'s, v8::Value>,
-) -> Result<ByteRange, BoundaryError> {
-    let object = v8::Local::<v8::Object>::try_from(value).map_err(|_| "InvalidRange")?;
-    let start = property(scope, object, "startByteOffset", "InvalidRange")?;
-    let start_byte_offset = value_usize(scope, start, "InvalidRange")?;
-    let end = property(scope, object, "endByteOffset", "InvalidRange")?;
-    let end_byte_offset = value_usize(scope, end, "InvalidRange")?;
-    if start_byte_offset > end_byte_offset {
-        return Err(BoundaryError::Range("range endpoints must be ordered"));
-    }
-    Ok(ByteRange {
-        start_byte_offset,
-        end_byte_offset,
-    })
-}
-
-pub(super) fn text_edits(
-    scope: &mut v8::PinnedRef<'_, v8::HandleScope>,
-    value: v8::Local<'_, v8::Value>,
-) -> Result<Vec<TextEdit>, BoundaryError> {
-    let array = v8::Local::<v8::Array>::try_from(value).map_err(|_| "InvalidEditBatch")?;
-    let mut edits = Vec::with_capacity(array.length() as usize);
-    for index in 0..array.length() {
-        let value = array.get_index(scope, index).ok_or("InvalidEditBatch")?;
-        let object = v8::Local::<v8::Object>::try_from(value).map_err(|_| "InvalidEditBatch")?;
-        let range = property(scope, object, "range", "InvalidEditBatch")?;
-        let range = byte_range(scope, range)?;
-        let text = property(scope, object, "text", "InvalidEditBatch")?;
-        edits.push(TextEdit {
-            range,
-            text: required_string(scope, text, "InvalidEditBatch")?,
-        });
-    }
-    Ok(edits)
 }
 
 pub(super) enum JsonFrame<'s> {

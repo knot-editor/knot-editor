@@ -9,39 +9,11 @@
 
 use std::{any::Any, collections::BTreeMap, fmt, future::Future, pin::Pin, sync::Arc};
 
-use crate::DocumentDestination;
+use crate::arguments::ValueReader;
 
 pub use knot_handler_macros::{HostArguments, HostError, host_operation};
 
 pub type HandlerFuture<T> = Pin<Box<dyn Future<Output = T>>>;
-
-/// Boundary decoding reads recognized fields directly, without author JSON hooks.
-pub trait ArgumentReader {
-    /// The object that carries an operation's named arguments.
-    fn named(&mut self) -> &mut dyn crate::arguments::ValueReader;
-    fn optional_integer(&mut self, index: usize) -> Result<Option<u64>, DecodeError>;
-    fn command_arguments(
-        &mut self,
-        index: usize,
-    ) -> Result<crate::CommandArgumentValue, DecodeError>;
-    fn outcome(&mut self, index: usize) -> Result<crate::CommandOutcome, DecodeError>;
-    fn range(&mut self, index: usize) -> Result<Option<crate::ByteRange>, DecodeError>;
-    fn edits(&mut self, index: usize) -> Result<Vec<crate::TextEdit>, DecodeError>;
-    fn optional_text(
-        &mut self,
-        index: usize,
-        message: &'static str,
-    ) -> Result<Option<String>, DecodeError>;
-    fn optional_boolean(
-        &mut self,
-        index: usize,
-        message: &'static str,
-    ) -> Result<Option<bool>, DecodeError>;
-    fn text_list(&mut self, index: usize) -> Result<Vec<String>, DecodeError>;
-    fn integer(&mut self, index: usize) -> Result<u64, DecodeError>;
-    fn text(&mut self, index: usize, message: &'static str) -> Result<String, DecodeError>;
-    fn destination(&mut self, index: usize) -> Result<Option<DocumentDestination>, DecodeError>;
-}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DecodeError {
@@ -55,9 +27,10 @@ pub enum DecodeError {
 }
 
 pub trait HostArguments: Clone + fmt::Debug + PartialEq + Send + Sync + 'static {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError>;
-    /// The TypeScript type of the object that carries the arguments, when they
-    /// are named.
+    /// Decodes the object that carries the arguments, which is undefined for an
+    /// operation without any.
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError>;
+    /// The TypeScript type of that object, or `None` without arguments.
     fn typescript(_: &mut crate::arguments::NamedTypes) -> Option<String> {
         None
     }
@@ -96,7 +69,7 @@ impl HostSuccess for String {
 }
 
 impl HostArguments for () {
-    fn decode(_: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+    fn decode(_: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         Ok(())
     }
 }
@@ -440,10 +413,10 @@ type InvokeAdapter = fn(Box<dyn Any>, Arc<dyn ErasedArguments>) -> HandlerFuture
 #[derive(Debug)]
 pub struct OperationDescriptor {
     pub name: &'static str,
-    decode: fn(&'static Self, &mut dyn ArgumentReader) -> Result<DeclaredRequest, DecodeError>,
+    decode: fn(&'static Self, &mut dyn ValueReader) -> Result<DeclaredRequest, DecodeError>,
     invoke: InvokeAdapter,
     pub error_codes: fn() -> Vec<&'static str>,
-    /// The TypeScript type of the operation's named arguments.
+    /// The TypeScript type of the operation's arguments, if it takes any.
     pub typescript: fn(&mut crate::arguments::NamedTypes) -> Option<String>,
     context_type: fn() -> std::any::TypeId,
     #[cfg(any(test, feature = "test-support"))]
@@ -497,7 +470,7 @@ impl OperationDescriptor {
 
     pub fn decode(
         &'static self,
-        reader: &mut dyn ArgumentReader,
+        reader: &mut dyn ValueReader,
     ) -> Result<DeclaredRequest, DecodeError> {
         (self.decode)(self, reader)
     }
@@ -546,7 +519,7 @@ impl OperationRegistry {
         self.0.keys().copied()
     }
 
-    /// The TypeScript declarations of the operations that take named arguments.
+    /// The TypeScript declarations of the operations that take arguments.
     pub fn typescript(&self) -> String {
         let mut types = crate::arguments::NamedTypes::default();
         let operations = self
@@ -563,7 +536,7 @@ impl OperationRegistry {
 // changing a struct, run it before using the change in the facade, whose type
 // check would otherwise fail the build that generates this file.
 
-{}/** The named arguments of each host operation that takes them. */
+{}/** The arguments of each host operation that takes any. */
 interface HostOperations {}
 ",
             types.declarations(),
@@ -596,7 +569,7 @@ mod tests {
     #[derive(Clone, Debug, PartialEq)]
     struct Arguments;
     impl HostArguments for Arguments {
-        fn decode(_: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
+        fn decode(_: &mut dyn ValueReader) -> Result<Self, DecodeError> {
             Ok(Self)
         }
     }

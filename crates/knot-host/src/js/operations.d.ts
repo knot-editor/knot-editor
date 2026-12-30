@@ -533,7 +533,7 @@ type ZoneOptions = {
   layout: LayoutWire;
 };
 
-/** The named arguments of each host operation that takes them. */
+/** The arguments of each host operation that takes any. */
 interface HostOperations {
   acknowledgeDocumentSymbols: {
     subscription: number;

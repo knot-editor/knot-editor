@@ -291,7 +291,7 @@ pub struct KeybindingArguments {
 }
 
 impl declarations::HostArguments for KeybindingArguments {
-    fn decode(_: &mut dyn declarations::ArgumentReader) -> Result<Self, declarations::DecodeError> {
+    fn decode(_: &mut dyn arguments::ValueReader) -> Result<Self, declarations::DecodeError> {
         Err(declarations::DecodeError::Type(
             "keybinding batches require native turn admission",
         ))

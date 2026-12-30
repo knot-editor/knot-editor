@@ -96,11 +96,21 @@ tables. Explicit error codes survive Rust renames. Short foreground requests run
 in the dispatch turn rather than on the executor, to preserve the order of key
 commands and typed text.
 
+The Rust argument structs are the source of an operation's shape: its decoder
+and the TypeScript type of its internal call are derived from them. Generating
+from `knot.d.ts` was rejected because it can't express integer ranges and isn't
+one-to-one with operations; it stays handwritten, since it holds the
+documentation, generics, and branded types. A neutral IDL would be a third
+language that the Rust types still have to mirror. Rust alone validates, because
+a second validator in the facade would drift and word its errors differently.
+
+Decoding reads fields as ordinary properties, so an author's getter runs:
+rejecting getters would cost a descriptor lookup per field.
+
 The answers of picker, input, and tree callbacks use the same derived structs as
-arguments, and share types such as rows and actions with them; a second
-validator in the facade would drift and word its errors differently. A tree
-answer decodes straight into its Rust type, because it can hold thousands of
-rows; the others travel as JSON text.
+arguments, and share types such as rows and actions with them. A tree answer
+decodes straight into its Rust type, because it can hold thousands of rows; the
+others travel as JSON text.
 
 The results of contract methods are checked only against the contract's schema,
 which packages define at run time, so no Rust struct can describe them. Command

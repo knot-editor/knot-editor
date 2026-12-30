@@ -3,10 +3,9 @@ import { currentFrame, liveFrames } from "./frames.js";
 import { nativeBindings } from "./native.js";
 import { Immediate } from "./timers.js";
 
-/** The generated type of the operation's named arguments, or any positional
- * ones for an operation that doesn't name them. */
+/** The generated type of the operation's arguments, if it takes any. */
 type OperationArguments<O extends string> =
-  O extends keyof HostOperations ? [arguments_: HostOperations[O]] : unknown[];
+  O extends keyof HostOperations ? [arguments_: HostOperations[O]] : [];
 
 export async function requestForInvocation<O extends string>(
   invocation: Native, operation: O, ...arguments_: OperationArguments<O>
