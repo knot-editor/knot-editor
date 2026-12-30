@@ -659,7 +659,7 @@ fn native_definitions() -> Vec<SettingDefinition> {
             key: NOTIFICATIONS_SYSTEM.into(),
             value_type: SettingType::Boolean,
             default: true.into(),
-            description: "Send terminal notices to the system's notification center while Knot is not the active app".into(),
+            description: "Send the notices that ask for it, such as a terminal's or a failed push, to the system's notification center while Knot is not the active app".into(),
         },
         text(
             NOTIFICATIONS_POSITION,
