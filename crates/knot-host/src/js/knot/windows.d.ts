@@ -417,10 +417,10 @@ declare module "knot" {
      * acknowledges native ownership; teardown racing registration rejects
      * instead of publishing a late callable object. `show`, `hide`, `focus`,
      * `toggle`, and `setBadge` do nothing for an `emptyCenter` view.
-     * @throws HostError with ViewIdInUse, InvalidViewId, EmptyCenterInUse
-     * while another view has the `emptyCenter` placement, or Cancelled;
-     * TypeError for invalid fields, a missing getChildren method, or an
-     * `emptyCenter` placement on content other than a layout.
+     * @throws HostError with ViewIdInUse, EmptyCenterInUse while another
+     * view has the `emptyCenter` placement, or Cancelled; TypeError for
+     * invalid fields, a missing getChildren method, or an `emptyCenter`
+     * placement on content other than a layout.
      */
     registerView(contribution: ViewContribution): Promise<ViewRegistration>;
     /** The document whose tab in `window` most recently had focus, or null

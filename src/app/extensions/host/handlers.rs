@@ -22,6 +22,7 @@ use crate::app::commands::extension::CommandError;
 use crate::app::commands::keymaps::{
     ApplicationKeymapPresets, KeymapPreset, KeymapPresetInfo, PresetOwner,
 };
+use crate::app::composite_view::ScrollLink;
 pub(crate) use crate::app::extensions::buffers::BufferError;
 use crate::app::extensions::semantics::{SemanticError, ViewPresentation};
 use crate::app::icons::{ApplicationIcons, glyph_exists, refresh_icons};
@@ -40,12 +41,15 @@ use crate::app::syntax::{SyntaxLanguageError, SyntaxQuery};
 use crate::app::theme::ColorDefinition;
 use crate::app::themes::{ApplicationThemes, ThemeDefinition, ThemeInfo, ThemeOwner};
 use crate::app::transient::{InputSpec, PromptText, TransientOutcome, TransientOwner};
+use crate::app::view_layout::ToolbarButton;
 use knot_model::commands::condition::Condition;
 use knot_model::icons::{IconAssociation, IconDefinition, IconOwner, IconSpec};
 pub(crate) use knot_protocol::KeybindingArguments;
 use knot_protocol::LanguageInfo;
 use knot_protocol::SettingsSubscriptionId;
-use knot_protocol::arguments::{ArgumentValue, Count, NamedTypes, ValueReader, check_not_empty};
+use knot_protocol::arguments::{
+    ArgumentValue, Change, Count, NamedTypes, ValueReader, check_not_empty,
+};
 use knot_protocol::{
     BufferHandle, BufferSubscriptionId, ByteRange, DiffHunk, DiffResult, EditorContribution,
     FindResult, LineRange, ReplaceResult, TextEdit, TextSnapshot, WordKind, WordSegment,

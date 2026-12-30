@@ -225,6 +225,15 @@ type LayoutWire = { key?: string | null | undefined; size?: "fit" | { weight: nu
 
 type LineRange = { start: number; end: number };
 
+type LinkedLines = {
+  first: LineRange;
+  second: LineRange;
+};
+
+type ModalSize = {
+  pixels: number;
+};
+
 type PaneTarget = { window: string; workbench: string; pane: string };
 
 type PickerAction = {
@@ -293,6 +302,12 @@ type PopoverOptions = {
 };
 
 type PresentationTarget = PaneTarget & { tab: string; presentation: string };
+
+type ScrollLink = {
+  first: string;
+  second: string;
+  map: ReadonlyArray<LinkedLines>;
+};
 
 type SelectionOffsets = {
   anchor: number;
@@ -413,11 +428,18 @@ interface HostOperations {
   acknowledgeEditorZones: {
     authority: number;
   };
+  acknowledgeModal: {
+    modal: number;
+  };
   acknowledgeTreeSelection: {
     registration: number;
   };
   acknowledgeViewShown: {
     registration: number;
+  };
+  activateComposite: {
+    target: PresentationTarget;
+    focus?: boolean | null | undefined;
   };
   applyEdits: {
     buffer: number;
@@ -430,12 +452,18 @@ interface HostOperations {
   clearPersistedBuffer: {
     buffer: number;
   };
+  closeModal: {
+    modal: number;
+  };
   closePresentation: {
     target: PresentationTarget;
     discard?: boolean | null | undefined;
   };
   closeTextSearch: {
     search: number;
+  };
+  compositeTarget: {
+    target: PresentationTarget;
   };
   copyFile: {
     from: string;
@@ -680,6 +708,9 @@ interface HostOperations {
   isFolderTrusted: {
     uri: string;
   };
+  keepComposite: {
+    target: PresentationTarget;
+  };
   languageForFile: {
     uri: string;
   };
@@ -718,6 +749,20 @@ interface HostOperations {
   nextTextSearch: {
     search: number;
   };
+  openComposite: {
+    target?: DocumentDestination | null | undefined;
+    kind: string;
+    title: string;
+    icon?: IconRef | null | undefined;
+    resource?: string | null | undefined;
+    tooltip?: string | null | undefined;
+    toolbar?: ReadonlyArray<ToolbarButton> | null | undefined;
+    scrollLink?: ScrollLink | null | undefined;
+    layout: LayoutWire;
+    preview?: boolean | null | undefined;
+    focus?: boolean | null | undefined;
+    beside?: boolean | null | undefined;
+  };
   openDocument: {
     uri: string;
     target?: DocumentDestination | null | undefined;
@@ -732,6 +777,16 @@ interface HostOperations {
   openFolder: {
     uri: string;
     target?: string | null | undefined;
+  };
+  openModal: {
+    window: string;
+    id?: string | null | undefined;
+    title: string;
+    toolbar?: ReadonlyArray<ToolbarButton> | null | undefined;
+    width?: ModalSize | null | undefined;
+    height?: ModalSize | null | undefined;
+    dismissable?: boolean | null | undefined;
+    layout: LayoutWire;
   };
   openTerminal: {
     cwd?: string | null | undefined;
@@ -760,6 +815,9 @@ interface HostOperations {
   };
   recoveryRetain: {
     id: string;
+  };
+  registerComposite: {
+    kind: string;
   };
   registerView: {
     id: string;
@@ -919,6 +977,9 @@ interface HostOperations {
   unobserveWorkbench: {
     subscription: number;
   };
+  unregisterComposite: {
+    kind: string;
+  };
   unregisterView: {
     registration: number;
   };
@@ -927,6 +988,28 @@ interface HostOperations {
   };
   unwatchFiles: {
     subscription: number;
+  };
+  updateComposite: {
+    target: PresentationTarget;
+    title?: string | null | undefined;
+    icon?: IconRef | null | undefined;
+    resource?: string | null | undefined;
+    tooltip?: string | null | undefined;
+    toolbar?: ReadonlyArray<ToolbarButton> | null | undefined;
+    scrollLink?: ScrollLink | null | undefined;
+    layout?: LayoutWire | null | undefined;
+  };
+  updateModal: {
+    modal: number;
+    title?: string | null | undefined;
+    toolbar?: ReadonlyArray<ToolbarButton> | null | undefined;
+    layout?: LayoutWire | null | undefined;
+  };
+  updateView: {
+    registration: number;
+    layout?: LayoutWire | null | undefined;
+    toolbar?: ReadonlyArray<ToolbarButton> | null | undefined;
+    window?: string | null | undefined;
   };
   watchDocumentSymbols: {
     id: string;

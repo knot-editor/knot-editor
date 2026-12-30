@@ -1854,7 +1854,7 @@ fn wrong_arguments_reject_with_the_path_of_the_bad_field(cx: &mut TestAppContext
         &host,
         r#"
 import { buffers, commands, diff, workbench } from "knot";
-await commands.register("api.arguments", async ({ buffer, editor }) => {
+await commands.register("api.arguments", async ({ buffer, editor, target }) => {
   const revision = { ifRevision: (await buffer.snapshot()).revision };
   const range = { startByteOffset: 0, endByteOffset: 0 };
   const anchor = { start: 0, end: 1 };
@@ -1867,7 +1867,25 @@ await commands.register("api.arguments", async ({ buffer, editor }) => {
   if (!nested.endsWith("is nested too deeply")) throw new Error(nested);
   const content = { kind: "tree", provider: { getChildren: () => [] } };
   await using tree = await workbench.registerView({ id: "api.tree", title: "Tree", content });
+  await using layoutView = await workbench.registerView({ id: "api.layout", title: "Layout", content: { kind: "layout" } });
+  await using kind = await workbench.registerComposite({ id: "api.composite" });
+  const text = await buffers.create();
+  const shown = column({ type: "editor", key: "a", buffer: text });
+  const window = target.windowTarget;
+  const lines = (start, end) => ({ start, end });
+  const link = (...map) => ({ first: "a", second: "b", map });
   const cases = [
+    [() => kind.open({ layout: shown }), "TypeError: title is required"],
+    [() => kind.open({ title: "a", layout }), "TypeError: layout needs a view"],
+    [() => kind.open({ title: "a", layout: shown, toolbar: [{ icon: "i" }] }), "TypeError: toolbar[0].label is required"],
+    [() => kind.open({ title: "a", layout: shown, scrollLink: { first: "a", second: "a", map: [] } }), "TypeError: scrollLink.second must differ from first"],
+    [() => kind.open({ title: "a", layout: shown, scrollLink: link({ first: lines(0, 2), second: lines(0, 1) }, { first: lines(1, 3), second: lines(1, 2) }) }), "TypeError: scrollLink.map[1].first must be lines after the region before it"],
+    [() => layoutView.update({ layout: column({ type: "tree", view: tree }) }), "TypeError: composite tree must be a tree view registered with embedded"],
+    [() => layoutView.update({ layout }), "TypeError: layout needs a view"],
+    [() => workbench.openModal(window, { layout }), "TypeError: title is required"],
+    [() => workbench.openModal(window, { title: "a", id: "", layout }), "TypeError: id must not be empty"],
+    [() => workbench.openModal(window, { title: "a", width: { pixels: 0 }, layout }), "TypeError: width.pixels must be positive"],
+    [() => workbench.openModal(window, { title: "a", layout: { type: "tabs", children: [] } }), "TypeError: layout must be a row or column without focus"],
     [() => workbench.registerView({ id: "api.view" }), "TypeError: title is required"],
     [() => workbench.registerView({ id: "api.view", title: "View", content: { kind: "tree" } }), "TypeError: tree content requires a provider object"],
     [() => workbench.registerView({ id: "api.view", title: "View", content: { ...content, columns: [{ width: 0 }] } }), "RangeError: content.columns[0].width must be positive"],

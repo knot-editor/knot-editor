@@ -490,7 +490,7 @@ fn closing_the_window_closes_its_modal(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_dropdown_in_the_modal_opens_in_its_dialog(cx: &mut TestAppContext) {
     let (window, native_window, _, _) = window(cx);
-    let dropdown = serde_json::from_value::<ControlItem>(serde_json::json!({
+    let dropdown = knot_protocol::arguments::decode_test_value::<ControlItem>(&serde_json::json!({
         "type": "dropdown", "label": "Pick", "icon": "file", "focused": true,
         "command": super::super::commands::CLOSE_MODAL_COMMAND,
         "options": [{ "id": "a", "label": "A" }, { "id": "b", "label": "B" }],

@@ -2421,21 +2421,23 @@ fn only_the_link_under_the_pointer_shows_its_buttons() {
 #[test]
 fn a_connector_link_reads_its_actions() {
     use super::super::super::view_layout::{ConnectorEdge, ConnectorLink};
-    let link: ConnectorLink = serde_json::from_str(
+    let decode = |json| {
+        let value = serde_json::from_str(json).unwrap();
+        knot_protocol::arguments::decode_test_value::<ConnectorLink>(&value).unwrap()
+    };
+    let link = decode(
         r#"{ "first": { "start": 0, "end": 1 }, "second": { "start": 0, "end": 0 }, "color": "c",
              "actions": [{ "edge": "second", "icon": "file", "label": "Go", "command": "x", "arguments": { "a": 1 } }] }"#,
-    )
-    .unwrap();
+    );
     assert_eq!(link.actions[0].edge, ConnectorEdge::Second);
     assert_eq!(link.actions[0].command, "x");
     assert_eq!(
         link.actions[0].arguments,
         serde_json::from_str(r#"{ "a": 1 }"#).unwrap()
     );
-    let bare: ConnectorLink = serde_json::from_str(
+    let bare = decode(
         r#"{ "first": { "start": 0, "end": 1 }, "second": { "start": 0, "end": 0 }, "color": "c" }"#,
-    )
-    .unwrap();
+    );
     assert!(bare.actions.is_empty());
 }
 

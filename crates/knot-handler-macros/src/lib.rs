@@ -311,7 +311,9 @@ fn expand_handler(
 /// gives it `value`. `#[argument(check = path)]` on the type names a function
 /// that checks the rules between decoded fields. `#[argument(mutates = variant)]`
 /// on a field names the `ProviderIdentity` variant that holds it: the operation
-/// changes that provider, whose pending calls it may cancel.
+/// changes that provider, whose pending calls it may cancel. A field that the
+/// type doesn't have is ignored, unless `#[argument(strict)]` on the type makes
+/// it an error.
 ///
 /// An enum is only a value inside other arguments. One without fields is the
 /// name of a variant in camel case. `#[argument(tag = "type")]` makes it an
@@ -334,6 +336,7 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
     let ident = input.ident;
     let mut check = None;
     let mut tag = None;
+    let mut strict = false;
     for attribute in &input.attrs {
         if attribute.path().is_ident("argument") {
             attribute.parse_nested_meta(|meta| {
@@ -341,8 +344,10 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
                     check = Some(meta.value()?.parse::<syn::Path>()?);
                 } else if meta.path.is_ident("tag") {
                     tag = Some(meta.value()?.parse::<LitStr>()?);
+                } else if meta.path.is_ident("strict") {
+                    strict = true;
                 } else {
-                    return Err(meta.error("expected check or tag"));
+                    return Err(meta.error("expected check, strict or tag"));
                 }
                 Ok(())
             })?;
@@ -358,9 +363,9 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
             None,
         ) => ArgumentFields::parse(fields)?,
         (syn::Data::Enum(data), Some(tag)) => {
-            return expand_tagged_argument(&ident, data, &tag.value(), check);
+            return expand_tagged_argument(&ident, data, &tag.value(), strict, check);
         }
-        (syn::Data::Enum(data), None) if check.is_none() => {
+        (syn::Data::Enum(data), None) if check.is_none() && !strict => {
             return expand_named_argument(&ident, data);
         }
         _ => {
@@ -384,12 +389,15 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
         }
     });
     let definition = quote! { ::knot_protocol::arguments::object_type(&[#(#types),*]) };
+    let check_fields = strict
+        .then(|| quote! { ::knot_protocol::arguments::check_fields(reader, &[#(#names),*])?; });
     Ok(quote! {
         impl ::knot_protocol::arguments::ArgumentValue for #ident {
             fn decode(
                 reader: &mut dyn ::knot_protocol::arguments::ValueReader,
             ) -> Result<Self, ::knot_protocol::declarations::DecodeError> {
                 ::knot_protocol::arguments::expect_record(reader)?;
+                #check_fields
                 let value = Self { #(#decoders),* };
                 #check
                 Ok(value)
@@ -517,6 +525,7 @@ fn expand_tagged_argument(
     ident: &syn::Ident,
     data: syn::DataEnum,
     tag: &str,
+    strict: bool,
     check: Option<proc_macro2::TokenStream>,
 ) -> syn::Result<proc_macro2::TokenStream> {
     let mut names = Vec::new();
@@ -526,24 +535,32 @@ fn expand_tagged_argument(
         let name = variant_name(&variant.ident);
         let variant_ident = &variant.ident;
         let tag_type = format!("{tag}: \"{name}\";");
+        let check_fields = |fields: &[String]| {
+            strict.then(|| {
+                quote! { ::knot_protocol::arguments::check_fields(reader, &[#tag, #(#fields),*])?; }
+            })
+        };
         match variant.fields {
             syn::Fields::Unit => {
-                decoders.push(quote! { Self::#variant_ident });
+                let check_fields = check_fields(&[]);
+                decoders.push(quote! {{ #check_fields Self::#variant_ident }});
                 types.push(quote! {
                     ::knot_protocol::arguments::object_type(&[#tag_type.into()])
                 });
             }
             syn::Fields::Named(fields) => {
                 let fields = ArgumentFields::parse(fields)?;
+                let check_fields = check_fields(&fields.names);
                 let (field_decoders, field_types) = (fields.decoders, fields.types);
-                decoders.push(quote! { Self::#variant_ident { #(#field_decoders),* } });
+                decoders
+                    .push(quote! {{ #check_fields Self::#variant_ident { #(#field_decoders),* } }});
                 types.push(quote! {
                     ::knot_protocol::arguments::object_type(
                         &[#tag_type.into(), #(#field_types),*]
                     )
                 });
             }
-            syn::Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
+            syn::Fields::Unnamed(fields) if fields.unnamed.len() == 1 && !strict => {
                 let ty = &fields.unnamed[0].ty;
                 decoders.push(quote! {
                     Self::#variant_ident(
@@ -561,7 +578,7 @@ fn expand_tagged_argument(
             syn::Fields::Unnamed(fields) => {
                 return Err(syn::Error::new_spanned(
                     fields,
-                    "a variant holds named fields or one struct",
+                    "a variant holds named fields, or one struct unless it is strict",
                 ));
             }
         }

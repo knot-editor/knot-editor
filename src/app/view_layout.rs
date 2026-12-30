@@ -41,28 +41,21 @@ use knot_model::focus_stops::{FocusMember, FocusStop, initial_focus, step_focus}
 
 /// An icon button of a composite's toolbar, which runs a command with the
 /// composite as its target.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ToolbarButton {
     /// The tooltip.
     pub label: String,
     /// Absent for a badge.
-    #[serde(default)]
     pub icon: Option<IconRef>,
     pub command: String,
-    #[serde(default)]
     pub arguments: CommandArgumentValue,
     /// Shown pressed.
-    #[serde(default)]
     pub toggled: Toggled,
     /// Shown dimmed, and does nothing when clicked.
-    #[serde(default)]
     pub disabled: bool,
     /// A label that runs nothing, in place of a button.
-    #[serde(default)]
     pub badge: Option<ToolbarBadge>,
     /// Flexible space that pushes the items after it to the right.
-    #[serde(default)]
     pub spacer: bool,
 }
 
@@ -119,15 +112,13 @@ impl ArgumentValue for ToolbarButton {
 
 /// When a toolbar button shows pressed: always or never, or while the view
 /// with this ID is shown in the window.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(untagged)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Toggled {
     Fixed(bool),
     View(ToggledView),
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ToggledView {
     pub view: String,
 }
@@ -168,8 +159,7 @@ impl Toggled {
 }
 
 /// Text in a pill tinted with a theme color.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ToolbarBadge {
     pub text: String,
     /// A theme color key.
@@ -252,8 +242,7 @@ pub(crate) enum Arrangement {
 
 /// A strip that joins line ranges of two editors of the layout, keyed by
 /// their members' keys, in color keys of the theme. It is not a view.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ConnectorSpec {
     pub first: String,
     pub second: String,
@@ -261,8 +250,7 @@ pub(crate) struct ConnectorSpec {
 }
 
 /// A band that joins lines of the first editor to lines of the second.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 #[argument(check = ConnectorLink::check)]
 pub(crate) struct ConnectorLink {
     pub first: Range<u32>,
@@ -270,7 +258,6 @@ pub(crate) struct ConnectorLink {
     /// The theme color key the band is filled with.
     pub color: String,
     /// The buttons the band shows while the pointer is over it.
-    #[serde(default)]
     #[argument(default)]
     pub actions: Vec<ConnectorAction>,
 }
@@ -297,22 +284,19 @@ impl ConnectorLink {
 
 /// An icon button at one edge of a band, which runs a command with the
 /// composite as its target.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ConnectorAction {
     pub edge: ConnectorEdge,
     pub icon: IconRef,
     /// The tooltip.
     pub label: String,
     pub command: String,
-    #[serde(default)]
     #[argument(default)]
     pub arguments: CommandArgumentValue,
 }
 
 /// The edge of a strip: the first editor's or the second's.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, HostArguments)]
 pub(crate) enum ConnectorEdge {
     First,
     Second,
@@ -386,11 +370,9 @@ pub(crate) const CONNECTOR_WIDTH: f32 = design_system::connector::WIDTH;
 
 /// A command a part of the layout runs, with the layout's holder as its
 /// target.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct LayoutCommand {
     pub command: String,
-    #[serde(default)]
     #[argument(default)]
     pub arguments: CommandArgumentValue,
 }
@@ -539,15 +521,6 @@ impl GroupSpec {
         for member in &self.members {
             member.content.collect_documents(documents);
         }
-    }
-
-    /// Whether a web view is beneath the group.
-    pub(crate) fn has_web_views(&self) -> bool {
-        let mut views = Vec::new();
-        for member in &self.members {
-            member.content.collect_web_views(&mut views);
-        }
-        !views.is_empty()
     }
 
     /// Whether a layout built from the group may show its web views: each

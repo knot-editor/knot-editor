@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// The weight of a font, from 100 to 900.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FontWeight(pub u16);
 
 impl ArgumentValue for FontWeight {

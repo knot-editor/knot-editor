@@ -283,33 +283,29 @@ pub(crate) async fn register_tree_provider(
 }
 
 /// What `updateView` replaces in a layout view.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = UpdateViewArguments::check)]
 pub(crate) struct UpdateViewArguments {
+    #[argument(mutates = Tree)]
     pub registration: TreeProviderRegistrationId,
     pub layout: Option<composites::LayoutWire>,
-    pub toolbar: Option<Vec<crate::app::view_layout::ToolbarButton>>,
+    pub toolbar: Option<Vec<ToolbarButton>>,
     pub window: Option<String>,
 }
-impl HostArguments for UpdateViewArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
-            layout: reader
-                .optional_text(3, "view layout must be text or null")?
-                .map(|json| decode_composite_layout(&json, Surface::Tab))
-                .transpose()?,
-            toolbar: reader
-                .optional_text(4, "view toolbar must be text or null")?
-                .map(|json| {
-                    serde_json::from_str(&json)
-                        .map_err(|_| DecodeError::Type("view toolbar is invalid"))
-                })
-                .transpose()?,
-            window: reader.optional_text(5, "window target must be text")?,
-        })
-    }
-    fn provider_mutation(&self) -> Option<ProviderIdentity> {
-        Some(ProviderIdentity::Tree(self.registration))
+
+impl UpdateViewArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_layout(self.layout.as_ref(), Surface::Tab)?;
+        // A web view shows in one place.
+        if self.window.is_none()
+            && self
+                .layout
+                .as_ref()
+                .is_some_and(|layout| layout.has_web_view())
+        {
+            return Err(DecodeError::invalid("with a web view must name a window").within("layout"));
+        }
+        Ok(())
     }
 }
 
@@ -595,25 +591,43 @@ impl From<product::operations::ModalFailure> for ModalError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = OpenModalArguments::check)]
 pub(crate) struct OpenModalArguments {
-    window: knot_protocol::WindowTarget,
-    options: modals::ModalOptions,
-    layout: composites::LayoutWire,
+    pub window: knot_protocol::WindowTarget,
+    /// Names the modal in its key context; Knot picks one without.
+    pub id: Option<String>,
+    pub title: String,
+    #[argument(default)]
+    pub toolbar: Vec<ToolbarButton>,
+    pub width: Option<ModalSize>,
+    pub height: Option<ModalSize>,
+    #[argument(default = true)]
+    pub dismissable: bool,
+    pub layout: composites::LayoutWire,
 }
-impl HostArguments for OpenModalArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            window: knot_protocol::WindowTarget {
-                window: reader.text(2, "window target must be text")?,
-            },
-            options: serde_json::from_str(&reader.text(3, "modal options must be text")?)
-                .map_err(|_| DecodeError::Type("modal options are invalid"))?,
-            layout: decode_composite_layout(
-                &reader.text(4, "modal layout must be text")?,
-                Surface::Modal,
-            )?,
-        })
+
+impl OpenModalArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        if let Some(id) = &self.id {
+            check_not_empty("id", id)?;
+        }
+        check_layout(Some(&self.layout), Surface::Modal)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, HostArguments)]
+#[argument(check = ModalSize::check)]
+pub(crate) struct ModalSize {
+    pub pixels: f32,
+}
+
+impl ModalSize {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.pixels <= 0. {
+            return Err(DecodeError::invalid("must be positive").within("pixels"));
+        }
+        Ok(())
     }
 }
 
@@ -624,34 +638,22 @@ pub(crate) async fn open_modal(
     arguments: OpenModalArguments,
 ) -> Result<u64, ModalError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
-    context.foreground(|host, cx| {
-        host.open_modal(
-            owner,
-            &arguments.window,
-            arguments.options,
-            arguments.layout,
-            cx,
-        )
-    })?
+    context.foreground(|host, cx| host.open_modal(owner, arguments, cx))?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// What `updateModal` replaces; a part left out stays.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = UpdateModalArguments::check)]
 pub(crate) struct UpdateModalArguments {
-    modal: u64,
-    changes: modals::ModalChanges,
-    layout: Option<composites::LayoutWire>,
+    pub modal: u64,
+    pub title: Option<String>,
+    pub toolbar: Option<Vec<ToolbarButton>>,
+    pub layout: Option<composites::LayoutWire>,
 }
-impl HostArguments for UpdateModalArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            modal: reader.integer(2)?,
-            changes: serde_json::from_str(&reader.text(3, "modal changes must be text")?)
-                .map_err(|_| DecodeError::Type("modal changes are invalid"))?,
-            layout: reader
-                .optional_text(4, "modal layout must be text or null")?
-                .map(|layout| decode_composite_layout(&layout, Surface::Modal))
-                .transpose()?,
-        })
+
+impl UpdateModalArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_layout(self.layout.as_ref(), Surface::Modal)
     }
 }
 
@@ -662,27 +664,12 @@ pub(crate) async fn update_modal(
     arguments: UpdateModalArguments,
 ) -> Result<(), ModalError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
-    context.foreground(|host, cx| {
-        host.update_modal(
-            owner,
-            arguments.modal,
-            arguments.changes,
-            arguments.layout,
-            cx,
-        )
-    })?
+    context.foreground(|host, cx| host.update_modal(owner, arguments, cx))?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ModalArguments {
     modal: u64,
-}
-impl HostArguments for ModalArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            modal: reader.integer(2)?,
-        })
-    }
 }
 
 /// Close the caller's open modal; closing one already closed does nothing.

@@ -363,7 +363,8 @@ about callbacks. The [answers](../../crates/knot-protocol/src/answers.rs) of
 picker and input callbacks derive from the same structs: when a callback
 returns, the facade passes its value to a synchronous native binding, which
 throws in the callback's own call. An unknown field is an error only at the top
-level, which the facade builds. Other operations read positional arguments.
+level, which the facade builds, and in the controls of a layout, whose types are
+marked `strict`. Other operations read positional arguments.
 
 The V8 boundary decodes recognized typed fields without conversion hooks and
 rejects numeric precision loss. Typed native failures supply stable public codes;

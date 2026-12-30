@@ -1186,7 +1186,7 @@ fn a_bad_named_argument_rejects_with_its_path() {
         ("{ title: null }", "TypeError: title must be text"),
         (
             "{ title: 'T', titel: 'T' }",
-            "TypeError: titel is not a field of this operation",
+            "TypeError: titel is not a known field",
         ),
         (
             "{ title: 'T', rows: {} }",

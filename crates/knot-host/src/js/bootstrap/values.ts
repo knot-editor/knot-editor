@@ -78,7 +78,7 @@ function fontFace(value: Rec, what: string) {
   return face;
 }
 /** The `color`, font, `underline`, and `strikethrough` that `value` gives. */
-export function textStyle(value: Rec, what: string) {
+function textStyle(value: Rec, what: string) {
   const style: Rec = fontFace(value, what);
   if (value.color != null) style.color = string(value.color, `${what} color must be a color key`);
   if (value.underline != null) style.underline = flag(value.underline, `${what} underline must be a boolean`);
@@ -141,15 +141,6 @@ export function validateJsonValue(value: unknown, seen = new Set<object>()): Jso
   }
   seen.delete(value);
   return Object.freeze(copy);
-}
-
-export function lineRange(value: unknown, side: string, floor: number): { start: number; end: number } {
-  const range = record(value, `composite scroll link ${side} must be a line range`);
-  const { start, end } = range;
-  if (!Number.isInteger(start) || !Number.isInteger(end) || (start as number) < floor || (end as number) < (start as number)) {
-    throw new TypeError(`composite scroll link ${side} must be a line range after the one before it`);
-  }
-  return { start: start as number, end: end as number };
 }
 
 export function textList(value: unknown, message: string) {

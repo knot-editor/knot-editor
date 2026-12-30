@@ -360,8 +360,8 @@ declare module "knot" {
   }
   export interface OpenCompositeOptions extends DocumentDestinationOptions, CompositeTab {
     /** Links the scrolling of two editor members; the first leads at the
-     * start. A link naming a key that no editor member has, or the same twice,
-     * is an InvalidTarget. */
+     * start. A link naming a key that no editor member has is an
+     * InvalidTarget. */
     readonly scrollLink?: CompositeScrollLink;
     /** The layout, which the user cannot rearrange: a row or column holding at
      * least one editor, tree, or web view at any depth. */

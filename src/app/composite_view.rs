@@ -13,7 +13,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use gpui::{prelude::*, *};
 use knot_model::diff::{DiffSide, LineHunk, map_line};
 use knot_model::workbench::CompositeViewId;
-use knot_protocol::IconRef;
+use knot_protocol::{
+    IconRef,
+    declarations::{DecodeError, HostArguments},
+};
 
 use super::editor::{Editor, Scrolled};
 use super::resource::ResourceUri;
@@ -48,8 +51,8 @@ pub(crate) struct CompositeTab {
 
 /// Which lines of two editors lie side by side, so scrolling one scrolls the
 /// other to the same place.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ScrollLink::check)]
 pub(crate) struct ScrollLink {
     /// The key of the first editor's member.
     pub first: String,
@@ -62,14 +65,35 @@ pub(crate) struct ScrollLink {
 
 /// A region of the first editor's lines that stands for a region of the
 /// second's.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct LinkedLines {
     pub first: Range<u32>,
     pub second: Range<u32>,
 }
 
 impl ScrollLink {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.first == self.second {
+            return Err(DecodeError::invalid("must differ from first").within("second"));
+        }
+        let mut floor = (0, 0);
+        for (index, region) in self.map.iter().enumerate() {
+            for (field, lines, floor) in [
+                ("first", &region.first, &mut floor.0),
+                ("second", &region.second, &mut floor.1),
+            ] {
+                if lines.start < *floor || lines.end < lines.start {
+                    return Err(
+                        DecodeError::invalid("must be lines after the region before it")
+                            .within(&format!("map[{index}].{field}")),
+                    );
+                }
+                *floor = lines.end;
+            }
+        }
+        Ok(())
+    }
+
     /// Whether the link joins two different editors, which `is_editor`
     /// finds by member key.
     pub(crate) fn joins(&self, is_editor: impl Fn(&str) -> bool) -> bool {

@@ -26,7 +26,7 @@ Status: 🚧 in progress. Executes [D310](../roadmap.md).
 - **The generated types are checked in** as `crates/knot-host/src/js/operations.d.ts`, with a test that fails when they are stale. They can't be built on the fly: the handlers' crate depends on `knot-host`, whose build script compiles the facade.
 - **`knot.d.ts` stays handwritten**, because it holds the documentation, generics, and branded types.
 - **Decoding never calls `toJSON`** and still rejects numeric precision loss. It reads each field once, as an ordinary property: a getter runs, and what it throws reaches the caller. Rejecting getters would change the API and cost a descriptor lookup per field.
-- **An unknown field is an error only at the top level** of a call, where it is a facade bug. Nested author data keeps ignoring them, as `knot.d.ts` promises.
+- **An unknown field is an error only at the top level** of a call, where it is a facade bug. Nested author data keeps ignoring them, as `knot.d.ts` promises, except in types marked `strict`, for data whose unknown fields were already errors: the controls of a layout, and the decorations of 17.
 
 ### Excluded
 
@@ -151,10 +151,10 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 
 One checkpoint per line. Each migrates its operations and removes the facade checks they replace.
 
-- **12.** ✅ Documents, windows, workspaces, and files. `ViewTargetArguments` stays positional for the composites of 15, and `documentSymbols`, `watchDocumentSymbols`, `languageForFile`, and `recoveryRetain` are already migrated.
+- **12.** ✅ Documents, windows, workspaces, and files. `documentSymbols`, `watchDocumentSymbols`, `languageForFile`, and `recoveryRetain` are already migrated.
 - **13.** ✅ Buffers, and the editor's selection, scrolling, folds, undo groups, and recordings. Buffer contributions move with the decorations of 14, whose items they share. In a release build, reading the arguments of `setSelection` takes 1 µs, from 0.15 µs, and those of `selection` 0.5 µs, from 0.1 µs; the Vim suite takes 2.2 s, from 2.1 s, within the variation between runs.
-- **14.** ✅ Editor decorations, blocks, annotations, bars, popovers, and zones. Popovers and zones hold composite layouts and toolbars, so `LayoutWire` and `ToolbarButton` already decode natively: 15 passes them through `nativeLayout`, then deletes their JSON path (`compositeLayoutJson`, `compositeToolbar`, and the serde derives).
-- **15.** Trees, views, composites, and modals.
+- **14.** ✅ Editor decorations, blocks, annotations, bars, popovers, and zones.
+- **15.** 🚧 Trees, views, composites, and modals. What tree providers answer keeps its hand-written decoder, so the facade still checks tree items.
 - **16.** Commands, keymap presets, contracts, languages, and settings.
 - **17.** Themes, icons, status items, menus, notices, decorations, storage, recovery, processes, and web views.
 

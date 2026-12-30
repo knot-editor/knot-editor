@@ -36,8 +36,7 @@ use crate::app::convert::ThemePaint as _;
 
 /// Where a controls row gathers its items: at its start, with buttons at its
 /// end, or all at its center.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, HostArguments)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, HostArguments)]
 pub(crate) enum RowAlign {
     #[default]
     Start,
@@ -45,32 +44,20 @@ pub(crate) enum RowAlign {
 }
 
 /// One label, checkbox, button, or dropdown of a controls member.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(
-    tag = "type",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-#[argument(tag = "type", check = ControlItem::check)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(tag = "type", strict, check = ControlItem::check)]
 pub(crate) enum ControlItem {
     /// Text, muted unless its style gives a color.
     Label {
         text: LabelText,
         /// Times the size of interface text.
-        #[serde(default)]
         size: Option<f32>,
-        #[serde(default)]
         color: Option<String>,
-        #[serde(default)]
         font_weight: Option<FontWeight>,
-        #[serde(default)]
         font_style: Option<FontStyle>,
-        #[serde(default)]
         #[argument(default)]
         underline: bool,
         /// The mouse selects its text, which Copy copies.
-        #[serde(default)]
         #[argument(default)]
         selectable: bool,
     },
@@ -79,17 +66,13 @@ pub(crate) enum ControlItem {
     Icon { icon: IconRef, size: f32 },
     Checkbox {
         label: String,
-        #[serde(default)]
         #[argument(default)]
         checked: bool,
         command: String,
-        #[serde(default)]
         #[argument(default)]
         arguments: CommandArgumentValue,
-        #[serde(default)]
         tooltip: Option<String>,
         /// Has focus when the layout opens.
-        #[serde(default)]
         #[argument(default)]
         focused: bool,
     },
@@ -97,22 +80,17 @@ pub(crate) enum ControlItem {
         /// The tooltip when the button has an icon.
         label: String,
         /// Drawn as an icon button in place of the label.
-        #[serde(default)]
         icon: Option<IconRef>,
         /// Drawn as the main action.
-        #[serde(default)]
         #[argument(default)]
         primary: bool,
         /// Dimmed, does nothing when clicked, and takes no focus.
-        #[serde(default)]
         #[argument(default)]
         disabled: bool,
         command: String,
-        #[serde(default)]
         #[argument(default)]
         arguments: CommandArgumentValue,
         /// Has focus when the layout opens.
-        #[serde(default)]
         #[argument(default)]
         focused: bool,
     },
@@ -124,12 +102,10 @@ pub(crate) enum ControlItem {
         icon: IconRef,
         command: String,
         /// An object, or null.
-        #[serde(default)]
         #[argument(default)]
         arguments: CommandArgumentValue,
         options: Vec<DropdownOption>,
         /// Has focus when the layout opens.
-        #[serde(default)]
         #[argument(default)]
         focused: bool,
     },
@@ -169,16 +145,13 @@ pub(crate) fn is_object_or_null(arguments: &CommandArgumentValue) -> bool {
 }
 
 /// One option of a dropdown.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(strict)]
 pub(crate) struct DropdownOption {
     id: String,
     label: String,
-    #[serde(default)]
     description: Option<String>,
-    #[serde(default)]
     detail: Option<String>,
-    #[serde(default)]
     #[argument(default)]
     selected: bool,
 }
@@ -209,8 +182,7 @@ pub(crate) fn with_choice(
 }
 
 /// The text of a label: plain, or pieces in their own style.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(untagged)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum LabelText {
     Plain(String),
     Pieces(Vec<LabelPiece>),
@@ -235,29 +207,20 @@ impl ArgumentValue for LabelText {
 }
 
 /// A part of a label, styled over the label's own style.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct LabelPiece {
     text: String,
-    #[serde(default)]
     color: Option<String>,
-    #[serde(default)]
     font_weight: Option<FontWeight>,
-    #[serde(default)]
     font_style: Option<FontStyle>,
-    #[serde(default)]
     underline: Option<bool>,
-    #[serde(default)]
     strikethrough: Option<bool>,
     /// Drawn as a link; a click runs it.
-    #[serde(default)]
     command: Option<String>,
-    #[serde(default)]
     #[argument(default)]
     arguments: CommandArgumentValue,
     /// With options, a click lists them as a dropdown does, and the command
     /// runs with the chosen ID.
-    #[serde(default)]
     options: Option<Vec<DropdownOption>>,
 }
 
@@ -1339,6 +1302,7 @@ fn icon_button(
 #[cfg(test)]
 mod tests {
     use super::{ControlItem, Link, TextStyle, is_header, with_selection, word_at};
+    use knot_protocol::arguments::decode_test_value;
 
     #[test]
     fn a_word_is_a_run_of_word_characters_or_one_other_character() {
@@ -1384,7 +1348,7 @@ mod tests {
     }
 
     fn items(json: &str) -> Vec<ControlItem> {
-        serde_json::from_str(json).unwrap()
+        decode_test_value(&serde_json::from_str(json).unwrap()).unwrap()
     }
 
     #[test]
@@ -1403,10 +1367,7 @@ mod tests {
 
     #[test]
     fn a_piece_with_a_command_is_a_link() {
-        let item: ControlItem = serde_json::from_str(
-            r#"{ "type": "label", "text": [{ "text": "to " }, { "text": "knöt", "command": "c", "arguments": { "a": 1 } }] }"#,
-        )
-        .unwrap();
+        let item = items(&format!("[{}]", r#"{ "type": "label", "text": [{ "text": "to " }, { "text": "knöt", "command": "c", "arguments": { "a": 1 } }] }"#)).remove(0);
         let ControlItem::Label { text, .. } = item else {
             panic!("a label");
         };
@@ -1424,10 +1385,7 @@ mod tests {
 
     #[test]
     fn label_pieces_style_their_ranges_over_the_labels_style() {
-        let item: ControlItem = serde_json::from_str(
-            r#"{ "type": "label", "text": [{ "text": "to " }, { "text": "knöt", "fontWeight": 700, "color": "text" }, { "text": " on" }], "underline": true }"#,
-        )
-        .unwrap();
+        let item = items(&format!("[{}]", r#"{ "type": "label", "text": [{ "text": "to " }, { "text": "knöt", "fontWeight": 700, "color": "text" }, { "text": " on" }], "underline": true }"#)).remove(0);
         let ControlItem::Label { text, .. } = item else {
             panic!("a label");
         };

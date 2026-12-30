@@ -678,6 +678,18 @@ pub fn decode_field_or_default<T: ArgumentValue + Default>(
     Ok(value)
 }
 
+/// Checks that the current record has no field outside `fields`.
+pub fn check_fields(reader: &mut dyn ValueReader, fields: &[&str]) -> Result<(), DecodeError> {
+    match reader
+        .keys()?
+        .iter()
+        .find(|key| !fields.contains(&key.as_str()))
+    {
+        Some(unknown) => Err(DecodeError::invalid("is not a known field").within(unknown)),
+        None => Ok(()),
+    }
+}
+
 /// Decodes the object that carries an operation's arguments. The facade builds
 /// it, so a field outside `fields` is a mistake there. Values inside it may come
 /// from an author, and ignore the fields they don't know.
@@ -686,13 +698,7 @@ pub fn decode_named<T: ArgumentValue>(
     fields: &[&str],
 ) -> Result<T, DecodeError> {
     expect_record(reader)?;
-    if let Some(unknown) = reader
-        .keys()?
-        .iter()
-        .find(|key| !fields.contains(&key.as_str()))
-    {
-        return Err(DecodeError::invalid("is not a field of this operation").within(unknown));
-    }
+    check_fields(reader, fields)?;
     T::decode(reader)
 }
 
@@ -919,6 +925,38 @@ type Row = {
                 "{expected}:\n{declarations}"
             );
         }
+    }
+
+    #[derive(Clone, Debug, PartialEq, HostArguments)]
+    #[argument(tag = "type", strict)]
+    enum StrictShape {
+        Nothing,
+        Dot { size: Option<u64> },
+    }
+
+    #[derive(Clone, Debug, PartialEq, HostArguments)]
+    #[argument(strict)]
+    struct StrictRow {
+        label: String,
+    }
+
+    #[test]
+    fn a_strict_type_refuses_unknown_fields() {
+        let dot = serde_json::json!({ "type": "dot", "size": 2 });
+        assert_eq!(
+            decode_test_value(&dot),
+            Ok(StrictShape::Dot { size: Some(2) })
+        );
+        for value in [
+            serde_json::json!({ "type": "nothing", "size": 2 }),
+            serde_json::json!({ "type": "dot", "size": 2, "color": "red" }),
+        ] {
+            assert!(error::<StrictShape>(value).ends_with(" is not a known field"));
+        }
+        assert_eq!(
+            error::<StrictRow>(serde_json::json!({ "label": "a", "detail": "b" })),
+            "detail is not a known field"
+        );
     }
 
     #[derive(Clone, Debug, PartialEq, HostArguments)]

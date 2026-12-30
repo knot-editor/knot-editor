@@ -1,5 +1,5 @@
 import { decorationFields, TREE_DECORATION_FIELDS } from "./chrome.js";
-import { compositeLayoutJson, compositeToolbar } from "./composites.js";
+import { nativeLayout } from "./composites.js";
 import { errorStack } from "./errors.js";
 import { nativeBindings } from "./native.js";
 import { disposableHandle, ownership } from "./ownership.js";
@@ -214,19 +214,11 @@ export async function registerView(contribution: unknown) {
     },
     async update(changes: unknown, options: unknown) {
       owned.assertActive();
-      const given = record(changes, "view update must be an object");
-      const window = options == null ? undefined : record(options, "view update options must be an object").window;
-      const layout = given.layout === undefined ? null : compositeLayoutJson(given.layout);
-      if (window === undefined && layout !== null && /"type":"web"/.test(layout)) {
-        throw new TypeError("a layout with a web view must name a window");
-      }
-      await owned.track(request(
-        "updateView",
-        registration,
-        layout,
-        given.toolbar === undefined ? null : compositeToolbar(given.toolbar),
-        optionalWindowAuthority(window),
-      ));
+      const { layout, toolbar }: Opts = record(changes, "view update must be an object");
+      const { window }: Opts = options == null ? {} : record(options, "view update options must be an object");
+      await owned.track(request("updateView", {
+        registration, layout: nativeLayout(layout), toolbar, window: optionalWindowAuthority(window),
+      }));
     },
     [Symbol.asyncDispose]: () => owned.dispose(),
   });

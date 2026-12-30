@@ -3,6 +3,8 @@
 use gpui::{Bounds, Pixels, VisualTestContext, px, size};
 
 use super::*;
+use knot_protocol::arguments::decode_test_value;
+
 use crate::app::layout_view::LayoutView;
 use crate::app::view_controls::ControlItem;
 use crate::app::view_layout::{
@@ -13,7 +15,7 @@ use crate::test_support::settle;
 /// The bounds of a label of `text` and of the icon button after it, in a
 /// column `width` pixels wide.
 fn place(text: &str, wrap: bool, width: f32, cx: &mut TestAppContext) -> [Bounds<Pixels>; 2] {
-    let items: Vec<ControlItem> = serde_json::from_value(serde_json::json!([
+    let items = decode_test_value::<Vec<ControlItem>>(&serde_json::json!([
         { "type": "label", "text": text, "color": "text", "selectable": true },
         { "type": "button", "label": "Copy", "icon": "edit.copy", "command": "copy" },
     ]))

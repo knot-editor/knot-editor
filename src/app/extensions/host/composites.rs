@@ -15,12 +15,11 @@ use knot_protocol::{
     },
     declarations::{DecodeError, HostArguments},
 };
-use serde::Deserialize;
 use std::collections::HashSet;
 use std::num::NonZeroU32;
 
 use super::ProductExtensionHost;
-use super::handlers::{AccessError, OpenError};
+use super::handlers::{AccessError, OpenError, UpdateCompositeArguments};
 use crate::app::composite_view::{CompositeTab, ScrollLink};
 use crate::app::extensions::semantics::SemanticError;
 use crate::app::product;
@@ -44,7 +43,7 @@ pub(crate) struct CompositeOpening {
     pub focus: bool,
 }
 
-/// What `openComposite` and `updateComposite` set on a tab and its toolbar.
+/// What an instance shows on its tab and in its toolbar.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct CompositeTabSpec {
     pub title: String,
@@ -91,79 +90,55 @@ struct Seen {
 }
 
 /// One member of a layout as the package sends it.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct LayoutWire {
     /// Names the member across layout updates.
-    #[serde(default)]
     key: Option<String>,
-    #[serde(default)]
     size: Option<SizeWire>,
-    #[serde(default)]
     focused: bool,
     /// The label of a member of tabs.
-    #[serde(default)]
     title: Option<String>,
     /// What closing the tab of a member of tabs runs.
-    #[serde(default)]
     close: Option<LayoutCommand>,
     /// Names the size the user drags a pixel-sized member to.
-    #[serde(default)]
     resize: Option<String>,
     /// The widest a row or column is, centered in its place.
-    #[serde(default)]
     max_width: Option<f32>,
     /// How arrows move between the trees of a column.
-    #[serde(default)]
     navigation: Option<NavigationWire>,
     /// Whether a line separates the members of a row or column.
-    #[serde(default)]
     dividers: Option<bool>,
-    #[serde(flatten)]
     content: ContentWire,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, HostArguments)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, HostArguments)]
 enum NavigationWire {
     /// Past a tree's first or last row, arrows move to the tree member
     /// before or after it.
     Continuous,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, HostArguments)]
-#[serde(
-    tag = "type",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 #[argument(tag = "type")]
 enum ContentWire {
     /// An editor on a buffer of `buffers.create` or on a document, by
     /// identity.
     Editor {
-        #[serde(default)]
         buffer: Option<u64>,
-        #[serde(default)]
         document: Option<String>,
-        #[serde(default)]
         max_lines: Option<NonZeroU32>,
         /// Muted text shown while the buffer is empty.
-        #[serde(default)]
         placeholder: Option<String>,
         /// Whether the editor draws as a text field.
-        #[serde(default)]
         #[argument(default)]
         frame: bool,
         /// Whether the editor shows the end of its text after each change.
-        #[serde(default)]
         #[argument(default)]
         follow: bool,
     },
     /// A tree of the embedded view of this ID.
     Tree {
         view: String,
-        #[serde(default)]
         max_rows: Option<NonZeroU32>,
     },
     /// A web view of `web.create`, by identity.
@@ -175,12 +150,10 @@ enum ContentWire {
     /// A row of labels, checkboxes, and buttons.
     Controls {
         items: Vec<ControlItem>,
-        #[serde(default)]
         #[argument(default)]
         align: RowAlign,
         /// Whether an item that does not fit moves to a new line.
-        #[serde(default = "wraps")]
-        #[argument(default = wraps())]
+        #[argument(default = true)]
         wrap: bool,
     },
     /// Space along the group's axis that draws nothing.
@@ -194,16 +167,13 @@ enum ContentWire {
     Tabs {
         children: Vec<LayoutWire>,
         /// The key of the member to show.
-        #[serde(default)]
         selected: Option<String>,
         /// What the user showing another member runs.
-        #[serde(default)]
         change: Option<LayoutCommand>,
     },
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum SizeWire {
     Weight(f32),
     Pixels(f32),
@@ -236,16 +206,6 @@ impl ArgumentValue for SizeWire {
     fn typescript(_: &mut NamedTypes) -> String {
         r#""fit" | { weight: number } | { pixels: number }"#.into()
     }
-}
-
-impl Default for SizeWire {
-    fn default() -> Self {
-        Self::Weight(1.)
-    }
-}
-
-fn wraps() -> bool {
-    true
 }
 
 /// The fields that only some types of a member have. They are errors on the
@@ -310,6 +270,14 @@ impl LayoutWire {
             ContentWire::Tabs { children, .. } => Some((Arrangement::Tabs, children)),
             _ => None,
         }
+    }
+
+    /// Whether the member is or holds a web view.
+    pub(crate) fn has_web_view(&self) -> bool {
+        matches!(self.content, ContentWire::Web { .. })
+            || self
+                .children()
+                .is_some_and(|(_, children)| children.iter().any(Self::has_web_view))
     }
 
     /// Checks the rules between the members of a layout for `surface`. A tab's
@@ -602,6 +570,8 @@ pub(super) struct OwnedComposite {
     target: PresentationTarget,
     /// Its identity, which stays the same when its tab moves to another pane.
     composite: knot_model::workbench::CompositeViewId,
+    /// What its last update left on its tab, which the next one changes.
+    tab: CompositeTabSpec,
 }
 
 impl OwnedComposite {
@@ -743,12 +713,12 @@ impl ProductExtensionHost {
         if !layout.places_web_views(None, cx) {
             return Err(OpenError::WebViewInUse);
         }
-        let tab = tab.tab()?;
+        let shown = tab.clone().tab()?;
         // A folder configuration's kinds open only where its root is held.
         product::operations::destination_shows(owner, &destination, cx)?;
         let (target, window, hosted) = product::operations::open_composite(
             destination,
-            tab,
+            shown,
             layout,
             preview,
             beside,
@@ -767,6 +737,7 @@ impl ProductExtensionHost {
                 target: target.clone(),
                 composite: product::operations::composite_id(&target, cx)
                     .ok_or(AccessError::InvalidTarget)?,
+                tab,
             });
         Ok(target)
     }
@@ -861,27 +832,53 @@ impl ProductExtensionHost {
         product::operations::activate_composite(&target, focus, cx)
     }
 
-    /// Replace what the tab shows and, when `layout` is given, the layout.
+    /// Change what the tab shows and, when it is given, the layout. A failed
+    /// update changes nothing.
     pub(crate) fn update_composite(
         &mut self,
         owner: ExtensionKey,
-        target: &PresentationTarget,
-        tab: CompositeTabSpec,
-        layout: Option<LayoutWire>,
+        changes: UpdateCompositeArguments,
         cx: &mut Context<Self>,
     ) -> Result<(), OpenError> {
-        let kind = self
+        let UpdateCompositeArguments {
+            target: opened,
+            title,
+            icon,
+            resource,
+            tooltip,
+            toolbar,
+            scroll_link,
+            layout,
+        } = changes;
+        let target = self.current_composite_target(owner, &opened, cx)?;
+        let (kind, mut tab) = self
             .owned_composites
             .get(&owner)
-            .and_then(|owned| owned.iter().find(|instance| &instance.target == target))
-            .map(|instance| instance.kind.clone())
+            .and_then(|owned| owned.iter().find(|instance| instance.target == opened))
+            .map(|instance| (instance.kind.clone(), instance.tab.clone()))
             .ok_or(AccessError::InvalidTarget)?;
-        let target = self.current_composite_target(owner, target, cx)?;
+        if let Some(title) = title {
+            tab.title = title;
+        }
+        icon.apply(&mut tab.icon);
+        resource.apply(&mut tab.resource);
+        tooltip.apply(&mut tab.tooltip);
+        if let Some(toolbar) = toolbar {
+            tab.toolbar = toolbar;
+        }
+        scroll_link.apply(&mut tab.link);
         let layout = layout
             .map(|layout| self.composite_spec(owner, Some(&kind), layout, &*cx))
             .transpose()?;
         let (window, hosted) =
-            product::operations::update_composite(&target, tab.tab()?, layout, cx)?;
+            product::operations::update_composite(&target, tab.clone().tab()?, layout, cx)?;
+        if let Some(instance) = self
+            .owned_composites
+            .get_mut(&owner)
+            .and_then(|owned| owned.iter_mut().find(|instance| instance.target == opened))
+        {
+            instance.tab = tab;
+        }
         for view in hosted {
             let kind = view.kind(cx);
             self.attach_view(kind, window.clone(), view, cx);
@@ -932,13 +929,12 @@ mod tests {
 
     #[test]
     fn member_limits_reach_the_spec() {
-        let wire: LayoutWire = serde_json::from_str(
+        let wire = layout(
             r#"{"type":"column","children":[
                 {"type":"editor","buffer":1,"maxLines":5},
                 {"type":"tree","view":"t","maxRows":7},
                 {"type":"editor","buffer":2}]}"#,
-        )
-        .unwrap();
+        );
         let ContentSpec::Group(group) = wire
             .spec(&mut |content| match content {
                 ContentWire::Tree { view, .. } => Ok::<_, ()>(ContentSpec::Tree(view.clone())),
@@ -966,8 +962,7 @@ mod tests {
 
     /// The problem of a layout that a tab gives as JSON, or none.
     fn checked(json: &str) -> String {
-        let layout: LayoutWire = serde_json::from_str(json).unwrap();
-        problem(layout.check(Surface::Tab))
+        problem(layout(json).check(Surface::Tab))
     }
 
     #[test]
@@ -996,7 +991,7 @@ mod tests {
         let json = r#"{"type":"column","maxWidth":560,"children":[
             {"type":"row","maxWidth":200,"children":[{"type":"tree","view":"t"}]}]}"#;
         assert_eq!(checked(json), "");
-        let wire: LayoutWire = serde_json::from_str(json).unwrap();
+        let wire = layout(json);
         let ContentSpec::Group(root) = wire
             .spec(&mut |_| Ok::<_, ()>(ContentSpec::Tree(String::new())))
             .unwrap()
@@ -1023,7 +1018,7 @@ mod tests {
         let json = r#"{"type":"column","dividers":false,"children":[
             {"type":"row","children":[{"type":"tree","view":"t"}]}]}"#;
         assert_eq!(checked(json), "");
-        let wire: LayoutWire = serde_json::from_str(json).unwrap();
+        let wire = layout(json);
         let ContentSpec::Group(root) = wire
             .spec(&mut |_| Ok::<_, ()>(ContentSpec::Tree(String::new())))
             .unwrap()
@@ -1048,7 +1043,7 @@ mod tests {
         let json = r#"{"type":"column","navigation":"continuous","children":[
             {"type":"column","children":[{"type":"tree","view":"t"}]}]}"#;
         assert_eq!(checked(json), "");
-        let wire: LayoutWire = serde_json::from_str(json).unwrap();
+        let wire = layout(json);
         let ContentSpec::Group(root) = wire
             .spec(&mut |_| Ok::<_, ()>(ContentSpec::Tree(String::new())))
             .unwrap()
@@ -1097,14 +1092,13 @@ mod tests {
             )
             .contains("is a spacer")
         );
-        let wire: LayoutWire = serde_json::from_str(&column(r#"{"type":"spacer"}"#)).unwrap();
+        let wire = layout(&column(r#"{"type":"spacer"}"#));
         assert!(wire.check(Surface::Popover).is_err());
     }
 
     #[test]
     fn a_web_view_is_a_view_of_a_layout_but_not_of_a_popover() {
-        let wire: LayoutWire =
-            serde_json::from_str(r#"{"type":"row","children":[{"type":"web","view":1}]}"#).unwrap();
+        let wire = layout(r#"{"type":"row","children":[{"type":"web","view":1}]}"#);
         assert_eq!(problem(wire.check(Surface::Tab)), "");
         assert_eq!(
             problem(wire.check(Surface::Popover)),
@@ -1112,12 +1106,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_layout_finds_a_web_view_at_any_depth() {
+        let group = |child: &str| {
+            layout(&format!(
+                r#"{{"type":"row","children":[{{"type":"column","children":[{child}]}}]}}"#
+            ))
+        };
+        assert!(group(r#"{"type":"web","view":1}"#).has_web_view());
+        assert!(!group(r#"{"type":"tree","view":"t"}"#).has_web_view());
+    }
+
+    fn layout(json: &str) -> LayoutWire {
+        decoded(serde_json::from_str(json).unwrap()).unwrap()
+    }
+
     fn decoded(value: serde_json::Value) -> Result<LayoutWire, DecodeError> {
         knot_protocol::arguments::decode_test_value(&value)
     }
 
     #[test]
-    fn a_layout_decodes_from_its_object_as_from_its_json() {
+    fn a_layout_holds_every_type_of_member() {
         let value = serde_json::json!({ "type": "column", "maxWidth": 560, "children": [
             { "type": "row", "size": { "pixels": 80 }, "resize": "top", "children": [
                 { "type": "editor", "key": "a", "buffer": 1, "maxLines": 5, "frame": true },
@@ -1145,8 +1154,10 @@ mod tests {
                 { "type": "dropdown", "label": "l", "icon": "i", "command": "x", "options": [] },
             ] },
         ] });
-        let from_json: LayoutWire = serde_json::from_value(value.clone()).unwrap();
-        assert_eq!(decoded(value), Ok(from_json));
+        assert_eq!(
+            problem(decoded(value).and_then(|layout| layout.check(Surface::Modal))),
+            ""
+        );
     }
 
     #[test]

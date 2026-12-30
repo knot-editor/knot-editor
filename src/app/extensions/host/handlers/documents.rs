@@ -412,20 +412,6 @@ impl From<AccessError> for CloseError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ViewTargetArguments {
-    pub target: knot_protocol::PresentationTarget,
-}
-
-impl HostArguments for ViewTargetArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        match reader.destination(2)? {
-            Some(knot_protocol::DocumentDestination::View(target)) => Ok(Self { target }),
-            _ => Err(DecodeError::Type("close requires an exact view target")),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct CloseArguments {
     target: knot_protocol::PresentationTarget,
@@ -464,17 +450,9 @@ pub(crate) async fn close_presentation(
     context.foreground(|_, _| result).map_err(Into::into)
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct CompositeKindArguments {
     kind: String,
-}
-
-impl HostArguments for CompositeKindArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            kind: reader.text(2, "composite kind must be text")?,
-        })
-    }
 }
 
 /// Reserve a composite view kind for the calling lifecycle.
@@ -498,77 +476,43 @@ pub(crate) async fn unregister_composite(
     Ok(())
 }
 
-/// The tab of a composite view: title, icon as JSON, resource URI, toolbar as
-/// JSON, scroll link as JSON or null, and tooltip.
-fn decode_composite_tab(
-    reader: &mut dyn ArgumentReader,
-    first: usize,
-) -> Result<composites::CompositeTabSpec, DecodeError> {
-    let icon = reader
-        .optional_text(first + 1, "composite icon must be text or null")?
-        .map(|icon| {
-            serde_json::from_str(&icon).map_err(|_| DecodeError::Type("composite icon is invalid"))
-        })
-        .transpose()?;
-    Ok(composites::CompositeTabSpec {
-        title: reader.text(first, "composite title must be text")?,
-        icon,
-        resource: reader.optional_text(first + 2, "composite resource must be text or null")?,
-        toolbar: serde_json::from_str(&reader.text(first + 3, "composite toolbar must be text")?)
-            .map_err(|_| DecodeError::Type("composite toolbar is invalid"))?,
-        link: reader
-            .optional_text(first + 4, "composite scroll link must be text or null")?
-            .map(|link| {
-                serde_json::from_str(&link)
-                    .map_err(|_| DecodeError::Type("composite scroll link is invalid"))
-            })
-            .transpose()?,
-        tooltip: reader.optional_text(first + 5, "composite tooltip must be text or null")?,
-    })
-}
-
-/// A composite layout, sent as JSON.
-pub(super) fn decode_composite_layout(
-    json: &str,
-    surface: Surface,
-) -> Result<composites::LayoutWire, DecodeError> {
-    let layout: composites::LayoutWire =
-        serde_json::from_str(json).map_err(|_| DecodeError::Type("composite layout is invalid"))?;
-    layout
-        .check(surface)
-        .map_err(|error| error.within("layout"))?;
-    Ok(layout)
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = OpenCompositeArguments::check)]
 pub(crate) struct OpenCompositeArguments {
     target: Option<knot_protocol::DocumentDestination>,
-    opening: composites::CompositeOpening,
+    kind: String,
+    title: String,
+    icon: Option<knot_protocol::IconRef>,
+    resource: Option<String>,
+    tooltip: Option<String>,
+    #[argument(default)]
+    toolbar: Vec<ToolbarButton>,
+    scroll_link: Option<ScrollLink>,
+    layout: composites::LayoutWire,
+    #[argument(default)]
+    preview: bool,
+    #[argument(default = true)]
+    focus: bool,
+    #[argument(default)]
+    beside: bool,
 }
 
-impl HostArguments for OpenCompositeArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            target: reader.destination(2)?,
-            opening: composites::CompositeOpening {
-                kind: reader.text(3, "composite kind must be text")?,
-                tab: decode_composite_tab(reader, 4)?,
-                layout: decode_composite_layout(
-                    &reader.text(10, "composite layout must be text")?,
-                    Surface::Tab,
-                )?,
-                preview: reader
-                    .optional_boolean(11, "preview must be a boolean")?
-                    .unwrap_or(false),
-                focus: reader
-                    .optional_boolean(12, "focus must be a boolean")?
-                    .unwrap_or(true),
-                beside: reader
-                    .optional_boolean(13, "beside must be a boolean")?
-                    .unwrap_or(false),
-            },
-        })
+impl OpenCompositeArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_layout(Some(&self.layout), Surface::Tab)
     }
+}
+
+/// Checks the argument `layout`, when it is given.
+pub(super) fn check_layout(
+    layout: Option<&composites::LayoutWire>,
+    surface: Surface,
+) -> Result<(), DecodeError> {
+    layout.map_or(Ok(()), |layout| {
+        layout
+            .check(surface)
+            .map_err(|error| error.within("layout"))
+    })
 }
 
 /// Open a composite view of a kind the caller registered in the center of the
@@ -579,13 +523,34 @@ pub(crate) async fn open_composite(
     arguments: OpenCompositeArguments,
 ) -> Result<knot_protocol::PresentationInfo, OpenError> {
     let request = context.request;
+    let opening = composites::CompositeOpening {
+        kind: arguments.kind,
+        tab: composites::CompositeTabSpec {
+            title: arguments.title,
+            icon: arguments.icon,
+            resource: arguments.resource,
+            tooltip: arguments.tooltip,
+            toolbar: arguments.toolbar,
+            link: arguments.scroll_link,
+        },
+        layout: arguments.layout,
+        preview: arguments.preview,
+        beside: arguments.beside,
+        focus: arguments.focus,
+    };
     context.foreground(|host, cx| {
         let destination = host.document_destination(&request, arguments.target, cx)?;
         let owner = ExtensionKey::new(request.extension, request.lifecycle);
-        let target = host.open_composite(owner, destination, arguments.opening, cx)?;
+        let target = host.open_composite(owner, destination, opening, cx)?;
         host.presentation_info(&target, cx)
             .ok_or(OpenError::from(AccessError::InvalidTarget))
     })?
+}
+
+/// A composite view the caller opened, by the target it opened with.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct CompositeArguments {
+    target: knot_protocol::PresentationTarget,
 }
 
 /// The tab of a composite view the caller opened as it is now, or nothing
@@ -593,7 +558,7 @@ pub(crate) async fn open_composite(
 #[host_operation("compositeTarget")]
 pub(crate) async fn composite_target(
     context: HostContext,
-    arguments: ViewTargetArguments,
+    arguments: CompositeArguments,
 ) -> Result<Option<knot_protocol::PresentationTarget>, OpenError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
     Ok(context.foreground(|host, cx| {
@@ -606,27 +571,17 @@ pub(crate) async fn composite_target(
 #[host_operation("keepComposite")]
 pub(crate) async fn keep_composite(
     context: HostContext,
-    arguments: ViewTargetArguments,
+    arguments: CompositeArguments,
 ) -> Result<(), OpenError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
     context.foreground(|host, cx| host.keep_composite(owner, &arguments.target, cx))?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ActivateCompositeArguments {
     target: knot_protocol::PresentationTarget,
+    #[argument(default = true)]
     focus: bool,
-}
-
-impl HostArguments for ActivateCompositeArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            target: ViewTargetArguments::decode(reader)?.target,
-            focus: reader
-                .optional_boolean(3, "focus must be a boolean")?
-                .unwrap_or(true),
-        })
-    }
 }
 
 /// Show the tab of a composite view the caller opened.
@@ -641,44 +596,35 @@ pub(crate) async fn activate_composite(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// What an update of a composite view changes; a part left out stays.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = UpdateCompositeArguments::check)]
 pub(crate) struct UpdateCompositeArguments {
-    target: knot_protocol::PresentationTarget,
-    tab: composites::CompositeTabSpec,
-    layout: Option<composites::LayoutWire>,
+    pub target: knot_protocol::PresentationTarget,
+    pub title: Option<String>,
+    pub icon: Change<knot_protocol::IconRef>,
+    pub resource: Change<String>,
+    pub tooltip: Change<String>,
+    pub toolbar: Option<Vec<ToolbarButton>>,
+    pub scroll_link: Change<ScrollLink>,
+    pub layout: Option<composites::LayoutWire>,
 }
 
-impl HostArguments for UpdateCompositeArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let ViewTargetArguments { target } = ViewTargetArguments::decode(reader)?;
-        Ok(Self {
-            target,
-            tab: decode_composite_tab(reader, 3)?,
-            layout: reader
-                .optional_text(9, "composite layout must be text or null")?
-                .map(|json| decode_composite_layout(&json, Surface::Tab))
-                .transpose()?,
-        })
+impl UpdateCompositeArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_layout(self.layout.as_ref(), Surface::Tab)
     }
 }
 
-/// Replace the title, icon, and resource of a composite view the caller
-/// opened, and its layout when given.
+/// Change the tab, toolbar, scroll link, and layout of a composite view the
+/// caller opened.
 #[host_operation("updateComposite")]
 pub(crate) async fn update_composite(
     context: HostContext,
     arguments: UpdateCompositeArguments,
 ) -> Result<(), OpenError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
-    context.foreground(|host, cx| {
-        host.update_composite(
-            owner,
-            &arguments.target,
-            arguments.tab,
-            arguments.layout,
-            cx,
-        )
-    })?
+    context.foreground(|host, cx| host.update_composite(owner, arguments, cx))?
 }
 
 /// Failures of `workbench.replaceWindows`. A rejection leaves every window,
