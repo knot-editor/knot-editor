@@ -142,7 +142,7 @@ impl ArgumentValue for product::operations::TerminalLocation {
         }
     }
 
-    fn typescript() -> String {
+    fn typescript(_: &mut NamedTypes) -> String {
         "string".into()
     }
 }

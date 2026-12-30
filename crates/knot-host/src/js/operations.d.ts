@@ -2,6 +2,66 @@
 // changing a struct, run it before using the change in the facade, whose type
 // check would otherwise fail the build that generates this file.
 
+type DocumentDestination = { kind: "window"; window: string } | { kind: "pane"; window: string; workbench: string; pane: string } | { kind: "view"; window: string; workbench: string; pane: string; tab: string; presentation: string };
+
+type IconRef = string | { file: string } | { folder: string };
+
+type PickerAction = {
+  id: string;
+  label: string;
+  icon?: IconRef | null | undefined;
+};
+
+type PickerBadge = {
+  text: string;
+  color: string;
+};
+
+type PickerItem = {
+  id: string;
+  label: string;
+  description?: string | null | undefined;
+  detail?: string | null | undefined;
+  hint?: string | null | undefined;
+  icon?: IconRef | null | undefined;
+  selected?: boolean | null | undefined;
+  tabs?: ReadonlyArray<string> | null | undefined;
+  section?: string | null | undefined;
+  badge?: PickerBadge | null | undefined;
+  disabled?: boolean | null | undefined;
+  actions?: ReadonlyArray<string> | null | undefined;
+  opens?: boolean | null | undefined;
+  command?: string | null | undefined;
+};
+
+type PickerLevel = {
+  title: string;
+  items?: ReadonlyArray<PickerItem> | null | undefined;
+  queried?: boolean | null | undefined;
+  tabs?: ReadonlyArray<PickerTab> | null | undefined;
+  initialTab?: string | null | undefined;
+  sections?: ReadonlyArray<PickerSection> | null | undefined;
+  actions?: ReadonlyArray<PickerAction> | null | undefined;
+};
+
+type PickerSection = {
+  id: string;
+  label?: string | null | undefined;
+};
+
+type PickerTab = {
+  id: string;
+  label: string;
+  placeholder?: string | null | undefined;
+};
+
+type PickerToggle = {
+  id: string;
+  icon: IconRef;
+  tooltip?: string | null | undefined;
+  toggled?: boolean | null | undefined;
+};
+
 /** The named arguments of each host operation that takes them. */
 interface HostOperations {
   matchCandidates: {
@@ -11,7 +71,7 @@ interface HostOperations {
   };
   openTerminal: {
     cwd?: string | null | undefined;
-    target?: { kind: "window"; window: string } | { kind: "pane"; window: string; workbench: string; pane: string } | { kind: "view"; window: string; workbench: string; pane: string; tab: string; presentation: string } | null | undefined;
+    target?: DocumentDestination | null | undefined;
     location?: string | null | undefined;
     command?: string | null | undefined;
     args?: ReadonlyArray<string> | null | undefined;
@@ -44,89 +104,18 @@ interface HostOperations {
     session: number;
     target?: string | null | undefined;
     title: string;
-    items?: ReadonlyArray<{
-      id: string;
-      label: string;
-      description?: string | null | undefined;
-      detail?: string | null | undefined;
-      hint?: string | null | undefined;
-      icon?: string | { file: string } | { folder: string } | null | undefined;
-      selected?: boolean | null | undefined;
-      tabs?: ReadonlyArray<string> | null | undefined;
-      section?: string | null | undefined;
-      badge?: {
-        text: string;
-        color: string;
-      } | null | undefined;
-      disabled?: boolean | null | undefined;
-      actions?: ReadonlyArray<string> | null | undefined;
-      opens?: boolean | null | undefined;
-      command?: string | null | undefined;
-    }> | null | undefined;
+    items?: ReadonlyArray<PickerItem> | null | undefined;
     queried: boolean;
     highlights: boolean;
     opens: boolean;
-    tabs?: ReadonlyArray<{
-      id: string;
-      label: string;
-      placeholder?: string | null | undefined;
-    }> | null | undefined;
+    tabs?: ReadonlyArray<PickerTab> | null | undefined;
     initialTab?: string | null | undefined;
-    sections?: ReadonlyArray<{
-      id: string;
-      label?: string | null | undefined;
-    }> | null | undefined;
-    actions?: ReadonlyArray<{
-      id: string;
-      label: string;
-      icon?: string | { file: string } | { folder: string } | null | undefined;
-    }> | null | undefined;
-    toggles?: ReadonlyArray<{
-      id: string;
-      icon: string | { file: string } | { folder: string };
-      tooltip?: string | null | undefined;
-      toggled?: boolean | null | undefined;
-    }> | null | undefined;
+    sections?: ReadonlyArray<PickerSection> | null | undefined;
+    actions?: ReadonlyArray<PickerAction> | null | undefined;
+    toggles?: ReadonlyArray<PickerToggle> | null | undefined;
     query?: string | null | undefined;
     path: ReadonlyArray<string>;
-    levels: ReadonlyArray<{
-      title: string;
-      items?: ReadonlyArray<{
-        id: string;
-        label: string;
-        description?: string | null | undefined;
-        detail?: string | null | undefined;
-        hint?: string | null | undefined;
-        icon?: string | { file: string } | { folder: string } | null | undefined;
-        selected?: boolean | null | undefined;
-        tabs?: ReadonlyArray<string> | null | undefined;
-        section?: string | null | undefined;
-        badge?: {
-          text: string;
-          color: string;
-        } | null | undefined;
-        disabled?: boolean | null | undefined;
-        actions?: ReadonlyArray<string> | null | undefined;
-        opens?: boolean | null | undefined;
-        command?: string | null | undefined;
-      }> | null | undefined;
-      queried?: boolean | null | undefined;
-      tabs?: ReadonlyArray<{
-        id: string;
-        label: string;
-        placeholder?: string | null | undefined;
-      }> | null | undefined;
-      initialTab?: string | null | undefined;
-      sections?: ReadonlyArray<{
-        id: string;
-        label?: string | null | undefined;
-      }> | null | undefined;
-      actions?: ReadonlyArray<{
-        id: string;
-        label: string;
-        icon?: string | { file: string } | { folder: string } | null | undefined;
-      }> | null | undefined;
-    }>;
+    levels: ReadonlyArray<PickerLevel>;
     acceptsQuery?: boolean | null | undefined;
     restoreQuery?: boolean | null | undefined;
     badgeSide?: "start" | "end" | null | undefined;

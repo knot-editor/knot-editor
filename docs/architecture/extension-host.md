@@ -353,7 +353,8 @@ its decoder and the type the facade's `request` checks. The generated types are
 checked in as
 [`operations.d.ts`](../../crates/knot-host/src/js/operations.d.ts), because the
 handlers' crate depends on the one that compiles the facade; a test fails when
-they are stale. Change the struct and run `just operation-types` before editing
+they are stale. A struct inside other arguments is declared once under its Rust
+name, which must be unique. Change the struct and run `just operation-types` before editing
 the facade, which otherwise fails to compile against the old types. Rust alone
 checks shapes and the rules between data fields, such as unique IDs, and names
 the path of a bad field; the facade keeps callbacks, handles, and the rules

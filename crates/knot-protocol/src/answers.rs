@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use crate::{
     FieldFeedback, PickerAction, PickerAnswer, PickerItem, PickerLevel, PickerRow, PickerSection,
     PickerTab,
-    arguments::{ArgumentValue, ValueReader, decode_field},
+    arguments::{ArgumentValue, NamedTypes, ValueReader, decode_field},
     declarations::DecodeError,
 };
 
@@ -52,12 +52,13 @@ impl ArgumentValue for PickerRow {
         })
     }
 
-    fn typescript() -> String {
-        let matches = <Option<Vec<[usize; 2]>>>::typescript();
-        format!(
+    fn typescript(types: &mut NamedTypes) -> String {
+        let matches = <Option<Vec<[usize; 2]>>>::typescript(types);
+        let definition = format!(
             "{} & {{ labelMatches?: {matches} | undefined; descriptionMatches?: {matches} | undefined }}",
-            PickerItem::typescript()
-        )
+            PickerItem::typescript(types)
+        );
+        types.declare("PickerRow", definition)
     }
 }
 

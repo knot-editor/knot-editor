@@ -374,9 +374,11 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
         decoders.push(quote! {
             #field_ident: ::knot_protocol::arguments::#decode(reader, #name)?
         });
-        types.push(quote! { ::knot_protocol::arguments::field_type::<#ty>(#name, #default) });
+        types
+            .push(quote! { ::knot_protocol::arguments::field_type::<#ty>(types, #name, #default) });
         names.push(name);
     }
+    let definition = quote! { ::knot_protocol::arguments::object_type(&[#(#types),*]) };
     Ok(quote! {
         impl ::knot_protocol::arguments::ArgumentValue for #ident {
             fn decode(
@@ -387,8 +389,9 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
                 #check
                 Ok(value)
             }
-            fn typescript() -> String {
-                ::knot_protocol::arguments::object_type(&[#(#types),*])
+            fn typescript(types: &mut ::knot_protocol::arguments::NamedTypes) -> String {
+                let definition = #definition;
+                types.declare(stringify!(#ident), definition)
             }
         }
         impl ::knot_protocol::declarations::HostArguments for #ident {
@@ -397,8 +400,10 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
             ) -> Result<Self, ::knot_protocol::declarations::DecodeError> {
                 ::knot_protocol::arguments::decode_named(reader.named(), &[#(#names),*])
             }
-            fn typescript() -> Option<String> {
-                Some(<Self as ::knot_protocol::arguments::ArgumentValue>::typescript())
+            fn typescript(
+                types: &mut ::knot_protocol::arguments::NamedTypes,
+            ) -> Option<String> {
+                Some(#definition)
             }
         }
     })

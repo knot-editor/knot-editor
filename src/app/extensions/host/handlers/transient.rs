@@ -81,7 +81,7 @@ impl ArgumentValue for BadgeSide {
         }
     }
 
-    fn typescript() -> String {
+    fn typescript(_: &mut NamedTypes) -> String {
         r#""start" | "end""#.into()
     }
 }

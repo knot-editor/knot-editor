@@ -95,8 +95,8 @@ impl ArgumentValue for EnvironmentOverrides {
         Ok(Self(variables.into_iter().collect()))
     }
 
-    fn typescript() -> String {
-        BTreeMap::<String, Option<String>>::typescript()
+    fn typescript(types: &mut NamedTypes) -> String {
+        BTreeMap::<String, Option<String>>::typescript(types)
     }
 }
 

@@ -86,12 +86,35 @@ impl DecodeError {
     }
 }
 
+/// The TypeScript types that operations refer to by name, each written once.
+#[derive(Default)]
+pub struct NamedTypes(BTreeMap<&'static str, String>);
+
+impl NamedTypes {
+    /// Declares `name` as `definition`, and returns the name to refer to it.
+    /// Two different types can't share a name.
+    pub fn declare(&mut self, name: &'static str, definition: String) -> String {
+        let declared = self.0.entry(name).or_insert_with(|| definition.clone());
+        assert_eq!(*declared, definition, "two types are named {name}");
+        name.into()
+    }
+
+    /// The declarations, in the order of their names.
+    pub fn declarations(&self) -> String {
+        self.0
+            .iter()
+            .map(|(name, definition)| format!("type {name} = {definition};\n\n"))
+            .collect()
+    }
+}
+
 /// A value inside an operation's arguments.
 pub trait ArgumentValue: Sized {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError>;
 
-    /// The TypeScript type of the values [`decode`](Self::decode) accepts.
-    fn typescript() -> String;
+    /// The TypeScript type of the values [`decode`](Self::decode) accepts. A
+    /// type with fields declares itself in `types` and returns its name.
+    fn typescript(types: &mut NamedTypes) -> String;
 
     /// The value of a field that is left out, unless the field is required.
     fn absent() -> Option<Self> {
@@ -106,7 +129,7 @@ impl ArgumentValue for String {
             .ok_or_else(|| DecodeError::invalid("must be text"))
     }
 
-    fn typescript() -> String {
+    fn typescript(_: &mut NamedTypes) -> String {
         "string".into()
     }
 }
@@ -118,7 +141,7 @@ impl ArgumentValue for bool {
             .ok_or_else(|| DecodeError::invalid("must be a boolean"))
     }
 
-    fn typescript() -> String {
+    fn typescript(_: &mut NamedTypes) -> String {
         "boolean".into()
     }
 }
@@ -138,7 +161,7 @@ impl ArgumentValue for u64 {
         }
     }
 
-    fn typescript() -> String {
+    fn typescript(_: &mut NamedTypes) -> String {
         "number".into()
     }
 }
@@ -148,8 +171,8 @@ impl ArgumentValue for usize {
         u64::decode(reader).map(|number| number as usize)
     }
 
-    fn typescript() -> String {
-        u64::typescript()
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
     }
 }
 
@@ -163,8 +186,8 @@ impl<T: ArgumentValue> ArgumentValue for Option<T> {
         }
     }
 
-    fn typescript() -> String {
-        format!("{} | null", T::typescript())
+    fn typescript(types: &mut NamedTypes) -> String {
+        format!("{} | null", T::typescript(types))
     }
 
     fn absent() -> Option<Self> {
@@ -188,8 +211,8 @@ impl<T: ArgumentValue> ArgumentValue for Vec<T> {
             .collect()
     }
 
-    fn typescript() -> String {
-        format!("ReadonlyArray<{}>", T::typescript())
+    fn typescript(types: &mut NamedTypes) -> String {
+        format!("ReadonlyArray<{}>", T::typescript(types))
     }
 }
 
@@ -200,8 +223,8 @@ impl<T: ArgumentValue> ArgumentValue for [T; 2] {
             .map_err(|_| DecodeError::invalid("must be a pair"))
     }
 
-    fn typescript() -> String {
-        format!("readonly [{0}, {0}]", T::typescript())
+    fn typescript(types: &mut NamedTypes) -> String {
+        format!("readonly [{0}, {0}]", T::typescript(types))
     }
 }
 
@@ -220,8 +243,8 @@ impl<T: ArgumentValue> ArgumentValue for BTreeMap<String, T> {
             .collect()
     }
 
-    fn typescript() -> String {
-        format!("Readonly<Record<string, {}>>", T::typescript())
+    fn typescript(types: &mut NamedTypes) -> String {
+        format!("Readonly<Record<string, {}>>", T::typescript(types))
     }
 }
 
@@ -243,8 +266,11 @@ impl ArgumentValue for crate::IconRef {
         ))
     }
 
-    fn typescript() -> String {
-        "string | { file: string } | { folder: string }".into()
+    fn typescript(types: &mut NamedTypes) -> String {
+        types.declare(
+            "IconRef",
+            "string | { file: string } | { folder: string }".into(),
+        )
     }
 }
 
@@ -275,13 +301,13 @@ impl ArgumentValue for crate::DocumentDestination {
         }
     }
 
-    fn typescript() -> String {
-        [
+    fn typescript(types: &mut NamedTypes) -> String {
+        let kinds = [
             r#"{ kind: "window"; window: string }"#,
             r#"{ kind: "pane"; window: string; workbench: string; pane: string }"#,
             r#"{ kind: "view"; window: string; workbench: string; pane: string; tab: string; presentation: string }"#,
-        ]
-        .join(" | ")
+        ];
+        types.declare("DocumentDestination", kinds.join(" | "))
     }
 }
 
@@ -344,8 +370,12 @@ pub fn decode_named<T: ArgumentValue>(
 }
 
 /// The TypeScript declaration of the field `name`.
-pub fn field_type<T: ArgumentValue>(name: &str, has_default: bool) -> String {
-    let value = T::typescript();
+pub fn field_type<T: ArgumentValue>(
+    types: &mut NamedTypes,
+    name: &str,
+    has_default: bool,
+) -> String {
+    let value = T::typescript(types);
     if has_default {
         format!("{name}?: {value} | null | undefined;")
     } else if T::absent().is_some() {
@@ -383,18 +413,35 @@ mod tests {
 
     #[test]
     fn the_typescript_type_follows_the_struct() {
+        let mut types = NamedTypes::default();
         assert_eq!(
-            <Arguments as HostArguments>::typescript().unwrap(),
+            <Arguments as HostArguments>::typescript(&mut types).unwrap(),
             "\
 {
   count: number;
-  rows?: ReadonlyArray<{
-    rowLabel: string;
-    detail?: string | null | undefined;
-  }> | null | undefined;
+  rows?: ReadonlyArray<Row> | null | undefined;
   env?: Readonly<Record<string, string | null>> | null | undefined;
 }"
         );
+        assert_eq!(
+            types.declarations(),
+            "\
+type Row = {
+  rowLabel: string;
+  detail?: string | null | undefined;
+};
+
+"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "two types are named Row")]
+    fn two_types_cannot_share_a_name() {
+        let mut types = NamedTypes::default();
+        types.declare("Row", "string".into());
+        types.declare("Row", "string".into());
+        types.declare("Row", "number".into());
     }
 
     #[test]

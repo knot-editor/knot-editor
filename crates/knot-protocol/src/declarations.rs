@@ -62,7 +62,7 @@ pub trait HostArguments: Clone + fmt::Debug + PartialEq + Send + Sync + 'static 
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError>;
     /// The TypeScript type of the object that carries the arguments, when they
     /// are named.
-    fn typescript() -> Option<String> {
+    fn typescript(_: &mut crate::arguments::NamedTypes) -> Option<String> {
         None
     }
     fn provider_mutation(&self) -> Option<crate::ProviderIdentity> {
@@ -448,7 +448,7 @@ pub struct OperationDescriptor {
     invoke: InvokeAdapter,
     pub error_codes: fn() -> Vec<&'static str>,
     /// The TypeScript type of the operation's named arguments.
-    pub typescript: fn() -> Option<String>,
+    pub typescript: fn(&mut crate::arguments::NamedTypes) -> Option<String>,
     context_type: fn() -> std::any::TypeId,
     #[cfg(any(test, feature = "test-support"))]
     handler_type: fn() -> std::any::TypeId,
@@ -552,11 +552,12 @@ impl OperationRegistry {
 
     /// The TypeScript declarations of the operations that take named arguments.
     pub fn typescript(&self) -> String {
+        let mut types = crate::arguments::NamedTypes::default();
         let operations = self
             .0
             .values()
             .filter_map(|descriptor| {
-                let arguments = (descriptor.typescript)()?;
+                let arguments = (descriptor.typescript)(&mut types)?;
                 Some(format!("{}: {arguments};", descriptor.name))
             })
             .collect::<Vec<_>>();
@@ -566,9 +567,10 @@ impl OperationRegistry {
 // changing a struct, run it before using the change in the facade, whose type
 // check would otherwise fail the build that generates this file.
 
-/** The named arguments of each host operation that takes them. */
+{}/** The named arguments of each host operation that takes them. */
 interface HostOperations {}
 ",
+            types.declarations(),
             crate::arguments::object_type(&operations)
         )
     }
