@@ -162,14 +162,14 @@ One checkpoint per line. Each migrates its operations and removes the facade che
 - **Review gate:** the domain's tests pass with only error wording changed, and `operations.d.ts` shows its operations.
 - **Model:** Sonnet 5.6; repeats an agreed pattern. Opus 5.6 for 13, on the hot path.
 
-#### 18. 🚧 Provider answers
+#### 18. ✅ Provider answers
 
-- **Why:** a tree item is checked twice, by `treeItem` in `views.ts` and by the hand-written decoder in `engine/marshal.rs`. It comes after 17, which derives the decorations that tree items carry.
-- **Go:** derive the decoder of tree items and remove `treeItem` and the helpers only it uses. Decode straight into the Rust type instead of through JSON text, because trees can be large. The facade keeps the callbacks.
-- **Audit:** list the other values callbacks return (such as completions and command outcomes) that both sides check. Agree with the user which ones to migrate here before changing them.
-- Correct the [handler declarations decision](../decisions/extension-host.md#handler-declarations), which says that nothing in this direction can drive generation and that each type has one conversion.
-- **Review gate:** the tree tests pass with only error wording changed, and a release build decodes an answer of 10,000 tree items no slower than before, or the difference is agreed.
-- **Model:** Opus 5.6; a new decoding path, on large answers.
+Tree items decode straight into their Rust types, as the [handler declarations decision](../decisions/extension-host.md#handler-declarations) describes.
+
+- In a release build, decoding an answer of 10,000 tree items takes 21 ms, from 30 ms, and 40 ms, from 62 ms, when the items set most fields.
+- The `arguments` of an item nest at most 128 deep, like the JSON data of other migrated calls.
+- No other callback answer moves: Rust alone checks contract results against their schema, the facade builds command outcomes itself, and what listeners return is ignored.
+- The positional `contributions` reader, which had no callers, is already gone.
 
 #### 19. Remove the positional reader
 
