@@ -225,6 +225,25 @@ pub enum CommandArgumentValue {
     Object(BTreeMap<String, Self>),
 }
 
+impl From<serde_json::Value> for CommandArgumentValue {
+    fn from(value: serde_json::Value) -> Self {
+        use serde_json::Value;
+        match value {
+            Value::Null => Self::Null,
+            Value::Bool(boolean) => Self::Boolean(boolean),
+            Value::Number(number) => Self::Number(number.as_f64().expect("a JSON number")),
+            Value::String(text) => Self::String(text),
+            Value::Array(items) => Self::Array(items.into_iter().map(Self::from).collect()),
+            Value::Object(fields) => Self::Object(
+                fields
+                    .into_iter()
+                    .map(|(key, value)| (key, value.into()))
+                    .collect(),
+            ),
+        }
+    }
+}
+
 fn no_arguments() -> CommandArgumentValue {
     CommandArgumentValue::Null
 }
@@ -308,15 +327,38 @@ pub enum CommandInvokeDispatch {
 }
 
 /// A half-open range in UTF-8 byte offsets.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    PartialEq,
+    serde::Deserialize,
+    serde::Serialize,
+    declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
+#[argument(check = ByteRange::check)]
 pub struct ByteRange {
     pub start_byte_offset: usize,
     pub end_byte_offset: usize,
 }
 
+impl ByteRange {
+    fn check(&self) -> Result<(), declarations::DecodeError> {
+        if self.start_byte_offset > self.end_byte_offset {
+            return Err(declarations::DecodeError::out_of_range(
+                "must not end before it starts",
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// One replacement expressed in pre-commit buffer coordinates.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct TextEdit {
     pub range: ByteRange,
@@ -1268,7 +1310,7 @@ pub struct PresentationTarget {
 }
 
 /// One view inside a tab: the tab's root view or any view nested in it.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, declarations::HostArguments)]
 #[serde(rename_all = "camelCase")]
 pub struct ViewNodeTarget {
     pub window: WindowTarget,

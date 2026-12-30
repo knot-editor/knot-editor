@@ -19,44 +19,36 @@ impl EditorAuthority {
         EDITOR_HANDLE_AUTHORITY + id
     }
 
-    fn decode(reader: &mut dyn ArgumentReader, index: usize) -> Result<Self, DecodeError> {
-        let value = reader.integer(index)?;
-        Ok(match value.checked_sub(EDITOR_HANDLE_AUTHORITY) {
+    fn from_wire(value: u64) -> Self {
+        match value.checked_sub(EDITOR_HANDLE_AUTHORITY) {
             Some(id) => Self::Handle(id),
             None => Self::Command(CommandInvocationId::new(value)),
-        })
+        }
+    }
+
+    fn read(reader: &mut dyn ArgumentReader, index: usize) -> Result<Self, DecodeError> {
+        reader.integer(index).map(Self::from_wire)
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+impl ArgumentValue for EditorAuthority {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        u64::decode(reader).map(Self::from_wire)
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct EditorArguments {
     pub authority: EditorAuthority,
 }
-impl HostArguments for EditorArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
-        })
-    }
-}
-
 /// The editor view an editor handle binds to.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct EditorViewArguments {
     pub target: knot_protocol::ViewNodeTarget,
-}
-
-impl HostArguments for EditorViewArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            target: knot_protocol::ViewNodeTarget {
-                window: knot_protocol::WindowTarget {
-                    window: reader.text(2, "window must be text")?,
-                },
-                view: reader.text(3, "view must be text")?,
-            },
-        })
-    }
 }
 
 /// Bind a long-lived editor handle to the editor view a view node target
@@ -101,7 +93,7 @@ pub(crate) async fn acknowledge_editor_selection(
         AcknowledgedSelection(host.acknowledge_editor_selection(
             owner,
             arguments.authority,
-            arguments.lines,
+            arguments.lines.map(|lines| lines.0),
             cx,
         ))
     })
@@ -121,18 +113,10 @@ pub(crate) async fn release_editor(
     })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, HostArguments)]
 pub(crate) struct UndoGroupArguments {
     pub group: u64,
 }
-impl HostArguments for UndoGroupArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            group: reader.integer(2)?,
-        })
-    }
-}
-
 /// Open an undo group on the editor's buffer for the caller's lifecycle,
 /// returning its identity. Every commit to the buffer joins one undo step
 /// until the group ends.
@@ -191,16 +175,22 @@ impl HostSuccess for RecordedCommands {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, HostArguments)]
+pub(crate) struct RecordingArguments {
+    pub recording: u64,
+}
+
 /// End a recording and return its entries. A recording that already ended
 /// returns none.
 #[host_operation("editorEndRecording")]
 pub(crate) async fn editor_end_recording(
     context: HostContext,
-    arguments: UndoGroupArguments,
+    arguments: RecordingArguments,
 ) -> Result<RecordedCommands, AccessError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
-    context
-        .foreground(|host, cx| RecordedCommands(host.finish_recording(owner, arguments.group, cx)))
+    context.foreground(|host, cx| {
+        RecordedCommands(host.finish_recording(owner, arguments.recording, cx))
+    })
 }
 
 #[derive(Debug, HostError)]
@@ -285,20 +275,12 @@ pub(crate) fn read_selection(
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SelectionArguments {
     pub authority: EditorAuthority,
-    pub lines: Option<u64>,
+    /// How many lines around the caret's to read with the selection.
+    pub lines: Option<Count>,
 }
-impl HostArguments for SelectionArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
-            lines: reader.optional_integer(3)?,
-        })
-    }
-}
-
 #[host_operation("editorSelection")]
 pub(crate) async fn editor_selection(
     context: HostContext,
@@ -307,33 +289,20 @@ pub(crate) async fn editor_selection(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        Ok(read_selection(&editor, arguments.lines, cx))
+        Ok(read_selection(
+            &editor,
+            arguments.lines.map(|lines| lines.0),
+            cx,
+        ))
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct PreparePasteArguments {
     pub authority: EditorAuthority,
     pub text: String,
-    pub range: Option<(u64, u64)>,
+    pub range: Option<[usize; 2]>,
 }
-impl HostArguments for PreparePasteArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::decode(reader, 2)?;
-        let text = reader.text(3, "text must be text")?;
-        let range = match (reader.optional_integer(4)?, reader.optional_integer(5)?) {
-            (Some(start), Some(end)) => Some((start, end)),
-            (None, None) => None,
-            _ => return Err(DecodeError::Range("range needs a start and an end")),
-        };
-        Ok(Self {
-            authority,
-            text,
-            range,
-        })
-    }
-}
-
 /// The text pasting `text` over a range of the captured editor inserts: the
 /// language's paste provider's answer, or `text` when there is none. The
 /// editor is not changed.
@@ -349,12 +318,12 @@ pub(crate) async fn editor_prepare_paste(
         let editor = editor.read(cx);
         let buffer = editor.model();
         let range = match arguments.range {
-            Some((start, end)) => Some(
+            Some([start, end]) => Some(
                 buffer
                     .read(cx)
                     .checked_range(ByteRange {
-                        start_byte_offset: start as usize,
-                        end_byte_offset: end as usize,
+                        start_byte_offset: start,
+                        end_byte_offset: end,
                     })
                     .map_err(|_| EditorError::InvalidRange)?,
             ),
@@ -381,32 +350,16 @@ pub(crate) async fn editor_prepare_paste(
     Ok(answer.unwrap_or(text))
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SetSelectionArguments {
     pub authority: EditorAuthority,
-    pub anchor: u64,
-    pub caret: u64,
-    pub reveal: crate::app::editor::Reveal,
+    pub selection: SelectionOffsets,
+    /// How the selection scrolls into view; the minimum when absent.
+    pub reveal: Option<crate::app::editor::Reveal>,
     /// Announce the move as a jump, however short.
+    #[argument(default)]
     pub jump: bool,
 }
-impl HostArguments for SetSelectionArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
-            anchor: reader.integer(3)?,
-            caret: reader.integer(4)?,
-            reveal: crate::app::editor::Reveal::from_name(&reader.text(5, "reveal must be text")?)
-                .ok_or(DecodeError::Range(
-                    "reveal must be nearest, center, always-center, top, or bottom",
-                ))?,
-            jump: reader
-                .optional_boolean(6, "jump must be a boolean")?
-                .unwrap_or(false),
-        })
-    }
-}
-
 /// Move the captured editor's selection. Offsets must lie on character
 /// boundaries within the text.
 #[host_operation("editorSetSelection")]
@@ -418,43 +371,38 @@ pub(crate) async fn editor_set_selection(
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
         let moved = editor.update(cx, |editor, cx| {
-            let anchor = (arguments.anchor, arguments.caret, arguments.reveal);
+            let SelectionOffsets { anchor, caret } = arguments.selection;
+            let reveal = arguments
+                .reveal
+                .unwrap_or(crate::app::editor::Reveal::Nearest);
             if arguments.jump {
                 editor.jumping(cx, |editor, cx| {
-                    editor.set_selection_checked(anchor.0, anchor.1, anchor.2, cx)
+                    editor.set_selection_checked(anchor, caret, reveal, cx)
                 })
             } else {
-                editor.set_selection_checked(anchor.0, anchor.1, anchor.2, cx)
+                editor.set_selection_checked(anchor, caret, reveal, cx)
             }
         });
         moved.then_some(()).ok_or(EditorError::InvalidRange)
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = SetKeyContextArguments::check)]
 pub(crate) struct SetKeyContextArguments {
     pub authority: EditorAuthority,
     pub name: String,
     pub active: bool,
 }
-impl HostArguments for SetKeyContextArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::decode(reader, 2)?;
-        let name = reader.text(3, "key context must be text")?;
-        if name.is_empty() {
-            return Err(DecodeError::Range("key context must not be empty"));
+
+impl SetKeyContextArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.name.is_empty() {
+            return Err(DecodeError::invalid("must not be empty").within("name"));
         }
-        let active = reader
-            .optional_boolean(4, "key context active must be a boolean")?
-            .ok_or(DecodeError::Type("key context active must be a boolean"))?;
-        Ok(Self {
-            authority,
-            name,
-            active,
-        })
+        Ok(())
     }
 }
-
 /// Set or clear the caller's key context on the captured editor. The
 /// context lasts until cleared, the view closes, or the caller's lifecycle
 /// ends.
@@ -480,7 +428,7 @@ pub(crate) struct SetDecorationsArguments {
 }
 impl HostArguments for SetDecorationsArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::decode(reader, 2)?;
+        let authority = EditorAuthority::read(reader, 2)?;
         let items = reader
             .contributions(3)?
             .into_iter()
@@ -572,7 +520,7 @@ pub(crate) struct SetBlocksArguments {
 }
 impl HostArguments for SetBlocksArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::decode(reader, 2)?;
+        let authority = EditorAuthority::read(reader, 2)?;
         let json = reader.text(3, "blocks must be text")?;
         let blocks: Vec<BlockRowsWire> =
             serde_json::from_str(&json).map_err(|_| DecodeError::Type("blocks are invalid"))?;
@@ -664,7 +612,7 @@ pub(crate) struct SetAnnotationsArguments {
 }
 impl HostArguments for SetAnnotationsArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::decode(reader, 2)?;
+        let authority = EditorAuthority::read(reader, 2)?;
         let json = reader.text(3, "annotations must be text")?;
         let wire: Vec<AnnotationWire> = serde_json::from_str(&json)
             .map_err(|_| DecodeError::Type("annotations are invalid"))?;
@@ -712,33 +660,11 @@ pub(crate) async fn editor_set_annotations(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SetCursorStyleArguments {
     pub authority: EditorAuthority,
     pub style: Option<crate::app::editor::CaretShape>,
 }
-impl HostArguments for SetCursorStyleArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        use crate::app::editor::CaretShape;
-        let authority = EditorAuthority::decode(reader, 2)?;
-        let style = match reader
-            .optional_text(3, "cursor style must be text or null")?
-            .as_deref()
-        {
-            None => None,
-            Some("bar") => Some(CaretShape::Bar),
-            Some("block") => Some(CaretShape::Block),
-            Some("underline") => Some(CaretShape::Underline),
-            Some(_) => {
-                return Err(DecodeError::Range(
-                    "cursor style must be bar, block, or underline",
-                ));
-            }
-        };
-        Ok(Self { authority, style })
-    }
-}
-
 /// Set or clear the caller's caret shape on the captured editor. The shape
 /// lasts until cleared, the view closes, or the caller's lifecycle ends.
 #[host_operation("editorSetCursorStyle")]
@@ -847,7 +773,7 @@ pub(crate) struct OpenBarArguments {
 impl HostArguments for OpenBarArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
         use knot_model::editor::bars::{BarButton, BarField, BarSpec, BarToggle};
-        let authority = EditorAuthority::decode(reader, 2)?;
+        let authority = EditorAuthority::read(reader, 2)?;
         let id = bar_id(reader, 3)?;
         let value: BarSpecValue =
             serde_json::from_value(setting_value(reader.command_arguments(4)?))
@@ -921,7 +847,7 @@ pub(crate) struct BarArguments {
 impl HostArguments for BarArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
         Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
+            authority: EditorAuthority::read(reader, 2)?,
             id: bar_id(reader, 3)?,
         })
     }
@@ -965,7 +891,7 @@ impl HostArguments for OpenPopoverArguments {
             u32::try_from(value).map_err(|_| DecodeError::Range("popover anchor line is too large"))
         };
         Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
+            authority: EditorAuthority::read(reader, 2)?,
             id: popover_id(reader, 3)?,
             anchor: line(reader.integer(4)?)?..line(reader.integer(5)?)?,
             options: serde_json::from_str(&reader.text(6, "popover options must be text")?)
@@ -1011,7 +937,7 @@ pub(crate) struct PopoverArguments {
 impl HostArguments for PopoverArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
         Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
+            authority: EditorAuthority::read(reader, 2)?,
             id: popover_id(reader, 3)?,
         })
     }
@@ -1035,23 +961,11 @@ pub(crate) async fn editor_close_popover(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct EditorFocusArguments {
-    pub authority: EditorAuthority,
-}
-impl HostArguments for EditorFocusArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
-        })
-    }
-}
-
 /// Make the captured editor's tab its pane's active tab and focus it.
 #[host_operation("editorFocus")]
 pub(crate) async fn editor_focus(
     context: HostContext,
-    arguments: EditorFocusArguments,
+    arguments: EditorArguments,
 ) -> Result<(), AccessError> {
     let request = context.request;
     context.foreground(|host, cx| {
@@ -1075,7 +989,7 @@ pub(crate) struct FocusBarFieldArguments {
 impl HostArguments for FocusBarFieldArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
         Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
+            authority: EditorAuthority::read(reader, 2)?,
             id: bar_id(reader, 3)?,
             field: reader.text(4, "bar field id must be text")?,
             text: reader.optional_text(5, "bar field text must be text")?,
@@ -1224,7 +1138,7 @@ pub(crate) struct OpenZoneArguments {
 impl HostArguments for OpenZoneArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
         Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
+            authority: EditorAuthority::read(reader, 2)?,
             id: zone_id(reader, 3)?,
             line: u32::try_from(reader.integer(4)?)
                 .map_err(|_| DecodeError::Range("zone line is too large"))?,
@@ -1271,7 +1185,7 @@ pub(crate) struct ZoneArguments {
 impl HostArguments for ZoneArguments {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
         Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
+            authority: EditorAuthority::read(reader, 2)?,
             id: zone_id(reader, 3)?,
         })
     }
@@ -1365,24 +1279,11 @@ pub(crate) async fn editor_viewport(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ScrollByArguments {
     pub authority: EditorAuthority,
     pub rows: i64,
 }
-impl HostArguments for ScrollByArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::decode(reader, 2)?;
-        let knot_protocol::CommandArgumentValue::Number(rows) = reader.command_arguments(3)? else {
-            return Err(DecodeError::Type("scroll rows must be a number"));
-        };
-        Ok(Self {
-            authority,
-            rows: rows as i64,
-        })
-    }
-}
-
 /// Scroll the captured editor by rows without moving its caret.
 #[host_operation("editorScrollBy")]
 pub(crate) async fn editor_scroll_by(
@@ -1397,21 +1298,25 @@ pub(crate) async fn editor_scroll_by(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ScrollToArguments::check)]
 pub(crate) struct ScrollToArguments {
     pub authority: EditorAuthority,
     pub row: f64,
 }
-impl HostArguments for ScrollToArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::decode(reader, 2)?;
-        let knot_protocol::CommandArgumentValue::Number(row) = reader.command_arguments(3)? else {
-            return Err(DecodeError::Type("scroll row must be a number"));
-        };
-        Ok(Self { authority, row })
+
+impl ScrollToArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_negative("row", self.row)
     }
 }
 
+fn check_not_negative(field: &str, value: f64) -> Result<(), DecodeError> {
+    if value < 0.0 {
+        return Err(DecodeError::invalid("must not be negative").within(field));
+    }
+    Ok(())
+}
 /// Put a fractional row of the captured editor at the top without moving its
 /// caret.
 #[host_operation("editorScrollTo")]
@@ -1428,21 +1333,18 @@ pub(crate) async fn editor_scroll_to(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ScrollToLineArguments::check)]
 pub(crate) struct ScrollToLineArguments {
     pub authority: EditorAuthority,
     pub line: f64,
 }
-impl HostArguments for ScrollToLineArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let authority = EditorAuthority::decode(reader, 2)?;
-        let knot_protocol::CommandArgumentValue::Number(line) = reader.command_arguments(3)? else {
-            return Err(DecodeError::Type("scroll line must be a number"));
-        };
-        Ok(Self { authority, line })
+
+impl ScrollToLineArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_negative("line", self.line)
     }
 }
-
 /// Put a fractional buffer line of the captured editor at the top without
 /// moving its caret.
 #[host_operation("editorScrollToLine")]
@@ -1491,20 +1393,11 @@ pub(crate) async fn acknowledge_editor_viewport(
     })
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct RowAtArguments {
     pub authority: EditorAuthority,
-    pub row: u64,
+    pub row: Count,
 }
-impl HostArguments for RowAtArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
-            row: reader.integer(3)?,
-        })
-    }
-}
-
 /// Where a document row starts: its buffer line and byte column.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct RowStart {
@@ -1527,7 +1420,7 @@ pub(crate) async fn editor_row_at(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let row = usize::try_from(arguments.row).unwrap_or(usize::MAX);
+        let row = arguments.row.saturating_size();
         let (line, column) = editor.read(cx).row_start(row, cx);
         Ok(RowStart { line, column })
     })?
@@ -1538,13 +1431,13 @@ pub(crate) async fn editor_row_at(
 #[host_operation("editorRowOf")]
 pub(crate) async fn editor_row_of(
     context: HostContext,
-    arguments: LineMeasureArguments,
+    arguments: LineColumnArguments,
 ) -> Result<u64, EditorError> {
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let line = usize::try_from(arguments.line).map_err(|_| EditorError::InvalidRange)?;
-        let column = usize::try_from(arguments.value).map_err(|_| EditorError::InvalidRange)?;
+        let line = arguments.line.saturating_size();
+        let column = arguments.column.saturating_size();
         let row = editor
             .read(cx)
             .row_of_position(line, column, cx)
@@ -1553,27 +1446,53 @@ pub(crate) async fn editor_row_of(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = FoldArguments::check)]
 pub(crate) struct FoldArguments {
     pub authority: EditorAuthority,
-    pub start: u64,
-    pub end: u64,
-    /// Whether the fold hides all its lines; only `editorFold` reads it.
+    pub range: FoldLines,
+    /// Whether the fold hides all its lines, which can then be a single one.
+    #[argument(default)]
     pub hidden: bool,
 }
-impl HostArguments for FoldArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
-            start: reader.integer(3)?,
-            end: reader.integer(4)?,
-            hidden: reader
-                .optional_boolean(5, "hidden must be a boolean")?
-                .unwrap_or(false),
-        })
+
+impl FoldArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.hidden && self.range.start.0 == self.range.end.0 {
+            return Ok(());
+        }
+        self.range.check()
     }
 }
 
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = UnfoldArguments::check)]
+pub(crate) struct UnfoldArguments {
+    pub authority: EditorAuthority,
+    pub range: FoldLines,
+}
+
+impl UnfoldArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        self.range.check()
+    }
+}
+
+/// The first and last buffer lines of a fold.
+#[derive(Clone, Copy, Debug, PartialEq, HostArguments)]
+pub(crate) struct FoldLines {
+    pub start: Count,
+    pub end: Count,
+}
+
+impl FoldLines {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.start.0 >= self.end.0 {
+            return Err(DecodeError::invalid("must start before it ends").within("range"));
+        }
+        Ok(())
+    }
+}
 /// A fold's first and last buffer lines, and whether it hides them all.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct FoldRange {
@@ -1606,7 +1525,12 @@ pub(crate) async fn editor_fold(
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
         let folded = editor.update(cx, |editor, cx| {
-            editor.fold_through(arguments.start, arguments.end, arguments.hidden, cx)
+            editor.fold_through(
+                arguments.range.start.0,
+                arguments.range.end.0,
+                arguments.hidden,
+                cx,
+            )
         });
         folded.then_some(()).ok_or(EditorError::InvalidRange)
     })?
@@ -1617,13 +1541,13 @@ pub(crate) async fn editor_fold(
 #[host_operation("editorUnfold")]
 pub(crate) async fn editor_unfold(
     context: HostContext,
-    arguments: FoldArguments,
+    arguments: UnfoldArguments,
 ) -> Result<(), EditorError> {
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
         editor.update(cx, |editor, cx| {
-            editor.unfold_through(arguments.start, arguments.end, cx)
+            editor.unfold_through(arguments.range.start.0, arguments.range.end.0, cx)
         });
         Ok(())
     })?
@@ -1699,22 +1623,20 @@ pub(crate) async fn acknowledge_editor_folds(
     })
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct LineMeasureArguments {
+/// A byte column of a buffer line.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct LineColumnArguments {
     pub authority: EditorAuthority,
-    pub line: u64,
-    /// A byte column for `editorCellsBefore` and `editorRowOf`, a display
-    /// cell for `editorColumnAtCells`.
-    pub value: u64,
+    pub line: Count,
+    pub column: Count,
 }
-impl HostArguments for LineMeasureArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::decode(reader, 2)?,
-            line: reader.integer(3)?,
-            value: reader.integer(4)?,
-        })
-    }
+
+/// A display cell of a buffer line.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct LineCellsArguments {
+    pub authority: EditorAuthority,
+    pub line: Count,
+    pub cells: Count,
 }
 
 /// The display cells from the start of a captured editor's buffer line to a
@@ -1722,13 +1644,13 @@ impl HostArguments for LineMeasureArguments {
 #[host_operation("editorCellsBefore")]
 pub(crate) async fn editor_cells_before(
     context: HostContext,
-    arguments: LineMeasureArguments,
+    arguments: LineColumnArguments,
 ) -> Result<u64, EditorError> {
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let line = usize::try_from(arguments.line).map_err(|_| EditorError::InvalidRange)?;
-        let column = usize::try_from(arguments.value).map_err(|_| EditorError::InvalidRange)?;
+        let line = arguments.line.saturating_size();
+        let column = arguments.column.saturating_size();
         let cells = editor
             .read(cx)
             .line_cells_before(line, column, cx)
@@ -1742,13 +1664,13 @@ pub(crate) async fn editor_cells_before(
 #[host_operation("editorColumnAtCells")]
 pub(crate) async fn editor_column_at_cells(
     context: HostContext,
-    arguments: LineMeasureArguments,
+    arguments: LineCellsArguments,
 ) -> Result<u64, EditorError> {
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let line = usize::try_from(arguments.line).map_err(|_| EditorError::InvalidRange)?;
-        let cells = usize::try_from(arguments.value).map_err(|_| EditorError::InvalidRange)?;
+        let line = arguments.line.saturating_size();
+        let cells = arguments.cells.saturating_size();
         let column = editor
             .read(cx)
             .line_column_at_cells(line, cells, cx)
@@ -1769,38 +1691,20 @@ pub(crate) async fn editor_view_state(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct RestoreViewStateArguments {
     pub authority: EditorAuthority,
-    pub state: crate::app::editor::EditorViewState,
-}
-impl HostArguments for RestoreViewStateArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let offset = |reader: &mut dyn ArgumentReader, index| {
-            usize::try_from(reader.integer(index)?)
-                .map_err(|_| DecodeError::Range("view state offsets must fit in memory"))
-        };
-        let authority = EditorAuthority::decode(reader, 2)?;
-        let anchor = offset(reader, 3)?;
-        let caret = offset(reader, 4)?;
-        let top = offset(reader, 5)?;
-        let knot_protocol::CommandArgumentValue::Number(scroll_x) = reader.command_arguments(6)?
-        else {
-            return Err(DecodeError::Type("view state scrollX must be a number"));
-        };
-        Ok(Self {
-            authority,
-            state: crate::app::editor::EditorViewState {
-                anchor,
-                caret,
-                top,
-                scroll_x: scroll_x as f32,
-                folds: Vec::new(),
-            },
-        })
-    }
+    pub state: ViewStateOffsets,
 }
 
+/// The selection and scroll of a view state.
+#[derive(Clone, Copy, Debug, PartialEq, HostArguments)]
+pub(crate) struct ViewStateOffsets {
+    pub anchor: usize,
+    pub caret: usize,
+    pub top: usize,
+    pub scroll_x: f64,
+}
 /// Restore a captured editor view state. Offsets clamp to the current text.
 #[host_operation("editorRestoreViewState")]
 pub(crate) async fn editor_restore_view_state(
@@ -1813,9 +1717,18 @@ pub(crate) async fn editor_restore_view_state(
         editor.update(cx, |editor, cx| {
             editor.break_history_group(cx);
             // Extensions restore selection and scroll; folds stay as they are.
-            let mut state = arguments.state;
-            state.folds = editor.view_state(cx).folds;
-            editor.restore_view_state(state, cx);
+            let folds = editor.view_state(cx).folds;
+            let state = arguments.state;
+            editor.restore_view_state(
+                crate::app::editor::EditorViewState {
+                    anchor: state.anchor,
+                    caret: state.caret,
+                    top: state.top,
+                    scroll_x: state.scroll_x as f32,
+                    folds,
+                },
+                cx,
+            );
         });
         Ok(())
     })?

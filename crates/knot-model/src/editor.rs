@@ -327,6 +327,23 @@ pub enum CaretShape {
     Underline,
 }
 
+impl ArgumentValue for CaretShape {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        match reader.text().as_deref() {
+            Some("bar") => Ok(Self::Bar),
+            Some("block") => Ok(Self::Block),
+            Some("underline") => Ok(Self::Underline),
+            _ => Err(DecodeError::invalid(
+                r#"must be "bar", "block" or "underline""#,
+            )),
+        }
+    }
+
+    fn typescript(_: &mut NamedTypes) -> String {
+        r#""bar" | "block" | "underline""#.into()
+    }
+}
+
 /// One editor's state over a shared buffer: selection, scrolling and the
 /// viewport in rows, key contexts, the caret shape, completion, and the
 /// native editing and movement commands. It needs no window: the view that

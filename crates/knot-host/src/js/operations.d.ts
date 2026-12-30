@@ -2,6 +2,13 @@
 // changing a struct, run it before using the change in the facade, whose type
 // check would otherwise fail the build that generates this file.
 
+type ByteRange = {
+  startByteOffset: number;
+  endByteOffset: number;
+};
+
+type ContributionCommand = string | { name: string; arguments?: Readonly<Record<string, unknown>> | null | undefined };
+
 type DestinationWindow = {
   roots: ReadonlyArray<string>;
   entries: ReadonlyArray<SessionEntry>;
@@ -11,9 +18,9 @@ type DestinationWindow = {
 
 type DocumentDestination = { kind: "window"; window: string } | { kind: "pane" } & PaneTarget | { kind: "view" } & PresentationTarget;
 
-type DocumentSelection = {
-  anchor: number;
-  caret: number;
+type FoldLines = {
+  start: number;
+  end: number;
 };
 
 type IconRef = string | { file: string } | { folder: string };
@@ -78,6 +85,11 @@ type PickerToggle = {
 
 type PresentationTarget = PaneTarget & { tab: string; presentation: string };
 
+type SelectionOffsets = {
+  anchor: number;
+  caret: number;
+};
+
 type SessionEntry = {
   uri?: string | null | undefined;
   document?: string | null | undefined;
@@ -89,10 +101,54 @@ type SuspendedDocument = {
   capture?: string | null | undefined;
 };
 
+type TextEdit = {
+  range: ByteRange;
+  text: string;
+};
+
+type ViewNodeTarget = {
+  window: string;
+  view: string;
+};
+
+type ViewStateOffsets = {
+  anchor: number;
+  caret: number;
+  top: number;
+  scrollX: number;
+};
+
 /** The named arguments of each host operation that takes them. */
 interface HostOperations {
+  acknowledgeEditorBars: {
+    authority: number;
+  };
+  acknowledgeEditorFolds: {
+    authority: number;
+  };
+  acknowledgeEditorPopovers: {
+    authority: number;
+  };
+  acknowledgeEditorSelection: {
+    authority: number;
+    lines?: number | null | undefined;
+  };
+  acknowledgeEditorViewport: {
+    authority: number;
+  };
+  acknowledgeEditorZones: {
+    authority: number;
+  };
+  applyEdits: {
+    buffer: number;
+    edits: ReadonlyArray<TextEdit>;
+    ifRevision: number;
+  };
   captureLayout: {
     target: string;
+  };
+  clearPersistedBuffer: {
+    buffer: number;
   };
   closePresentation: {
     target: PresentationTarget;
@@ -105,11 +161,21 @@ interface HostOperations {
     from: string;
     to: string;
   };
+  createBuffer: {
+    text?: string | null | undefined;
+    language?: string | null | undefined;
+    readOnly?: boolean | null | undefined;
+    persist?: string | null | undefined;
+  };
   createDirectory: {
     uri: string;
   };
   createFile: {
     uri: string;
+  };
+  createMark: {
+    buffer: number;
+    offset: number;
   };
   createUntitled: {
     target?: DocumentDestination | null | undefined;
@@ -118,8 +184,129 @@ interface HostOperations {
     uri: string;
     permanent?: boolean | null | undefined;
   };
+  diff: {
+    old: string | number;
+    new: string | number;
+    ignoreWhitespace?: boolean | null | undefined;
+    inline?: boolean | null | undefined;
+  };
+  disposeBuffer: {
+    buffer: number;
+  };
+  disposeEditorContributions: {
+    buffer: number;
+  };
+  disposeMark: {
+    buffer: number;
+    mark: number;
+  };
   documentSymbols: {
     id: string;
+  };
+  editorBeginRecording: {
+    authority: number;
+  };
+  editorBeginUndoGroup: {
+    authority: number;
+  };
+  editorCellsBefore: {
+    authority: number;
+    line: number;
+    column: number;
+  };
+  editorColumnAtCells: {
+    authority: number;
+    line: number;
+    cells: number;
+  };
+  editorEndRecording: {
+    recording: number;
+  };
+  editorEndUndoGroup: {
+    group: number;
+  };
+  editorFocus: {
+    authority: number;
+  };
+  editorFold: {
+    authority: number;
+    range: FoldLines;
+    hidden?: boolean | null | undefined;
+  };
+  editorFoldRegions: {
+    authority: number;
+  };
+  editorFolds: {
+    authority: number;
+  };
+  editorPreparePaste: {
+    authority: number;
+    text: string;
+    range?: readonly [number, number] | null | undefined;
+  };
+  editorRestoreViewState: {
+    authority: number;
+    state: ViewStateOffsets;
+  };
+  editorRowAt: {
+    authority: number;
+    row: number;
+  };
+  editorRowOf: {
+    authority: number;
+    line: number;
+    column: number;
+  };
+  editorScrollBy: {
+    authority: number;
+    rows: number;
+  };
+  editorScrollTo: {
+    authority: number;
+    row: number;
+  };
+  editorScrollToLine: {
+    authority: number;
+    line: number;
+  };
+  editorSelection: {
+    authority: number;
+    lines?: number | null | undefined;
+  };
+  editorSetCursorStyle: {
+    authority: number;
+    style?: "bar" | "block" | "underline" | null | undefined;
+  };
+  editorSetKeyContext: {
+    authority: number;
+    name: string;
+    active: boolean;
+  };
+  editorSetSelection: {
+    authority: number;
+    selection: SelectionOffsets;
+    reveal?: "nearest" | "center" | "always-center" | "top" | "bottom" | null | undefined;
+    jump?: boolean | null | undefined;
+  };
+  editorUnfold: {
+    authority: number;
+    range: FoldLines;
+  };
+  editorViewState: {
+    authority: number;
+  };
+  editorViewport: {
+    authority: number;
+  };
+  find: {
+    buffer: number;
+    query: string;
+    caseSensitive?: boolean | null | undefined;
+    wholeWord?: boolean | null | undefined;
+    regex?: boolean | null | undefined;
+    perLine?: boolean | null | undefined;
+    range?: ByteRange | null | undefined;
+    limit?: number | null | undefined;
   };
   focusWindow: {
     target: string;
@@ -142,12 +329,32 @@ interface HostOperations {
   languageForFile: {
     uri: string;
   };
+  lineAt: {
+    buffer: number;
+    offset: number;
+  };
+  lineCount: {
+    buffer: number;
+  };
+  lineRange: {
+    buffer: number;
+    line: number;
+  };
+  lines: {
+    buffer: number;
+    first: number;
+    last: number;
+  };
   listFiles: {
     uri: string;
   };
   loadDocument: {
     uri: string;
     target?: DocumentDestination | null | undefined;
+  };
+  markPosition: {
+    buffer: number;
+    mark: number;
   };
   matchCandidates: {
     query: string;
@@ -162,8 +369,11 @@ interface HostOperations {
     target?: DocumentDestination | null | undefined;
     preview?: boolean | null | undefined;
     focus?: boolean | null | undefined;
-    selection?: DocumentSelection | null | undefined;
+    selection?: SelectionOffsets | null | undefined;
     reveal?: "nearest" | "center" | "always-center" | "top" | "bottom" | null | undefined;
+  };
+  openEditor: {
+    target: ViewNodeTarget;
   };
   openFolder: {
     uri: string;
@@ -197,12 +407,27 @@ interface HostOperations {
   recoveryRetain: {
     id: string;
   };
+  releaseEditor: {
+    authority: number;
+  };
   reloadDocument: {
     id: string;
   };
   renameFile: {
     from: string;
     to: string;
+  };
+  replace: {
+    buffer: number;
+    query: string;
+    replacement: string;
+    caseSensitive?: boolean | null | undefined;
+    wholeWord?: boolean | null | undefined;
+    regex?: boolean | null | undefined;
+    perLine?: boolean | null | undefined;
+    range?: ByteRange | null | undefined;
+    limit?: number | null | undefined;
+    ifRevision?: number | null | undefined;
   };
   replaceWindows: {
     suspend: ReadonlyArray<SuspendedDocument>;
@@ -229,6 +454,11 @@ interface HostOperations {
     directories: ReadonlyArray<string>;
     query: string;
     limit?: number | null | undefined;
+  };
+  setBufferText: {
+    buffer: number;
+    text: string;
+    lineActions?: ReadonlyArray<ContributionCommand | null> | null | undefined;
   };
   setWindowAccent: {
     target: string;
@@ -274,6 +504,10 @@ interface HostOperations {
     restoreQuery?: boolean | null | undefined;
     badgeSide?: "start" | "end" | null | undefined;
   };
+  snapshot: {
+    buffer: number;
+    range?: ByteRange | null | undefined;
+  };
   startTextSearch: {
     directories: ReadonlyArray<string>;
     query: string;
@@ -288,7 +522,13 @@ interface HostOperations {
   statFile: {
     uri: string;
   };
+  subscribeBufferChanges: {
+    buffer: number;
+  };
   unobserveWorkbench: {
+    subscription: number;
+  };
+  unsubscribeBufferChanges: {
     subscription: number;
   };
   unwatchFiles: {
@@ -297,6 +537,24 @@ interface HostOperations {
   watchDocumentSymbols: {
     id: string;
   };
+  watchEditorBars: {
+    authority: number;
+  };
+  watchEditorFolds: {
+    authority: number;
+  };
+  watchEditorPopovers: {
+    authority: number;
+  };
+  watchEditorSelection: {
+    authority: number;
+  };
+  watchEditorViewport: {
+    authority: number;
+  };
+  watchEditorZones: {
+    authority: number;
+  };
   watchFileIndex: {
     uri: string;
   };
@@ -304,6 +562,10 @@ interface HostOperations {
     uri: string;
     recursive?: boolean | null | undefined;
     includeHidden?: boolean | null | undefined;
+  };
+  wordAt: {
+    buffer: number;
+    offset: number;
   };
   writeFileText: {
     uri: string;

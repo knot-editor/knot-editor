@@ -6,7 +6,7 @@ use gpui::{App, Entity};
 use knot_model::buffer::FindError;
 use knot_protocol::{
     BufferChange, BufferHandle, BufferSubscriptionId, ExtensionId, ExtensionLifecycleId,
-    ReplaceResult, RequestContext, TextSnapshot,
+    ReplaceResult, RequestContext, TextSnapshot, arguments::Count,
 };
 
 use crate::app::extensions::host::handlers::AccessError;
@@ -224,9 +224,14 @@ impl ExtensionBufferBridge {
             let outcome = model.find_and_replace(
                 &arguments.query,
                 &arguments.replacement,
-                arguments.options,
+                knot_model::buffer::FindOptions {
+                    case_sensitive: arguments.case_sensitive,
+                    whole_word: arguments.whole_word,
+                    regex: arguments.regex,
+                    per_line: arguments.per_line,
+                },
                 arguments.range,
-                usize::try_from(arguments.limit).unwrap_or(usize::MAX),
+                arguments.limit.map_or(usize::MAX, Count::saturating_size),
                 arguments.if_revision,
             )?;
             if outcome.changed {
@@ -593,12 +598,12 @@ mod tests {
                         buffer,
                         query: query.into(),
                         replacement: "b".into(),
-                        options: knot_model::buffer::FindOptions {
-                            regex,
-                            ..Default::default()
-                        },
+                        case_sensitive: false,
+                        whole_word: false,
+                        regex,
+                        per_line: false,
                         range: None,
-                        limit: u64::MAX,
+                        limit: None,
                         if_revision,
                     },
                     || false,
@@ -634,9 +639,12 @@ mod tests {
                     buffer,
                     query: "a".into(),
                     replacement: "b".into(),
-                    options: Default::default(),
+                    case_sensitive: false,
+                    whole_word: false,
+                    regex: false,
+                    per_line: false,
                     range: None,
-                    limit: u64::MAX,
+                    limit: None,
                     if_revision: None,
                 },
                 || false,

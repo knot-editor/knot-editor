@@ -10,16 +10,16 @@ pub(crate) struct OpenArguments {
     preview: bool,
     /// Whether the document takes the focus; it does when absent.
     focus: Option<bool>,
-    selection: Option<DocumentSelection>,
+    selection: Option<SelectionOffsets>,
     /// How the selection scrolls into view; to the center when absent.
     reveal: Option<crate::app::editor::Reveal>,
 }
 
-/// The selection a document opens with, as offsets.
-#[derive(Clone, Debug, PartialEq, HostArguments)]
-struct DocumentSelection {
-    anchor: u64,
-    caret: u64,
+/// A selection's ends, as offsets.
+#[derive(Clone, Copy, Debug, PartialEq, HostArguments)]
+pub(crate) struct SelectionOffsets {
+    pub anchor: u64,
+    pub caret: u64,
 }
 
 #[host_operation("openDocument")]

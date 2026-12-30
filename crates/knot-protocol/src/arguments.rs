@@ -86,6 +86,9 @@ impl DecodeError {
     }
 }
 
+/// The largest integer below which every integer is an exact double.
+const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+
 /// The TypeScript types that operations refer to by name, each written once.
 #[derive(Default)]
 pub struct NamedTypes(BTreeMap<&'static str, String>);
@@ -148,11 +151,10 @@ impl ArgumentValue for bool {
 
 impl ArgumentValue for u64 {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
-        const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
         let number = reader
             .number()
             .ok_or_else(|| DecodeError::invalid("must be a number"))?;
-        if (0.0..=MAX_SAFE).contains(&number) && number.fract() == 0.0 {
+        if (0.0..=MAX_SAFE_INTEGER).contains(&number) && number.fract() == 0.0 {
             Ok(number as u64)
         } else {
             Err(DecodeError::out_of_range(
@@ -189,6 +191,57 @@ impl ArgumentValue for NonZeroU64 {
     }
 }
 
+impl ArgumentValue for i64 {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        reader
+            .number()
+            .filter(|number| number.abs() <= MAX_SAFE_INTEGER && number.fract() == 0.0)
+            .map(|number| number as i64)
+            .ok_or_else(|| DecodeError::invalid("must be a safe integer"))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
+    }
+}
+
+impl ArgumentValue for f64 {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        reader
+            .number()
+            .filter(|number| number.is_finite())
+            .ok_or_else(|| DecodeError::invalid("must be a finite number"))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
+    }
+}
+
+/// A line, row, column, or limit: a `u64` for which a number outside the range
+/// is a `TypeError`, not a `RangeError`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Count(pub u64);
+
+impl Count {
+    /// The count as a native size, the largest one when it doesn't fit.
+    pub fn saturating_size(self) -> usize {
+        usize::try_from(self.0).unwrap_or(usize::MAX)
+    }
+}
+
+impl ArgumentValue for Count {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        u64::decode(reader)
+            .map(Self)
+            .map_err(|_| DecodeError::invalid("must be a nonnegative safe integer"))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
+    }
+}
+
 /// The identities the host hands out travel as their numbers.
 macro_rules! identity_arguments {
     ($($identity:ty),* $(,)?) => {$(
@@ -204,7 +257,12 @@ macro_rules! identity_arguments {
     )*};
 }
 
-identity_arguments!(crate::WorkbenchSubscriptionId, crate::WatchSubscriptionId);
+identity_arguments!(
+    crate::BufferHandle,
+    crate::BufferSubscriptionId,
+    crate::WatchSubscriptionId,
+    crate::WorkbenchSubscriptionId,
+);
 
 /// How deep a JSON value may nest, which also ends the decoding of a cycle.
 const MAXIMUM_JSON_DEPTH: usize = 128;
@@ -269,6 +327,16 @@ fn decode_json(
         })
         .collect::<Result<_, _>>()
         .map(Value::Object)
+}
+
+impl ArgumentValue for crate::CommandArgumentValue {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        serde_json::Value::decode(reader).map(Self::from)
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        serde_json::Value::typescript(types)
+    }
 }
 
 /// An optional field takes `null` as left out.
@@ -365,6 +433,32 @@ impl ArgumentValue for crate::IconRef {
         types.declare(
             "IconRef",
             "string | { file: string } | { folder: string }".into(),
+        )
+    }
+}
+
+/// A command given by its name alone has no arguments.
+impl ArgumentValue for crate::ContributionCommand {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        if let Some(name) = reader.text() {
+            return Ok(name.as_str().into());
+        }
+        if !reader.is_record() {
+            return Err(DecodeError::invalid(
+                "must be a name or { name, arguments }",
+            ));
+        }
+        Ok(Self {
+            name: decode_field(reader, "name")?,
+            arguments: decode_field_or_default(reader, "arguments")?,
+        })
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        let arguments = <BTreeMap<String, crate::CommandArgumentValue>>::typescript(types);
+        types.declare(
+            "ContributionCommand",
+            format!("string | {{ name: string; arguments?: {arguments} | null | undefined }}"),
         )
     }
 }
@@ -663,6 +757,75 @@ type Row = {
                 "arguments must be a positive integer"
             );
         }
+    }
+
+    #[test]
+    fn a_number_outside_its_type_is_refused() {
+        assert_eq!(decode_test_value(&serde_json::json!(-4)), Ok(-4_i64));
+        assert_eq!(decode_test_value(&serde_json::json!(-1.5)), Ok(-1.5_f64));
+        assert_eq!(decode_test_value(&serde_json::json!(4)), Ok(Count(4)));
+        for value in [0.5, 9_007_199_254_740_992.0, -9_007_199_254_740_992.0] {
+            assert_eq!(
+                error::<i64>(value.into()),
+                "arguments must be a safe integer"
+            );
+        }
+        assert_eq!(
+            error::<f64>("1".into()),
+            "arguments must be a finite number"
+        );
+        for value in [serde_json::json!(-1), serde_json::json!(1.5), "1".into()] {
+            let Err(DecodeError::Field(error)) = decode_test_value::<Count>(&value) else {
+                panic!("{value} is not a count");
+            };
+            assert!(!error.out_of_range);
+        }
+    }
+
+    #[test]
+    fn a_byte_range_must_not_end_before_it_starts() {
+        let range = |start: u64, end: u64| {
+            decode_test_value::<crate::ByteRange>(
+                &serde_json::json!({ "startByteOffset": start, "endByteOffset": end }),
+            )
+        };
+        assert!(range(2, 2).is_ok());
+        let Err(DecodeError::Field(error)) = range(3, 2) else {
+            panic!("a field error")
+        };
+        assert!(error.out_of_range);
+        assert_eq!(error.to_string(), "arguments must not end before it starts");
+    }
+
+    #[test]
+    fn a_contribution_command_is_a_name_or_an_object() {
+        use crate::{CommandArgumentValue, ContributionCommand};
+        for value in [
+            serde_json::json!("open"),
+            serde_json::json!({ "name": "open" }),
+        ] {
+            assert_eq!(
+                decode_test_value(&value),
+                Ok(ContributionCommand::from("open"))
+            );
+        }
+        let value = serde_json::json!({ "name": "open", "arguments": { "ids": [1.0, null] } });
+        let command: ContributionCommand = decode_test_value(&value).unwrap();
+        assert_eq!(
+            command.arguments["ids"],
+            CommandArgumentValue::Array(vec![
+                CommandArgumentValue::Number(1.0),
+                CommandArgumentValue::Null
+            ])
+        );
+        assert_eq!(
+            error::<ContributionCommand>(serde_json::json!(7)),
+            "arguments must be a name or { name, arguments }"
+        );
+        assert_eq!(
+            error::<ContributionCommand>(serde_json::json!({ "name": "open", "arguments": [] })),
+            "arguments must be an object"
+        );
     }
 
     #[test]

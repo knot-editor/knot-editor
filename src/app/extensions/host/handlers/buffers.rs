@@ -2,55 +2,24 @@
 
 use super::*;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SnapshotArguments {
     pub buffer: BufferHandle,
     pub range: Option<ByteRange>,
 }
-impl HostArguments for SnapshotArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            buffer: BufferHandle::new(reader.integer(2)?),
-            range: reader.range(3)?,
-        })
-    }
-}
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct EditArguments {
     pub buffer: BufferHandle,
     pub edits: Vec<TextEdit>,
     pub if_revision: u64,
 }
-impl HostArguments for EditArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            buffer: BufferHandle::new(reader.integer(2)?),
-            edits: reader.edits(3)?,
-            if_revision: reader.integer(4)?,
-        })
-    }
-}
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct BufferArguments {
     pub buffer: BufferHandle,
 }
-impl HostArguments for BufferArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            buffer: BufferHandle::new(reader.integer(2)?),
-        })
-    }
-}
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SubscriptionArguments {
     pub subscription: BufferSubscriptionId,
-}
-impl HostArguments for SubscriptionArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            subscription: BufferSubscriptionId::new(reader.integer(2)?),
-        })
-    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ContributionArguments {
@@ -85,20 +54,23 @@ pub(crate) async fn snapshot(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct LineArguments {
     pub buffer: BufferHandle,
-    pub value: u64,
-}
-impl HostArguments for LineArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            buffer: BufferHandle::new(reader.integer(2)?),
-            value: reader.integer(3)?,
-        })
-    }
+    pub line: u64,
 }
 
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct OffsetArguments {
+    pub buffer: BufferHandle,
+    pub offset: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct MarkArguments {
+    pub buffer: BufferHandle,
+    pub mark: u64,
+}
 #[host_operation("lineCount")]
 pub(crate) async fn line_count(
     context: HostContext,
@@ -133,7 +105,7 @@ pub(crate) async fn line_range(
             cx,
             |model| {
                 let range = model
-                    .line_content_range(arguments.value)
+                    .line_content_range(arguments.line)
                     .ok_or(BufferError::InvalidRange)?;
                 Ok(ByteRange {
                     start_byte_offset: range.start,
@@ -144,22 +116,12 @@ pub(crate) async fn line_range(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct LinesArguments {
     pub buffer: BufferHandle,
     pub first: u64,
     pub last: u64,
 }
-impl HostArguments for LinesArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            buffer: BufferHandle::new(reader.integer(2)?),
-            first: reader.integer(3)?,
-            last: reader.integer(4)?,
-        })
-    }
-}
-
 /// Lines `first` through `last` (0-based, inclusive), each with its text
 /// without terminator and its byte start.
 #[host_operation("lines")]
@@ -189,7 +151,7 @@ pub(crate) async fn lines(
 #[host_operation("lineAt")]
 pub(crate) async fn line_at(
     context: HostContext,
-    arguments: LineArguments,
+    arguments: OffsetArguments,
 ) -> Result<u64, BufferError> {
     let request = context.request;
     context.foreground(|host, cx| {
@@ -201,7 +163,7 @@ pub(crate) async fn line_at(
             cx,
             |model| {
                 let line = model
-                    .line_at_offset(arguments.value)
+                    .line_at_offset(arguments.offset)
                     .ok_or(BufferError::InvalidRange)?;
                 Ok(line as u64)
             },
@@ -209,40 +171,24 @@ pub(crate) async fn line_at(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct FindArguments {
     pub buffer: BufferHandle,
     pub query: String,
+    #[argument(default)]
     pub case_sensitive: bool,
+    #[argument(default)]
     pub whole_word: bool,
+    #[argument(default)]
     pub regex: bool,
+    #[argument(default)]
     pub per_line: bool,
     pub range: Option<ByteRange>,
-    pub limit: u64,
-}
-impl HostArguments for FindArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            buffer: BufferHandle::new(reader.integer(2)?),
-            query: reader.text(3, "find query must be a string")?,
-            case_sensitive: reader
-                .optional_boolean(4, "caseSensitive must be a boolean")?
-                .unwrap_or(false),
-            whole_word: reader
-                .optional_boolean(5, "wholeWord must be a boolean")?
-                .unwrap_or(false),
-            regex: reader
-                .optional_boolean(6, "regex must be a boolean")?
-                .unwrap_or(false),
-            range: reader.range(7)?,
-            limit: reader.integer(8)?,
-            per_line: reader
-                .optional_boolean(9, "perLine must be a boolean")?
-                .unwrap_or(false),
-        })
-    }
+    pub limit: Option<Count>,
 }
 
+/// The most matches a `find` returns when it gives no limit.
+const DEFAULT_FIND_LIMIT: usize = 1000;
 /// The matches of a query, in order, with the revision searched.
 #[host_operation("find")]
 pub(crate) async fn find(
@@ -264,7 +210,9 @@ pub(crate) async fn find(
                     regex: arguments.regex,
                     per_line: arguments.per_line,
                 };
-                let limit = usize::try_from(arguments.limit).unwrap_or(usize::MAX);
+                let limit = arguments
+                    .limit
+                    .map_or(DEFAULT_FIND_LIMIT, Count::saturating_size);
                 let found = model.find(&arguments.query, options, arguments.range, limit)?;
                 Ok(FindResult {
                     revision: model.revision(),
@@ -290,40 +238,32 @@ pub(crate) enum DiffSide {
     Buffer(BufferHandle),
 }
 
-fn decode_diff_side(
-    reader: &mut dyn ArgumentReader,
-    index: usize,
-) -> Result<DiffSide, DecodeError> {
-    match reader.optional_text(index, "diff text must be a string")? {
-        Some(text) => Ok(DiffSide::Text(text)),
-        None => Ok(DiffSide::Buffer(BufferHandle::new(
-            reader.integer(index + 1)?,
-        ))),
+impl ArgumentValue for DiffSide {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        match reader.text() {
+            Some(text) => Ok(Self::Text(text)),
+            None => BufferHandle::decode(reader).map(Self::Buffer),
+        }
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        format!(
+            "{} | {}",
+            String::typescript(types),
+            BufferHandle::typescript(types)
+        )
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct DiffArguments {
     pub old: DiffSide,
     pub new: DiffSide,
+    #[argument(default)]
     pub ignore_whitespace: bool,
+    #[argument(default)]
     pub inline: bool,
 }
-impl HostArguments for DiffArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            old: decode_diff_side(reader, 2)?,
-            new: decode_diff_side(reader, 4)?,
-            ignore_whitespace: reader
-                .optional_boolean(6, "ignoreWhitespace must be a boolean")?
-                .unwrap_or(false),
-            inline: reader
-                .optional_boolean(7, "inline must be a boolean")?
-                .unwrap_or(false),
-        })
-    }
-}
-
 /// The line hunks that turn one text or buffer into another, with the changed
 /// words inside replacement hunks when `inline` is set. Buffer sides are
 /// copied on the foreground; the comparison runs on the background executor.
@@ -408,43 +348,23 @@ pub(crate) async fn diff(
     })
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ReplaceArguments {
     pub buffer: BufferHandle,
     pub query: String,
     pub replacement: String,
-    pub options: knot_model::buffer::FindOptions,
+    #[argument(default)]
+    pub case_sensitive: bool,
+    #[argument(default)]
+    pub whole_word: bool,
+    #[argument(default)]
+    pub regex: bool,
+    #[argument(default)]
+    pub per_line: bool,
     pub range: Option<ByteRange>,
-    pub limit: u64,
+    pub limit: Option<Count>,
     pub if_revision: Option<u64>,
 }
-impl HostArguments for ReplaceArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            buffer: BufferHandle::new(reader.integer(2)?),
-            query: reader.text(3, "replace query must be a string")?,
-            replacement: reader.text(4, "replacement must be a string")?,
-            options: knot_model::buffer::FindOptions {
-                case_sensitive: reader
-                    .optional_boolean(5, "caseSensitive must be a boolean")?
-                    .unwrap_or(false),
-                whole_word: reader
-                    .optional_boolean(6, "wholeWord must be a boolean")?
-                    .unwrap_or(false),
-                regex: reader
-                    .optional_boolean(7, "regex must be a boolean")?
-                    .unwrap_or(false),
-                per_line: reader
-                    .optional_boolean(11, "perLine must be a boolean")?
-                    .unwrap_or(false),
-            },
-            range: reader.range(8)?,
-            limit: reader.integer(9)?,
-            if_revision: reader.optional_integer(10)?,
-        })
-    }
-}
-
 /// Replace the matches of a query in one commit: one undo step and one change
 /// notification. The result carries the revision after it, the number of
 /// replacements, and whether more matches remained.
@@ -479,7 +399,7 @@ impl HostSuccess for WordResult {
 #[host_operation("wordAt")]
 pub(crate) async fn word_at(
     context: HostContext,
-    arguments: LineArguments,
+    arguments: OffsetArguments,
 ) -> Result<WordResult, BufferError> {
     let request = context.request;
     context.foreground(|host, cx| {
@@ -491,7 +411,7 @@ pub(crate) async fn word_at(
             cx,
             |model| {
                 let offset = model
-                    .text_offset(arguments.value)
+                    .text_offset(arguments.offset)
                     .ok_or(BufferError::InvalidRange)?;
                 Ok(WordResult(knot_model::editor::word_at(model, offset).map(
                     |(range, class)| WordSegment {
@@ -524,12 +444,12 @@ impl HostSuccess for MarkPosition {
 #[host_operation("createMark")]
 pub(crate) async fn create_mark(
     context: HostContext,
-    arguments: LineArguments,
+    arguments: OffsetArguments,
 ) -> Result<u64, BufferError> {
     let request = context.request;
     context.foreground(|host, cx| {
         let commands = &host.commands;
-        let offset = usize::try_from(arguments.value).map_err(|_| BufferError::InvalidRange)?;
+        let offset = usize::try_from(arguments.offset).map_err(|_| BufferError::InvalidRange)?;
         host.buffers.create_mark(
             &request,
             arguments.buffer,
@@ -544,7 +464,7 @@ pub(crate) async fn create_mark(
 #[host_operation("markPosition")]
 pub(crate) async fn mark_position(
     context: HostContext,
-    arguments: LineArguments,
+    arguments: MarkArguments,
 ) -> Result<MarkPosition, BufferError> {
     let request = context.request;
     context.foreground(|host, cx| {
@@ -561,7 +481,7 @@ pub(crate) async fn mark_position(
             |model| {
                 Ok(MarkPosition(
                     model
-                        .mark_position(source, arguments.value)
+                        .mark_position(source, arguments.mark)
                         .map(|offset| offset as u64),
                 ))
             },
@@ -573,7 +493,7 @@ pub(crate) async fn mark_position(
 #[host_operation("disposeMark")]
 pub(crate) async fn dispose_mark(
     context: HostContext,
-    arguments: LineArguments,
+    arguments: MarkArguments,
 ) -> Result<(), BufferError> {
     let request = context.request;
     context.foreground(|host, cx| {
@@ -581,7 +501,7 @@ pub(crate) async fn dispose_mark(
         host.buffers.dispose_mark(
             &request,
             arguments.buffer,
-            arguments.value,
+            arguments.mark,
             || commands.is_cancelled(request.invocation),
             cx,
         )
@@ -704,26 +624,27 @@ impl From<StorageError> for CreateBufferError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = CreateBufferArguments::check)]
 pub(crate) struct CreateBufferArguments {
+    #[argument(default)]
     text: String,
     language: Option<String>,
+    #[argument(default)]
     read_only: bool,
     persist: Option<String>,
 }
-impl HostArguments for CreateBufferArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            text: reader.text(2, "buffer text must be text")?,
-            language: reader.optional_text(3, "language must be text or null")?,
-            read_only: reader
-                .optional_boolean(4, "readOnly must be a boolean")?
-                .unwrap_or(false),
-            persist: reader.optional_text(5, "persist must be text or null")?,
-        })
+
+impl CreateBufferArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.read_only && self.persist.is_some() {
+            return Err(
+                DecodeError::invalid("requires a buffer that is not read-only").within("persist"),
+            );
+        }
+        Ok(())
     }
 }
-
 /// Create a buffer outside document identity, owned by the calling
 /// lifecycle. A persist key starts it from the text stored under that key.
 #[host_operation("createBuffer")]
@@ -765,35 +686,27 @@ async fn dispose_buffer(
     context.foreground(|host, cx| host.dispose_extension_buffer(&request, arguments.buffer, cx))?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = BufferTextArguments::check)]
 pub(crate) struct BufferTextArguments {
     buffer: BufferHandle,
     text: String,
-    line_actions: knot_model::line_actions::LineActions,
-}
-impl HostArguments for BufferTextArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        use knot_model::line_actions::{LineActions, LineActionsError};
-        let text = reader.text(3, "buffer text must be text")?;
-        let line_actions = match reader.command_arguments(4)? {
-            knot_protocol::CommandArgumentValue::Null => LineActions::default(),
-            value => LineActions::decode(&value, text.split('\n').count()).map_err(|error| {
-                DecodeError::Type(match error {
-                    LineActionsError::Malformed => {
-                        "lineActions must be a list of commands and nulls"
-                    }
-                    LineActionsError::TooManyLines => "lineActions has more entries than lines",
-                })
-            })?,
-        };
-        Ok(Self {
-            buffer: BufferHandle::new(reader.integer(2)?),
-            text,
-            line_actions,
-        })
-    }
+    /// The command each line runs, from the first line on.
+    #[argument(default)]
+    line_actions: Vec<Option<knot_protocol::ContributionCommand>>,
 }
 
+impl BufferTextArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.line_actions.len() > self.text.split('\n').count() {
+            return Err(
+                DecodeError::invalid("has more entries than the text has lines")
+                    .within("lineActions"),
+            );
+        }
+        Ok(())
+    }
+}
 /// Replace the text of a buffer the package owns, with the command each line
 /// of a read-only buffer runs.
 #[host_operation("setBufferText")]
@@ -807,7 +720,7 @@ async fn set_buffer_text(
             &request,
             arguments.buffer,
             &arguments.text,
-            arguments.line_actions,
+            knot_model::line_actions::LineActions::new(arguments.line_actions),
             cx,
         )
     })?

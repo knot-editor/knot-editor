@@ -1,5 +1,6 @@
 //! The extension editor handle and buffer line lookups, through registered
 //! extension commands.
+use super::operations::install_operation_fixture;
 use super::*;
 use crate::test_support::settle;
 
@@ -1843,4 +1844,68 @@ fn a_command_on_a_document_tab_captures_its_root_editor_view(cx: &mut TestAppCon
         cx.read(|cx| cx.read_from_clipboard().unwrap().text().unwrap()),
         "true,0,true"
     );
+}
+
+#[gpui::test]
+fn wrong_buffer_and_editor_arguments_reject_with_the_path_of_the_bad_field(
+    cx: &mut TestAppContext,
+) {
+    let documents = install_globals(cx);
+    let host = cx.update(crate::app::extensions::host::install);
+    let key = install_operation_fixture(
+        &host,
+        r#"
+import { buffers, commands, diff } from "knot";
+await commands.register("api.arguments", async ({ buffer, editor }) => {
+  const revision = { ifRevision: (await buffer.snapshot()).revision };
+  const range = { startByteOffset: 0, endByteOffset: 0 };
+  const cases = [
+    [() => buffer.lineAt("1"), "TypeError: offset must be a number"],
+    [() => buffer.lineRange(-1), "RangeError: line must be a nonnegative safe integer"],
+    [() => buffer.snapshot({ startByteOffset: 2, endByteOffset: 1 }), "RangeError: range must not end before it starts"],
+    [() => buffer.applyEdits([{ range, text: "" }, { range, text: 7 }], revision), "TypeError: edits[1].text must be text"],
+    [() => buffer.applyEdits([], {}), "TypeError: ifRevision is required"],
+    [() => buffer.find("a", { limit: -1 }), "TypeError: limit must be a nonnegative safe integer"],
+    [() => buffer.find("a", { regex: 1 }), "TypeError: regex must be a boolean"],
+    [() => buffer.replace("a", null), "TypeError: replacement must be text"],
+    [() => diff("a", 7), "TypeError: diff new side must be a string or a buffer"],
+    [() => buffers.create({ readOnly: true, persist: "key" }), "TypeError: persist requires a buffer that is not read-only"],
+    [() => editor.setSelection({ anchor: 0 }), "TypeError: selection.caret is required"],
+    [() => editor.setSelection({ anchor: 0, caret: 0 }, { jump: 1 }), "TypeError: jump must be a boolean"],
+    [() => editor.preparePaste("a", [0]), "TypeError: range must be a pair"],
+    [() => editor.rowAt(-1), "TypeError: row must be a nonnegative safe integer"],
+    [() => editor.fold({ start: 1, end: 1 }), "TypeError: range must start before it ends"],
+    [() => editor.fold({ start: 2, end: 1 }, { hidden: true }), "TypeError: range must start before it ends"],
+    [() => editor.unfold({ start: 1, end: 1 }), "TypeError: range must start before it ends"],
+    [() => editor.scrollBy(0.5), "TypeError: rows must be a safe integer"],
+    [() => editor.scrollTo(-0.5), "TypeError: row must not be negative"],
+    [() => editor.scrollToLine(Infinity), "TypeError: line must be a finite number"],
+    [() => editor.setKeyContext("", true), "TypeError: name must not be empty"],
+    [() => editor.setCursorStyle("beam"), `TypeError: style must be "bar", "block" or "underline"`],
+    [() => editor.restoreViewState({ anchor: 0, caret: 0, top: 0, scrollX: NaN }), "TypeError: state.scrollX must be a finite number"],
+  ];
+  for (const [action, expected] of cases) {
+    let actual = "no error";
+    try { await action(); } catch (error) { actual = `${error.name}: ${error.message}`; }
+    if (actual !== expected) throw new Error(`expected ${expected}, got ${actual}`);
+  }
+  await editor.fold({ start: 0, end: 0 }, { hidden: true });
+});
+"#,
+        "api.arguments",
+        cx,
+    );
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let window = headless_window(document, model.clone(), cx);
+    cx.update(|cx| {
+        model.update(cx, |model, cx| {
+            model.replace(0..0, "a\nb").unwrap();
+            cx.notify();
+        });
+    });
+    settle(cx);
+    let execution = dispatch_product_command(&window, Headless, "api.arguments", cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
+    host.update(cx, |host, cx| host.unload(key, cx).unwrap());
 }

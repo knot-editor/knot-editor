@@ -44,11 +44,11 @@ await commands.register("lines.invalid", async () => {
   );
   await expectTypeError(
     () => buffer.setText("one", { lineActions: ["lines.hit", "lines.hit"] }),
-    "lineActions has more entries than lines",
+    "lineActions has more entries than the text has lines",
   );
   await expectTypeError(
     () => buffer.setText("one", { lineActions: [7] }),
-    "contribution command must be a name or { name, arguments }",
+    "lineActions[0] must be a name or { name, arguments }",
   );
 });
 "#;

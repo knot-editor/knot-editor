@@ -45,7 +45,7 @@ use knot_model::icons::{IconAssociation, IconDefinition, IconOwner, IconSpec};
 pub(crate) use knot_protocol::KeybindingArguments;
 use knot_protocol::LanguageInfo;
 use knot_protocol::SettingsSubscriptionId;
-use knot_protocol::arguments::{ArgumentValue, NamedTypes, ValueReader};
+use knot_protocol::arguments::{ArgumentValue, Count, NamedTypes, ValueReader};
 use knot_protocol::{
     BufferHandle, BufferSubscriptionId, ByteRange, DiffHunk, DiffResult, EditorContribution,
     FindResult, LineRange, ReplaceResult, TextEdit, TextSnapshot, WordKind, WordSegment,

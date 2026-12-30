@@ -1,9 +1,8 @@
-import { contribution, contributionCommand } from "./contributions.js";
+import { contribution } from "./contributions.js";
 import { disposableHandle, ownership } from "./ownership.js";
 import { callable, inTurn, registerCallable, request } from "./requests.js";
 import {
-  arrayItems, byteRange, expectFunction, expectRecord, flag, type Fn, isNonNegativeInteger, type Opts, record,
-  revision, safeInteger, string,
+  arrayItems, expectFunction, type Fn, type Opts, record, revision, safeInteger,
 } from "./values.js";
 
 const buffers = new Map<Native, Native>();
@@ -67,27 +66,18 @@ function snapshotFromNative(snapshot: Native) {
 
 /** A buffer the package owns, outside document identity. */
 export async function createBuffer(options?: unknown) {
-  const given = options == null ? {} : record(options, "buffer options must be an object");
-  const text = given.text == null ? "" : string(given.text, "buffer text must be text");
-  const language = given.language == null ? null : string(given.language, "buffer language must be text");
-  const readOnly = given.readOnly == null ? false : flag(given.readOnly, "buffer readOnly must be a boolean");
-  const persist = given.persist == null ? null : string(given.persist, "buffer persist key must be text");
-  if (persist !== null && readOnly) throw new TypeError("a read-only buffer cannot persist its text");
-  const handle = await request("createBuffer", text, language, readOnly, persist);
-  const owned = ownership(() => {}, () => request("disposeBuffer", handle));
+  const { text, language, readOnly, persist }: Opts =
+    options == null ? {} : record(options, "buffer options must be an object");
+  const handle = await request("createBuffer", { text, language, readOnly, persist });
+  const owned = ownership(() => {}, () => request("disposeBuffer", { buffer: handle }));
   const buffer = Object.freeze({
     ...bufferFor(handle),
-    setText: (text: unknown, options?: unknown) => {
-      const given = options == null ? {} : record(options, "setText options must be an object");
-      let lineActions = null;
-      if (given.lineActions != null) {
-        if (!readOnly) throw new TypeError("line actions need a read-only buffer");
-        if (!Array.isArray(given.lineActions)) throw new TypeError("lineActions must be a list of commands and nulls");
-        lineActions = given.lineActions.map(contributionCommand);
-      }
-      return request("setBufferText", handle, string(text, "buffer text must be text"), lineActions);
+    setText: async (text: Native, options?: unknown) => {
+      const { lineActions }: Opts = options == null ? {} : record(options, "setText options must be an object");
+      if (lineActions != null && !readOnly) throw new TypeError("line actions need a read-only buffer");
+      return request("setBufferText", { buffer: handle, text, lineActions });
     },
-    clearPersisted: () => request("clearPersistedBuffer", handle),
+    clearPersisted: () => request("clearPersistedBuffer", { buffer: handle }),
     [Symbol.asyncDispose]: () => owned.dispose(),
   });
   buffers.set(handle, buffer);
@@ -99,7 +89,7 @@ export function bufferFor(handle: Native) {
   let buffer = buffers.get(handle);
   if (buffer) return buffer;
 
-  const contributionOwnership = ownership(() => {}, () => request("disposeEditorContributions", handle));
+  const contributionOwnership = ownership(() => {}, () => request("disposeEditorContributions", { buffer: handle }));
   const contributions = Object.freeze({
     async replace(items: unknown, options?: Opts) {
       contributionOwnership.assertActive();
@@ -111,79 +101,52 @@ export function bufferFor(handle: Native) {
   });
 
   buffer = Object.freeze({
-    async snapshot(range: unknown) {
-      return snapshotFromNative(await request("snapshot", handle, range == null ? null : byteRange(range)));
+    async snapshot(range: Native) {
+      return snapshotFromNative(await request("snapshot", { buffer: handle, range }));
     },
-    async applyEdits(edits: unknown, options?: Opts) {
-      const converted = arrayItems(edits, (edit: unknown) => {
-        expectRecord(edit, "edit must be an object");
-        return { range: byteRange(edit.range), text: string(edit.text, "edit text must be a string") };
-      });
-      const resultRevision = await request("applyEdits", handle, converted, revision(options));
-      return Object.freeze({ revision: resultRevision });
+    async applyEdits(edits: Native, options?: Opts) {
+      const { ifRevision }: Opts = record(options, "revision options are required");
+      return Object.freeze({ revision: await request("applyEdits", { buffer: handle, edits, ifRevision }) });
     },
-    lineCount: () => request("lineCount", handle),
-    async lineRange(line: unknown) {
-      const range = await request("lineRange", handle, safeInteger(line));
+    lineCount: () => request("lineCount", { buffer: handle }),
+    async lineRange(line: Native) {
+      const range = await request("lineRange", { buffer: handle, line });
       return Object.freeze({ startByteOffset: range.startByteOffset, endByteOffset: range.endByteOffset });
     },
-    async lines(first: unknown, last: unknown) {
-      return lineItems(await request("lines", handle, safeInteger(first), safeInteger(last)));
+    async lines(first: Native, last: Native) {
+      return lineItems(await request("lines", { buffer: handle, first, last }));
     },
-    lineAt: (offset: unknown) => request("lineAt", handle, safeInteger(offset)),
-    async wordAt(offset: unknown) {
-      const word = await request("wordAt", handle, safeInteger(offset));
+    lineAt: (offset: Native) => request("lineAt", { buffer: handle, offset }),
+    async wordAt(offset: Native) {
+      const word = await request("wordAt", { buffer: handle, offset });
       return word === null ? null : Object.freeze({
         range: Object.freeze({ startByteOffset: word.range.startByteOffset, endByteOffset: word.range.endByteOffset }),
         kind: word.kind,
       });
     },
-    async find(query: unknown, options?: Opts) {
-      if (typeof query !== "string") throw new TypeError("find query must be a string");
-      const limit = options?.limit ?? 1000;
-      if (!isNonNegativeInteger(limit)) throw new TypeError("limit must be a non-negative safe integer");
-      const result = await request(
-        "find",
-        handle,
-        query,
-        options?.caseSensitive === true,
-        options?.wholeWord === true,
-        options?.regex === true,
-        options?.range == null ? null : byteRange(options.range),
-        limit,
-        options?.perLine === true,
-      );
+    async find(query: Native, options?: Opts) {
+      const { caseSensitive, wholeWord, regex, perLine, range, limit } = options ?? {};
+      const result = await request("find", {
+        buffer: handle, query, caseSensitive, wholeWord, regex, perLine, range, limit,
+      });
       return Object.freeze({
         revision: result.revision,
         matches: Object.freeze(result.matches.map((match: Native) => Object.freeze(match))),
         more: result.more,
       });
     },
-    async replace(query: unknown, replacement: unknown, options?: Opts) {
-      if (typeof query !== "string") throw new TypeError("replace query must be a string");
-      if (typeof replacement !== "string") throw new TypeError("replacement must be a string");
-      const limit = options?.limit ?? Number.MAX_SAFE_INTEGER;
-      if (!isNonNegativeInteger(limit)) throw new TypeError("limit must be a non-negative safe integer");
-      const result = await request(
-        "replace",
-        handle,
-        query,
-        replacement,
-        options?.caseSensitive === true,
-        options?.wholeWord === true,
-        options?.regex === true,
-        options?.range == null ? null : byteRange(options.range),
-        limit,
-        options?.ifRevision == null ? null : safeInteger(options.ifRevision),
-        options?.perLine === true,
-      );
+    async replace(query: Native, replacement: Native, options?: Opts) {
+      const { caseSensitive, wholeWord, regex, perLine, range, limit, ifRevision } = options ?? {};
+      const result = await request("replace", {
+        buffer: handle, query, replacement, caseSensitive, wholeWord, regex, perLine, range, limit, ifRevision,
+      });
       return Object.freeze({ revision: result.revision, count: result.count, more: result.more });
     },
-    async createMark(offset: unknown) {
-      const id = await request("createMark", handle, safeInteger(offset));
-      const owned = ownership(() => {}, () => request("disposeMark", handle, id));
+    async createMark(offset: Native) {
+      const mark = await request("createMark", { buffer: handle, offset });
+      const owned = ownership(() => {}, () => request("disposeMark", { buffer: handle, mark }));
       return Object.freeze({
-        position: () => request("markPosition", handle, id),
+        position: () => request("markPosition", { buffer: handle, mark }),
         [Symbol.asyncDispose]: () => owned.dispose(),
       });
     },
@@ -191,9 +154,9 @@ export function bufferFor(handle: Native) {
       expectFunction(listener, "onDidChange requires a listener");
       const subscription = await registerCallable(
         (subscription: number) => bufferChangeListeners.set(subscription, { handle, listener }),
-        () => request("subscribeBufferChanges", handle));
+        () => request("subscribeBufferChanges", { buffer: handle }));
       const owned = ownership(() => bufferChangeListeners.delete(subscription),
-        () => request("unsubscribeBufferChanges", subscription));
+        () => request("unsubscribeBufferChanges", { subscription }));
       return disposableHandle(owned);
     },
     contributions,
@@ -203,21 +166,18 @@ export function bufferFor(handle: Native) {
   return buffer;
 }
 
-function diffSide(side: unknown, name: string): [string | null, Native | null] {
-  if (typeof side === "string") return [side, null];
+function diffSide(side: unknown, name: string): string | number {
+  if (typeof side === "string") return side;
   const handle = typeof side === "object" && side !== null ? bufferHandles.get(side) : undefined;
   if (handle === undefined) throw new TypeError(`diff ${name} must be a string or a buffer`);
-  return [null, handle];
+  return handle;
 }
 
 export async function diff(old: unknown, updated: unknown, options?: Opts) {
-  const [oldText, oldHandle] = diffSide(old, "old side");
-  const [newText, newHandle] = diffSide(updated, "new side");
-  const ignoreWhitespace = options?.ignoreWhitespace ?? false;
-  if (typeof ignoreWhitespace !== "boolean") throw new TypeError("ignoreWhitespace must be a boolean");
-  const inline = options?.inline ?? false;
-  if (typeof inline !== "boolean") throw new TypeError("inline must be a boolean");
-  const result = await request("diff", oldText, oldHandle, newText, newHandle, ignoreWhitespace, inline);
+  const { ignoreWhitespace, inline } = options ?? {};
+  const result = await request("diff", {
+    old: diffSide(old, "old side"), new: diffSide(updated, "new side"), ignoreWhitespace, inline,
+  });
   const range = (value: Native) => Object.freeze({ start: value.start, end: value.end });
   const bytes = (ranges: Native[]) => Object.freeze(ranges.map((value: Native) => Object.freeze({
     startByteOffset: value.startByteOffset,
