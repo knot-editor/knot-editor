@@ -193,7 +193,7 @@ embeds the emitted modules with every package's `.scm` and `.jsonc` data files.
 A code-free package, such as most `language-*` ones, is only a manifest,
 `queries/`, and `test/`. The helper skips `tsc -b` when the crate's combined input
 fingerprint (its package sources, manifests, data and `tsconfig.json` files, included shared
-sources, the lockfile, `tsconfig.base.json`, and `knot.d.ts`) is unchanged, and
+sources, the lockfile, `tsconfig.base.json`, `knot.d.ts`, and the files it references) is unchanged, and
 wipes the generated output directory before rebuilding so removed sources never
 linger. Source shared between bundled
 packages lives in `extensions/lib/<name>/src`, which is not a package: a

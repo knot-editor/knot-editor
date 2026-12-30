@@ -742,7 +742,7 @@ mod tests {
             .map(str::to_owned)
             .collect::<Vec<_>>();
         assert_eq!(fake, native);
-        let declared = include_str!("../../knot-host/src/js/knot.d.ts")
+        let declared = include_str!("../../knot-host/src/js/knot/appearance.d.ts")
             .split("export interface ThemeColors {")
             .nth(1)
             .unwrap()

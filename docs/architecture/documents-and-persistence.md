@@ -465,7 +465,7 @@ owner's release or the user's explicit discard. Restore follows the rules above
 and presents the document in the caller's destination; the capture stays in
 place until released.
 
-Contracts live in [knot.d.ts](../../crates/knot-host/src/js/knot.d.ts); implementation and
+Contracts live in [knot/storage.d.ts](../../crates/knot-host/src/js/knot/storage.d.ts); implementation and
 physical schema live in the model's
 [recovery.rs](../../crates/knot-model/src/recovery.rs), restore decisions in its
 [restore.rs](../../crates/knot-model/src/recovery/restore.rs), and scheduling and

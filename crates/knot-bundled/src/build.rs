@@ -24,6 +24,7 @@ pub fn compile_packages(packages: &[&str]) {
         tools.join("package-lock.json"),
         tools.join("tsconfig.base.json"),
         root.join("crates/knot-host/src/js/knot.d.ts"),
+        root.join("crates/knot-host/src/js/knot"),
     ];
     for input in &shared {
         println!("cargo::rerun-if-changed={}", input.display());

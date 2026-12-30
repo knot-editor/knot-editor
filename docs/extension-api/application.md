@@ -94,7 +94,7 @@ on Windows; `windowsVerbatimArguments` passes `args` verbatim on Windows for
 programs such as `cmd.exe` that do not parse `\"` escapes, and is ignored on
 Unix. `key` makes a later open with the
 same key reuse the tab in the same window, killing a running program; `append`
-keeps the old output. See `TerminalOptions` in `knot.d.ts`.
+keeps the old output. See `TerminalOptions` in `knot/documents.d.ts`.
 
 `location` chooses where the tab opens. `"editor"`, the default, opens it in
 the last focused center pane. A container view's ID opens it beside the

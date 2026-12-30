@@ -45,7 +45,7 @@ an unscoped value however late that one was written. Among equally specific
 values the latest write wins, whoever made it, so personal overrides belong in
 `post-init`.
 
-Native keys are declared in the `Settings` interface of `knot.d.ts`. The text
+Native keys are declared in the `Settings` interface of `knot/settings.d.ts`. The text
 size and wrapping of editors are scoped like any other value: `post-init` can
 size terminals apart from editors and wrap prose, for example:
 

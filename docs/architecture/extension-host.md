@@ -1,7 +1,7 @@
 # Extension host
 
 Part of the [architecture](../architecture.md). [Decisions](../decisions.md)
-records rationale; public API contracts live in [knot.d.ts](../../crates/knot-host/src/js/knot.d.ts).
+records rationale; public API contracts live in [knot.d.ts](../../crates/knot-host/src/js/knot.d.ts) and the domain files it references.
 
 ## Boundaries
 
@@ -593,7 +593,7 @@ through a reused connection per database. Native transactions never span a JS
 await. Caller lifetime is checked before database work starts; once started,
 work finishes normally even if its caller disappears. Failures preserve damaged
 or incompatible databases. Public value, ordering, and error contracts live in
-[knot.d.ts](../../crates/knot-host/src/js/knot.d.ts); implementation and physical schema live in
+[knot/storage.d.ts](../../crates/knot-host/src/js/knot/storage.d.ts); implementation and physical schema live in
 [extensions/storage.rs](../../crates/knot-model/src/extensions/storage.rs);
 `app::extensions::storage` runs its operations on the background executor.
 

@@ -349,7 +349,7 @@ Surfaces:
   resource and are never decorated.
 
 Pickers, tab drag labels, the status bar, and breadcrumbs paint no decorations.
-The contract is in `knot.d.ts`; the guide is
+The contract is in `knot/chrome.d.ts`; the guide is
 [Decorate resources](../extension-api/ui.md#decorate-resources).
 
 ## Extension trees

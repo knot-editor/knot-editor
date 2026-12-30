@@ -746,7 +746,7 @@ notification), expanding `$1`, `${name}` and `$$` in regex mode, with `\u` `\l`
 and `\U` `\L` ... `\E` changing the case of what follows, and returns
 `{ revision, count, more }`. The bundled
 [`@knot/find`](../../extensions/@knot/find/) package is a complete example; the
-precise contracts are in `knot.d.ts`.
+precise contracts are in `knot/editor.d.ts` and `knot/buffers.d.ts`.
 
 ## Show a popover
 
@@ -790,7 +790,7 @@ closes all of the editor's popovers. `onDidClosePopover` on a handle reports the
 ID and reason (`"escape"`, `"click"`, `"edit"`, or `"deleted"`); `closePopover`,
 the editor closing, and unloading the package report nothing. To keep a popover
 across an edit, open it again with the same ID. The precise contracts are in
-`knot.d.ts`.
+`knot/editor.d.ts`.
 
 ## Show a zone
 
@@ -830,7 +830,7 @@ modal package's own Escape (Vim leaving insert mode) wins; when no binding takes
 it, Escape closes the zone with focus and `onDidCloseZone` reports its ID. A
 package whose keymap always takes Escape binds its own key to `closeZone`.
 `closeZone`, the editor closing, and unloading the package report nothing. The
-precise contracts are in `knot.d.ts`.
+precise contracts are in `knot/editor.d.ts`.
 
 ## Show a modal
 
@@ -877,7 +877,7 @@ closes the modal of the command's target, so a Cancel button needs no code.
 `onDidClose` reports `"escape"`, `"window"`, or `"command"`; `close`, and
 unloading the package, which closes its modal, report nothing. A command that
 closes the modal it ran in finishes with `InvalidTarget`. The precise contracts
-are in `knot.d.ts`.
+are in `knot/views.d.ts`.
 
 ## Show status items
 

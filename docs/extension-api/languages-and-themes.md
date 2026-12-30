@@ -215,7 +215,7 @@ for a text of a file that is not open or no longer exists.
 
 A theme names its appearance, sets colors by key, and styles capture names.
 Colors are `#rrggbb` or `#rrggbbaa`; the native keys are declared in
-`ThemeColors` in `knot.d.ts`, and a key a theme leaves out takes its default for
+`ThemeColors` in `knot/appearance.d.ts`, and a key a theme leaves out takes its default for
 the theme's appearance. The ten `project.color0` to `project.color9` keys tint
 project badges and promise no particular hue, so a theme may choose any ten.
 The eight `graph.color0` to `graph.color7` keys, for the lines of a tree's
@@ -237,7 +237,7 @@ await themes.register({
 
 A theme's `chrome` sets the shape and weight of the workbench, such as
 `{ cardRadius: 0, cardGap: 0, cardInset: 0, cardBorder: 1 }` for square cards
-that meet at borders; `ThemeChrome` in `knot.d.ts` lists every value and its
+that meet at borders; `ThemeChrome` in `knot/appearance.d.ts` lists every value and its
 range, and a value a theme leaves out keeps its Islands default.
 
 `syntax` keys are capture names or a dotted prefix of them, such as `markup`;

@@ -42,7 +42,7 @@ provider is disabled, failed, or denied. Reach its contract with
 A runnable version is in [`contract.js`](../../scripts/extensions/examples/contract.js)
 and [`serve.js`](../../scripts/extensions/examples/serve.js). A contract is identified by its package and name, so the author writes only the
 name. Types are inferred from the schemas, which accept JSON-shaped values
-(`s` in [`knot.d.ts`](../../crates/knot-host/src/js/knot.d.ts)). `client()`
+(`s` in [`knot/contracts.d.ts`](../../crates/knot-host/src/js/knot/contracts.d.ts)). `client()`
 binds the latest registration, so a later package, or personal config from
 post-init, replaces a provider for everyone and disposing it uncovers the
 previous one. A consumer that can do without the provider catches the
@@ -55,7 +55,7 @@ a package cannot call a contract it serves.
 ### Contracts Knot defines
 
 Knot asks these contracts itself. Any package serves them with `serve`, and
-none needs `requires`. Each type is in `knot.d.ts`.
+none needs `requires`. Each type is in `knot/languages.d.ts`.
 
 | Served with | Type | Asked | Registrations used |
 | --- | --- | --- | --- |

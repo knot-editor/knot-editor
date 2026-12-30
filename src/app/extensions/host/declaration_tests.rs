@@ -18,7 +18,7 @@ fn declaration_codes_match_public_typescript() {
     codes.extend(TransportError::codes());
     codes.sort_unstable();
     codes.dedup();
-    let declaration = include_str!("../../../../crates/knot-host/src/js/knot.d.ts")
+    let declaration = include_str!("../../../../crates/knot-host/src/js/knot/common.d.ts")
         .split("export type HostErrorCode =")
         .nth(1)
         .unwrap()
