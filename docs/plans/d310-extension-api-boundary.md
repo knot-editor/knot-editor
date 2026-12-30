@@ -137,13 +137,12 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 
 ### Part 3: schema
 
-#### 10. 🚧 Derive and generator, on terminals
+#### 10. ✅ Derive and generator, on terminals
 
-- Add the derive, named decoding with field paths in errors, the generated `operations.d.ts`, and its freshness test. Type `request` from it.
-- Migrate `openTerminal`. Unmigrated operations keep the positional reader.
-- **Implementation context:** the derive goes in `crates/knot-handler-macros`, the traits beside `ArgumentReader` in `crates/knot-protocol/src/declarations.rs`, and the V8 side in `DeclarationReader` in `crates/knot-host/src/engine/marshal.rs`. `TerminalArguments` has eleven positional fields, including a destination. The registry already lists every operation. `env` becomes the author's map of strings or nulls, so errors name `env.PATH`; `processes` keeps the facade's `processArguments` until checkpoint 17.
-- **Review gate:** unit tests cover a missing, mistyped, unknown, and out-of-range field, a nested path, an ignored unknown nested field, a getter that throws, and a `toJSON` that is never called. A wrong field name in the facade fails type checking.
-- **Model:** Opus 5.6; the central design of the plan.
+- **Done.** `openTerminal` takes named arguments; [handler declarations](../architecture/extension-host.md#handler-declarations-and-transport) describes the derive and the generated types.
+- After changing a struct, run `just operation-types` before editing the facade: stale types fail the build that regenerates them.
+- An optional field takes `null` as left out, so `terminals.open({ cwd: null })` no longer throws.
+- `processes` keeps the facade's `processArguments` until checkpoint 17, which can reuse the `EnvironmentOverrides` type that terminals decode `env` into.
 
 #### 11. Pickers and prompts
 
