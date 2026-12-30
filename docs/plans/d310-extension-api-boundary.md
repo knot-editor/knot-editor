@@ -22,7 +22,7 @@ Status: 🚧 in progress. Executes [D310](../roadmap.md).
 
 - **Rust argument structs are the source.** `#[derive(HostArguments)]` generates the decoder and a TypeScript type. Rejected: generating from `knot.d.ts`, which can't express integer ranges and isn't one-to-one with operations; and a neutral IDL, a third language that Rust types would still have to mirror.
 - **Calls are named:** `request("openTerminal", { cwd, append })` replaces positional arguments.
-- **Rust is the only shape validator.** It throws the same `TypeError` and `RangeError` categories, with the path of the bad field. The facade keeps callbacks, handles, defaults, and rules across fields.
+- **Rust is the only shape validator.** It throws the same `TypeError` and `RangeError` categories, with the path of the bad field. It also checks the rules across fields that only involve data, such as unique IDs and references between fields, because the facade would run them on unchecked shapes. The facade keeps callbacks, handles, and the rules about callbacks.
 - **The generated types are checked in** as `crates/knot-host/src/js/operations.d.ts`, with a test that fails when they are stale. They can't be built on the fly: the handlers' crate depends on `knot-host`, whose build script compiles the facade.
 - **`knot.d.ts` stays handwritten**, because it holds the documentation, generics, and branded types.
 - **Decoding never calls `toJSON`** and still rejects numeric precision loss. It reads each field once, as an ordinary property: a getter runs, and what it throws reaches the caller. Rejecting getters would change the API and cost a descriptor lookup per field.
@@ -30,7 +30,7 @@ Status: 🚧 in progress. Executes [D310](../roadmap.md).
 
 ### Excluded
 
-- Values JavaScript returns to Rust (provider answers, command outcomes) and native events keep their [hand-written decoders](../decisions/extension-host.md#handler-declarations).
+- Values JavaScript returns to Rust (provider answers, command outcomes) and native events, except the answers of picker and input callbacks, keep their [hand-written decoders](../decisions/extension-host.md#handler-declarations).
 - The ordered keybinding batch keeps its own path.
 - Running the TypeScript tests inside the real editor.
 
@@ -147,7 +147,8 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 #### 11. Pickers and prompts
 
 - Migrate the picker, input, confirmation, and folder picker operations, the hardest shapes: nested rows, tabs, sections, and callbacks beside data.
-- Remove the facade checks Rust now makes.
+- Decode the answers of `onQuery`, `onOpen`, and `onChange` with the same derived structs, through a synchronous native binding that throws with the path of the bad field. They share their rows, tabs, sections, and actions with the arguments, which would otherwise have two validators.
+- Remove the facade checks Rust now makes. A flag that isn't a boolean becomes an error instead of counting as false.
 - **Implementation context:** `PickerArguments`, `FollowPickerArguments`, and their neighbors in the transient handlers; `showPicker` and `pickerSpec` in the facade.
 - **Review gate (go/no-go):** compare lines and error messages before and after, and time a large picker. Decide whether to migrate the rest, and whether to type results.
 - **Model:** Opus 5.6; the hard case that decides the rest.
