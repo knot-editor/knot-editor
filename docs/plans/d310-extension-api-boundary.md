@@ -151,7 +151,7 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 
 One checkpoint per line. Each migrates its operations and removes the facade checks they replace.
 
-- **12.** 🚧 Documents, windows, workspaces, and files.
+- **12.** ✅ Documents, windows, workspaces, and files. `ViewTargetArguments` stays positional for the composites of 15, and `documentSymbols`, `watchDocumentSymbols`, `languageForFile`, and `recoveryRetain` are already migrated.
 - **13.** Buffers, and the editor's selection, scrolling, folds, undo groups, and recordings.
 - **14.** Editor decorations, blocks, annotations, bars, popovers, and zones.
 - **15.** Trees, views, composites, and modals.
