@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D310 — Modularize the extension API boundary and explore a single schema.
 - D307 — System notifications.
 - D232 — Multi-file diff view.
 - D293 — Push approval dialog.
@@ -139,21 +138,6 @@ hold the analyses that support some items.
     112 MiB behind. Do it once download size matters: strip the shipped
     binary and archive its dSYM with the nightly release so user backtraces
     stay symbolizable.
-
-- **D310 — Modularize the extension API boundary and explore a single schema** 🚧
-  - Depends on: none
-  - Description: The extension API passes through five growing single-file
-    monoliths changed in lockstep (`src/app/extensions/host/handlers.rs` with
-    222 `#[host_operation]`s, `src/app/extensions/host.rs`,
-    `crates/knot-host/src/js/bootstrap.ts`, `crates/knot-host/src/js/knot.d.ts`,
-    and `scripts/extensions/testing/host.ts`). Handlers decode raw positional
-    V8 argument indices and untyped JSON escapes while `bootstrap.ts`
-    hand-validates the same shapes in JS, and the fake test host re-implements
-    a growing slice of the editor. Split these five files by domain, explore a
-    single schema that generates both Rust codecs/types and TypeScript
-    declarations/facade validators, and keep pure extension tests off the fake
-    host so it stops growing 1:1 with the API. See the
-    [plan](plans/d310-extension-api-boundary.md).
 
 - **D316 — Coverage-guided fuzzing for terminal, host, and core**
   - Depends on: none
