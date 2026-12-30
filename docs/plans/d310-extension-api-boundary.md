@@ -147,7 +147,7 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 - In a release build with 10,000 rows, on the extension's thread, `showPicker({ items })` takes 12 ms, from 74 ms, and checking an `onQuery` answer takes 19 ms, from 11 ms.
 - `just operation-types` fails when the facade already uses the new types: generate them before editing the facade, or set its edits aside.
 
-#### 12–17. Remaining domains
+#### 12–17. ✅ Remaining domains
 
 One checkpoint per line. Each migrates its operations and removes the facade checks they replace.
 
@@ -156,7 +156,7 @@ One checkpoint per line. Each migrates its operations and removes the facade che
 - **14.** ✅ Editor decorations, blocks, annotations, bars, popovers, and zones.
 - **15.** ✅ Trees, views, composites, and modals. The facade still checks the items tree providers answer, until 18.
 - **16.** ✅ Commands, keymap presets, contracts, languages, and settings. The arguments of `commands.invoke` now nest at most 128 deep, like the JSON data of other migrated calls. Contract descriptors, arguments, and results stay JSON text, which passes between packages unchanged.
-- **17.** 🚧 Themes, icons, status items, menus, notices, decorations, storage, recovery, processes, and web views. Stored values nest at most 128 deep, like the JSON data of other migrated calls, and the facade still makes the strict JSON copy of stored values and web view messages. A bad `when` term of a menu item is a `RangeError`, as for commands.
+- **17.** ✅ Themes, icons, status items, menus, notices, decorations, storage, recovery, processes, and web views. Stored values nest at most 128 deep, like the JSON data of other migrated calls, and the facade still makes the strict JSON copy of stored values and web view messages. A bad `when` term of a menu item is a `RangeError`, as for commands.
 
 - **Implementation context:** follow checkpoints 10 and 11, in the domain modules from part 2. For 13, run the Vim suite before and after, since every key pays for these calls. For 14 and 15, `serde_json::from_str` on text arguments disappears too.
 - **Review gate:** the domain's tests pass with only error wording changed, and `operations.d.ts` shows its operations.
