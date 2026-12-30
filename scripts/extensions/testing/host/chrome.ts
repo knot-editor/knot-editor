@@ -20,6 +20,11 @@ export function notices(): readonly Knot.Notice[] {
   return state.notices;
 }
 
+/** The messages of the notices raised with `system`, oldest first. */
+export function systemNotices(): readonly string[] {
+  return state.systemNotices;
+}
+
 // Like the application, a request does not wait for observers to handle the
 // event it raises; the test's next step does.
 const deliveries: Promise<unknown>[] = [];
@@ -158,6 +163,7 @@ export const chromeWorkbench = {
       read: false,
     };
     state.notices.push(notice);
+    if (options.system === true) state.systemNotices.push(notice.message);
     await noticesChanged();
     return notice.id;
   },

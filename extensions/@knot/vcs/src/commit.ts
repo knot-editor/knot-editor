@@ -228,7 +228,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     const draft = await draftOf(repository);
     const amending = draft.options.includes("amend");
     const text = await textOf(draft.buffer);
-    const notice = (options: { message: string; severity?: "error" }) =>
+    const notice = (options: { message: string; severity?: "error"; system?: boolean }) =>
       workbench.showNotice({ title: "Version Control", target: window.target, actions: [showOutput], ...options });
     if (text.trim() === "" && !amending) {
       await workbench.showMessage("Enter a commit message.", { target: window.target });
@@ -257,7 +257,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
     if (result === null) {
       await render();
       if (failure === null) return;
-      await notice({ message: `Commit failed: ${message(failure)}`, severity: "error" });
+      await notice({ message: `Commit failed: ${message(failure)}`, severity: "error", system: true });
       return;
     }
     draft.options = [];

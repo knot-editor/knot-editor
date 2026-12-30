@@ -13,7 +13,7 @@
 // share.
 export { colorDefinitions, resolveIcon } from "./host/appearance.js";
 export {
-  decorationsOf, menuItems, messages, notices, shownMessages, statusItems, toolbarItems,
+  decorationsOf, menuItems, messages, notices, shownMessages, statusItems, systemNotices, toolbarItems,
 } from "./host/chrome.js";
 export { bindings, bindKey, commandWhen, emit, launch, run, terminalOpens } from "./host/commands.js";
 export { contractClient } from "./host/contracts.js";

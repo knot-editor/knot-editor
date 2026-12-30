@@ -31,12 +31,13 @@ export function nothing(message: string) {
   return workbench.showMessage(message);
 }
 
-/** Raises an error notice for a failure, with Show Output. */
-export async function fail(message: string) {
+/** Raises an error notice for a failure, with Show Output; `system` also sends it to the system while Knot is inactive. */
+export async function fail(message: string, { system = false } = {}) {
   await workbench.showNotice({
     title: "Git",
     message,
     severity: "error",
+    system,
     actions: [{ title: "Show Output", command: { name: "vcs.showOutput" } }],
   });
 }

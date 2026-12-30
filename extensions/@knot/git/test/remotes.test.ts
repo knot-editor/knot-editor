@@ -4,10 +4,10 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, test } from "node:test";
-import { processes } from "knot";
+import { commands, processes } from "knot";
 import { vcs } from "@knot/vcs";
 import * as host from "knot/testing";
-import { outgoing } from "../src/remotes.js";
+import { fetch, outgoing, pull, push } from "../src/remotes.js";
 
 beforeEach(() => host.reset());
 
@@ -40,7 +40,8 @@ function commit(work: string, name: string) {
   sh(work, "commit", "-m", `add ${name}`);
 }
 
-test("outgoing counts the commits not on the remote, both before and after the upstream is set", async () => {
+/** Serves an `@knot/vcs` that only logs; returns what it logged. */
+async function serveVcs() {
   const logged: string[] = [];
   await vcs.serve({
     register: () => ({ [Symbol.asyncDispose]: async () => {} }),
@@ -53,6 +54,11 @@ test("outgoing counts the commits not on the remote, both before and after the u
     // The host serves the contract's whole method list, which the package's declaration omits.
     ...{ backends: () => [] },
   });
+  return logged;
+}
+
+test("outgoing counts the commits not on the remote, both before and after the upstream is set", async () => {
+  const logged = await serveVcs();
   const work = repository();
   commit(work, "a.txt");
   commit(work, "b.txt");
@@ -64,4 +70,24 @@ test("outgoing counts the commits not on the remote, both before and after the u
   assert.deepEqual(logged, []);
   commit(work, "c.txt");
   assert.equal(await outgoing(work, ["@{u}..HEAD"]), 1);
+});
+
+test("a failed push, pull, or fetch reaches the system; the refusals before it don't", async () => {
+  await serveVcs();
+  host.openWindow({ roots: [] });
+  const work = repository();
+  commit(work, "a.txt");
+  await push(work);
+  assert.match(host.messages().at(-1) ?? "", /^Saving the modified files failed/);
+  await commands.register("file.save-all", async () => {});
+  sh(work, "remote", "remove", "origin");
+  await push(work);
+  assert.equal(host.messages().at(-1), "There is no remote to push to.");
+  assert.deepEqual(host.systemNotices(), []);
+
+  sh(work, "remote", "add", "origin", join(work, "missing.git"));
+  for (const [index, operation] of [push, pull, fetch].entries()) {
+    await operation(work);
+    assert.equal(host.systemNotices().length, index + 1);
+  }
 });

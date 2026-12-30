@@ -133,6 +133,7 @@ function emptyState() {
     inputFeedback: [] as (readonly Knot.InputCompletion[])[],
     notices: [] as Knot.Notice[],
     nextNotice: 1,
+    systemNotices: [] as string[],
     messages: [] as { text: string; target: Knot.WindowTarget | null }[],
     clipboard: null as string | null,
     revealed: [] as string[],

@@ -14,8 +14,9 @@ quiet.
 ## Design
 
 - **Opt-in.** A notice goes to the system only if its raiser asks. Terminal
-  notices do, as do a commit's result and a failed push, pull, or fetch. Config
-  warnings and other failures don't.
+  notices do, as do a failed commit, push, pull, or fetch. Successes are
+  messages, not notices, so they never reach the system. Config warnings and
+  other failures don't either.
 - **Only while Knot is inactive**, meaning that no Knot window is active. With
   any Knot window active, notices behave as today.
 - **A visible terminal counts as unseen while Knot is inactive**, so it raises
@@ -70,12 +71,12 @@ Done: see [notifications](../architecture/workbench-and-lifecycle.md#notificatio
 Done: see [notifications](../architecture/workbench-and-lifecycle.md#notifications)
 and [program status](../architecture/terminal.md#program-status).
 
-## Checkpoint 3 — Extensions opt in
+## Checkpoint 3 🚧 — Extensions opt in
 
 - `system?: boolean` in the options of `workbench.showNotice`, false by default.
   A click opens the window only.
-- A commit's result and a failed push, pull, or fetch set it. Successful pushes
-  stay messages, and so never reach the system.
+- A failed commit, push, pull, or fetch sets it. Successes stay messages, and so
+  never reach the system.
 
 **Implementation context**
 
@@ -85,7 +86,7 @@ and [program status](../architecture/terminal.md#program-status).
   `crates/knot-host/src/js/knot/chrome.d.ts`; regenerate `operations.d.ts` the
   way the last argument changes did.
 - `extensions/@knot/vcs/src/commit.ts`: the `notice` helper of `commit`, only
-  for the result and not for the failed save before it.
+  for the commit's failure and not for the failed save before it.
 - `extensions/@knot/git/src/operation.ts` and `remotes.ts`: an option on `fail`,
   set by the network command's failure only.
 - `docs/extension-api/ui.md`, beside `notifications.popups`.
@@ -95,7 +96,7 @@ and [program status](../architecture/terminal.md#program-status).
 `commit.test.ts` and `remotes.test.ts` for which notices opt in. `just check`.
 
 **Review gate:** in the bundle, commit in a repository whose `pre-commit` hook
-runs `sleep 5`, switch app, and click the notification: Knot's window comes
+runs `sleep 5; exit 1`, switch app, and click the notification: Knot's window comes
 forward.
 
 **Model:** Sonnet. It follows existing API and package patterns.

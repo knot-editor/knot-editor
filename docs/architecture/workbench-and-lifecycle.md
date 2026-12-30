@@ -208,10 +208,11 @@ stripe button (`setBadge`) that is red while an unread notice is an error and
 blue while any other is unread. Popups can be turned off with `notifications.popups`,
 for a package that presents notices itself.
 
-A notice whose raiser asks for it, as terminal notices do, is also posted to
-the system's notification center while no Knot window is active, unless
-`notifications.system` is off. The model decides which notices qualify and
-what a click opens; `src/app/notifications.rs` posts through gpui. Activating
+A notice whose raiser asks for it, as terminal notices, a failed commit, and a
+failed push, pull, or fetch do, is also posted to the system's notification
+center while no Knot window is active, unless `notifications.system` is off.
+An extension asks with the `system` option of `showNotice`. The model decides
+which notices qualify and what a click opens; `src/app/notifications.rs` posts through gpui. Activating
 any Knot window withdraws what this run posted. A click may arrive after the
 activation it causes, so it looks the notice up in the store: a tag names the
 run and the notice. The click shows the notice's window, runs its command, and

@@ -15,7 +15,7 @@ async function remote(repository: string, past: string, args: readonly string[],
   const done = `${past}${name === null ? "" : ` ${name}`}${to}.`;
   const output = await gitLogged(repository, args, undefined, noPrompt);
   if (output.exitCode !== 0) {
-    await fail(reason(output.stderr + output.stdout, `git ${args[0]} failed`));
+    await fail(reason(output.stderr + output.stdout, `git ${args[0]} failed`), { system: true });
     return;
   }
   await changed(repository);

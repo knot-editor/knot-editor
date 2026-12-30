@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { commands } from "knot";
 import * as host from "knot/testing";
 import { start } from "../src/extension.js";
 import { register } from "./backend.js";
@@ -37,4 +38,25 @@ test("Cmd+Alt+C and Cmd+Enter are bound, and the focus command shows the tool wi
   assert.equal(await host.run("vcs.focusCommitMessage"), "completed");
   const [focused] = host.view("vcs.changes").focuses;
   assert.match(String(focused), /^message:/);
+});
+
+test("only a failed commit reaches the system, not the failed save before it", async () => {
+  host.openWindow({ roots: [ROOT] });
+  await start();
+  await register("one", {
+    repositories: () => [ROOT],
+    commitOptions: () => [{ id: "amend", label: "Amend" }],
+    commit: () => {
+      throw new Error("the hook failed");
+    },
+  });
+  await settle();
+  // Amending commits without a message, which the fake buffer can't be given.
+  await host.run("vcs.commit.toggleOption", { arguments: { backend: "one", repository: ROOT, option: "amend" } });
+  await host.run("vcs.commit");
+  assert.equal(host.notices().length, 1);
+  assert.deepEqual(host.systemNotices(), []);
+  await commands.register("file.save-all", async () => {});
+  await host.run("vcs.commit");
+  assert.deepEqual(host.systemNotices(), ["Commit failed: the hook failed"]);
 });
