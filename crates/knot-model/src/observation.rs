@@ -253,7 +253,8 @@ mod tests {
             pane: "pane".into(),
         };
         let view = PresentationTarget {
-            pane: pane.clone(),
+            window: target.clone(),
+            workbench: "workbench".into(),
             tab: "tab".into(),
             presentation: "view".into(),
         };

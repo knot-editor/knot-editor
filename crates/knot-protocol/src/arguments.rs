@@ -742,18 +742,19 @@ impl ArgumentValue for crate::PaneTarget {
 
 impl ArgumentValue for crate::PresentationTarget {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        expect_record(reader)?;
         Ok(Self {
-            pane: crate::PaneTarget::decode(reader)?,
+            window: decode_field(reader, "window")?,
+            workbench: decode_field(reader, "workbench")?,
             tab: decode_field(reader, "tab")?,
             presentation: decode_field(reader, "presentation")?,
         })
     }
 
     fn typescript(types: &mut NamedTypes) -> String {
-        let pane = crate::PaneTarget::typescript(types);
         types.declare(
             "PresentationTarget",
-            format!("{pane} & {{ tab: string; presentation: string }}"),
+            "{ window: string; workbench: string; tab: string; presentation: string }".into(),
         )
     }
 }
@@ -1286,11 +1287,12 @@ type Row = {
                 "window",
                 DocumentDestination::Window(WindowTarget { window: "w".into() }),
             ),
-            ("pane", DocumentDestination::Pane(pane.clone())),
+            ("pane", DocumentDestination::Pane(pane)),
             (
                 "view",
                 DocumentDestination::View(PresentationTarget {
-                    pane,
+                    window: WindowTarget { window: "w".into() },
+                    workbench: "b".into(),
                     tab: "t".into(),
                     presentation: "v".into(),
                 }),

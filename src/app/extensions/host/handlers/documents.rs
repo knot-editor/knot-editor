@@ -430,14 +430,9 @@ pub(crate) async fn close_presentation(
         key: ExtensionKey::new(context.request.extension, context.request.lifecycle),
         invocation: context.request.invocation,
     };
-    context.foreground(|host, cx| {
-        // A composite instance's target stays its owner's name for it after
-        // its tab moves.
-        let target = host
-            .current_composite_target(caller.key, &arguments.target, cx)
-            .unwrap_or(arguments.target);
+    context.foreground(|_, cx| {
         product::operations::close_presentation(
-            target,
+            arguments.target,
             arguments.discard,
             caller,
             move |result| {
@@ -547,24 +542,20 @@ pub(crate) async fn open_composite(
     })?
 }
 
-/// A composite view the caller opened, by the target it opened with.
+/// A composite view the caller opened, by the target of its tab.
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct CompositeArguments {
     target: knot_protocol::PresentationTarget,
 }
 
-/// The tab of a composite view the caller opened as it is now, or nothing
-/// once it is closed.
-#[host_operation("compositeTarget")]
-pub(crate) async fn composite_target(
+/// Whether the tab of a composite view the caller opened is still open.
+#[host_operation("isCompositeOpen")]
+pub(crate) async fn is_composite_open(
     context: HostContext,
     arguments: CompositeArguments,
-) -> Result<Option<knot_protocol::PresentationTarget>, OpenError> {
+) -> Result<bool, OpenError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
-    Ok(context.foreground(|host, cx| {
-        host.current_composite_target(owner, &arguments.target, cx)
-            .ok()
-    })?)
+    Ok(context.foreground(|host, cx| host.is_composite_open(owner, &arguments.target, cx))?)
 }
 
 /// Make the preview tab of a composite view the caller opened regular.

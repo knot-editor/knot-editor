@@ -1367,10 +1367,12 @@ pub struct PaneTarget {
     pub pane: String,
 }
 
+/// A tab, wherever it is in its window: moving it between panes keeps its target.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PresentationTarget {
-    pub pane: PaneTarget,
+    pub window: WindowTarget,
+    pub workbench: String,
     pub tab: String,
     pub presentation: String,
 }

@@ -130,7 +130,7 @@ function presentIn(
 /** Adds a tab for the document to the window and selects it. */
 export function present(target: Knot.WindowTarget, id: Knot.DocumentId) {
   const window = fakeWindow(target);
-  const view = { window: target, pane: window.pane } as unknown as Knot.ViewTarget;
+  const view = { window: target } as unknown as Knot.ViewTarget;
   window.tabs.push({
     target: view,
     document: id,

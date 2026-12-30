@@ -566,19 +566,9 @@ fn check_embedded(view: Option<&String>, layout: &LayoutWire) -> Result<(), Deco
 
 pub(super) struct OwnedComposite {
     kind: String,
-    /// The target the instance opened with, which names it to its owner.
     target: PresentationTarget,
-    /// Its identity, which stays the same when its tab moves to another pane.
-    composite: knot_model::workbench::CompositeViewId,
     /// What its last update left on its tab, which the next one changes.
     tab: CompositeTabSpec,
-}
-
-impl OwnedComposite {
-    /// Where the instance's tab is now, or `None` once it is closed.
-    fn current_target(&self, cx: &App) -> Option<PresentationTarget> {
-        product::operations::composite_target(&self.target, self.composite, cx)
-    }
 }
 
 impl ProductExtensionHost {
@@ -614,9 +604,7 @@ impl ProductExtensionHost {
             .partition(|instance| instance.kind == kind);
         *instances = kept;
         for instance in closing {
-            if let Some(target) = instance.current_target(cx) {
-                product::operations::close_presentation_unattended(target, cx);
-            }
+            product::operations::close_presentation_unattended(instance.target, cx);
         }
     }
 
@@ -735,8 +723,6 @@ impl ProductExtensionHost {
             .push(OwnedComposite {
                 kind,
                 target: target.clone(),
-                composite: product::operations::composite_id(&target, cx)
-                    .ok_or(AccessError::InvalidTarget)?,
                 tab,
             });
         Ok(target)
@@ -793,20 +779,27 @@ impl ProductExtensionHost {
         }
     }
 
-    /// Where the tab of the instance `owner` opened as `opened` is now, which
-    /// is where moving it between panes leaves it; an error once it is closed
-    /// or when `owner` opened no such instance.
-    pub(crate) fn current_composite_target(
+    /// The instance `owner` opened whose tab is `target`.
+    fn owned_composite(
         &self,
         owner: ExtensionKey,
-        opened: &PresentationTarget,
-        cx: &App,
-    ) -> Result<PresentationTarget, OpenError> {
+        target: &PresentationTarget,
+    ) -> Result<&OwnedComposite, OpenError> {
         self.owned_composites
             .get(&owner)
-            .and_then(|owned| owned.iter().find(|instance| &instance.target == opened))
-            .and_then(|instance| instance.current_target(cx))
+            .and_then(|owned| owned.iter().find(|instance| &instance.target == target))
             .ok_or_else(|| AccessError::InvalidTarget.into())
+    }
+
+    /// Whether the tab of an instance `owner` opened is still open.
+    pub(crate) fn is_composite_open(
+        &self,
+        owner: ExtensionKey,
+        target: &PresentationTarget,
+        cx: &mut App,
+    ) -> bool {
+        self.owned_composite(owner, target).is_ok()
+            && product::operations::validate_presentation(target, cx).is_ok()
     }
 
     /// Make the preview tab of an instance `owner` opened regular.
@@ -816,8 +809,8 @@ impl ProductExtensionHost {
         target: &PresentationTarget,
         cx: &mut App,
     ) -> Result<(), OpenError> {
-        let target = self.current_composite_target(owner, target, cx)?;
-        product::operations::keep_composite(&target, cx)
+        self.owned_composite(owner, target)?;
+        product::operations::keep_composite(target, cx)
     }
 
     /// Show the tab of an instance `owner` opened, focusing it when `focus`.
@@ -828,8 +821,8 @@ impl ProductExtensionHost {
         focus: bool,
         cx: &mut App,
     ) -> Result<(), OpenError> {
-        let target = self.current_composite_target(owner, target, cx)?;
-        product::operations::activate_composite(&target, focus, cx)
+        self.owned_composite(owner, target)?;
+        product::operations::activate_composite(target, focus, cx)
     }
 
     /// Change what the tab shows and, when it is given, the layout. A failed
@@ -841,7 +834,7 @@ impl ProductExtensionHost {
         cx: &mut Context<Self>,
     ) -> Result<(), OpenError> {
         let UpdateCompositeArguments {
-            target: opened,
+            target,
             title,
             icon,
             resource,
@@ -850,13 +843,8 @@ impl ProductExtensionHost {
             scroll_link,
             layout,
         } = changes;
-        let target = self.current_composite_target(owner, &opened, cx)?;
-        let (kind, mut tab) = self
-            .owned_composites
-            .get(&owner)
-            .and_then(|owned| owned.iter().find(|instance| instance.target == opened))
-            .map(|instance| (instance.kind.clone(), instance.tab.clone()))
-            .ok_or(AccessError::InvalidTarget)?;
+        let instance = self.owned_composite(owner, &target)?;
+        let (kind, mut tab) = (instance.kind.clone(), instance.tab.clone());
         if let Some(title) = title {
             tab.title = title;
         }
@@ -875,7 +863,7 @@ impl ProductExtensionHost {
         if let Some(instance) = self
             .owned_composites
             .get_mut(&owner)
-            .and_then(|owned| owned.iter_mut().find(|instance| instance.target == opened))
+            .and_then(|owned| owned.iter_mut().find(|instance| instance.target == target))
         {
             instance.tab = tab;
         }
@@ -901,12 +889,10 @@ impl ProductExtensionHost {
             }
             let (closing, kept) = std::mem::take(instances)
                 .into_iter()
-                .partition(|instance| instance.target.pane.window.window == window);
+                .partition(|instance| instance.target.window.window == window);
             *instances = kept;
             for instance in closing {
-                if let Some(target) = instance.current_target(cx) {
-                    product::operations::close_presentation_unattended(target, cx);
-                }
+                product::operations::close_presentation_unattended(instance.target, cx);
             }
         }
     }
@@ -916,9 +902,7 @@ impl ProductExtensionHost {
         self.composite_kinds
             .retain(|_, kind_owner| *kind_owner != owner);
         for instance in self.owned_composites.remove(&owner).unwrap_or_default() {
-            if let Some(target) = instance.current_target(cx) {
-                product::operations::close_presentation_unattended(target, cx);
-            }
+            product::operations::close_presentation_unattended(instance.target, cx);
         }
     }
 }

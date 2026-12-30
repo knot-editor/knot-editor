@@ -253,7 +253,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
    * opening the document again when its editor tab was closed. */
   async function showSource({ target }: CommandContext) {
     for (const preview of every()) {
-      if ((await preview.composite.currentTarget()) !== target.viewTarget) continue;
+      if (preview.composite.target !== target.viewTarget) continue;
       const { id, resourceUri } = preview.document;
       try {
         await documents.present(id, { target: target.windowTarget });
@@ -314,7 +314,7 @@ export async function startPreviews(): Promise<AsyncDisposable> {
     }
     if (event.type !== "presentationsChanged" && event.type !== "windowClosed") return;
     for (const preview of every()) {
-      void preview.composite.currentTarget().then((now) => (now !== null ? undefined : release(preview))).catch(() => {});
+      void preview.composite.isOpen().then((isOpen) => (isOpen ? undefined : release(preview))).catch(() => {});
     }
     if (event.type !== "presentationsChanged" || event.window.focusedView === null) return;
     const view = windows.findView(event.window, event.window.focusedView)?.view;

@@ -414,11 +414,9 @@ declare module "knot" {
       readonly toolbar?: readonly CompositeToolbarItem[];
       readonly scrollLink?: CompositeScrollLink | null;
     }): Promise<void>;
-    /** The target of the instance's tab now, or `null` once it is closed.
-     * The instance keeps working when its tab moves to another pane, where
-     * `target` no longer names it.
+    /** Whether the instance's tab is still open.
      * @throws OwnershipDisposed after disposal. */
-    currentTarget(): Promise<ViewTarget | null>;
+    isOpen(): Promise<boolean>;
     /** Make a preview tab regular, as Keep Tab Open does; a regular tab stays
      * as it is.
      * @throws HostError with InvalidTarget for a tab that was closed, or

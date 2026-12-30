@@ -331,10 +331,8 @@ export async function start(): Promise<Disposable> {
 
   /** Finds the editors of the diff's tab: both sides, or only the modified one inline. */
   async function locate(diffView: Open) {
-    const current = await diffView.composite.currentTarget();
-    if (current === null) return;
     for (const window of await windows.list()) {
-      const found = windows.findView(window, current);
+      const found = windows.findView(window, diffView.composite.target);
       if (found === null) continue;
       const editors = editorsOf(found.view);
       const shownParts = diffView.layout === "inline" ? [diffView.parts[1]] : diffView.parts;
@@ -377,13 +375,13 @@ export async function start(): Promise<Disposable> {
 
   /** Whether the diff's tab is still shown. */
   async function shown(diffView: Open) {
-    return (await diffView.composite.currentTarget()) !== null;
+    return await diffView.composite.isOpen();
   }
 
-  /** The open diff whose tab is `target`, which stays its name for it after moves. */
-  async function diffOf(target: ViewTarget | null) {
+  /** The open diff whose tab is `target`. */
+  function diffOf(target: ViewTarget | null) {
     for (const candidate of open.values()) {
-      if ((await candidate.composite.currentTarget()) === target) return candidate;
+      if (candidate.composite.target === target) return candidate;
     }
     return undefined;
   }
@@ -763,7 +761,7 @@ export async function start(): Promise<Disposable> {
    */
   const go = (direction: Direction) => async ({ target, editor, buffer }: CommandContext) => {
     if (editor === null || buffer === null) commands.unavailable();
-    const diffView = await diffOf(target.viewTarget);
+    const diffView = diffOf(target.viewTarget);
     if (diffView === undefined) commands.unavailable();
     const index = diffView.parts.findIndex((part) => part.view !== null && part.view === target.focusedView);
     const side = SIDES[index < 0 ? 1 : index]!;
@@ -801,7 +799,7 @@ export async function start(): Promise<Disposable> {
    * the one at the focused caret, or the one at `{ side, line }`.
    */
   const apply = (toward: Side) => async ({ target, editor, buffer, arguments: given }: CommandContext) => {
-    const diffView = await diffOf(target.viewTarget);
+    const diffView = diffOf(target.viewTarget);
     if (diffView === undefined) commands.unavailable();
     const asked = given as { side?: unknown; line?: unknown; toward?: unknown } | null | undefined;
     const focusedIndex = diffView.parts.findIndex((part) => part.view !== null && part.view === target.focusedView);
@@ -835,7 +833,7 @@ export async function start(): Promise<Disposable> {
 
   /** Switches the focused diff between side by side and inline. */
   const toggleLayout = async ({ target }: CommandContext) => {
-    const diffView = await diffOf(target.viewTarget);
+    const diffView = diffOf(target.viewTarget);
     if (diffView === undefined) commands.unavailable();
     const next: Layout = diffView.layout === "inline" ? "sideBySide" : "inline";
     const shape = { parts: diffView.parts, hunks: diffView.hunks, flags: diffView.flags, layout: next };
@@ -853,7 +851,7 @@ export async function start(): Promise<Disposable> {
 
   /** Switches the focused diff between comparing whitespace and ignoring it. */
   const toggleIgnoreWhitespace = async ({ target }: CommandContext) => {
-    const diffView = await diffOf(target.viewTarget);
+    const diffView = diffOf(target.viewTarget);
     if (diffView === undefined) commands.unavailable();
     diffView.ignoreWhitespace = !diffView.ignoreWhitespace;
     await refresh(diffView);
@@ -862,7 +860,7 @@ export async function start(): Promise<Disposable> {
 
   /** Switches the focused diff between scrolling both sides together and scrolling them apart. */
   const toggleScrollLink = async ({ target }: CommandContext) => {
-    const diffView = await diffOf(target.viewTarget);
+    const diffView = diffOf(target.viewTarget);
     if (diffView === undefined) commands.unavailable();
     const scrollLinked = !diffView.scrollLinked;
     await diffView.composite.update({ scrollLink: link({ ...diffView, scrollLinked }), toolbar: toolbar({ ...diffView, scrollLinked }) });
@@ -872,7 +870,7 @@ export async function start(): Promise<Disposable> {
 
   /** Hides the unchanged runs of the focused diff, or shows them all when some are hidden. */
   const toggleCollapse = async ({ target }: CommandContext) => {
-    const diffView = await diffOf(target.viewTarget);
+    const diffView = diffOf(target.viewTarget);
     if (diffView === undefined) commands.unavailable();
     await (diffView.collapsed ? expand(diffView) : collapse(diffView));
   };

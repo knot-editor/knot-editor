@@ -637,14 +637,17 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
         CommandOutcome::Completed
     );
     let transferred_events = take_events(&host, cx);
-    let moved = window_state(&transferred_events, native_window)
+    let (pane, moved) = window_state(&transferred_events, native_window)
         .panes
         .iter()
-        .flat_map(|pane| &pane.tabs)
-        .find(|tab| tab.target.presentation == replacement.target.presentation)
+        .flat_map(|pane| pane.tabs.iter().map(move |tab| (pane, tab)))
+        .find(|(_, tab)| tab.target == replacement.target)
         .unwrap();
     assert_eq!(moved.buffer, original.buffer);
-    assert_ne!(moved.target.pane, replacement.target.pane);
+    assert_ne!(
+        pane.target.pane,
+        old_target.tab.unwrap().pane.value().to_string()
+    );
     assert!(!cx.read(|cx| old_target.matches_presentation(&window.read(cx).workbench, cx)));
     assert!(changed_documents(&transferred_events).is_empty());
 }
@@ -711,7 +714,7 @@ fn empty_workbench_and_clean_untitled_documents_keep_their_actual_metadata(
     assert!(changed_documents(&closed).is_empty());
     assert!(closed.iter().any(|event| matches!(&event.change,
         ApplicationChange::PresentationsChanged { window }
-            if window.panes.is_empty() && window.target == old_target.pane.window)));
+            if window.panes.is_empty() && window.target == old_target.window)));
     cx.read(|cx| {
         assert_eq!(retained_workbench.read(cx).view_count(document), 0);
         assert_eq!(&window.read(cx).workbench, &retained_workbench);
@@ -1197,7 +1200,7 @@ await commands.register("queries.catalog", async ({ target }) => {
   for (const win of wins) {
 const pane = win.panes[0], tab = pane.tabs[0];
 if (tab.document !== doc.id || tab.buffer !== doc.buffer || tab.kind !== "document") throw new Error("presentation association");
-if (pane.selected !== tab.target || tab.target.pane !== pane.target || tab.target.window !== win.target) throw new Error("target identity");
+if (pane.selected !== tab.target || windows.findView(win, tab.target)?.pane !== pane || tab.target.window !== win.target) throw new Error("target identity");
 const again = await windows.get(win.target);
 if (again.panes[0].tabs[0].target !== tab.target) throw new Error("unstable target");
 const workspace = await workspaces.get(win.target);

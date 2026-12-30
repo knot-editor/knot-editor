@@ -281,7 +281,7 @@ export const viewsWorkbench = {
         };
         state.composites.push(composite);
         instances.push(composite);
-        const target = { window: window.target, pane: window.pane } as unknown as Knot.ViewTarget;
+        const target = { window: window.target } as unknown as Knot.ViewTarget;
         compositeTargets.set(composite, target);
         // A layout with an editor on an extension buffer shows as a tab of
         // the window, its editor the first such member.
@@ -317,7 +317,7 @@ export const viewsWorkbench = {
             };
             if (changes.scrollLink !== undefined) composite.scrollLink = changes.scrollLink;
           },
-          currentTarget: async () => (composite.closed ? null : target),
+          isOpen: async () => !composite.closed,
           keep: async () => {
             if (composite.closed) throw hostError("InvalidTarget");
             composite.kept = true;

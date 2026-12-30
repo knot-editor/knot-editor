@@ -276,7 +276,11 @@ for (const window of await windows.list()) {
 }
 const opened: import("knot").DocumentPresentation = await documents.open("file:///tmp/document.txt");
 await documents.open("file:///tmp/document.txt", { target: opened.presentation.target });
-await documents.open("file:///tmp/document.txt", { target: opened.presentation.target.pane });
+const openedWindow = await windows.get(opened.presentation.target.window);
+const openedPane: PaneTarget = windows.findView(openedWindow!, opened.presentation.target)!.pane.target;
+// @ts-expect-error a tab moves between panes, so its target names none
+void opened.presentation.target.pane;
+await documents.open("file:///tmp/document.txt", { target: openedPane });
 await documents.open("file:///tmp/document.txt", { target: opened.presentation.target.window });
 await documents.open("file:///tmp/document.txt", { preview: true });
 // @ts-expect-error preview is a boolean
@@ -288,7 +292,7 @@ await documents.open(42);
 // @ts-expect-error options cannot fabricate a live target
 await documents.open("file:///tmp/document.txt", { target: {} });
 
-const untitled = await documents.createUntitled({ target: opened.presentation.target.pane });
+const untitled = await documents.createUntitled({ target: openedPane });
 await documents.present(untitled.document.id, { target: opened.presentation.target.window });
 await documents.reload(untitled.document.id);
 await documents.save(untitled.document.id);
@@ -302,7 +306,7 @@ await workspaces.replaceRoots([], { target: workspace.window });
 await workspaces.replaceRoots(["file:///tmp"]);
 await workspaces.replaceRoots([...workspace.roots.map((root) => root.uri), "file:///var"], { target: workspace.window });
 // @ts-expect-error folder destinations require a window, not a pane
-await workspaces.openFolder("file:///tmp", { target: opened.presentation.target.pane });
+await workspaces.openFolder("file:///tmp", { target: openedPane });
 // @ts-expect-error root replacement accepts URI strings, not root metadata
 await workspaces.replaceRoots(workspace.roots);
 // @ts-expect-error root collections must be arrays

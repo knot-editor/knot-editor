@@ -7,7 +7,7 @@ use knot_model::workbench::TabSurfaceId;
 use knot_protocol::SurfaceKind;
 
 const SOURCE: &str = r#"
-import { buffers, commands, documents, workbench } from "knot";
+import { buffers, commands, documents, windows, workbench } from "knot";
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 const expectCode = async (operation, code) => {
   try { await operation(); } catch (error) { if (error.code === code) return; throw error; }
@@ -618,7 +618,9 @@ await commands.register("composite.preview-keep", async () => {
 });
 await commands.register("composite.expect-open-after-move", async () => {
   const instance = previews[0];
-  if ((await instance.currentTarget()) === null) throw new Error("closed by the move");
+  if (!(await instance.isOpen())) throw new Error("closed by the move");
+  const info = await windows.get(instance.target.window);
+  if (windows.findView(info, instance.target)?.tab.kind !== "composite") throw new Error("target changed by the move");
   await instance.update({ title: "Moved" });
   await instance.keep();
 });
@@ -627,7 +629,7 @@ await commands.register("composite.expect-closed", async () => {
   const outcome = await instance.close();
   if (outcome.kind !== "closed") throw new Error("outcome " + outcome.kind);
   await expectCode(() => instance.keep(), "InvalidTarget");
-  if ((await instance.currentTarget()) !== null) throw new Error("still open");
+  if (await instance.isOpen()) throw new Error("still open");
 });
 await commands.register("composite.preview-activate", async () => {
   await previews[0].activate();

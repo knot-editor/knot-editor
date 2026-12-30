@@ -1714,7 +1714,8 @@ impl KnotWindow {
                     .map(|tab| {
                         let presentation = tab.presentation().value().to_string();
                         let view_target = PresentationTarget {
-                            pane: pane_target.clone(),
+                            window: target.clone(),
+                            workbench: pane_target.workbench.clone(),
                             tab: tab.id().value().to_string(),
                             presentation,
                         };

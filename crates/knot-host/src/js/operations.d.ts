@@ -372,7 +372,7 @@ type PopoverOptions = {
   layout: LayoutWire;
 };
 
-type PresentationTarget = PaneTarget & { tab: string; presentation: string };
+type PresentationTarget = { window: string; workbench: string; tab: string; presentation: string };
 
 type PresetBinding = {
   key: string;
@@ -624,9 +624,6 @@ interface HostOperations {
   completeInlineCommand: {
     invocation: number;
     outcome: CommandOutcome;
-  };
-  compositeTarget: {
-    target: PresentationTarget;
   };
   contractClient: {
     owner: string;
@@ -915,6 +912,9 @@ interface HostOperations {
   invokeCommand: {
     name: string;
     arguments?: unknown | null | undefined;
+  };
+  isCompositeOpen: {
+    target: PresentationTarget;
   };
   isFileIgnored: {
     uri: string;

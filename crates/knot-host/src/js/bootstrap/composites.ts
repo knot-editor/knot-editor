@@ -62,10 +62,9 @@ export async function registerComposite(contribution: unknown) {
             target: viewAuthority(target), title, icon, resource, tooltip, toolbar, scrollLink, layout: nativeLayout(layout),
           }));
         },
-        async currentTarget() {
+        async isOpen() {
           owned.assertActive();
-          const now = await owned.track(request("compositeTarget", { target: viewAuthority(target) }));
-          return now === null ? null : presentationTarget(now);
+          return await owned.track(request("isCompositeOpen", { target: viewAuthority(target) }));
         },
         async keep() {
           owned.assertActive();

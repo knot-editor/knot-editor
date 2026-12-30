@@ -262,6 +262,7 @@ fn public_open_captures_destinations_and_returns_shared_document_metadata(cx: &m
         &host,
         r#"
 import { commands, documents, windows } from "knot";
+const paneOf = async (target) => windows.findView(await windows.get(target.window), target).pane.target;
 async function rejects(action, code) {
   try { await action(); } catch (error) { if (error.code === code) return; throw error; }
   throw new Error(`expected ${code}`);
@@ -272,7 +273,7 @@ await commands.register("operations.open", async ({ target: command }) => {
   const pane = wins[1].panes[0].target;
   const first = await documents.open("mem://product/notes.txt", { target: pane, ignored: true });
   if (first.document.title !== "notes.txt" || first.document.dirty || first.document.revision !== 0) throw new Error("metadata");
-  if (first.presentation.target.pane !== pane || first.presentation.document !== first.document.id) throw new Error("destination");
+  if ((await paneOf(first.presentation.target)) !== pane || first.presentation.document !== first.document.id) throw new Error("destination");
   if (first.document.buffer !== first.presentation.buffer || (await first.document.buffer.snapshot()).text !== "loaded text") throw new Error("buffer");
   const again = await documents.open("mem://product/notes.txt", { target: first.presentation.target });
   if (again.document.id !== first.document.id || again.presentation.target !== first.presentation.target) throw new Error("reuse");
@@ -662,6 +663,7 @@ fn public_untitled_creation_and_present_share_native_tabs_and_dirty_state(cx: &m
         &host,
         r#"
 import { commands, documents, windows, workbench } from "knot";
+const paneOf = async (target) => windows.findView(await windows.get(target.window), target).pane.target;
 try { await documents.createUntitled(); throw new Error("missing window accepted"); }
 catch (error) { if (error.code !== "ContextUnavailable") throw error; }
 let created;
@@ -671,7 +673,7 @@ await commands.register("operations.create", async () => {
   const terminal = pane.tabs.find(tab => tab.kind === "terminal");
   created = await documents.createUntitled({ target: terminal.target });
   if (created.document.kind !== "untitled" || created.document.dirty || created.document.revision !== 0 || created.document.resourceUri !== null) throw new Error("untitled metadata");
-  if ((await created.document.buffer.snapshot()).text !== "" || created.presentation.target.pane !== pane.target) throw new Error("untitled presentation");
+  if ((await created.document.buffer.snapshot()).text !== "" || (await paneOf(created.presentation.target)) !== pane.target) throw new Error("untitled presentation");
   const changed = await windows.get(wins[1].target);
   if (!changed.panes[0].tabs.some(tab => tab.target === terminal.target)) throw new Error("terminal replaced");
   await created.document.buffer.applyEdits([{ range: { startByteOffset: 0, endByteOffset: 0 }, text: "edit" }], { ifRevision: 0 });
@@ -683,7 +685,7 @@ await commands.register("operations.create", async () => {
   try { await documents.present("closed-document", { target: pane.target }); throw new Error("missing document accepted"); }
   catch (error) { if (error.code !== "DocumentNotFound") throw error; }
   const fromTerminal = await documents.open("mem://product/notes.txt", { target: terminal.target });
-  if (fromTerminal.presentation.target.pane !== pane.target || !(await windows.get(wins[1].target)).panes[0].tabs.some(tab => tab.target === terminal.target)) throw new Error("Open replaced terminal");
+  if ((await paneOf(fromTerminal.presentation.target)) !== pane.target || !(await windows.get(wins[1].target)).panes[0].tabs.some(tab => tab.target === terminal.target)) throw new Error("Open replaced terminal");
   if ((await documents.list()).length !== 4) throw new Error("headless document leaked");
   await workbench.writeClipboardText(created.document.id);
 });
@@ -967,6 +969,7 @@ fn public_terminal_open_starts_in_the_requested_directory_and_reports_path_failu
     let source = format!(
         r#"
 import {{ commands, processes, terminals, windows }} from "knot";
+const paneOf = async (target) => windows.findView(await windows.get(target.window), target).pane.target;
 async function rejects(action, code) {{
   try {{ await action(); }} catch (error) {{ if (error.code === code) return; throw error; }}
   throw new Error(`expected ${{code}}`);
@@ -977,15 +980,15 @@ await commands.register("operations.terminal", async () => {{
   const dock = win.panes.find(pane => pane.tabs.some(tab => tab.kind === "tool")).target;
   const opened = await terminals.open({{ cwd: "{explicit}", target: pane, location: "editor" }});
   if (opened.kind !== "terminal" || opened.document !== null || opened.buffer !== null || opened.tool !== null) throw new Error("metadata");
-  if (opened.target.pane !== pane || !Object.isFrozen(opened)) throw new Error("destination");
+  if ((await paneOf(opened.target)) !== pane || !Object.isFrozen(opened)) throw new Error("destination");
   const listed = (await windows.get(win.target)).panes.flatMap(pane => pane.tabs);
   if (!listed.some(tab => tab.target === opened.target)) throw new Error("listing");
   const docked = await terminals.open({{ location: "builtin.terminal", target: dock }});
-  if (docked.kind !== "terminal" || docked.target.pane === dock) throw new Error("dock target");
+  if (docked.kind !== "terminal" || (await paneOf(docked.target)) === dock) throw new Error("dock target");
   const home = (await windows.get(win.target)).panes.find(pane => pane.tabs.some(tab => tab.target === docked.target));
   if (!home || home.tabs.some(tab => tab.kind !== "terminal") || home.target === pane) throw new Error("terminal home dock");
   const beside = await terminals.open({{ location: "builtin.terminal", target: dock }});
-  if (beside.target.pane !== docked.target.pane) throw new Error("beside the recent dock terminal");
+  if ((await paneOf(beside.target)) !== (await paneOf(docked.target))) throw new Error("beside the recent dock terminal");
   await rejects(() => terminals.open({{ location: "no.such.view" }}), "InvalidTarget");
   try {{ await terminals.open({{ location: 42 }}); throw new Error("location accepted"); }}
   catch (error) {{ if (!(error instanceof TypeError)) throw error; }}

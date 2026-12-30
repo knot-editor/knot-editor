@@ -1655,8 +1655,7 @@ fn registration_response_racing_unload_cannot_publish_late_ownership() {
 #[test]
 fn editor_notifications_before_their_watch_reply_reach_the_new_listeners() {
     use knot_protocol::{
-        ApplicationSnapshot, EditorEvent, PaneTarget, PresentationTarget, WindowTarget,
-        WorkbenchObservation,
+        ApplicationSnapshot, EditorEvent, PresentationTarget, WindowTarget, WorkbenchObservation,
     };
     let pool = RuntimePool::new(PoolConfig::single_worker());
     let runtime = key(210);
@@ -1688,11 +1687,8 @@ log.push("bars subscribed");
     };
     let observe = pool.receive_request().unwrap();
     let target = PresentationTarget {
-        pane: PaneTarget {
-            window: WindowTarget { window: "1".into() },
-            workbench: "1".into(),
-            pane: "1".into(),
-        },
+        window: WindowTarget { window: "1".into() },
+        workbench: "1".into(),
         tab: "1".into(),
         presentation: "1".into(),
     };
@@ -1702,19 +1698,19 @@ log.push("bars subscribed");
             subscription: WorkbenchSubscriptionId::new(912),
             snapshot: ApplicationSnapshot {
                 windows: vec![knot_protocol::WindowInfo {
-                    target: target.pane.window.clone(),
+                    target: target.window.clone(),
                     panes: Vec::new(),
                     current_target: Some(target.clone()),
                     status_target: None,
                     focused_view: Some(knot_protocol::ViewNodeTarget {
-                        window: target.pane.window.clone(),
+                        window: target.window.clone(),
                         view: "7".into(),
                     }),
                     status_view: None,
                     last_focused_document: None,
                     modal: None,
                     workspace: knot_protocol::WorkspaceInfo {
-                        window: target.pane.window.clone(),
+                        window: target.window.clone(),
                         roots: Vec::new(),
                         generation: 0,
                     },

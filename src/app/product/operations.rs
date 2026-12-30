@@ -6,9 +6,7 @@ use super::super::extensions::host::handlers::{
 use super::*;
 use crate::app::documents::DocumentDirty as _;
 use knot_protocol::ExtensionKey;
-use knot_protocol::{
-    CommandInvocationId, DocumentDestination, PaneTarget, PresentationTarget, WindowTarget,
-};
+use knot_protocol::{CommandInvocationId, DocumentDestination, PresentationTarget, WindowTarget};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -54,7 +52,7 @@ fn window_target(destination: &DocumentDestination) -> &WindowTarget {
     match destination {
         DocumentDestination::Window(window) => window,
         DocumentDestination::Pane(pane) => &pane.window,
-        DocumentDestination::View(view) => &view.pane.window,
+        DocumentDestination::View(view) => &view.window,
     }
 }
 
@@ -94,6 +92,13 @@ fn capture_destination(
     let window = capture_window(window_target(destination), cx)?;
     let state = window.read(cx);
     let workbench = state.workbench.read(cx);
+    let check_workbench = |id: &str| {
+        if id == state.workbench.entity_id().as_u64().to_string() {
+            Ok(())
+        } else {
+            Err(AccessError::InvalidTarget)
+        }
+    };
     let (pane, tab) = match destination {
         // A window with no focused pane opens in its center.
         DocumentDestination::Window(_) => match workbench.focused_pane() {
@@ -109,32 +114,28 @@ fn capture_destination(
                 ));
             }
         },
-        DocumentDestination::Pane(target)
-        | DocumentDestination::View(PresentationTarget { pane: target, .. }) => {
-            if target.workbench != state.workbench.entity_id().as_u64().to_string() {
-                return Err(AccessError::InvalidTarget);
-            }
+        DocumentDestination::Pane(target) => {
+            check_workbench(&target.workbench)?;
             let pane = workbench
                 .panes()
                 .iter()
                 .find(|pane| pane.id().value().to_string() == target.pane)
                 .ok_or(AccessError::InvalidTarget)?;
-            let tab = match destination {
-                DocumentDestination::View(target) => pane
-                    .tabs()
-                    .iter()
-                    .find(|tab| tab.id().value().to_string() == target.tab)
-                    .ok_or(AccessError::InvalidTarget)?,
-                _ => pane.active_tab(),
-            };
-            (pane, tab)
+            (pane, pane.active_tab())
+        }
+        DocumentDestination::View(target) => {
+            check_workbench(&target.workbench)?;
+            workbench
+                .panes()
+                .iter()
+                .flat_map(|pane| pane.tabs().iter().map(move |tab| (pane, tab)))
+                .find(|(_, tab)| {
+                    tab.id().value().to_string() == target.tab
+                        && tab.presentation().value().to_string() == target.presentation
+                })
+                .ok_or(AccessError::InvalidTarget)?
         }
     };
-    if let DocumentDestination::View(target) = destination
-        && tab.presentation().value().to_string() != target.presentation
-    {
-        return Err(AccessError::InvalidTarget);
-    }
     let target = OpenTarget::at(
         window.downgrade(),
         &state.workbench,
@@ -150,13 +151,10 @@ impl OpenTarget {
     pub(super) fn public_target(&self) -> PresentationTarget {
         let tab = self.tab.expect("opened targets name their tab");
         PresentationTarget {
-            pane: PaneTarget {
-                window: WindowTarget {
-                    window: window_id(self.window.entity_id()),
-                },
-                workbench: self.workbench.entity_id().as_u64().to_string(),
-                pane: tab.pane.value().to_string(),
+            window: WindowTarget {
+                window: window_id(self.window.entity_id()),
             },
+            workbench: self.workbench.entity_id().as_u64().to_string(),
             tab: tab.tab.value().to_string(),
             presentation: tab.presentation.value().to_string(),
         }
@@ -356,53 +354,6 @@ pub(crate) fn destination_shows(
     } else {
         Err(AccessError::InvalidTarget)
     }
-}
-
-/// The identity of the composite view `target` names, which survives moves
-/// between panes.
-pub(crate) fn composite_id(
-    target: &PresentationTarget,
-    cx: &mut App,
-) -> Option<knot_model::workbench::CompositeViewId> {
-    let (_, open) = capture_destination(&DocumentDestination::View(target.clone()), cx).ok()?;
-    let location = open.tab?;
-    let workbench = open.workbench.upgrade()?;
-    match workbench
-        .read(cx)
-        .tab(location.pane, location.tab)?
-        .surface_id()
-    {
-        TabSurfaceId::Composite(id) => Some(id),
-        _ => None,
-    }
-}
-
-/// Where the composite view `composite` of the window `opened` names is now,
-/// or `None` once its tab is gone.
-pub(crate) fn composite_target(
-    opened: &PresentationTarget,
-    composite: knot_model::workbench::CompositeViewId,
-    cx: &App,
-) -> Option<PresentationTarget> {
-    let window = capture_window(&opened.pane.window, cx).ok()?;
-    let workbench = window.read(cx).workbench.clone();
-    let workbench_id = workbench.entity_id().as_u64().to_string();
-    let workbench = workbench.read(cx);
-    workbench.panes().iter().find_map(|pane| {
-        let tab = pane
-            .tabs()
-            .iter()
-            .find(|tab| tab.surface_id() == TabSurfaceId::Composite(composite))?;
-        Some(PresentationTarget {
-            pane: PaneTarget {
-                window: opened.pane.window.clone(),
-                workbench: workbench_id.clone(),
-                pane: pane.id().value().to_string(),
-            },
-            tab: tab.id().value().to_string(),
-            presentation: tab.presentation().value().to_string(),
-        })
-    })
 }
 
 /// Make the preview tab of the composite view `target` names regular.

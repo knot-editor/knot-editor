@@ -16,12 +16,13 @@ declare module "knot" {
     readonly [livePaneIdentity]: true;
     readonly window: WindowTarget;
   }
-  /** Exact tab presentation. Replacement, pane/window transfer, or closure
-   * invalidates this target; it cannot select a replacement presentation. */
+  /** Exact tab presentation, the same object while the tab moves between the
+   * panes of its window; `windows.findView` gives its pane. Replacement,
+   * transfer to another window, or closure invalidates this target; it cannot
+   * select a replacement presentation. */
   export interface ViewTarget {
     readonly [presentationIdentity]: true;
     readonly window: WindowTarget;
-    readonly pane: PaneTarget;
   }
   /** Exact view inside a tab: the tab's root view or any view nested in it.
    * Closure of the view or its tab invalidates this target. */

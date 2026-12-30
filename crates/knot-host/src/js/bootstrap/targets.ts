@@ -33,11 +33,10 @@ function paneTarget(value: Native): PaneTarget {
   return target;
 }
 export function presentationTarget(value: Native): ViewTarget {
-  const key = `${value.pane.window.window}/${value.pane.workbench}/${value.pane.pane}/${value.tab}/${value.presentation}`;
+  const key = `${value.window.window}/${value.workbench}/${value.tab}/${value.presentation}`;
   let target = presentationsByKey.get(key);
   if (!target) {
-    const pane = paneTarget(value.pane);
-    target = Object.freeze({ window: pane.window, pane }) as ViewTarget;
+    target = Object.freeze({ window: windowTarget(value.window) }) as ViewTarget;
     livePresentations.set(target, value);
     presentationsByKey.set(key, target);
   }
@@ -112,8 +111,7 @@ export function destinationAuthority(options?: unknown) {
 export function viewAuthority(target: unknown) {
   const view = isObject(target) ? livePresentations.get(target) : undefined;
   if (!view) hostError("InvalidTarget");
-  return { window: view.pane.window.window, workbench: view.pane.workbench, pane: view.pane.pane,
-    tab: view.tab, presentation: view.presentation };
+  return { window: view.window.window, workbench: view.workbench, tab: view.tab, presentation: view.presentation };
 }
 export function documentPresentationFromNative(value: Native) {
   const presentation = value.presentation;

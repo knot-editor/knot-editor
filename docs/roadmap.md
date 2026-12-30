@@ -54,16 +54,6 @@ hold the analyses that support some items.
 
 ## Bugs
 
-- **B004 — Tab targets change when a tab moves to another pane**
-  - Depends on: none
-  - Description: A tab's `ViewTarget` is keyed by its pane, so dragging a
-    tab into a new split gives it a new target, though its views keep theirs.
-    A package holding the old target, such as a `CompositeInstance`'s
-    `target`, then probably cannot update or close its tab, and an observer
-    looking for it with `windows.findView` no longer finds it. Not confirmed
-    with a test: move an open composite's tab to a new pane, then call
-    `instance.update`. Give a tab one target for its whole life in a window.
-
 - **B005 — A modal attaches to the main window, not its own**
   - Depends on: none
   - Description: gpui sheets a dialog on the main window (the active window

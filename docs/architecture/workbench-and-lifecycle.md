@@ -445,8 +445,8 @@ focus, handles, and command captures walk the tree without naming a container.
 A view emits `ViewTreeChanged` when its children change and `ViewFocusChanged`
 when focus moves between them; both publish `presentationsChanged`. A view's
 identity is its gpui entity, which extensions see as a `ViewNodeTarget`, while
-the tab keeps its `ViewTarget` for tab operations. Moving a tab keeps its views,
-and a view that leaves the tree invalidates its targets.
+the tab keeps its `ViewTarget` for tab operations. Moving a tab
+between the panes of its window keeps its target and its views, and a view that leaves the tree invalidates its targets.
 An editor is a leaf unless it has popovers, which are its children (kind
 `popover`) holding the views of their layouts, so a popover's editor has the
 popover and the anchoring editor among its parents.
