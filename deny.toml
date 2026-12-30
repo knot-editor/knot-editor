@@ -82,8 +82,8 @@ skip = [
     { crate = "windows-sys@0.61.2" },
     { crate = "winnow@0.7.15" },
     { crate = "winreg@0.10.1" },
-    { crate = "zbus@5.19.1" },
-    { crate = "zbus_macros@5.19.1" },
+    { crate = "zbus@5.19.2" },
+    { crate = "zbus_macros@5.19.2" },
 ]
 
 [sources]
