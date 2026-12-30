@@ -130,12 +130,9 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 - **Done.** One module per domain under [`bootstrap/`](../../crates/knot-host/src/js/bootstrap/); `bootstrap.ts` re-exports what the facade imports.
 - The [build joins them into one module](../development.md): loaded apart, they made an empty package start in 5.2 ms with 0.82 MB of heap, against 4.6 ms and 0.71 MB joined, the same as before the split.
 
-#### 9. 🚧 `knot.d.ts`
+#### 9. ✅ `knot.d.ts`
 
-- One declaration file per domain, with `knot.d.ts` as the index that references them.
-- **Implementation context:** first check that brands such as `windowIdentity` still resolve across merged `declare module "knot"` blocks. `HostErrorCode` is read by `declaration_tests.rs`, and color keys by `crates/knot-model/src/theme.rs`. `crates/knot-bundled/src/build.rs` lists `knot.d.ts` as a build input and must list every file.
-- **Review gate:** every package and `scripts/extensions/examples` type-checks unchanged, and editing one declaration file rebuilds the packages.
-- **Model:** Sonnet 5.6; mechanical after the brand check.
+- **Done.** One declaration file per domain under [`knot/`](../../crates/knot-host/src/js/knot/); `knot.d.ts` is the index that references them. Brands resolve across the merged `declare module "knot"` blocks.
 
 ### Part 3: schema
 
