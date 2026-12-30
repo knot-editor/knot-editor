@@ -1859,6 +1859,14 @@ import { buffers, commands, diff } from "knot";
 await commands.register("api.arguments", async ({ buffer, editor }) => {
   const revision = { ifRevision: (await buffer.snapshot()).revision };
   const range = { startByteOffset: 0, endByteOffset: 0 };
+  const anchor = { start: 0, end: 1 };
+  const column = (...children) => ({ type: "column", children });
+  const layout = column();
+  let deep = layout;
+  for (let depth = 0; depth < 200; depth++) deep = column(deep);
+  let nested = "no error";
+  try { await editor.openZone("x", { line: 0, layout: deep }); } catch (error) { nested = error.message; }
+  if (!nested.endsWith("is nested too deeply")) throw new Error(nested);
   const cases = [
     [() => buffer.lineAt("1"), "TypeError: offset must be a number"],
     [() => buffer.lineRange(-1), "RangeError: line must be a nonnegative safe integer"],
@@ -1894,6 +1902,16 @@ await commands.register("api.arguments", async ({ buffer, editor }) => {
     [() => editor.openBar("x", { fields: [{ id: "a" }, { id: "a" }] }), "RangeError: bar.fields[1].id must be unique"],
     [() => editor.openBar("x", { buttons: [{ id: "b", icon: "i", command: { name: "" } }] }), "TypeError: bar.buttons[0].command.name must not be empty"],
     [() => editor.focusBarField("x", "a", { text: 1 }), "TypeError: text must be text"],
+    [() => editor.openPopover("x", { anchor: { start: 1, end: 1 }, layout }), "TypeError: popover.anchor must span at least one line"],
+    [() => editor.openPopover("x", { anchor, layout, width: { pixels: 0 } }), "TypeError: popover.width.pixels must be positive"],
+    [() => editor.openPopover("x", { anchor, layout, toolbar: [{ label: "a", command: "b" }] }), "TypeError: popover.toolbar[0].icon is required"],
+    [() => editor.openPopover("x", { anchor, layout: { type: "tabs", children: [] } }), "TypeError: popover.layout must be a row or column without focus"],
+    [() => editor.openPopover("x", { anchor, layout: column({ type: "editor", buffer: {} }) }), "TypeError: composite buffer must be a buffer of buffers.create"],
+    [() => editor.openPopover("x", { anchor, layout: column({ type: "editor", document: "d", size: "wide" }) }), `TypeError: popover.layout.children[0].size must be "fit", { weight } or { pixels }`],
+    [() => editor.openZone("x", { line: -1, layout }), "TypeError: zone.line must be a nonnegative safe integer"],
+    [() => editor.openZone("x", { line: 0, layout, gutter: "" }), "TypeError: zone.gutter must not be empty"],
+    [() => editor.openZone("x", { line: 0 }), "TypeError: zone.layout is required"],
+    [() => editor.openZone("x", { line: 0, layout: column({ type: "controls", items: [] }) }), "TypeError: zone.layout.children[0] is a controls member, which has no key, size or focus and is not in tabs, popovers or zones"],
   ];
   for (const [action, expected] of cases) {
     let actual = "no error";

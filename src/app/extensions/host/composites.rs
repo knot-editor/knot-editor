@@ -9,19 +9,25 @@ use crate::app::editor::{PopoverContentSpec, ZoneContentSpec};
 use gpui::{App, Context};
 use knot_protocol::{
     BufferHandle, DocumentDestination, ExtensionKey, PresentationTarget, ViewContentKind,
+    arguments::{
+        ArgumentValue, Count, NamedTypes, ValueReader, check_not_empty, decode_field,
+        decode_field_or_default, expect_record,
+    },
+    declarations::{DecodeError, HostArguments},
 };
 use serde::Deserialize;
 use std::collections::HashSet;
+use std::num::NonZeroU32;
 
 use super::ProductExtensionHost;
 use super::handlers::{AccessError, OpenError};
 use crate::app::composite_view::{CompositeTab, ScrollLink};
 use crate::app::extensions::semantics::SemanticError;
 use crate::app::product;
-use crate::app::view_controls::{ControlItem, RowAlign};
+use crate::app::view_controls::{ControlItem, RowAlign, is_object_or_null};
 use crate::app::view_layout::{
-    Arrangement, CONNECTOR_WIDTH, ConnectorEdge, ConnectorSpec, ContentSpec, GroupSpec,
-    LayoutCommand, LayoutSize, MemberSpec, TabsSpec, ToolbarButton,
+    Arrangement, CONNECTOR_WIDTH, ConnectorSpec, ContentSpec, GroupSpec, LayoutCommand, LayoutSize,
+    MemberSpec, TabsSpec, ToolbarButton,
 };
 use knot_model::editor::popovers::{PopoverSpec, PopoverWidth};
 use knot_model::editor::zones::ZoneSpec;
@@ -76,6 +82,14 @@ pub(crate) enum Surface {
     Modal,
 }
 
+/// What the members of a layout checked so far name.
+#[derive(Default)]
+struct Seen {
+    keys: HashSet<String>,
+    editors: HashSet<String>,
+    connectors: Vec<(String, String)>,
+}
+
 /// One member of a layout as the package sends it.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -109,7 +123,7 @@ pub(crate) struct LayoutWire {
     content: ContentWire,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, HostArguments)]
 #[serde(rename_all = "camelCase")]
 enum NavigationWire {
     /// Past a tree's first or last row, arrows move to the tree member
@@ -117,12 +131,13 @@ enum NavigationWire {
     Continuous,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, HostArguments)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
+#[argument(tag = "type")]
 enum ContentWire {
     /// An editor on a buffer of `buffers.create` or on a document, by
     /// identity.
@@ -132,22 +147,24 @@ enum ContentWire {
         #[serde(default)]
         document: Option<String>,
         #[serde(default)]
-        max_lines: Option<u32>,
+        max_lines: Option<NonZeroU32>,
         /// Muted text shown while the buffer is empty.
         #[serde(default)]
         placeholder: Option<String>,
         /// Whether the editor draws as a text field.
         #[serde(default)]
+        #[argument(default)]
         frame: bool,
         /// Whether the editor shows the end of its text after each change.
         #[serde(default)]
+        #[argument(default)]
         follow: bool,
     },
     /// A tree of the embedded view of this ID.
     Tree {
         view: String,
         #[serde(default)]
-        max_rows: Option<u32>,
+        max_rows: Option<NonZeroU32>,
     },
     /// A web view of `web.create`, by identity.
     Web {
@@ -159,9 +176,11 @@ enum ContentWire {
     Controls {
         items: Vec<ControlItem>,
         #[serde(default)]
+        #[argument(default)]
         align: RowAlign,
         /// Whether an item that does not fit moves to a new line.
         #[serde(default = "wraps")]
+        #[argument(default = wraps())]
         wrap: bool,
     },
     /// Space along the group's axis that draws nothing.
@@ -192,6 +211,33 @@ pub(crate) enum SizeWire {
     Fit,
 }
 
+impl ArgumentValue for SizeWire {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        if reader.text().as_deref() == Some("fit") {
+            return Ok(Self::Fit);
+        }
+        let fields = if reader.is_record() {
+            (
+                decode_field(reader, "weight")?,
+                decode_field(reader, "pixels")?,
+            )
+        } else {
+            (None, None)
+        };
+        match fields {
+            (Some(weight), None) => Ok(Self::Weight(weight)),
+            (None, Some(pixels)) => Ok(Self::Pixels(pixels)),
+            _ => Err(DecodeError::invalid(
+                r#"must be "fit", { weight } or { pixels }"#,
+            )),
+        }
+    }
+
+    fn typescript(_: &mut NamedTypes) -> String {
+        r#""fit" | { weight: number } | { pixels: number }"#.into()
+    }
+}
+
 impl Default for SizeWire {
     fn default() -> Self {
         Self::Weight(1.)
@@ -200,6 +246,60 @@ impl Default for SizeWire {
 
 fn wraps() -> bool {
     true
+}
+
+/// The fields that only some types of a member have. They are errors on the
+/// others, where an author would expect them to do something.
+const FIELDS_OF_TYPES: [(&str, &str); 7] = [
+    ("maxLines", "editor"),
+    ("placeholder", "editor"),
+    ("frame", "editor"),
+    ("follow", "editor"),
+    ("maxRows", "tree"),
+    ("selected", "tabs"),
+    ("change", "tabs"),
+];
+
+impl ArgumentValue for LayoutWire {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        expect_record(reader)?;
+        let kind: String = decode_field(reader, "type")?;
+        for (field, owner) in FIELDS_OF_TYPES {
+            if kind != owner {
+                reader.enter_field(field)?;
+                if !reader.is_undefined() {
+                    let problem = format!(r#"is only for a member of type "{owner}""#);
+                    return Err(DecodeError::invalid(problem).within(field));
+                }
+                reader.leave();
+            }
+        }
+        Ok(Self {
+            key: decode_field(reader, "key")?,
+            size: decode_field(reader, "size")?,
+            focused: decode_field_or_default(reader, "focused")?,
+            title: decode_field(reader, "title")?,
+            close: decode_field(reader, "close")?,
+            resize: decode_field(reader, "resize")?,
+            max_width: decode_field(reader, "maxWidth")?,
+            navigation: decode_field(reader, "navigation")?,
+            dividers: decode_field(reader, "dividers")?,
+            content: ContentWire::decode(reader)?,
+        })
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        types.declare_nested("LayoutWire", |types| {
+            let optional = "| null | undefined";
+            format!(
+                "{{ key?: string {optional}; size?: {size} {optional}; focused?: boolean {optional}; title?: string {optional}; close?: {close} {optional}; resize?: string {optional}; maxWidth?: number {optional}; navigation?: {navigation} {optional}; dividers?: boolean {optional} }} & ({content})",
+                size = SizeWire::typescript(types),
+                close = <LayoutCommand as ArgumentValue>::typescript(types),
+                navigation = NavigationWire::typescript(types),
+                content = ContentWire::typescript(types),
+            )
+        })
+    }
 }
 
 impl LayoutWire {
@@ -212,185 +312,174 @@ impl LayoutWire {
         }
     }
 
-    /// The root of a layout is a row or column with at least one view
-    /// beneath it, at most one member asking for focus per group, sizes that
-    /// are positive and finite, `fit` only in a column, a maximum width that
-    /// is positive and finite and only on a row or column, a navigation only
-    /// on a column, dividers only on a row or column, a title on exactly the members of tabs, keys
-    /// that are not empty and name one member each, and connectors that join
-    /// two editors by key and have no key, focus, or tabs of their own,
-    /// controls that have no key, size, focus, or tabs either and are not
-    /// in a popover, spacers that have no key, focus, or fit size and are
-    /// in no tabs or popover, and web views that are not in a popover either.
-    ///
-    /// A popover's or modal's layout may hold no view; a popover's may hold
-    /// no control either, leaving only its toolbar. A modal's may hold
-    /// controls and spacers.
-    pub(crate) fn check(&self, surface: Surface) -> Result<(), &'static str> {
-        #[derive(Default)]
-        struct Seen {
-            keys: HashSet<String>,
-            editors: HashSet<String>,
-            connectors: Vec<(String, String)>,
+    /// Checks the rules between the members of a layout for `surface`. A tab's
+    /// layout holds a view; a popover's or modal's may hold none, and a
+    /// popover's no controls either, leaving only its toolbar.
+    pub(crate) fn check(&self, surface: Surface) -> Result<(), DecodeError> {
+        let mut seen = Seen::default();
+        let views = self.check_member(None, surface, &mut seen)?;
+        for (first, second) in &seen.connectors {
+            if first == second || !seen.editors.contains(first) || !seen.editors.contains(second) {
+                return Err(DecodeError::invalid(
+                    "has a connector that does not join two of its editors by key",
+                ));
+            }
         }
-        fn check(
-            node: &LayoutWire,
-            root: bool,
-            in_tabs: bool,
-            surface: Surface,
-            seen: &mut Seen,
-        ) -> Result<usize, &'static str> {
-            let popover = surface == Surface::Popover;
-            if let Some(key) = &node.key
-                && (key.is_empty() || !seen.keys.insert(key.clone()))
+        if views == 0 && surface == Surface::Tab {
+            return Err(DecodeError::invalid("needs a view"));
+        }
+        Ok(())
+    }
+
+    /// Checks one member, inside a group of `parent` unless it is the root, and
+    /// returns how many views it holds.
+    fn check_member(
+        &self,
+        parent: Option<Arrangement>,
+        surface: Surface,
+        seen: &mut Seen,
+    ) -> Result<usize, DecodeError> {
+        let invalid = |problem: &str| Err(DecodeError::invalid(problem));
+        let wrong = |field: &str, problem: &str| Err(DecodeError::invalid(problem).within(field));
+        let group = self.children();
+        let arrangement = group.map(|(arrangement, _)| arrangement);
+        let in_tabs = parent == Some(Arrangement::Tabs);
+
+        if parent.is_none()
+            && (self.focused
+                || !matches!(arrangement, Some(Arrangement::Row | Arrangement::Column)))
+        {
+            return invalid("must be a row or column without focus");
+        }
+        if let Some(key) = &self.key {
+            check_not_empty("key", key)?;
+            if !seen.keys.insert(key.clone()) {
+                return wrong("key", "must be unique in the layout");
+            }
+        }
+        match self.size {
+            Some(SizeWire::Weight(value) | SizeWire::Pixels(value))
+                if !value.is_finite() || value <= 0. =>
             {
-                return Err("a composite key is not empty and names one member");
+                return wrong("size", "must be positive");
             }
-            if let SizeWire::Weight(value) | SizeWire::Pixels(value) = node.size.unwrap_or_default()
-                && (!value.is_finite() || value <= 0.)
-            {
-                return Err("composite size must be a positive number");
+            Some(SizeWire::Fit) if parent.is_some_and(|parent| parent != Arrangement::Column) => {
+                return wrong("size", r#"can be "fit" only in a column"#);
             }
-            if let Some(width) = node.max_width
-                && (!width.is_finite()
-                    || width <= 0.
-                    || !matches!(
-                        node.content,
-                        ContentWire::Row { .. } | ContentWire::Column { .. }
-                    ))
-            {
-                return Err("only a row or column has a maxWidth, a positive number");
+            _ => {}
+        }
+        if let Some(name) = &self.resize {
+            check_not_empty("resize", name)?;
+            if !matches!(self.size, Some(SizeWire::Pixels(_))) {
+                return wrong("resize", "requires a size in pixels");
             }
-            if node.navigation.is_some() && !matches!(node.content, ContentWire::Column { .. }) {
-                return Err("only a column has a navigation");
+        }
+        let is_line = matches!(arrangement, Some(Arrangement::Row | Arrangement::Column));
+        if let Some(width) = self.max_width {
+            if !is_line {
+                return wrong("maxWidth", "is only for a row or column");
             }
-            if node.dividers.is_some()
-                && !matches!(
-                    node.content,
-                    ContentWire::Row { .. } | ContentWire::Column { .. }
-                )
-            {
-                return Err("only a row or column has dividers");
+            if !width.is_finite() || width <= 0. {
+                return wrong("maxWidth", "must be positive");
             }
-            match (in_tabs, &node.title) {
-                (true, None) => return Err("a composite tab needs a title"),
-                (false, Some(_)) => return Err("only a member of tabs has a title"),
-                _ => {}
-            }
-            if !in_tabs && node.close.is_some() {
-                return Err("only a member of tabs has a close command");
-            }
-            if let ContentWire::Tabs {
-                children,
-                selected,
-                change,
-            } = &node.content
-            {
-                if selected.is_some() && !children.iter().any(|child| child.key == *selected) {
-                    return Err("selected tabs name the key of a member");
-                }
-                if change.is_some() && children.iter().any(|child| child.key.is_none()) {
-                    return Err("tabs with a change command have members with keys");
-                }
-            }
-            if let ContentWire::Editor {
-                buffer, document, ..
-            } = &node.content
-            {
+        }
+        if self.navigation.is_some() && arrangement != Some(Arrangement::Column) {
+            return wrong("navigation", "is only for a column");
+        }
+        if self.dividers.is_some() && !is_line {
+            return wrong("dividers", "is only for a row or column");
+        }
+        match (in_tabs, &self.title) {
+            (true, None) => return wrong("title", "is required for a member of tabs"),
+            (false, Some(_)) => return wrong("title", "is only for a member of tabs"),
+            _ => {}
+        }
+        if !in_tabs && self.close.is_some() {
+            return wrong("close", "is only for a member of tabs");
+        }
+
+        let has_place = self.key.is_some() || self.focused || in_tabs;
+        match &self.content {
+            ContentWire::Editor {
+                buffer,
+                document,
+                max_lines,
+                ..
+            } => {
                 if buffer.is_some() == document.is_some() {
-                    return Err("a composite editor shows a buffer or a document");
+                    return invalid("must show either a buffer or a document");
                 }
-                if let Some(key) = &node.key {
-                    seen.editors.insert(key.clone());
+                if max_lines.is_some() && surface == Surface::Tab {
+                    return wrong("maxLines", "is only for a popover, zone or modal");
+                }
+                seen.editors.extend(self.key.clone());
+            }
+            ContentWire::Tree { max_rows, .. } => {
+                if max_rows.is_some() && surface == Surface::Tab {
+                    return wrong("maxRows", "is only for a popover, zone or modal");
                 }
             }
-            if surface != Surface::Tab && matches!(node.content, ContentWire::Web { .. }) {
-                return Err("a web view is not in a popover or zone");
-            }
-            if matches!(node.content, ContentWire::Controls { .. }) {
-                if node.key.is_some() || node.size.is_some() || node.focused || in_tabs || popover {
-                    return Err(
-                        "composite controls have no key, size, or focus and are not in tabs or popovers",
-                    );
+            ContentWire::Web { .. } => {
+                if surface != Surface::Tab {
+                    return invalid("must not be a web view in a popover, zone or modal");
                 }
-                return Ok(0);
             }
-            if matches!(node.content, ContentWire::Spacer) {
-                if node.key.is_some()
-                    || node.focused
-                    || in_tabs
-                    || popover
-                    || node.size == Some(SizeWire::Fit)
-                {
-                    return Err(
-                        "a composite spacer has no key or focus, is not fit, and is not in tabs or popovers",
-                    );
-                }
-                return Ok(0);
-            }
-            if let ContentWire::Connector(connector) = &node.content {
-                if node.key.is_some() || node.focused || in_tabs {
-                    return Err("a composite connector has no key or focus and is not in tabs");
-                }
-                if connector.links.iter().any(|link| {
-                    [ConnectorEdge::First, ConnectorEdge::Second]
-                        .iter()
-                        .any(|edge| {
-                            link.actions
-                                .iter()
-                                .filter(|action| action.edge == *edge)
-                                .count()
-                                > 1
-                        })
-                }) {
-                    return Err("a connector link has at most one action at each edge");
+            ContentWire::Connector(connector) => {
+                if has_place {
+                    return invalid("is a connector, which has no key or focus and is not in tabs");
                 }
                 seen.connectors
                     .push((connector.first.clone(), connector.second.clone()));
                 return Ok(0);
             }
-            let group = node.children();
-            if root
-                && (node.focused
-                    || group.is_none_or(|(arrangement, _)| arrangement == Arrangement::Tabs))
-            {
-                return Err("composite layout must be a row or column");
+            ContentWire::Controls { .. } => {
+                if has_place || self.size.is_some() || surface == Surface::Popover {
+                    return invalid(
+                        "is a controls member, which has no key, size or focus and is not in tabs, popovers or zones",
+                    );
+                }
+                return Ok(0);
             }
-            let Some((arrangement, children)) = group else {
-                return Ok(1);
-            };
-            if children.iter().filter(|child| child.focused).count() > 1 {
-                return Err("a composite group has one focused member");
+            ContentWire::Spacer => {
+                if has_place || self.size == Some(SizeWire::Fit) || surface == Surface::Popover {
+                    return invalid(
+                        "is a spacer, which has no key or focus, does not fit, and is not in tabs, popovers or zones",
+                    );
+                }
+                return Ok(0);
             }
-            if arrangement != Arrangement::Column
-                && children
-                    .iter()
-                    .any(|child| child.size == Some(SizeWire::Fit))
-            {
-                return Err("only a member of a column fits its content");
+            ContentWire::Tabs {
+                children,
+                selected,
+                change,
+            } => {
+                if selected.is_some() && !children.iter().any(|child| child.key == *selected) {
+                    return wrong("selected", "must be the key of a member");
+                }
+                if let Some(change) = change {
+                    if children.iter().any(|child| child.key.is_none()) {
+                        return wrong("change", "requires a key on every member");
+                    }
+                    if !is_object_or_null(&change.arguments) {
+                        return wrong("change.arguments", "must be an object");
+                    }
+                }
             }
-            children.iter().try_fold(0, |views, child| {
-                Ok(views
-                    + check(
-                        child,
-                        false,
-                        arrangement == Arrangement::Tabs,
-                        surface,
-                        seen,
-                    )?)
-            })
+            ContentWire::Row { .. } | ContentWire::Column { .. } => {}
         }
-        let mut seen = Seen::default();
-        let views = check(self, true, false, surface, &mut seen)?;
-        if seen.connectors.iter().any(|(first, second)| {
-            first == second || !seen.editors.contains(first) || !seen.editors.contains(second)
-        }) {
-            return Err("a composite connector joins two editors of the layout by key");
+        let Some((arrangement, children)) = group else {
+            return Ok(1);
+        };
+        if children.iter().filter(|child| child.focused).count() > 1 {
+            return wrong("children", "must have at most one focused member");
         }
-        match views {
-            0 if surface == Surface::Tab => Err("composite layout needs a view"),
-            _ => Ok(()),
+        let mut views = 0;
+        for (index, child) in children.iter().enumerate() {
+            views += child
+                .check_member(Some(arrangement), surface, seen)
+                .map_err(|error| error.within(&format!("children[{index}]")))?;
         }
+        Ok(views)
     }
 
     /// The spec of a checked layout, with each leaf's content from `leaf`.
@@ -439,38 +528,72 @@ impl LayoutWire {
                 ContentWire::Editor { max_lines, .. } => max_lines,
                 ContentWire::Tree { max_rows, .. } => max_rows,
                 _ => None,
-            },
+            }
+            .map(NonZeroU32::get),
             content,
         })
     }
 }
 
-/// What `openPopover` sets besides its layout.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+/// What `openPopover` shows, and where.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = PopoverOptions::check)]
 pub(crate) struct PopoverOptions {
+    /// The lines of the editor's buffer the popover is anchored to.
+    anchor: std::ops::Range<u32>,
     /// The view ID whose settings the layout's editors resolve in.
-    #[serde(default)]
-    pub view: Option<String>,
-    #[serde(default)]
-    pub width: PopoverWidth,
-    #[serde(default)]
-    pub focus: bool,
-    pub toolbar: Vec<ToolbarButton>,
+    view: Option<String>,
+    #[argument(default)]
+    width: PopoverWidth,
+    #[argument(default)]
+    focus: bool,
+    #[argument(default)]
+    toolbar: Vec<ToolbarButton>,
+    layout: LayoutWire,
 }
 
-/// What `openZone` sets besides its line and layout.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+impl PopoverOptions {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.anchor.is_empty() {
+            return Err(DecodeError::invalid("must span at least one line").within("anchor"));
+        }
+        check_embedded(self.view.as_ref(), &self.layout)
+    }
+}
+
+/// What `openZone` shows, and where.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ZoneOptions::check)]
 pub(crate) struct ZoneOptions {
+    /// The line the zone sits above.
+    line: Count,
     /// The view ID whose settings the layout's editors resolve in.
-    #[serde(default)]
-    pub view: Option<String>,
-    #[serde(default)]
-    pub focus: bool,
-    #[serde(default)]
-    pub gutter: Option<String>,
-    pub toolbar: Vec<ToolbarButton>,
+    view: Option<String>,
+    #[argument(default)]
+    focus: bool,
+    gutter: Option<String>,
+    #[argument(default)]
+    toolbar: Vec<ToolbarButton>,
+    layout: LayoutWire,
+}
+
+impl ZoneOptions {
+    fn check(&self) -> Result<(), DecodeError> {
+        if let Some(gutter) = &self.gutter {
+            check_not_empty("gutter", gutter)?;
+        }
+        check_embedded(self.view.as_ref(), &self.layout)
+    }
+}
+
+/// Checks what popovers and zones have in common.
+fn check_embedded(view: Option<&String>, layout: &LayoutWire) -> Result<(), DecodeError> {
+    if let Some(view) = view {
+        check_not_empty("view", view)?;
+    }
+    layout
+        .check(Surface::Popover)
+        .map_err(|error| error.within("layout"))
 }
 
 pub(super) struct OwnedComposite {
@@ -648,49 +771,41 @@ impl ProductExtensionHost {
         Ok(target)
     }
 
-    /// What a popover anchored to `anchor` shows: the toolbar and layout,
-    /// whose buffers, documents, and views must be `owner`'s.
+    /// What a popover shows: the toolbar and layout, whose buffers, documents,
+    /// and views must be `owner`'s.
     pub(crate) fn popover_content(
         &self,
         owner: ExtensionKey,
-        anchor: std::ops::Range<u32>,
         options: PopoverOptions,
-        layout: LayoutWire,
         cx: &App,
     ) -> Result<PopoverContentSpec, OpenError> {
-        let spec = PopoverSpec {
-            anchor,
-            width: options.width,
-            focus: options.focus,
-        };
-        if spec.problem().is_some() {
-            return Err(AccessError::InvalidTarget.into());
-        }
         Ok(PopoverContentSpec {
-            spec,
+            spec: PopoverSpec {
+                anchor: options.anchor,
+                width: options.width,
+                focus: options.focus,
+            },
             toolbar: options.toolbar,
-            layout: self.composite_spec(owner, options.view.as_deref(), layout, cx)?,
+            layout: self.composite_spec(owner, options.view.as_deref(), options.layout, cx)?,
         })
     }
 
-    /// What a zone above line `line` shows: the toolbar and layout, whose
-    /// buffers, documents, and views must be `owner`'s.
+    /// What a zone shows: the toolbar and layout, whose buffers, documents,
+    /// and views must be `owner`'s.
     pub(crate) fn zone_content(
         &self,
         owner: ExtensionKey,
-        line: u32,
         options: ZoneOptions,
-        layout: LayoutWire,
         cx: &App,
     ) -> Result<ZoneContentSpec, OpenError> {
         Ok(ZoneContentSpec {
             spec: ZoneSpec {
-                line: line as usize,
+                line: options.line.saturating_size(),
                 focus: options.focus,
                 gutter: options.gutter,
             },
             toolbar: options.toolbar,
-            layout: self.composite_spec(owner, options.view.as_deref(), layout, cx)?,
+            layout: self.composite_spec(owner, options.view.as_deref(), options.layout, cx)?,
         })
     }
 
@@ -838,10 +953,21 @@ mod tests {
         assert_eq!(limits, [Some(5), Some(7), None]);
     }
 
-    fn checked(json: &str) -> Result<(), &'static str> {
-        serde_json::from_str::<LayoutWire>(json)
-            .unwrap()
-            .check(Surface::Tab)
+    fn problem(result: Result<(), DecodeError>) -> String {
+        match result {
+            Ok(()) => String::new(),
+            Err(DecodeError::Field(error)) => {
+                assert!(!error.out_of_range);
+                error.to_string()
+            }
+            Err(error) => panic!("a field error: {error:?}"),
+        }
+    }
+
+    /// The problem of a layout that a tab gives as JSON, or none.
+    fn checked(json: &str) -> String {
+        let layout: LayoutWire = serde_json::from_str(json).unwrap();
+        problem(layout.check(Surface::Tab))
     }
 
     #[test]
@@ -851,15 +977,17 @@ mod tests {
                 r#"{{"type":"{parent}","children":[{{"type":"tree","view":"t","size":"fit"}}]}}"#
             )
         };
-        assert_eq!(checked(&tree("column")), Ok(()));
-        let refused = Err("only a member of a column fits its content");
-        assert_eq!(checked(&tree("row")), refused);
+        assert_eq!(checked(&tree("column")), "");
+        assert_eq!(
+            checked(&tree("row")),
+            r#"children[0].size can be "fit" only in a column"#
+        );
         assert_eq!(
             checked(&format!(
                 r#"{{"type":"row","children":[{{"type":"tabs","children":[{}]}}]}}"#,
                 r#"{"type":"tree","view":"t","title":"T","size":"fit"}"#
             )),
-            refused
+            r#"children[0].children[0].size can be "fit" only in a column"#
         );
     }
 
@@ -867,7 +995,7 @@ mod tests {
     fn a_max_width_belongs_to_a_row_or_column_and_reaches_its_spec() {
         let json = r#"{"type":"column","maxWidth":560,"children":[
             {"type":"row","maxWidth":200,"children":[{"type":"tree","view":"t"}]}]}"#;
-        assert_eq!(checked(json), Ok(()));
+        assert_eq!(checked(json), "");
         let wire: LayoutWire = serde_json::from_str(json).unwrap();
         let ContentSpec::Group(root) = wire
             .spec(&mut |_| Ok::<_, ()>(ContentSpec::Tree(String::new())))
@@ -880,14 +1008,13 @@ mod tests {
             panic!("a group");
         };
         assert_eq!((root.max_width, inner.max_width), (Some(560.), Some(200.)));
-        let refused = Err("only a row or column has a maxWidth, a positive number");
         assert_eq!(
             checked(r#"{"type":"column","children":[{"type":"tree","view":"t","maxWidth":5}]}"#),
-            refused
+            "children[0].maxWidth is only for a row or column"
         );
         assert_eq!(
             checked(r#"{"type":"column","maxWidth":0,"children":[{"type":"tree","view":"t"}]}"#),
-            refused
+            "maxWidth must be positive"
         );
     }
 
@@ -895,7 +1022,7 @@ mod tests {
     fn dividers_belong_to_a_row_or_column_and_reach_its_spec() {
         let json = r#"{"type":"column","dividers":false,"children":[
             {"type":"row","children":[{"type":"tree","view":"t"}]}]}"#;
-        assert_eq!(checked(json), Ok(()));
+        assert_eq!(checked(json), "");
         let wire: LayoutWire = serde_json::from_str(json).unwrap();
         let ContentSpec::Group(root) = wire
             .spec(&mut |_| Ok::<_, ()>(ContentSpec::Tree(String::new())))
@@ -912,7 +1039,7 @@ mod tests {
             checked(
                 r#"{"type":"column","children":[{"type":"tree","view":"t","dividers":false}]}"#
             ),
-            Err("only a row or column has dividers")
+            "children[0].dividers is only for a row or column"
         );
     }
 
@@ -920,7 +1047,7 @@ mod tests {
     fn continuous_navigation_belongs_to_a_column_and_reaches_its_spec() {
         let json = r#"{"type":"column","navigation":"continuous","children":[
             {"type":"column","children":[{"type":"tree","view":"t"}]}]}"#;
-        assert_eq!(checked(json), Ok(()));
+        assert_eq!(checked(json), "");
         let wire: LayoutWire = serde_json::from_str(json).unwrap();
         let ContentSpec::Group(root) = wire
             .spec(&mut |_| Ok::<_, ()>(ContentSpec::Tree(String::new())))
@@ -937,7 +1064,7 @@ mod tests {
             checked(
                 r#"{"type":"row","navigation":"continuous","children":[{"type":"tree","view":"t"}]}"#
             ),
-            Err("only a column has a navigation")
+            "navigation is only for a column"
         );
     }
 
@@ -948,21 +1075,27 @@ mod tests {
         };
         assert_eq!(
             checked(&column(r#"{"type":"spacer","size":{"pixels":8}}"#)),
-            Ok(())
+            ""
         );
         for spacer in [
             r#"{"type":"spacer","key":"s"}"#,
             r#"{"type":"spacer","focused":true}"#,
             r#"{"type":"spacer","size":"fit"}"#,
         ] {
-            assert!(checked(&column(spacer)).is_err(), "{spacer}");
+            assert!(
+                checked(&column(spacer)).starts_with("children[1] is a spacer"),
+                "{spacer}"
+            );
         }
-        assert!(checked(&column(r#"{"type":"spacer","size":{"pixels":0}}"#)).is_err());
+        assert_eq!(
+            checked(&column(r#"{"type":"spacer","size":{"pixels":0}}"#)),
+            "children[1].size must be positive"
+        );
         assert!(
             checked(
                 r#"{"type":"row","children":[{"type":"tabs","children":[{"type":"spacer","title":"S"}]}]}"#
             )
-            .is_err()
+            .contains("is a spacer")
         );
         let wire: LayoutWire = serde_json::from_str(&column(r#"{"type":"spacer"}"#)).unwrap();
         assert!(wire.check(Surface::Popover).is_err());
@@ -972,10 +1105,103 @@ mod tests {
     fn a_web_view_is_a_view_of_a_layout_but_not_of_a_popover() {
         let wire: LayoutWire =
             serde_json::from_str(r#"{"type":"row","children":[{"type":"web","view":1}]}"#).unwrap();
-        assert_eq!(wire.check(Surface::Tab), Ok(()));
+        assert_eq!(problem(wire.check(Surface::Tab)), "");
         assert_eq!(
-            wire.check(Surface::Popover),
-            Err("a web view is not in a popover or zone")
+            problem(wire.check(Surface::Popover)),
+            "children[0] must not be a web view in a popover, zone or modal"
         );
+    }
+
+    fn decoded(value: serde_json::Value) -> Result<LayoutWire, DecodeError> {
+        knot_protocol::arguments::decode_test_value(&value)
+    }
+
+    #[test]
+    fn a_layout_decodes_from_its_object_as_from_its_json() {
+        let value = serde_json::json!({ "type": "column", "maxWidth": 560, "children": [
+            { "type": "row", "size": { "pixels": 80 }, "resize": "top", "children": [
+                { "type": "editor", "key": "a", "buffer": 1, "maxLines": 5, "frame": true },
+                { "type": "connector", "first": "a", "second": "b", "links": [{
+                    "first": { "start": 0, "end": 1 },
+                    "second": { "start": 2, "end": 2 },
+                    "color": "c",
+                    "actions": [{ "edge": "second", "icon": "i", "label": "l", "command": "x" }],
+                }] },
+                { "type": "editor", "key": "b", "document": "d" },
+            ] },
+            { "type": "tabs", "selected": "t", "change": { "command": "x" }, "children": [
+                { "type": "tree", "key": "t", "title": "T", "view": "v", "maxRows": 7,
+                    "close": { "command": "x", "arguments": [1.0] } },
+            ] },
+            { "type": "spacer" },
+            { "type": "controls", "align": "center", "items": [
+                { "type": "label", "size": 1.5, "text": [
+                    { "text": "a", "fontWeight": 700, "command": "x",
+                        "options": [{ "id": "1", "label": "One", "selected": true }] },
+                ] },
+                { "type": "icon", "icon": { "file": "a.rs" }, "size": 16 },
+                { "type": "checkbox", "label": "l", "command": "x", "checked": true },
+                { "type": "button", "label": "l", "command": "x", "primary": true },
+                { "type": "dropdown", "label": "l", "icon": "i", "command": "x", "options": [] },
+            ] },
+        ] });
+        let from_json: LayoutWire = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(decoded(value), Ok(from_json));
+    }
+
+    #[test]
+    fn a_wrong_member_is_named_by_its_path() {
+        let column = |member: &str| {
+            let json = format!(r#"{{"type":"column","children":[{{"type":"spacer"}},{member}]}}"#);
+            problem(
+                decoded(serde_json::from_str(&json).unwrap())
+                    .and_then(|layout| layout.check(Surface::Modal)),
+            )
+        };
+        for (member, expected) in [
+            (r#"{"type":"tree","view":"v","maxRows":3}"#, ""),
+            (
+                r#"{"type":"editor","buffer":1,"maxRows":3}"#,
+                r#"children[1].maxRows is only for a member of type "tree""#,
+            ),
+            (
+                r#"{"type":"editor","buffer":1,"maxLines":0}"#,
+                "children[1].maxLines must be a positive integer",
+            ),
+            (
+                r#"{"type":"editor","buffer":1,"document":"d"}"#,
+                "children[1] must show either a buffer or a document",
+            ),
+            (
+                r#"{"type":"tree","view":"v","size":{"weight":1,"pixels":2}}"#,
+                r#"children[1].size must be "fit", { weight } or { pixels }"#,
+            ),
+            (
+                r#"{"type":"tree","view":"v","resize":"r"}"#,
+                "children[1].resize requires a size in pixels",
+            ),
+            (
+                r#"{"type":"controls","items":[{"type":"icon","icon":"i","size":4}]}"#,
+                "children[1].items[0].size must be from 8 to 512",
+            ),
+            (
+                r#"{"type":"controls","items":[{"type":"label","selectable":true,"text":[{"text":"a","command":"x"}]}]}"#,
+                "children[1].items[0].selectable requires a label without links",
+            ),
+            (
+                r#"{"type":"tabs","change":{"command":"x"},"children":[{"type":"tree","view":"v","title":"T"}]}"#,
+                "children[1].change requires a key on every member",
+            ),
+            (
+                r#"{"type":"connector","first":"a","second":"b","links":[]}"#,
+                "arguments has a connector that does not join two of its editors by key",
+            ),
+            (
+                r#"{"type":"connector","first":"a","second":"b","links":[{"color":"c","first":{"start":1,"end":0},"second":{"start":0,"end":0}}]}"#,
+                "children[1].links[0].first must not end before it starts",
+            ),
+        ] {
+            assert_eq!(column(member), expected);
+        }
     }
 }

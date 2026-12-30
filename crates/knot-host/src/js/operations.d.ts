@@ -63,7 +63,103 @@ type ByteRange = {
   endByteOffset: number;
 };
 
+type ConnectorAction = {
+  edge: "first" | "second";
+  icon: IconRef;
+  label: string;
+  command: string;
+  arguments?: unknown | null | undefined;
+};
+
+type ConnectorLink = {
+  first: LineRange;
+  second: LineRange;
+  color: string;
+  actions?: ReadonlyArray<ConnectorAction> | null | undefined;
+};
+
+type ConnectorSpec = {
+  first: string;
+  second: string;
+  links: ReadonlyArray<ConnectorLink>;
+};
+
+type ContentWire = {
+  type: "editor";
+  buffer?: number | null | undefined;
+  document?: string | null | undefined;
+  maxLines?: number | null | undefined;
+  placeholder?: string | null | undefined;
+  frame?: boolean | null | undefined;
+  follow?: boolean | null | undefined;
+} | {
+  type: "tree";
+  view: string;
+  maxRows?: number | null | undefined;
+} | {
+  type: "web";
+  view: number;
+} | { type: "connector"; } & ConnectorSpec | {
+  type: "controls";
+  items: ReadonlyArray<ControlItem>;
+  align?: "start" | "center" | null | undefined;
+  wrap?: boolean | null | undefined;
+} | {
+  type: "spacer";
+} | {
+  type: "row";
+  children: ReadonlyArray<LayoutWire>;
+} | {
+  type: "column";
+  children: ReadonlyArray<LayoutWire>;
+} | {
+  type: "tabs";
+  children: ReadonlyArray<LayoutWire>;
+  selected?: string | null | undefined;
+  change?: LayoutCommand | null | undefined;
+};
+
 type ContributionCommand = string | { name: string; arguments?: Readonly<Record<string, unknown>> | null | undefined };
+
+type ControlItem = {
+  type: "label";
+  text: string | ReadonlyArray<LabelPiece>;
+  size?: number | null | undefined;
+  color?: string | null | undefined;
+  fontWeight?: number | null | undefined;
+  fontStyle?: "normal" | "italic" | null | undefined;
+  underline?: boolean | null | undefined;
+  selectable?: boolean | null | undefined;
+} | {
+  type: "icon";
+  icon: IconRef;
+  size: number;
+} | {
+  type: "checkbox";
+  label: string;
+  checked?: boolean | null | undefined;
+  command: string;
+  arguments?: unknown | null | undefined;
+  tooltip?: string | null | undefined;
+  focused?: boolean | null | undefined;
+} | {
+  type: "button";
+  label: string;
+  icon?: IconRef | null | undefined;
+  primary?: boolean | null | undefined;
+  disabled?: boolean | null | undefined;
+  command: string;
+  arguments?: unknown | null | undefined;
+  focused?: boolean | null | undefined;
+} | {
+  type: "dropdown";
+  label: string;
+  icon: IconRef;
+  command: string;
+  arguments?: unknown | null | undefined;
+  options: ReadonlyArray<DropdownOption>;
+  focused?: boolean | null | undefined;
+};
 
 type Decoration = { color: string; style: "background" | "line" | "underline" | "wavy" | "text" } & FontFace;
 
@@ -75,6 +171,14 @@ type DestinationWindow = {
 };
 
 type DocumentDestination = { kind: "window"; window: string } | { kind: "pane" } & PaneTarget | { kind: "view" } & PresentationTarget;
+
+type DropdownOption = {
+  id: string;
+  label: string;
+  description?: string | null | undefined;
+  detail?: string | null | undefined;
+  selected?: boolean | null | undefined;
+};
 
 type EditorContribution = {
   range: ByteRange;
@@ -99,6 +203,25 @@ type GutterMark = {
 };
 
 type IconRef = string | { file: string } | { folder: string };
+
+type LabelPiece = {
+  text: string;
+  color?: string | null | undefined;
+  fontWeight?: number | null | undefined;
+  fontStyle?: "normal" | "italic" | null | undefined;
+  underline?: boolean | null | undefined;
+  strikethrough?: boolean | null | undefined;
+  command?: string | null | undefined;
+  arguments?: unknown | null | undefined;
+  options?: ReadonlyArray<DropdownOption> | null | undefined;
+};
+
+type LayoutCommand = {
+  command: string;
+  arguments?: unknown | null | undefined;
+};
+
+type LayoutWire = { key?: string | null | undefined; size?: "fit" | { weight: number } | { pixels: number } | null | undefined; focused?: boolean | null | undefined; title?: string | null | undefined; close?: LayoutCommand | null | undefined; resize?: string | null | undefined; maxWidth?: number | null | undefined; navigation?: "continuous" | null | undefined; dividers?: boolean | null | undefined } & (ContentWire);
 
 type LineRange = { start: number; end: number };
 
@@ -160,6 +283,15 @@ type PickerToggle = {
   toggled?: boolean | null | undefined;
 };
 
+type PopoverOptions = {
+  anchor: LineRange;
+  view?: string | null | undefined;
+  width?: "editor" | { pixels: number } | null | undefined;
+  focus?: boolean | null | undefined;
+  toolbar?: ReadonlyArray<ToolbarButton> | null | undefined;
+  layout: LayoutWire;
+};
+
 type PresentationTarget = PaneTarget & { tab: string; presentation: string };
 
 type SelectionOffsets = {
@@ -187,6 +319,17 @@ type TextPiece = { text: string } & TextStyle;
 
 type TextStyle = { color?: string | null | undefined; underline?: boolean | null | undefined; strikethrough?: boolean | null | undefined } & FontFace;
 
+type ToggledView = {
+  view: string;
+};
+
+type ToolbarBadge = {
+  text: string;
+  color: string;
+};
+
+type ToolbarButton = { spacer: true } | { badge: ToolbarBadge } | { label: string; icon: IconRef; command: string; arguments?: unknown; toggled?: boolean | ToggledView | null | undefined; disabled?: boolean | null | undefined };
+
 type ViewDecoration = {
   range: ByteRange;
   decoration?: Decoration | null | undefined;
@@ -207,6 +350,15 @@ type ViewStateOffsets = {
 };
 
 type VirtualText = { text: string | ReadonlyArray<TextPiece>; placement: "before" | "after" | "endOfLine" | "rightAligned"; hover?: string | null | undefined };
+
+type ZoneOptions = {
+  line: number;
+  view?: string | null | undefined;
+  focus?: boolean | null | undefined;
+  gutter?: string | null | undefined;
+  toolbar?: ReadonlyArray<ToolbarButton> | null | undefined;
+  layout: LayoutWire;
+};
 
 /** The named arguments of each host operation that takes them. */
 interface HostOperations {
@@ -355,6 +507,16 @@ interface HostOperations {
     authority: number;
     id: string;
     bar: BarSpec;
+  };
+  editorOpenPopover: {
+    authority: number;
+    id: string;
+    popover: PopoverOptions;
+  };
+  editorOpenZone: {
+    authority: number;
+    id: string;
+    zone: ZoneOptions;
   };
   editorPreparePaste: {
     authority: number;

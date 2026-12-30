@@ -41,7 +41,7 @@ fn label(text: String, size: Option<f32>, font_weight: Option<u16>) -> ControlIt
         text: LabelText::Plain(text),
         size,
         color: None,
-        font_weight,
+        font_weight: font_weight.map(knot_protocol::contributions::FontWeight),
         font_style: None,
         underline: false,
         selectable: true,

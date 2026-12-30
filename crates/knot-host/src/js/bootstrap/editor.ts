@@ -1,32 +1,15 @@
 import { bufferHandles, lineItems } from "./buffers.js";
-import { compositeLayoutJson, compositeToolbar } from "./composites.js";
+import { nativeLayout } from "./composites.js";
 import { hostError } from "./errors.js";
 import { dispatchModal } from "./modals.js";
 import { disposableHandle, ownership } from "./ownership.js";
 import { inTurn, registerCallable, request, whenRegistered } from "./requests.js";
 import { liveViewNodes } from "./targets.js";
 import {
-  arrayItems, expectFunction, expectRecord, type Fn, isNonNegativeInteger, isObject, type Opts, type Rec, record,
+  arrayItems, expectFunction, type Fn, isNonNegativeInteger, isObject, type Opts, record,
 } from "./values.js";
 import { dispatchTreeSelection, dispatchViewShown } from "./views.js";
 
-function popoverId(value: unknown) {
-  if (typeof value !== "string" || value === "") throw new TypeError("popover id must be a non-empty string");
-  return value;
-}
-function popoverAnchor(value: unknown) {
-  expectRecord(value, "popover anchor must be an object");
-  const { start, end } = value;
-  if (typeof start !== "number" || typeof end !== "number" ||
-      !Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= end) {
-    throw new TypeError("a popover anchor needs a non-negative safe integer start below its end");
-  }
-  return [start, end];
-}
-function zoneId(value: unknown) {
-  if (typeof value !== "string" || value === "") throw new TypeError("zone id must be a non-empty string");
-  return value;
-}
 function blockRows(value: unknown): Native {
   const { line, source, lines, color, highlights } = record(value, "block rows must be an object");
   const buffer = isObject(source) ? bufferHandles.get(source) : undefined;
@@ -120,52 +103,20 @@ export function editorFor(authority: Native) {
     async closeBar(id: Native) {
       await request("editorCloseBar", { authority, id });
     },
-    async openPopover(id: unknown, popover: unknown) {
-      expectRecord(popover, "popover must be an object");
-      const [start, end] = popoverAnchor(popover.anchor);
-      const { width, toolbar, focus, view } = popover;
-      if (view !== undefined && (typeof view !== "string" || view === "")) {
-        throw new TypeError("popover view must be a view ID");
-      }
-      if (focus !== undefined && typeof focus !== "boolean") throw new TypeError("popover focus must be a boolean");
-      if (width !== undefined && width !== "editor") {
-        const given = isObject(width) ? width : {};
-        const pixels = (given as Rec).pixels;
-        if (Object.keys(given).length !== 1 || typeof pixels !== "number" || !Number.isFinite(pixels) || pixels <= 0) {
-          throw new TypeError('popover width must be "editor" or { pixels } with a positive number');
-        }
-      }
-      const options = JSON.stringify({
-        ...(view === undefined ? {} : { view }),
-        ...(width === undefined ? {} : { width }),
-        ...(focus === undefined ? {} : { focus }),
-        toolbar: JSON.parse(toolbar === undefined ? "[]" : compositeToolbar(toolbar)),
+    async openPopover(id: Native, popover: unknown) {
+      const { anchor, view, width, focus, toolbar, layout }: Opts = record(popover, "popover must be an object");
+      await request("editorOpenPopover", {
+        authority, id, popover: { anchor, view, width, focus, toolbar, layout: nativeLayout(layout) },
       });
-      await request("editorOpenPopover", authority, popoverId(id), start, end, options, compositeLayoutJson(popover.layout, "popover"));
     },
     async closePopover(id: Native) {
       await request("editorClosePopover", { authority, id });
     },
-    async openZone(id: unknown, zone: unknown) {
-      expectRecord(zone, "zone must be an object");
-      const { line, toolbar, focus, gutter, view } = zone;
-      if (view !== undefined && (typeof view !== "string" || view === "")) {
-        throw new TypeError("zone view must be a view ID");
-      }
-      if (typeof line !== "number" || !Number.isSafeInteger(line) || line < 0) {
-        throw new TypeError("a zone line must be a non-negative safe integer");
-      }
-      if (focus !== undefined && typeof focus !== "boolean") throw new TypeError("zone focus must be a boolean");
-      if (gutter !== undefined && (typeof gutter !== "string" || gutter === "")) {
-        throw new TypeError("zone gutter must be a color key");
-      }
-      const options = JSON.stringify({
-        ...(view === undefined ? {} : { view }),
-        ...(focus === undefined ? {} : { focus }),
-        ...(gutter === undefined ? {} : { gutter }),
-        toolbar: JSON.parse(toolbar === undefined ? "[]" : compositeToolbar(toolbar)),
+    async openZone(id: Native, zone: unknown) {
+      const { line, view, focus, gutter, toolbar, layout }: Opts = record(zone, "zone must be an object");
+      await request("editorOpenZone", {
+        authority, id, zone: { line, view, focus, gutter, toolbar, layout: nativeLayout(layout) },
       });
-      await request("editorOpenZone", authority, zoneId(id), line, options, compositeLayoutJson(zone.layout, "popover"));
     },
     async closeZone(id: Native) {
       await request("editorCloseZone", { authority, id });

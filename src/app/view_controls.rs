@@ -12,7 +12,12 @@ use super::prepaint::PrepaintExt as _;
 use knot_model::icons::{IconColor, IconDefinition, IconSource};
 use knot_model::popup_list::Choice;
 use knot_model::style::FontStyle;
-use knot_protocol::{Command, CommandArgumentValue, FontFace, IconRef, TextStyle};
+use knot_protocol::{
+    Command, CommandArgumentValue, FontFace, IconRef, TextStyle,
+    arguments::{ArgumentValue, NamedTypes, ValueReader},
+    contributions::FontWeight,
+    declarations::{DecodeError, HostArguments},
+};
 use std::collections::HashMap;
 use std::{
     cell::{Cell, RefCell},
@@ -31,7 +36,7 @@ use crate::app::convert::ThemePaint as _;
 
 /// Where a controls row gathers its items: at its start, with buttons at its
 /// end, or all at its center.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum RowAlign {
     #[default]
@@ -40,13 +45,14 @@ pub(crate) enum RowAlign {
 }
 
 /// One label, checkbox, button, or dropdown of a controls member.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
+#[argument(tag = "type", check = ControlItem::check)]
 pub(crate) enum ControlItem {
     /// Text, muted unless its style gives a color.
     Label {
@@ -57,13 +63,15 @@ pub(crate) enum ControlItem {
         #[serde(default)]
         color: Option<String>,
         #[serde(default)]
-        font_weight: Option<u16>,
+        font_weight: Option<FontWeight>,
         #[serde(default)]
         font_style: Option<FontStyle>,
         #[serde(default)]
+        #[argument(default)]
         underline: bool,
         /// The mouse selects its text, which Copy copies.
         #[serde(default)]
+        #[argument(default)]
         selectable: bool,
     },
     /// An icon in its own colors or the surface's, `size` logical pixels
@@ -72,14 +80,17 @@ pub(crate) enum ControlItem {
     Checkbox {
         label: String,
         #[serde(default)]
+        #[argument(default)]
         checked: bool,
         command: String,
-        #[serde(default = "no_arguments")]
+        #[serde(default)]
+        #[argument(default)]
         arguments: CommandArgumentValue,
         #[serde(default)]
         tooltip: Option<String>,
         /// Has focus when the layout opens.
         #[serde(default)]
+        #[argument(default)]
         focused: bool,
     },
     Button {
@@ -90,15 +101,19 @@ pub(crate) enum ControlItem {
         icon: Option<IconRef>,
         /// Drawn as the main action.
         #[serde(default)]
+        #[argument(default)]
         primary: bool,
         /// Dimmed, does nothing when clicked, and takes no focus.
         #[serde(default)]
+        #[argument(default)]
         disabled: bool,
         command: String,
-        #[serde(default = "no_arguments")]
+        #[serde(default)]
+        #[argument(default)]
         arguments: CommandArgumentValue,
         /// Has focus when the layout opens.
         #[serde(default)]
+        #[argument(default)]
         focused: bool,
     },
     /// An icon button whose click lists `options` under it; choosing one runs
@@ -109,17 +124,52 @@ pub(crate) enum ControlItem {
         icon: IconRef,
         command: String,
         /// An object, or null.
-        #[serde(default = "no_arguments")]
+        #[serde(default)]
+        #[argument(default)]
         arguments: CommandArgumentValue,
         options: Vec<DropdownOption>,
         /// Has focus when the layout opens.
         #[serde(default)]
+        #[argument(default)]
         focused: bool,
     },
 }
 
+impl ControlItem {
+    fn check(&self) -> Result<(), DecodeError> {
+        let invalid = |field: &str, problem: &str| Err(DecodeError::invalid(problem).within(field));
+        match self {
+            Self::Label {
+                size: Some(size), ..
+            } if !(0.5..=4.).contains(size) => invalid("size", "must be from 0.5 to 4"),
+            Self::Label {
+                text: LabelText::Pieces(pieces),
+                selectable: true,
+                ..
+            } if pieces.iter().any(|piece| piece.command.is_some()) => {
+                invalid("selectable", "requires a label without links")
+            }
+            Self::Icon { size, .. } if !(8. ..=512.).contains(size) => {
+                invalid("size", "must be from 8 to 512")
+            }
+            Self::Dropdown { arguments, .. } if !is_object_or_null(arguments) => {
+                invalid("arguments", "must be an object")
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Whether `arguments` can take a `choice`; see [`with_choice`].
+pub(crate) fn is_object_or_null(arguments: &CommandArgumentValue) -> bool {
+    matches!(
+        arguments,
+        CommandArgumentValue::Null | CommandArgumentValue::Object(_)
+    )
+}
+
 /// One option of a dropdown.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct DropdownOption {
     id: String,
@@ -129,6 +179,7 @@ pub(crate) struct DropdownOption {
     #[serde(default)]
     detail: Option<String>,
     #[serde(default)]
+    #[argument(default)]
     selected: bool,
 }
 
@@ -165,15 +216,33 @@ pub(crate) enum LabelText {
     Pieces(Vec<LabelPiece>),
 }
 
+impl ArgumentValue for LabelText {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        if let Some(text) = reader.text() {
+            return Ok(Self::Plain(text));
+        }
+        if reader.length().is_none() {
+            return Err(DecodeError::invalid(
+                "must be text or an array of { text } pieces",
+            ));
+        }
+        Vec::decode(reader).map(Self::Pieces)
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        format!("string | {}", Vec::<LabelPiece>::typescript(types))
+    }
+}
+
 /// A part of a label, styled over the label's own style.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct LabelPiece {
     text: String,
     #[serde(default)]
     color: Option<String>,
     #[serde(default)]
-    font_weight: Option<u16>,
+    font_weight: Option<FontWeight>,
     #[serde(default)]
     font_style: Option<FontStyle>,
     #[serde(default)]
@@ -183,7 +252,8 @@ pub(crate) struct LabelPiece {
     /// Drawn as a link; a click runs it.
     #[serde(default)]
     command: Option<String>,
-    #[serde(default = "no_arguments")]
+    #[serde(default)]
+    #[argument(default)]
     arguments: CommandArgumentValue,
     /// With options, a click lists them as a dropdown does, and the command
     /// runs with the chosen ID.
@@ -263,7 +333,10 @@ impl LabelText {
                         piece.color.clone().or_else(|| base.color.clone())
                     },
                     font: FontFace {
-                        weight: piece.font_weight.or(base.font.weight),
+                        weight: piece
+                            .font_weight
+                            .map(|weight| weight.0)
+                            .or(base.font.weight),
                         italic: piece
                             .font_style
                             .map_or(base.font.italic, |style| style == FontStyle::Italic),
@@ -319,10 +392,6 @@ impl ChoiceList {
             crate::app::product::open_choice_dropdown(handle, bounds, choices, choose, cx)
         });
     }
-}
-
-fn no_arguments() -> CommandArgumentValue {
-    CommandArgumentValue::Null
 }
 
 impl ControlItem {
@@ -860,7 +929,7 @@ impl Render for ControlsView {
                     let base = TextStyle {
                         color: Some(key.clone().unwrap_or_else(|| color::TEXT_MUTED.into())),
                         font: FontFace {
-                            weight: *font_weight,
+                            weight: font_weight.map(|weight| weight.0),
                             italic: *font_style == Some(FontStyle::Italic),
                         },
                         underline: *underline,

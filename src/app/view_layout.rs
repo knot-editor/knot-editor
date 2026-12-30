@@ -13,7 +13,14 @@ use std::rc::Rc;
 
 use gpui::{prelude::*, *};
 use knot_model::workbench::DocumentId;
-use knot_protocol::{Command, CommandArgumentValue, IconRef, ViewId};
+use knot_protocol::{
+    Command, CommandArgumentValue, IconRef, ViewId,
+    arguments::{
+        ArgumentValue, NamedTypes, ValueReader, decode_field, decode_field_or_default,
+        expect_record,
+    },
+    declarations::{DecodeError, HostArguments},
+};
 
 use super::convert::ThemePaint as _;
 use super::design_system;
@@ -43,7 +50,7 @@ pub(crate) struct ToolbarButton {
     #[serde(default)]
     pub icon: Option<IconRef>,
     pub command: String,
-    #[serde(default = "no_arguments")]
+    #[serde(default)]
     pub arguments: CommandArgumentValue,
     /// Shown pressed.
     #[serde(default)]
@@ -59,6 +66,57 @@ pub(crate) struct ToolbarButton {
     pub spacer: bool,
 }
 
+/// A button, a badge, or a spacer, told apart by the fields it has.
+impl ArgumentValue for ToolbarButton {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        expect_record(reader)?;
+        let label_only = Self {
+            label: String::new(),
+            icon: None,
+            command: String::new(),
+            arguments: CommandArgumentValue::Null,
+            toggled: Toggled::default(),
+            disabled: false,
+            badge: None,
+            spacer: false,
+        };
+        if decode_field_or_default(reader, "spacer")? {
+            return Ok(Self {
+                spacer: true,
+                ..label_only
+            });
+        }
+        if let Some(badge) = decode_field::<Option<ToolbarBadge>>(reader, "badge")? {
+            return Ok(Self {
+                label: badge.text.clone(),
+                badge: Some(badge),
+                ..label_only
+            });
+        }
+        Ok(Self {
+            label: decode_field(reader, "label")?,
+            icon: Some(decode_field(reader, "icon")?),
+            command: decode_field(reader, "command")?,
+            arguments: decode_field_or_default(reader, "arguments")?,
+            toggled: decode_field_or_default(reader, "toggled")?,
+            disabled: decode_field_or_default(reader, "disabled")?,
+            ..label_only
+        })
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        let badge = <ToolbarBadge as ArgumentValue>::typescript(types);
+        let icon = IconRef::typescript(types);
+        let toggled = Toggled::typescript(types);
+        types.declare(
+            "ToolbarButton",
+            format!(
+                "{{ spacer: true }} | {{ badge: {badge} }} | {{ label: string; icon: {icon}; command: string; arguments?: unknown; toggled?: {toggled} | null | undefined; disabled?: boolean | null | undefined }}"
+            ),
+        )
+    }
+}
+
 /// When a toolbar button shows pressed: always or never, or while the view
 /// with this ID is shown in the window.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
@@ -68,10 +126,29 @@ pub(crate) enum Toggled {
     View(ToggledView),
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ToggledView {
     pub view: String,
+}
+
+impl ArgumentValue for Toggled {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        if let Some(toggled) = reader.boolean() {
+            return Ok(Self::Fixed(toggled));
+        }
+        if !reader.is_record() {
+            return Err(DecodeError::invalid("must be a boolean or { view }"));
+        }
+        <ToggledView as ArgumentValue>::decode(reader).map(Self::View)
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        format!(
+            "boolean | {}",
+            <ToggledView as ArgumentValue>::typescript(types)
+        )
+    }
 }
 
 impl Default for Toggled {
@@ -91,16 +168,12 @@ impl Toggled {
 }
 
 /// Text in a pill tinted with a theme color.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ToolbarBadge {
     pub text: String,
     /// A theme color key.
     pub color: String,
-}
-
-fn no_arguments() -> CommandArgumentValue {
-    CommandArgumentValue::Null
 }
 
 /// Runs the command of a clicked control with the window it was clicked in,
@@ -179,7 +252,7 @@ pub(crate) enum Arrangement {
 
 /// A strip that joins line ranges of two editors of the layout, keyed by
 /// their members' keys, in color keys of the theme. It is not a view.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ConnectorSpec {
     pub first: String,
@@ -188,8 +261,9 @@ pub(crate) struct ConnectorSpec {
 }
 
 /// A band that joins lines of the first editor to lines of the second.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase")]
+#[argument(check = ConnectorLink::check)]
 pub(crate) struct ConnectorLink {
     pub first: Range<u32>,
     pub second: Range<u32>,
@@ -197,12 +271,33 @@ pub(crate) struct ConnectorLink {
     pub color: String,
     /// The buttons the band shows while the pointer is over it.
     #[serde(default)]
+    #[argument(default)]
     pub actions: Vec<ConnectorAction>,
+}
+
+impl ConnectorLink {
+    fn check(&self) -> Result<(), DecodeError> {
+        for (field, lines) in [("first", &self.first), ("second", &self.second)] {
+            if lines.start > lines.end {
+                return Err(DecodeError::invalid("must not end before it starts").within(field));
+            }
+        }
+        for (index, action) in self.actions.iter().enumerate() {
+            if self.actions[..index]
+                .iter()
+                .any(|earlier| earlier.edge == action.edge)
+            {
+                return Err(DecodeError::invalid("already has an action")
+                    .within(&format!("actions[{index}].edge")));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// An icon button at one edge of a band, which runs a command with the
 /// composite as its target.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct ConnectorAction {
     pub edge: ConnectorEdge,
@@ -210,12 +305,13 @@ pub(crate) struct ConnectorAction {
     /// The tooltip.
     pub label: String,
     pub command: String,
-    #[serde(default = "no_arguments")]
+    #[serde(default)]
+    #[argument(default)]
     pub arguments: CommandArgumentValue,
 }
 
 /// The edge of a strip: the first editor's or the second's.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum ConnectorEdge {
     First,
@@ -290,11 +386,12 @@ pub(crate) const CONNECTOR_WIDTH: f32 = design_system::connector::WIDTH;
 
 /// A command a part of the layout runs, with the layout's holder as its
 /// target.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct LayoutCommand {
     pub command: String,
-    #[serde(default = "no_arguments")]
+    #[serde(default)]
+    #[argument(default)]
     pub arguments: CommandArgumentValue,
 }
 

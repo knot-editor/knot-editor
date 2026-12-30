@@ -25,10 +25,6 @@ impl EditorAuthority {
             None => Self::Command(CommandInvocationId::new(value)),
         }
     }
-
-    fn read(reader: &mut dyn ArgumentReader, index: usize) -> Result<Self, DecodeError> {
-        reader.integer(index).map(Self::from_wire)
-    }
 }
 
 impl ArgumentValue for EditorAuthority {
@@ -672,38 +668,17 @@ pub(crate) async fn editor_close_bar(
     })?
 }
 
-fn popover_id(reader: &mut dyn ArgumentReader, index: usize) -> Result<String, DecodeError> {
-    let id = reader.text(index, "popover id must be text")?;
-    if id.is_empty() {
-        return Err(DecodeError::Range("popover id must not be empty"));
-    }
-    Ok(id)
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = OpenPopoverArguments::check)]
 pub(crate) struct OpenPopoverArguments {
     pub authority: EditorAuthority,
     pub id: String,
-    pub anchor: std::ops::Range<u32>,
-    pub options: composites::PopoverOptions,
-    pub layout: composites::LayoutWire,
+    pub popover: composites::PopoverOptions,
 }
-impl HostArguments for OpenPopoverArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let line = |value: u64| {
-            u32::try_from(value).map_err(|_| DecodeError::Range("popover anchor line is too large"))
-        };
-        Ok(Self {
-            authority: EditorAuthority::read(reader, 2)?,
-            id: popover_id(reader, 3)?,
-            anchor: line(reader.integer(4)?)?..line(reader.integer(5)?)?,
-            options: serde_json::from_str(&reader.text(6, "popover options must be text")?)
-                .map_err(|_| DecodeError::Type("popover options are invalid"))?,
-            layout: decode_composite_layout(
-                &reader.text(7, "popover layout must be text")?,
-                Surface::Popover,
-            )?,
-        })
+
+impl OpenPopoverArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("id", &self.id)
     }
 }
 
@@ -720,13 +695,7 @@ pub(crate) async fn editor_open_popover(
         let (editor, window) =
             host.contextual_editor_in_window(&request, arguments.authority, cx)?;
         let owner = ExtensionKey::new(request.extension, request.lifecycle);
-        let content = host.popover_content(
-            owner,
-            arguments.anchor,
-            arguments.options,
-            arguments.layout,
-            cx,
-        )?;
+        let content = host.popover_content(owner, arguments.popover, cx)?;
         host.open_editor_popover(owner, editor, &window, &arguments.id, content, cx);
         Ok(())
     })?
@@ -905,36 +874,17 @@ pub(crate) async fn acknowledge_editor_popovers(
     })
 }
 
-fn zone_id(reader: &mut dyn ArgumentReader, index: usize) -> Result<String, DecodeError> {
-    let id = reader.text(index, "zone id must be text")?;
-    if id.is_empty() {
-        return Err(DecodeError::Range("zone id must not be empty"));
-    }
-    Ok(id)
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = OpenZoneArguments::check)]
 pub(crate) struct OpenZoneArguments {
     pub authority: EditorAuthority,
     pub id: String,
-    pub line: u32,
-    pub options: composites::ZoneOptions,
-    pub layout: composites::LayoutWire,
+    pub zone: composites::ZoneOptions,
 }
-impl HostArguments for OpenZoneArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            authority: EditorAuthority::read(reader, 2)?,
-            id: zone_id(reader, 3)?,
-            line: u32::try_from(reader.integer(4)?)
-                .map_err(|_| DecodeError::Range("zone line is too large"))?,
-            options: serde_json::from_str(&reader.text(5, "zone options must be text")?)
-                .map_err(|_| DecodeError::Type("zone options are invalid"))?,
-            layout: decode_composite_layout(
-                &reader.text(6, "zone layout must be text")?,
-                Surface::Popover,
-            )?,
-        })
+
+impl OpenZoneArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("id", &self.id)
     }
 }
 
@@ -951,13 +901,7 @@ pub(crate) async fn editor_open_zone(
         let (editor, window) =
             host.contextual_editor_in_window(&request, arguments.authority, cx)?;
         let owner = ExtensionKey::new(request.extension, request.lifecycle);
-        let content = host.zone_content(
-            owner,
-            arguments.line,
-            arguments.options,
-            arguments.layout,
-            cx,
-        )?;
+        let content = host.zone_content(owner, arguments.zone, cx)?;
         host.open_editor_zone(owner, editor, &window, &arguments.id, content, cx);
         Ok(())
     })?

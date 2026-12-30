@@ -63,6 +63,7 @@ harness = false
 tracing-subscriber = { workspace = true }
 criterion = { workspace = true }
 knot-core = { path = "../knot-core", features = ["test-support"] }
+knot-protocol = { path = "../knot-protocol", features = ["test-support"] }
 pollster = { workspace = true }
 proptest = { workspace = true }
 

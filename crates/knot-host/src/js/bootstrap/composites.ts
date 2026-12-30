@@ -81,9 +81,33 @@ function compositeTab(given: Rec, titleRequired: boolean) {
     scrollLink: given.scrollLink === undefined ? undefined : compositeScrollLink(given.scrollLink),
   };
 }
+/** A layout with the identities of its buffers and views in place of their handles. */
+export function nativeLayout(node: Native): Native {
+  switch (node?.type) {
+    case "editor": {
+      if (node.buffer === undefined) return node;
+      const buffer = bufferHandles.get(node.buffer);
+      if (buffer === undefined) throw new TypeError("composite buffer must be a buffer of buffers.create");
+      return { ...node, buffer };
+    }
+    case "tree": {
+      const embedded = embeddedViews.get(node.view);
+      if (embedded?.content !== "tree") throw new TypeError("composite tree must be a tree view registered with embedded");
+      embedded.owned.assertActive();
+      return { ...node, view: embedded.id };
+    }
+    case "web": {
+      const view = webViewHandles.get(node.view);
+      if (view === undefined) throw new TypeError("composite web view must be a view of web.create");
+      return { ...node, view };
+    }
+    default:
+      return Array.isArray(node?.children) ? { ...node, children: node.children.map(nativeLayout) } : node;
+  }
+}
 /** The layout JSON of a composite's row or column, or of one member of it. */
-export function compositeLayoutJson(node: unknown, surface: "tab" | "popover" | "modal" = "tab"): string {
-  const seen: CompositeSeen = { keys: new Set(), editors: new Set(), connectors: [], popover: surface !== "tab", controls: surface !== "popover" };
+export function compositeLayoutJson(node: unknown, surface: "tab" | "modal" = "tab"): string {
+  const seen: CompositeSeen = { keys: new Set(), editors: new Set(), connectors: [], popover: surface !== "tab" };
   const wire = compositeLayout(node, true, false, seen);
   if (surface === "tab" && !/"type":"(editor|text|tree|web)"/.test(JSON.stringify(wire))) throw new TypeError("composite layout needs a view");
   for (const [first, second] of seen.connectors) {
@@ -93,7 +117,7 @@ export function compositeLayoutJson(node: unknown, surface: "tab" | "popover" | 
   }
   return JSON.stringify(wire);
 }
-type CompositeSeen = { keys: Set<string>; editors: Set<string>; connectors: [string, string][]; popover: boolean; controls: boolean };
+type CompositeSeen = { keys: Set<string>; editors: Set<string>; connectors: [string, string][]; popover: boolean };
 /** A controls label's text; a piece may carry the command a click runs. */
 function compositeLabelText(value: unknown) {
   const text = styledText(value, "composite label text");
@@ -269,10 +293,10 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
   if (type === "connector" && (key !== undefined || focused !== undefined || inTabs)) {
     throw new TypeError("a composite connector has no key or focus and is not in tabs");
   }
-  if (type === "controls" && (key !== undefined || size !== undefined || focused !== undefined || inTabs || !seen.controls)) {
+  if (type === "controls" && (key !== undefined || size !== undefined || focused !== undefined || inTabs)) {
     throw new TypeError("composite controls have no key, size, or focus and are not in tabs or popovers");
   }
-  if (type === "spacer" && (key !== undefined || focused !== undefined || size === "fit" || inTabs || !seen.controls)) {
+  if (type === "spacer" && (key !== undefined || focused !== undefined || size === "fit" || inTabs)) {
     throw new TypeError("a composite spacer has no key or focus, is not fit, and is not in tabs or popovers");
   }
   if (focused !== undefined && typeof focused !== "boolean") throw new TypeError("composite focused must be a boolean");

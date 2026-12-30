@@ -39,7 +39,7 @@ fn label(text: String, size: Option<f32>, color: &str) -> MemberSpec {
                 text: LabelText::Plain(text),
                 size,
                 color: Some(color.to_owned()),
-                font_weight: size.map(|_| 600),
+                font_weight: size.map(|_| knot_protocol::contributions::FontWeight(600)),
                 font_style: None,
                 underline: false,
                 selectable: true,

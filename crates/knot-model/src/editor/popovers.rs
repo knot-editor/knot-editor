@@ -8,19 +8,42 @@
 use std::ops::Range;
 
 use knot_core::anchored_range::AnchoredRangeId;
-use knot_protocol::ExtensionKey;
+use knot_protocol::{
+    ExtensionKey,
+    arguments::{ArgumentValue, NamedTypes, ValueReader, decode_field},
+    declarations::DecodeError,
+};
 
 use crate::buffer::BufferModel;
 
 /// How wide a popover is.
-#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum PopoverWidth {
     /// The editor's text-area width.
     #[default]
     Editor,
     /// Logical pixels, which zoom scales.
     Pixels(f32),
+}
+
+impl ArgumentValue for PopoverWidth {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        if reader.text().as_deref() == Some("editor") {
+            return Ok(Self::Editor);
+        }
+        if !reader.is_record() {
+            return Err(DecodeError::invalid(r#"must be "editor" or { pixels }"#));
+        }
+        let pixels: f32 = decode_field(reader, "pixels")?;
+        if pixels <= 0. {
+            return Err(DecodeError::invalid("must be positive").within("pixels"));
+        }
+        Ok(Self::Pixels(pixels))
+    }
+
+    fn typescript(_: &mut NamedTypes) -> String {
+        r#""editor" | { pixels: number }"#.into()
+    }
 }
 
 /// What a popover shows where.
@@ -35,20 +58,6 @@ pub struct PopoverSpec {
 }
 
 impl PopoverSpec {
-    /// Why the spec is invalid: the anchor has no lines, or a pixel width is
-    /// not a positive, finite number.
-    pub fn problem(&self) -> Option<&'static str> {
-        if self.anchor.start >= self.anchor.end {
-            return Some("popover anchor must span at least one line");
-        }
-        if let PopoverWidth::Pixels(pixels) = self.width
-            && (!pixels.is_finite() || pixels <= 0.)
-        {
-            return Some("popover width must be a positive number");
-        }
-        None
-    }
-
     /// The width in window pixels in a text area `text_width` wide, with
     /// logical pixels multiplied by `zoom`. It never exceeds the text area.
     pub fn resolve_width(&self, text_width: f32, zoom: f32) -> f32 {
@@ -363,6 +372,9 @@ fn line_bytes(buffer: &BufferModel, lines: &Range<u32>) -> Range<usize> {
 mod tests {
     use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
+    use knot_protocol::arguments::decode_test_value;
+    use serde_json::json;
+
     use super::*;
 
     fn owner(id: u64) -> ExtensionKey {
@@ -390,17 +402,15 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::reversed_empty_ranges)]
-    fn spec_needs_lines_and_a_positive_width() {
-        assert_eq!(spec(1..2).problem(), None);
-        assert!(spec(2..2).problem().is_some());
-        assert!(spec(3..2).problem().is_some());
-        for pixels in [0., -1., f32::NAN, f32::INFINITY] {
-            let bad = PopoverSpec {
-                width: PopoverWidth::Pixels(pixels),
-                ..spec(0..1)
-            };
-            assert!(bad.problem().is_some(), "{pixels}");
+    fn a_width_is_the_editor_or_positive_pixels() {
+        let width = |value| decode_test_value::<PopoverWidth>(&value);
+        assert_eq!(width(json!("editor")), Ok(PopoverWidth::Editor));
+        assert_eq!(
+            width(json!({ "pixels": 90 })),
+            Ok(PopoverWidth::Pixels(90.))
+        );
+        for value in [json!("wide"), json!(90), json!({}), json!({ "pixels": 0 })] {
+            assert!(width(value.clone()).is_err(), "{value}");
         }
     }
 

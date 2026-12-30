@@ -580,8 +580,8 @@ declare module "knot" {
      * one typed into a view inside a popover closes all of the editor's. Use
      * `onDidClosePopover` on a handle to learn of these.
      * @throws HostError with InvalidTarget, BufferClosed, or Cancelled;
-     * TypeError for an empty ID or a malformed popover; RangeError for an
-     * anchor without lines.
+     * TypeError for an empty ID, a malformed popover, or an anchor without
+     * lines.
      */
     openPopover(id: string, popover: EditorPopover): Promise<void>;
     /** Close the caller's popover `id`; closing one that is not open does

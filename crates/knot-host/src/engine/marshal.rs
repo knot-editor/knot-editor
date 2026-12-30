@@ -579,6 +579,10 @@ pub(super) fn workspace_root_uris<'s>(
     Ok(roots)
 }
 
+/// How deep the values of one call may nest, which bounds the stack that
+/// decoding a value holding its own kind takes.
+const MAXIMUM_VALUE_DEPTH: usize = 256;
+
 pub(super) struct DeclarationReader<'a, 's, 'i> {
     scope: &'a mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
     arguments: &'a v8::FunctionCallbackArguments<'s>,
@@ -592,7 +596,11 @@ impl<'s> DeclarationReader<'_, 's, '_> {
     }
 
     fn enter(&mut self, value: Option<v8::Local<'s, v8::Value>>) -> Result<(), DecodeError> {
-        self.entered.push(value.ok_or(DecodeError::Thrown)?);
+        let value = value.ok_or(DecodeError::Thrown)?;
+        if self.entered.len() > MAXIMUM_VALUE_DEPTH {
+            return Err(DecodeError::invalid("is nested too deeply"));
+        }
+        self.entered.push(value);
         Ok(())
     }
 }

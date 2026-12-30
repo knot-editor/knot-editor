@@ -534,7 +534,9 @@ pub(super) fn decode_composite_layout(
 ) -> Result<composites::LayoutWire, DecodeError> {
     let layout: composites::LayoutWire =
         serde_json::from_str(json).map_err(|_| DecodeError::Type("composite layout is invalid"))?;
-    layout.check(surface).map_err(DecodeError::Range)?;
+    layout
+        .check(surface)
+        .map_err(|error| error.within("layout"))?;
     Ok(layout)
 }
 

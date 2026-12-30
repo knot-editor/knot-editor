@@ -43,7 +43,17 @@ impl Color {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    knot_protocol::declarations::HostArguments,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum FontStyle {
     #[default]
