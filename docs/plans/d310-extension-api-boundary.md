@@ -25,7 +25,8 @@ Status: 🚧 in progress. Executes [D310](../roadmap.md).
 - **Rust is the only shape validator.** It throws the same `TypeError` and `RangeError` categories, with the path of the bad field. The facade keeps callbacks, handles, defaults, and rules across fields.
 - **The generated types are checked in** as `crates/knot-host/src/js/operations.d.ts`, with a test that fails when they are stale. They can't be built on the fly: the handlers' crate depends on `knot-host`, whose build script compiles the facade.
 - **`knot.d.ts` stays handwritten**, because it holds the documentation, generics, and branded types.
-- **Decoding still runs no author hooks** and still rejects numeric precision loss.
+- **Decoding never calls `toJSON`** and still rejects numeric precision loss. It reads each field once, as an ordinary property: a getter runs, and what it throws reaches the caller. Rejecting getters would change the API and cost a descriptor lookup per field.
+- **An unknown field is an error only at the top level** of a call, where it is a facade bug. Nested author data keeps ignoring them, as `knot.d.ts` promises.
 
 ### Excluded
 
@@ -140,8 +141,8 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 
 - Add the derive, named decoding with field paths in errors, the generated `operations.d.ts`, and its freshness test. Type `request` from it.
 - Migrate `openTerminal`. Unmigrated operations keep the positional reader.
-- **Implementation context:** the derive goes in `crates/knot-handler-macros`, the traits beside `ArgumentReader` in `crates/knot-protocol/src/declarations.rs`, and the V8 side in `DeclarationReader` in `crates/knot-host/src/engine/marshal.rs`. `TerminalArguments` has eleven positional fields, including a destination. The registry already lists every operation.
-- **Review gate:** unit tests cover a missing, mistyped, unknown, and out-of-range field, a nested path, and an object whose getter or `toJSON` would run code. A wrong field name in the facade fails type checking.
+- **Implementation context:** the derive goes in `crates/knot-handler-macros`, the traits beside `ArgumentReader` in `crates/knot-protocol/src/declarations.rs`, and the V8 side in `DeclarationReader` in `crates/knot-host/src/engine/marshal.rs`. `TerminalArguments` has eleven positional fields, including a destination. The registry already lists every operation. `env` becomes the author's map of strings or nulls, so errors name `env.PATH`; `processes` keeps the facade's `processArguments` until checkpoint 17.
+- **Review gate:** unit tests cover a missing, mistyped, unknown, and out-of-range field, a nested path, an ignored unknown nested field, a getter that throws, and a `toJSON` that is never called. A wrong field name in the facade fails type checking.
 - **Model:** Opus 5.6; the central design of the plan.
 
 #### 11. Pickers and prompts
