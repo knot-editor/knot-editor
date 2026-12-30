@@ -307,8 +307,14 @@ fn expand_handler(
 /// Decodes an operation's arguments from an object whose fields are those of the
 /// struct in camel case, and declares that object's TypeScript type. The struct
 /// can also be a value inside other arguments. `#[argument(default)]` gives a
-/// field its default value when it is left out. `#[argument(check = path)]` on
-/// the struct names a function that checks the rules between decoded fields.
+/// field its default value when it is left out, and `#[argument(default = value)]`
+/// gives it `value`. `#[argument(check = path)]` on the type names a function
+/// that checks the rules between decoded fields.
+///
+/// An enum is only a value inside other arguments. One without fields is the
+/// name of a variant in camel case. `#[argument(tag = "type")]` makes it an
+/// object whose field `type` has that name, beside the fields of the variant or
+/// of the one struct it holds.
 #[proc_macro_derive(HostArguments, attributes(argument))]
 pub fn host_arguments(item: TokenStream) -> TokenStream {
     expand_arguments(parse_macro_input!(item as DeriveInput))
@@ -324,60 +330,49 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
         ));
     }
     let ident = input.ident;
-    let syn::Data::Struct(syn::DataStruct {
-        fields: syn::Fields::Named(fields),
-        ..
-    }) = input.data
-    else {
-        return Err(syn::Error::new_spanned(
-            ident,
-            "HostArguments requires a struct with named fields",
-        ));
-    };
     let mut check = None;
+    let mut tag = None;
     for attribute in &input.attrs {
         if attribute.path().is_ident("argument") {
             attribute.parse_nested_meta(|meta| {
-                if !meta.path.is_ident("check") {
-                    return Err(meta.error("expected check"));
+                if meta.path.is_ident("check") {
+                    check = Some(meta.value()?.parse::<syn::Path>()?);
+                } else if meta.path.is_ident("tag") {
+                    tag = Some(meta.value()?.parse::<LitStr>()?);
+                } else {
+                    return Err(meta.error("expected check or tag"));
                 }
-                check = Some(meta.value()?.parse::<syn::Path>()?);
                 Ok(())
             })?;
         }
     }
     let check = check.map(|check| quote! { #check(&value)?; });
-    let mut names = Vec::new();
-    let mut decoders = Vec::new();
-    let mut types = Vec::new();
-    for field in fields.named {
-        let mut default = false;
-        for attribute in &field.attrs {
-            if attribute.path().is_ident("argument") {
-                attribute.parse_nested_meta(|meta| {
-                    if !meta.path.is_ident("default") {
-                        return Err(meta.error("expected default"));
-                    }
-                    default = true;
-                    Ok(())
-                })?;
-            }
+    let fields = match (input.data, tag) {
+        (
+            syn::Data::Struct(syn::DataStruct {
+                fields: syn::Fields::Named(fields),
+                ..
+            }),
+            None,
+        ) => ArgumentFields::parse(fields)?,
+        (syn::Data::Enum(data), Some(tag)) => {
+            return expand_tagged_argument(&ident, data, &tag.value(), check);
         }
-        let field_ident = field.ident.as_ref().unwrap();
-        let ty = &field.ty;
-        let name = camel_case(&field_ident.to_string());
-        let decode = if default {
-            quote! { decode_field_or_default }
-        } else {
-            quote! { decode_field }
-        };
-        decoders.push(quote! {
-            #field_ident: ::knot_protocol::arguments::#decode(reader, #name)?
-        });
-        types
-            .push(quote! { ::knot_protocol::arguments::field_type::<#ty>(types, #name, #default) });
-        names.push(name);
-    }
+        (syn::Data::Enum(data), None) if check.is_none() => {
+            return expand_named_argument(&ident, data);
+        }
+        _ => {
+            return Err(syn::Error::new_spanned(
+                ident,
+                "HostArguments requires a struct with named fields or an enum",
+            ));
+        }
+    };
+    let ArgumentFields {
+        names,
+        decoders,
+        types,
+    } = fields;
     let definition = quote! { ::knot_protocol::arguments::object_type(&[#(#types),*]) };
     Ok(quote! {
         impl ::knot_protocol::arguments::ArgumentValue for #ident {
@@ -407,6 +402,204 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
             }
         }
     })
+}
+
+/// The camel-case names of some fields, the initializers that decode them, and
+/// the expressions of their TypeScript declarations.
+struct ArgumentFields {
+    names: Vec<String>,
+    decoders: Vec<proc_macro2::TokenStream>,
+    types: Vec<proc_macro2::TokenStream>,
+}
+
+impl ArgumentFields {
+    fn parse(fields: syn::FieldsNamed) -> syn::Result<Self> {
+        let mut parsed = Self {
+            names: Vec::new(),
+            decoders: Vec::new(),
+            types: Vec::new(),
+        };
+        for field in fields.named {
+            let mut has_default = false;
+            let mut default = None;
+            for attribute in &field.attrs {
+                if attribute.path().is_ident("argument") {
+                    attribute.parse_nested_meta(|meta| {
+                        if !meta.path.is_ident("default") {
+                            return Err(meta.error("expected default"));
+                        }
+                        has_default = true;
+                        if meta.input.peek(syn::Token![=]) {
+                            default = Some(meta.value()?.parse::<syn::Expr>()?);
+                        }
+                        Ok(())
+                    })?;
+                }
+            }
+            let ident = field.ident.as_ref().unwrap();
+            let ty = &field.ty;
+            let name = camel_case(&ident.to_string());
+            let decoder = match (has_default, default) {
+                (_, Some(value)) => quote! {
+                    decode_field::<Option<#ty>>(reader, #name)?.unwrap_or(#value)
+                },
+                (true, None) => quote! { decode_field_or_default(reader, #name)? },
+                (false, None) => quote! { decode_field(reader, #name)? },
+            };
+            parsed
+                .decoders
+                .push(quote! { #ident: ::knot_protocol::arguments::#decoder });
+            parsed.types.push(quote! {
+                ::knot_protocol::arguments::field_type::<#ty>(types, #name, #has_default)
+            });
+            parsed.names.push(name);
+        }
+        Ok(parsed)
+    }
+}
+
+/// An enum whose value is the name of a variant.
+fn expand_named_argument(
+    ident: &syn::Ident,
+    data: syn::DataEnum,
+) -> syn::Result<proc_macro2::TokenStream> {
+    let mut variants = Vec::new();
+    let mut names = Vec::new();
+    for variant in data.variants {
+        if !matches!(variant.fields, syn::Fields::Unit) {
+            return Err(syn::Error::new_spanned(
+                variant,
+                "an enum with fields needs a tag",
+            ));
+        }
+        names.push(variant_name(&variant.ident));
+        variants.push(variant.ident);
+    }
+    let problem = expected_names(&names);
+    let typescript = quoted(&names).join(" | ");
+    Ok(quote! {
+        impl ::knot_protocol::arguments::ArgumentValue for #ident {
+            fn decode(
+                reader: &mut dyn ::knot_protocol::arguments::ValueReader,
+            ) -> Result<Self, ::knot_protocol::declarations::DecodeError> {
+                match reader.text().as_deref() {
+                    #(Some(#names) => Ok(Self::#variants),)*
+                    _ => Err(::knot_protocol::declarations::DecodeError::invalid(#problem)),
+                }
+            }
+            fn typescript(_: &mut ::knot_protocol::arguments::NamedTypes) -> String {
+                #typescript.into()
+            }
+        }
+    })
+}
+
+/// An enum whose value is an object that names its variant in the field `tag`.
+fn expand_tagged_argument(
+    ident: &syn::Ident,
+    data: syn::DataEnum,
+    tag: &str,
+    check: Option<proc_macro2::TokenStream>,
+) -> syn::Result<proc_macro2::TokenStream> {
+    let mut names = Vec::new();
+    let mut decoders = Vec::new();
+    let mut types = Vec::new();
+    for variant in data.variants {
+        let name = variant_name(&variant.ident);
+        let variant_ident = &variant.ident;
+        let tag_type = format!("{tag}: \"{name}\";");
+        match variant.fields {
+            syn::Fields::Unit => {
+                decoders.push(quote! { Self::#variant_ident });
+                types.push(quote! {
+                    ::knot_protocol::arguments::object_type(&[#tag_type.into()])
+                });
+            }
+            syn::Fields::Named(fields) => {
+                let fields = ArgumentFields::parse(fields)?;
+                let (field_decoders, field_types) = (fields.decoders, fields.types);
+                decoders.push(quote! { Self::#variant_ident { #(#field_decoders),* } });
+                types.push(quote! {
+                    ::knot_protocol::arguments::object_type(
+                        &[#tag_type.into(), #(#field_types),*]
+                    )
+                });
+            }
+            syn::Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
+                let ty = &fields.unnamed[0].ty;
+                decoders.push(quote! {
+                    Self::#variant_ident(
+                        <#ty as ::knot_protocol::arguments::ArgumentValue>::decode(reader)?
+                    )
+                });
+                types.push(quote! {
+                    format!(
+                        "{{ {} }} & {}",
+                        #tag_type,
+                        <#ty as ::knot_protocol::arguments::ArgumentValue>::typescript(types),
+                    )
+                });
+            }
+            syn::Fields::Unnamed(fields) => {
+                return Err(syn::Error::new_spanned(
+                    fields,
+                    "a variant holds named fields or one struct",
+                ));
+            }
+        }
+        names.push(name);
+    }
+    let problem = expected_names(&names);
+    Ok(quote! {
+        impl ::knot_protocol::arguments::ArgumentValue for #ident {
+            fn decode(
+                reader: &mut dyn ::knot_protocol::arguments::ValueReader,
+            ) -> Result<Self, ::knot_protocol::declarations::DecodeError> {
+                ::knot_protocol::arguments::expect_record(reader)?;
+                let name: String = ::knot_protocol::arguments::decode_field(reader, #tag)?;
+                let value = match name.as_str() {
+                    #(#names => #decoders,)*
+                    _ => {
+                        return Err(::knot_protocol::declarations::DecodeError::invalid(#problem)
+                            .within(#tag));
+                    }
+                };
+                #check
+                Ok(value)
+            }
+            fn typescript(types: &mut ::knot_protocol::arguments::NamedTypes) -> String {
+                types.declare_nested(stringify!(#ident), |types| {
+                    [#(#types),*].join(" | ")
+                })
+            }
+        }
+    })
+}
+
+/// A variant's name in camel case.
+fn variant_name(ident: &syn::Ident) -> String {
+    let name = ident.to_string();
+    let mut letters = name.chars();
+    letters
+        .next()
+        .map(|first| first.to_ascii_lowercase())
+        .into_iter()
+        .chain(letters)
+        .collect()
+}
+
+fn quoted(names: &[String]) -> Vec<String> {
+    names.iter().map(|name| format!("\"{name}\"")).collect()
+}
+
+/// The problem of a value that is none of `names`: `must be "a", "b" or "c"`.
+fn expected_names(names: &[String]) -> String {
+    let names = quoted(names);
+    match names.split_last() {
+        Some((last, [])) => format!("must be {last}"),
+        Some((last, others)) => format!("must be {} or {last}", others.join(", ")),
+        None => "has no valid value".into(),
+    }
 }
 
 fn camel_case(name: &str) -> String {
@@ -691,7 +884,19 @@ mod tests {
         for declaration in [
             syn::parse_quote!(
                 enum Arguments {
-                    One,
+                    One { value: String },
+                }
+            ),
+            syn::parse_quote!(
+                #[argument(tag = "type")]
+                enum Arguments {
+                    One(String, String),
+                }
+            ),
+            syn::parse_quote!(
+                #[argument(tag = "type")]
+                struct Arguments {
+                    value: String,
                 }
             ),
             syn::parse_quote!(

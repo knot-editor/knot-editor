@@ -4,7 +4,12 @@
 //! `#[derive(HostArguments)]` implements both from one struct. A leaf type with
 //! rules of its own implements [`ArgumentValue`] by hand.
 
-use std::{collections::BTreeMap, fmt, num::NonZeroU64};
+use std::{
+    collections::BTreeMap,
+    fmt,
+    num::{NonZeroU32, NonZeroU64},
+    ops::Range,
+};
 
 use crate::declarations::DecodeError;
 
@@ -102,6 +107,21 @@ impl NamedTypes {
         name.into()
     }
 
+    /// Declares `name` as what `define` returns, unless it already is, and
+    /// returns the name. The definition can refer to `name` itself.
+    pub fn declare_nested(
+        &mut self,
+        name: &'static str,
+        define: impl FnOnce(&mut Self) -> String,
+    ) -> String {
+        if !self.0.contains_key(name) {
+            self.0.insert(name, String::new());
+            let definition = define(self);
+            self.0.insert(name, definition);
+        }
+        name.into()
+    }
+
     /// The declarations, in the order of their names.
     pub fn declarations(&self) -> String {
         self.0
@@ -191,6 +211,16 @@ impl ArgumentValue for NonZeroU64 {
     }
 }
 
+impl ArgumentValue for NonZeroU32 {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        NonZeroU64::decode(reader).map(|number| Self::try_from(number).unwrap_or(Self::MAX))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
+    }
+}
+
 impl ArgumentValue for i64 {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         reader
@@ -211,6 +241,16 @@ impl ArgumentValue for f64 {
             .number()
             .filter(|number| number.is_finite())
             .ok_or_else(|| DecodeError::invalid("must be a finite number"))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        u64::typescript(types)
+    }
+}
+
+impl ArgumentValue for f32 {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        f64::decode(reader).map(|number| number as f32)
     }
 
     fn typescript(types: &mut NamedTypes) -> String {
@@ -241,6 +281,28 @@ impl ArgumentValue for Count {
         u64::typescript(types)
     }
 }
+
+/// Lines from `start` to `end`, exclusive. Whether they can be empty or out of
+/// order is up to what holds them. A line too large for the type is its largest.
+macro_rules! line_range_arguments {
+    ($($line:ty),*) => {$(
+        impl ArgumentValue for Range<$line> {
+            fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+                expect_record(reader)?;
+                let start: Count = decode_field(reader, "start")?;
+                let end: Count = decode_field(reader, "end")?;
+                let line = |count: Count| <$line>::try_from(count.0).unwrap_or(<$line>::MAX);
+                Ok(line(start)..line(end))
+            }
+
+            fn typescript(types: &mut NamedTypes) -> String {
+                types.declare("LineRange", "{ start: number; end: number }".into())
+            }
+        }
+    )*};
+}
+
+line_range_arguments!(u32, usize);
 
 /// The identities the host hands out travel as their numbers.
 macro_rules! identity_arguments {
@@ -542,6 +604,14 @@ pub fn expect_record(reader: &dyn ValueReader) -> Result<(), DecodeError> {
     }
 }
 
+/// Checks that the text of the field `name` is not empty.
+pub fn check_not_empty(name: &str, text: &str) -> Result<(), DecodeError> {
+    if text.is_empty() {
+        return Err(DecodeError::invalid("must not be empty").within(name));
+    }
+    Ok(())
+}
+
 /// Decodes the field `name` of the current record.
 pub fn decode_field<T: ArgumentValue>(
     reader: &mut dyn ValueReader,
@@ -726,6 +796,95 @@ type Row = {
 
 "
         );
+    }
+
+    #[derive(Clone, Debug, PartialEq, HostArguments)]
+    enum Side {
+        Left,
+        FarRight,
+    }
+
+    #[derive(Clone, Debug, PartialEq, HostArguments)]
+    #[argument(tag = "type", check = Shape::check)]
+    enum Shape {
+        Nothing,
+        Labeled(Row),
+        Group {
+            children: Vec<Shape>,
+            side: Option<Side>,
+            #[argument(default = true)]
+            open: bool,
+        },
+    }
+
+    impl Shape {
+        fn check(&self) -> Result<(), DecodeError> {
+            match self {
+                Self::Group { children, .. } if children.is_empty() => {
+                    Err(DecodeError::invalid("must not be empty").within("children"))
+                }
+                _ => Ok(()),
+            }
+        }
+    }
+
+    #[test]
+    fn an_enum_is_a_name_or_an_object_tagged_with_one() {
+        let value = serde_json::json!({ "type": "group", "side": "farRight", "children": [
+            { "type": "nothing" },
+            { "type": "labeled", "rowLabel": "a" },
+        ] });
+        let expected = Shape::Group {
+            children: vec![
+                Shape::Nothing,
+                Shape::Labeled(Row {
+                    row_label: "a".into(),
+                    detail: None,
+                }),
+            ],
+            side: Some(Side::FarRight),
+            open: true,
+        };
+        assert_eq!(decode_test_value(&value), Ok(expected));
+        for (value, expected) in [
+            (
+                serde_json::json!({ "type": "far" }),
+                r#"type must be "nothing", "labeled" or "group""#,
+            ),
+            (serde_json::json!({}), "type is required"),
+            (
+                serde_json::json!({ "type": "labeled" }),
+                "rowLabel is required",
+            ),
+            (
+                serde_json::json!({ "type": "group", "side": 1, "children": [{ "type": "nothing" }] }),
+                r#"side must be "left" or "farRight""#,
+            ),
+            (
+                serde_json::json!({ "type": "group", "children": [{ "type": "group", "children": [] }] }),
+                "children[0].children must not be empty",
+            ),
+        ] {
+            assert_eq!(error::<Shape>(value), expected);
+        }
+    }
+
+    #[test]
+    fn the_typescript_type_of_an_enum_can_hold_itself() {
+        let mut types = NamedTypes::default();
+        assert_eq!(<Shape as ArgumentValue>::typescript(&mut types), "Shape");
+        let declarations = types.declarations();
+        for expected in [
+            r#"{ type: "labeled"; } & Row"#,
+            "children: ReadonlyArray<Shape>;",
+            r#"side?: "left" | "farRight" | null | undefined;"#,
+            "open?: boolean | null | undefined;",
+        ] {
+            assert!(
+                declarations.contains(expected),
+                "{expected}:\n{declarations}"
+            );
+        }
     }
 
     #[test]

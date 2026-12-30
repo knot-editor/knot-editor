@@ -8,6 +8,7 @@ extern crate self as knot_protocol;
 
 pub mod answers;
 pub mod arguments;
+pub mod contributions;
 pub mod declarations;
 
 use std::{borrow::Borrow, collections::BTreeMap, fmt, ops::Range, sync::Arc};
@@ -214,9 +215,10 @@ impl From<&str> for CommandName {
 }
 
 /// One JSON-compatible value carried as an explicit command argument.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(untagged)]
 pub enum CommandArgumentValue {
+    #[default]
     Null,
     Boolean(bool),
     Number(f64),
@@ -367,7 +369,9 @@ pub struct TextEdit {
 
 /// One semantic editor contribution supplied by an extension. The
 /// decoration and gutter mark each name a theme color key.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorContribution {
     pub range: ByteRange,
@@ -400,7 +404,17 @@ pub struct VirtualText {
 /// Where virtual text draws: among the characters, before the range's start
 /// or after its end, after the content of the range's last line, or at the
 /// text area's right edge on that line's last row.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    PartialEq,
+    serde::Deserialize,
+    serde::Serialize,
+    declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum VirtualTextPlacement {
     Before,
@@ -410,7 +424,17 @@ pub enum VirtualTextPlacement {
 }
 
 /// How a contribution's range differs from the version-control baseline.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    PartialEq,
+    serde::Deserialize,
+    serde::Serialize,
+    declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum ContributionChange {
     Added,
@@ -437,8 +461,11 @@ impl From<&str> for ContributionCommand {
 }
 
 /// How a contribution marks the gutter, in the color of a theme key.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
+#[argument(check = GutterMark::check)]
 pub struct GutterMark {
     pub color: String,
     pub style: GutterStyle,
@@ -459,7 +486,17 @@ impl GutterMark {
 
 /// What a gutter mark draws: a dot on the range's first line, a bar along
 /// every line of the range, or a wedge on the boundary above the range.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    PartialEq,
+    serde::Deserialize,
+    serde::Serialize,
+    declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum GutterStyle {
     Dot,
@@ -491,7 +528,17 @@ impl Decoration {
 
 /// What a decoration draws: a background behind its text, a band across its
 /// whole lines, a straight underline, a wavy one, or its text in the color.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Eq,
+    Hash,
+    PartialEq,
+    serde::Deserialize,
+    serde::Serialize,
+    declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
 pub enum DecorationStyle {
     Background,
