@@ -28,6 +28,9 @@ touches.
   fixed commands; the Islands look is theme values, not a layout mode; silent
   native failures raise notices, command outcomes are timed messages, and
   prompts only ask for a decision.
+- [System notifications](decisions/platform.md#system-notifications): notices
+  opt in and go out only while Knot is inactive, behind one switch, without
+  buttons, through gpui.
 - [Command-line launcher](decisions/platform.md#command-line-launcher): the
   editor owns one socket for every build; macOS cold start through `open -a`,
   not a fork; on Windows a GUI editor and a console launcher; paths open in

@@ -170,6 +170,26 @@ report, because nothing else passively shows that a package failed.
 
 Reference: [workbench and lifecycle](../architecture/workbench-and-lifecycle.md#product-application-launch).
 
+## System notifications
+
+A notice reaches the system's notification center only if its raiser asks,
+rather than by severity or for every notice: a system notification interrupts
+work in another app, so it is kept for what the user may be waiting for.
+Outcomes shown as messages never qualify, so a successful commit or push stays
+silent; turning them into notices would add a popup and a history entry to
+every success. One switch covers them all, as in IntelliJ, since few notices
+qualify; settings per source or severity were rejected.
+
+Notifications are sent only while no Knot window is active, because popups
+serve the user inside Knot, even for another of its windows. A visible terminal
+then counts as unseen, as in Zed. Notifications have no buttons: a click opens
+the place where the user can act. The notice store stays the only record, so a
+click looks its notice up there instead of keeping a second state in step.
+gpui's own notification API delivers on all three platforms, without another
+dependency.
+
+Reference: [notifications](../architecture/workbench-and-lifecycle.md#notifications).
+
 ## Command-line launcher
 
 The running editor is the only long-lived process: it owns the launch socket,
