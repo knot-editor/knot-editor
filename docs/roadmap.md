@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D307 — System notifications.
 - D232 — Multi-file diff view.
 - D293 — Push approval dialog.
 
@@ -584,13 +583,6 @@ Kakoune mode could use them too. The
     workflows. Do it when daily use requires command boundaries or exit status:
     select supported shells and integration setup, and give the semantic
     prompts (OSC 133) that libghostty already parses a product contract.
-
-- **D307 — System notifications** 🚧
-  - Depends on: none
-  - Description: A notice, including one a terminal program asks for, shows
-    only inside Knot, so it is missed while another app is active. Send the
-    notices that ask for it to the system's notification center when Knot is
-    not the active app. See the [plan](plans/d307-system-notifications.md).
 
 - **D196 — Images in terminals**
   - Depends on: none
