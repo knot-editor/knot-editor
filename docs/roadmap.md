@@ -40,17 +40,33 @@ point.
 - D319 — Fully type the TypeScript host bridge and generate shared native tables.
 - D325 — Move UI-independent policy and Unix process helpers out of `src/app`.
 - D326 — Split `knot-protocol/src/lib.rs` and the marathon `paint`/`render` functions.
+- D252 — Rethink how document events reach their consumers
+
+- D006 — File drag and drop. 🚧
+- D205 — Drag tree rows to other apps
+- D177 — Multi-select in trees.
+- D266 — Spell checking.
+- D305 — Commit actions in the log.
+- D149 — Line ending facts and conversion.
+- D255 — Context lines in search results.
+- D201 — Preview replacement results.
+- D288 — Blame an older revision.
 - D232 — Multi-file diff view.
-- D293 — Push approval dialog.
-
-- D290 — Persisted user settings
-- D317 — Lazy package activation.
-
-- D039 — Shell integration.
-- D224 — Improve entitlement management window.
+- D302 — Detected tasks.
+- D301 — Problem matchers and next-error navigation.
 - D208 — Vim pane swap and rotate.
-
+- D277 — Vim `ctrl-w n`.
+- D293 — Push approval dialog.
+- D196 — Images in terminals.
+- D308 — Find in terminal.
+- D016 — Sandboxed workspace roots.
+- D012 — Persistent undo and history trees.
+- D224 — Improve entitlement management window.
+- D115 — Lifecycle hooks and native command overrides.
+- D200 — Progress reporting.
+- D290 — Persisted user settings.
 - D166 — Guided personal configuration.
+- D317 — Lazy package activation.
 
 Remove an item from this list when it is done or dropped.
 
