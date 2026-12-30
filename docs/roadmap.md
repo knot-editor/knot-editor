@@ -200,10 +200,11 @@ hold the analyses that support some items.
     select several rows, return them from the selected-item API, and apply
     explorer actions to all of them.
 
-- **D006 — File drag and drop**
+- **D006 — File drag and drop** 🚧
   - Depends on: none
-  - Description: Open and Save As establish workspace-independent documents
-    first. Do it when platform interaction becomes a selected product slice.
+  - Description: Knot ignores files dragged in from Finder and other apps. Let
+    the editor area, terminals, and the explorer take them. See the
+    [plan](plans/d006-file-drag-and-drop.md).
 
 ### Extension platform and language tooling
 
