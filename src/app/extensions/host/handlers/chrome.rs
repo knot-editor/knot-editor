@@ -397,6 +397,8 @@ pub(crate) struct NoticeArguments {
     #[argument(default)]
     actions: Vec<notifications::NoticeAction>,
     target: Option<String>,
+    #[argument(default)]
+    system: bool,
 }
 
 /// Record a notice, which pops up without waiting for the user, and return its
@@ -424,7 +426,9 @@ pub(crate) async fn show_notice(
             actions: arguments.actions,
             target: arguments.target,
             source,
-            system: None,
+            system: arguments
+                .system
+                .then(notifications::SystemDelivery::default),
         };
         Ok(notifications::raise(spec, cx))
     })?

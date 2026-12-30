@@ -18,8 +18,8 @@ export function readClipboardText() {
 
 export async function showNotice(options: Opts) {
   const target = transientTarget(options);
-  const { message, title, severity, autoDismiss, actions } = options;
-  return request("showNotice", { message, title, severity, autoDismiss, actions, target });
+  const { message, title, severity, autoDismiss, actions, system } = options;
+  return request("showNotice", { message, title, severity, autoDismiss, actions, target, system });
 }
 export async function showMessage(text: Native, options?: unknown) {
   const target = options == null ? null : transientTarget(options);

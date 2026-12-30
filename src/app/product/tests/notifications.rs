@@ -339,6 +339,10 @@ await commands.register("notices.raise", async () => {
   await workbench.dismissNotification(third);
   await workbench.writeClipboardText(JSON.stringify({ first, second }));
 });
+await commands.register("notices.system", async () => {
+  await workbench.showNotice({ message: "quiet" });
+  await workbench.showNotice({ title: "Push", message: "rejected", system: true });
+});
 await commands.register("notices.clear", async () => workbench.clearNotifications());
 "#;
 
@@ -653,4 +657,35 @@ fn a_system_click_without_its_window_or_notice_only_shows_the_last_window(cx: &m
     assert_eq!(cx.read(|cx| cx.active_window()), Some(last));
     assert!(!is_read(id, cx));
     assert_eq!(status_bar(cx), bar);
+}
+
+#[gpui::test]
+fn an_extension_notice_reaches_the_system_only_when_it_asks(cx: &mut TestAppContext) {
+    use knot_protocol::ExtensionKey;
+    let documents = install_globals(cx);
+    cx.update(super::super::notifications::install_system);
+    let host = cx.update(crate::app::extensions::host::install);
+    let key = ExtensionKey::new(ExtensionId::new(714), ExtensionLifecycleId::new(1));
+    let (window, native_window) = new_window(&documents, cx);
+    host.update(cx, |host, cx| {
+        let execution = host.load_test_source(key, EXTENSION_SOURCE).unwrap();
+        cx.spawn(async move |_, _| {
+            execution.await.unwrap();
+        })
+        .detach();
+    });
+    wait_for_api_condition(cx, |cx| {
+        cx.global::<ApplicationProductCommands>()
+            .0
+            .read(cx)
+            .catalog()
+            .borrow()
+            .resolve("notices.clear")
+            .is_ok()
+    });
+    activate(native_window, cx);
+    deactivate(cx);
+    let raised = dispatch_product_command(&window, native_window, "notices.system", cx);
+    assert_eq!(wait_for_command(raised, cx), CommandOutcome::Completed);
+    assert_eq!(delivered(cx), [("Push".into(), "rejected".into())]);
 }

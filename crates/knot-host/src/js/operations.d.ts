@@ -1283,6 +1283,7 @@ interface HostOperations {
     autoDismiss?: boolean | null | undefined;
     actions?: ReadonlyArray<NoticeAction> | null | undefined;
     target?: string | null | undefined;
+    system?: boolean | null | undefined;
   };
   showPicker: {
     session: number;

@@ -969,6 +969,11 @@ An action dispatches its command in the popup's window and closes the popup.
 `markNotificationsRead`, `dismissNotification`, and `clearNotifications` change
 the history, which does not persist across restarts.
 
+With `system: true` the notice also goes to the system's notification center
+while no Knot window is active, unless the user turned `notifications.system`
+off. A click shows the notice's window. Use it for what the user may be waiting
+for in another app, such as the failure of a slow operation.
+
 `workbench.showMessage(text, { target? })` is for the outcome of a command the
 user just ran: a one-line message in the target window, or the active one,
 that replaces the window's current message and hides after `messages.timeout`

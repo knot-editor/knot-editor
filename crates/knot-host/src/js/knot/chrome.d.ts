@@ -16,6 +16,9 @@ declare module "knot" {
     readonly actions?: readonly NoticeAction[];
     /** The window whose popup shows the notice; every window when omitted. */
     readonly target?: WindowTarget;
+    /** Whether the notice also goes to the system's notification center while
+     * no Knot window is active. Defaults to false. */
+    readonly system?: boolean;
   }
   /** One notice in the application's history. */
   export interface Notice {
