@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D318**, and for bugs **B008**; take it for a new item and bump this line.
+The next unused ID is **D328**, and for bugs **B011**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -28,6 +28,18 @@ point.
 
 ## Next up
 
+- D320 — Decouple `knot-host` from downstream `knot` handlers and clean up root crate dependencies.
+- D322 — Cut test compile/link fan-out and fix test determinism and soundness.
+- D327 — Deduplicate SQLite setup, Picker DTOs, handler boilerplate, and shared TS utilities.
+- D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection.
+- B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure.
+- B009 — Extension unload blocks the UI thread on V8 teardown.
+- B010 — Unbounded JS handle maps in extension bootstrap leak memory.
+- D324 — Rebalance tests down the pyramid and expand platform coverage.
+- D318 — Eliminate redundant JSON encoding across the extension ↔ native bridge.
+- D319 — Fully type the TypeScript host bridge and generate shared native tables.
+- D325 — Move UI-independent policy and Unix process helpers out of `src/app`.
+- D326 — Split `knot-protocol/src/lib.rs` and the marathon `paint`/`render` functions.
 - D232 — Multi-file diff view.
 - D293 — Push approval dialog.
 
@@ -54,6 +66,40 @@ hold the analyses that support some items.
 
 ## Bugs
 
+- **B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure**
+  - Depends on: none
+  - Description: Three turn-lifecycle bugs live in
+    `crates/knot-host/src/engine/capsule.rs`: `reject_pending_for_root` removes
+    `PendingRequest` entries without checking `response_queued`, so an
+    already-queued `HostResponse` triggers `TurnOutcome::Fatal` and kills the
+    isolate; keybinding batch failure calls `deferred_responses.clear()` without
+    cleaning up their `pending` entries, hanging unrelated promises and leaking
+    V8 resolvers; and `cancel_provider_turn` skips `settle_turn`, leaving
+    abort-listener rejections in `local_state.rejections`. Fix all three and
+    cover them with targeted `knot-host` tests
+    ([report](reports/architecture-review.md#state-machine-bugs-and-foreground-blocking)).
+
+- **B009 — Extension unload blocks the UI thread on V8 teardown**
+  - Depends on: none
+  - Description: `ProductExtensionHost::unload_lifecycle` and `on_release` call
+    `RuntimePool::unload` on the gpui foreground thread, which runs
+    `capsule.dispose_with_error` synchronously—blocking on `capsule.data.lock()`
+    until any active worker exits V8, then running a microtask checkpoint and
+    dropping the isolate on the UI thread. Mark the lifecycle stopping and call
+    `terminate_execution()` synchronously on the foreground thread, then move
+    isolate disposal and drop onto a background or worker thread
+    ([report](reports/architecture-review.md#state-machine-bugs-and-foreground-blocking)).
+
+- **B010 — Unbounded JS handle maps in extension bootstrap leak memory**
+  - Depends on: none
+  - Description: `buffers` (`crates/knot-host/src/js/bootstrap/buffers.ts`) and
+    `windowTargets`/`panesByKey`/`presentationsByKey`/`viewNodesByKey`
+    (`bootstrap/targets.ts`) strongly retain every buffer, window, pane, tab,
+    and view wrapper ever seen in an isolate, pinning closed handles and their
+    `WeakMap` metadata for the isolate's lifetime. Evict entries on
+    close/dispose or hold them weakly via `WeakRef` and `FinalizationRegistry`
+    ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
+
 - **B005 — A modal attaches to the main window, not its own**
   - Depends on: none
   - Description: gpui sheets a dialog on the main window (the active window
@@ -66,6 +112,142 @@ hold the analyses that support some items.
     `src/app/product/modal.rs`.
 
 ## Architecture and technical debt
+
+- **D318 — Eliminate redundant JSON encoding across the extension ↔ native bridge**
+  - Depends on: none
+  - Description: Outbound host responses, `callContract`, and surface callbacks
+    re-encode JSON multiple times: `declared_response_to_v8` calls `encode_json`
+    a second time on an already-validated `EncodedValue::Json` and parses it
+    back from JSON text; `callContract` performs six JSON serialize/parse passes
+    per reply; and `encodeAnswer` decodes V8 to a typed Rust struct, serializes
+    it to JSON for JS, and immediately deserializes it back in `show_picker`.
+    Remove the duplicate `encode_json` pass (or serialize directly to V8
+    values), pass contract replies without double-escaping, stash decoded
+    surface answers on `ActiveCompletion` like `answerTree` does, and replace
+    the 62 manual `impl HostSuccess` blocks with a derive or blanket impl
+    ([report](reports/architecture-review.md#multi-pass-json-encoding)).
+
+- **D319 — Fully type the TypeScript host bridge and generate shared native tables**
+  - Depends on: none
+  - Description: `operations.d.ts` omits the 14 zero-argument operations and
+    all return types, so `request()` in
+    `crates/knot-host/src/js/bootstrap/requests.ts` accepts any string for
+    zero-arg ops and returns `Promise<Native>` (`any`). Separately,
+    `scripts/extensions/testing/host/native.ts` has already drifted from
+    `knot-model` (9 vs 83 native icons; 42 vs 55 native settings), while five
+    brittle `include_str!` string-splitting tests guard the rest. Emit all
+    operation names and return types into `operations.d.ts`, constrain
+    `request()` to declared operations, and generate `native.ts` (and shared
+    native tables) from Rust instead of hand-mirroring and string-splitting
+    ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
+
+- **D320 — Decouple `knot-host` from downstream `knot` handlers and clean up root crate dependencies**
+  - Depends on: none
+  - Description: `knot-host` relies on `inventory`-registered operations
+    defined only in downstream `knot` (hardcoding
+    `registry().get("mutateKeybindings").expect(...)` in `capsule.rs`), which
+    forces 5.2k LOC of engine tests (`src/app/extensions/host/engine_tests.rs`)
+    into `knot`, leaks `v8` into root `Cargo.toml` `[dependencies]` for a
+    single test, and requires exposing `knot-host` internals under
+    `test-support`. Pass the operation registry and keybinding hook into
+    `knot-host` explicitly so engine tests live in `knot-host`, remove `v8` and
+    unused `unicode-width` from root `Cargo.toml`, gate test-only `tempfile`
+    and `jsonc-parser` behind `test-support`, and drop `interprocess` once
+    `knot-model` re-exports its listener type
+    ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
+
+- **D322 — Cut test compile/link fan-out and fix test determinism and soundness**
+  - Depends on: none
+  - Description: `cargo nextest` compiles and links 7 empty test binaries (6
+    linking `knot` + `gpui` + `v8` in `knot-app` and `knot-ext-*`, plus
+    `knot-grammars`) and leaves `knot-app/tests/` (3 heavy binaries) and
+    `knot-terminal/tests/` (6 binaries) unconsolidated; `knot-ext-languages`
+    runs ~1,200 cases across 8 topics in one serial fail-fast test; 109
+    `add_window_view` calls still leak apps and PTYs; 10
+    `unsafe { std::env::set_var }` calls are UB under multi-threaded
+    `cargo test` (run by macOS/Windows CI); `compare.rs` and `search.rs`
+    advance the fake clock inside `wait_until` loops (plus 62 raw
+    `advance_clock` and 23 `thread::sleep` calls); `bundled_packages.rs`
+    hardcodes 37 of 44 packages; and `isolate_git()`/`FakeRepository` helpers
+    are duplicated across crates. Add `test = false` to empty targets,
+    consolidate `knot-app` and `knot-terminal` integration binaries, split
+    `knot-ext-languages` by topic, replace `env::set_var` with `Command::envs`,
+    replace `add_window_view` and clock-polling/`sleep` loops, auto-discover
+    bundled packages, and deduplicate test fixtures
+    ([report](reports/architecture-review.md#2-tests-architecture)).
+
+- **D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection**
+  - Depends on: D320
+  - Description: 303 `#[cfg(...feature = "test-support"...)]` gates live in
+    production code, and several silently alter real behavior:
+    `src/app/extensions/host/storage.rs` swaps user SQLite for in-memory via
+    `#[cfg]`, `knot-host` adds extra channels and per-request fault locks under
+    `test-support`, and `#[cfg(test)]` stand-ins in `product/commands.rs` and
+    `product/stripes.rs` make `knot` unit tests run different command/stripe
+    paths than production and `knot-ext-*`. Meanwhile, `src/app/product/tests.rs`
+    parallels `src/app/product/driver/`, and `benches/tree.rs` is gated on
+    `test-support`. Inject storage and test stand-ins explicitly instead of
+    mutating behavior under `#[cfg]`, unify `product/tests.rs` with `driver/`,
+    decouple `benches/tree.rs`, and trim `test-support` hooks
+    ([report](reports/architecture-review.md#invasive-test-support-coupling-and-behavioral-divergence)).
+
+- **D324 — Rebalance tests down the pyramid and expand platform coverage**
+  - Depends on: none
+  - Description: Full-stack GPUI+V8 tests (1,734) nearly equal pure Rust unit
+    tests (1,816): `src/app/product/tests/` uses 269 windowed vs 166 headless
+    setups, several `knot-ext-vcs` files open native windows where 0–1 tests
+    need one, and `knot-ext-vcs` alone grew to 251 GPUI+V8 tests (many checking
+    picker, menu, and state logic suited for `@knot/vcs` and `@knot/git`
+    `node:test` suites). Meanwhile, PR CI runs full tests only on Linux, the TS
+    fake host hardcodes `platform: "macos"`, and `knot-webview` has no native
+    attachment or IPC tests. Switch unnecessary windowed tests to headless,
+    move pure extension state and picker tests down to `node:test`, add a
+    `platform` setter in the TS fake host, and review macOS/Windows PR CI and
+    `knot-webview` integration coverage
+    ([report](reports/architecture-review.md#top-heavy-gpuiv8-layer-leaks-bottlenecks-and-duplication)).
+
+- **D325 — Move UI-independent policy and Unix process helpers out of `src/app`**
+  - Depends on: none
+  - Description: Several non-UI state machines and validation rules live inside
+    GPUI modules, forcing coverage up into heavy product tests (`view_layout.rs`
+    has 2.8k LOC and 5 unit tests), and two Unix `unsafe` helpers live in
+    `src/app`. Move composite, layout, and session validation and watch state
+    machines out of `view_layout.rs`, `view_controls.rs`,
+    `extensions/host/composites.rs`, `product/sessions.rs`, and
+    `extensions/semantics.rs` into `knot-model` (keeping single-use handler arg
+    structs beside their handlers), move the Unix helpers in
+    `extensions/process.rs` and `terminal/process.rs` into `knot-process` and
+    `knot-terminal` so `knot` drops `libc` and `unsafe`, and move
+    `resource_title` URI decoding onto `knot_model::resource::ResourceUri`
+    ([report](reports/architecture-review.md#inverted-thin-gpui-shell-invariant)).
+
+- **D326 — Split `knot-protocol/src/lib.rs` and the marathon `paint`/`render` functions**
+  - Depends on: none
+  - Description: `crates/knot-protocol/src/lib.rs` holds 127 public types in
+    one 2,048-line file, `src/app/editor/paint.rs::paint` is 1,127 lines, and
+    `src/app/tree_view.rs::render` is 722 lines. Split `knot-protocol/src/lib.rs`
+    into domain submodules (re-exported from the crate root) and break `paint`
+    and `render` into focused phase helpers
+    ([report](reports/architecture-review.md#god-files-overgrown-structs-and-marathon-functions)).
+
+- **D327 — Deduplicate SQLite setup, Picker DTOs, handler boilerplate, and shared TS utilities**
+  - Depends on: none
+  - Description: Several copy-pasted layers have diverged or add unnecessary
+    friction: `recovery.rs` and `extensions/storage.rs` duplicate SQLite
+    opening, pragmas, and schema checks while `state_database.rs` omits
+    `busy_timeout`, `synchronous`, and `journal_mode`, and all three use
+    `std::sync::Mutex::lock().unwrap()` instead of `parking_lot::Mutex`;
+    `PickerTab`, `PickerSection`, `PickerAction`, and `PickerToggle` are
+    duplicated between `knot-protocol` and `knot-model`; handlers repeat
+    `ExtensionKey::new` (63×) and `knot-protocol` repeats `u64` ID newtypes;
+    `src/app/settings.rs` has 29 stringly-typed `.expect()` calls; and bundled
+    TS packages duplicate `isGone` (7×, 4 error-code sets), URI helpers (6+×,
+    with a `"file:///"` → `"file:"` bug), `utf8Length` (3×), and
+    `rowId`/`parseRowId` (3×). Extract a shared SQLite opener with
+    `parking_lot::Mutex`, deduplicate Picker DTOs and small handler/protocol
+    boilerplate, tighten native setting lookups, and consolidate the shared TS
+    utilities in `extensions/lib`
+    ([report](reports/architecture-review.md#concrete-duplication-and-robustness-hotspots)).
 
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
@@ -145,6 +327,16 @@ hold the analyses that support some items.
     buffer language. Also compile a language's queries on its first use:
     startup waits about 0.95 s for all of them, 0.9 s of it for Swift's
     ([report](reports/performance.md#startup)).
+
+- **D321 — Extract a lightweight launch crate for `knot-cli`**
+  - Depends on: none
+  - Description: `knot-cli` (190 LOC) only uses CLI argument parsing (`entry`)
+    and the launch socket (`launch_socket`), yet depends on all of `knot-model`,
+    pulling in `tree-sitter`, `knot-grammars`, `rusqlite`, `tokio`, and other
+    editor dependencies. Split `entry` and `launch_socket` into a small
+    `knot-launch` crate shared by `knot-cli` and `knot`, and add a
+    socket-handoff integration test for `knot-cli`
+    ([report](reports/architecture-review.md#crate-and-dependency-hygiene)).
 
 ## Features
 
