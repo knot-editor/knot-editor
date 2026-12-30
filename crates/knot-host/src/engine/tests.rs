@@ -5,6 +5,7 @@ use crate::{
     module_graph::{ConfigPhase, ModuleGraph},
 };
 use knot_protocol::ExtensionLifecycleId;
+use knot_protocol::declarations::HostArguments;
 use knot_protocol::{BufferChange, BufferHandle, BufferSubscriptionId, ExtensionId};
 use std::{
     collections::HashSet,
@@ -1042,6 +1043,212 @@ fn native_numeric_decoder_rejects_coercion_and_precision_loss() {
     assert_eq!(
         value_u64(scope, maximum.into(), "coordinate").unwrap(),
         MAX_JS_INTEGER
+    );
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+struct ProbeRow {
+    label: String,
+    column: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+struct ProbeArguments {
+    title: String,
+    #[argument(default)]
+    rows: Vec<ProbeRow>,
+    #[argument(default)]
+    env: std::collections::BTreeMap<String, Option<String>>,
+    #[argument(default)]
+    wrap_lines: bool,
+}
+
+#[knot_protocol::declarations::host_operation("probeArguments")]
+async fn probe_arguments(_: (), _: ProbeArguments) -> Result<(), TransportError> {
+    Ok(())
+}
+
+/// Runs `script` where `request` is the native request function, and returns
+/// the text it leaves in `globalThis.result` once its promises have settled.
+/// `decoded` takes the same arguments and returns the decoded ones as text.
+fn probe(script: &str) -> String {
+    fn decoded<'s, 'i>(
+        scope: &mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
+        arguments: v8::FunctionCallbackArguments<'s>,
+        mut result: v8::ReturnValue,
+    ) {
+        let (request, _) = parse_host_operation(scope, &arguments).unwrap();
+        let text = format!("{:?}", request.arguments::<probe_arguments>().unwrap());
+        result.set(v8::String::new(scope, &text).unwrap().into());
+    }
+
+    let capsule = RuntimeCapsule::new(key(201), IsolateConfig::default()).unwrap();
+    let data = capsule.data.lock();
+    let data = data.as_ref().unwrap();
+    let mut locker = data.isolate.lock();
+    let scope = pin!(v8::HandleScope::new(&mut *locker));
+    let mut scope = scope.init();
+    let context = v8::Local::new(&scope, &data.context);
+    let scope = &mut v8::ContextScope::new(&mut scope, context);
+    let global = context.global(scope);
+    let request = v8::Function::new(scope, host_request_callback).unwrap();
+    let decoded = v8::Function::new(scope, decoded).unwrap();
+    for (name, function) in [("request", request), ("decoded", decoded)] {
+        let name = v8::String::new(scope, name).unwrap();
+        global.set(scope, name.into(), function.into()).unwrap();
+    }
+    let source = v8::String::new(scope, script).unwrap();
+    let script = v8::Script::compile(scope, source, None).unwrap();
+    script.run(scope).expect("the probe script runs");
+    scope.perform_microtask_checkpoint();
+    let name = v8::String::new(scope, "result").unwrap();
+    let result = global.get(scope, name.into()).unwrap();
+    result.to_rust_string_lossy(scope)
+}
+
+/// The error a probe request with these arguments rejects with.
+fn probe_error(arguments: &str) -> String {
+    probe(&format!(
+        "(async () => request(null, 'probeArguments', {arguments}))()
+           .catch(error => {{ globalThis.result = `${{error.name}}: ${{error.message}}`; }});"
+    ))
+}
+
+#[test]
+fn named_arguments_decode_into_their_struct() {
+    assert_eq!(
+        probe(
+            "globalThis.result = decoded(null, 'probeArguments', {
+               title: 'T', rows: [{ label: 'a', column: 3 }, { label: 'b', column: null }],
+               env: { SET: 'x', UNSET: null }, wrapLines: true });"
+        ),
+        format!(
+            "{:?}",
+            ProbeArguments {
+                title: "T".into(),
+                rows: vec![
+                    ProbeRow {
+                        label: "a".into(),
+                        column: Some(3),
+                    },
+                    ProbeRow {
+                        label: "b".into(),
+                        column: None,
+                    },
+                ],
+                env: [
+                    ("SET".to_owned(), Some("x".to_owned())),
+                    ("UNSET".to_owned(), None),
+                ]
+                .into(),
+                wrap_lines: true,
+            }
+        )
+    );
+}
+
+#[test]
+fn a_field_left_out_or_null_has_its_default() {
+    let expected = format!(
+        "{:?}",
+        ProbeArguments {
+            title: "T".into(),
+            rows: Vec::new(),
+            env: Default::default(),
+            wrap_lines: false,
+        }
+    );
+    for fields in [
+        "title: 'T'",
+        "title: 'T', rows: undefined, env: null, wrapLines: undefined",
+    ] {
+        assert_eq!(
+            probe(&format!(
+                "globalThis.result = decoded(null, 'probeArguments', {{ {fields} }});"
+            )),
+            expected
+        );
+    }
+}
+
+#[test]
+fn a_bad_named_argument_rejects_with_its_path() {
+    for (arguments, expected) in [
+        ("undefined", "TypeError: arguments must be an object"),
+        ("[]", "TypeError: arguments must be an object"),
+        ("{}", "TypeError: title is required"),
+        ("{ title: 1 }", "TypeError: title must be text"),
+        ("{ title: null }", "TypeError: title must be text"),
+        (
+            "{ title: 'T', titel: 'T' }",
+            "TypeError: titel is not a field of this operation",
+        ),
+        (
+            "{ title: 'T', rows: {} }",
+            "TypeError: rows must be an array",
+        ),
+        (
+            "{ title: 'T', rows: [{ label: 'a' }, 7] }",
+            "TypeError: rows[1] must be an object",
+        ),
+        (
+            "{ title: 'T', rows: [{ label: 'a' }, { label: 7 }] }",
+            "TypeError: rows[1].label must be text",
+        ),
+        (
+            "{ title: 'T', rows: [{ label: 'a', column: '1' }] }",
+            "TypeError: rows[0].column must be a number",
+        ),
+        (
+            "{ title: 'T', rows: [{ label: 'a', column: -1 }] }",
+            "RangeError: rows[0].column must be a nonnegative safe integer",
+        ),
+        (
+            "{ title: 'T', rows: [{ label: 'a', column: 2 ** 53 }] }",
+            "RangeError: rows[0].column must be a nonnegative safe integer",
+        ),
+        (
+            "{ title: 'T', env: { PATH: undefined } }",
+            "TypeError: env.PATH must be text",
+        ),
+    ] {
+        assert_eq!(probe_error(arguments), expected, "{arguments}");
+    }
+}
+
+#[test]
+fn nested_values_ignore_unknown_fields_and_never_convert() {
+    assert_eq!(
+        probe(
+            "let calls = 0;
+             const hook = () => { calls++; return 'hooked'; };
+             const hooks = { toJSON: hook, toString: hook, valueOf: hook };
+             const text = decoded(null, 'probeArguments',
+               { title: 'T', rows: [{ label: 'a', extra: 1, ...hooks }] });
+             globalThis.result = `${text.includes('\"a\"')} ${calls}`;"
+        ),
+        "true 0"
+    );
+    assert_eq!(
+        probe_error("{ title: { toString: () => 'T' } }"),
+        "TypeError: title must be text"
+    );
+}
+
+#[test]
+fn a_getter_is_read_once_and_what_it_throws_reaches_the_caller() {
+    assert_eq!(
+        probe(
+            "let reads = 0;
+             const row = { get label() { reads++; return 'a'; } };
+             decoded(null, 'probeArguments', { title: 'T', rows: [row] });
+             globalThis.result = reads;"
+        ),
+        "1"
+    );
+    assert_eq!(
+        probe_error("{ title: 'T', rows: [{ get label() { throw new SyntaxError('mine'); } }] }"),
+        "SyntaxError: mine"
     );
 }
 

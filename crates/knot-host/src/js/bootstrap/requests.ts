@@ -3,7 +3,14 @@ import { currentFrame, liveFrames } from "./frames.js";
 import { nativeBindings } from "./native.js";
 import { Immediate } from "./timers.js";
 
-export async function requestForInvocation(invocation: Native, operation: string, ...arguments_: unknown[]) {
+/** The generated type of the operation's named arguments, or any positional
+ * ones for an operation that doesn't name them. */
+type OperationArguments<O extends string> =
+  O extends keyof HostOperations ? [arguments_: HostOperations[O]] : unknown[];
+
+export async function requestForInvocation<O extends string>(
+  invocation: Native, operation: O, ...arguments_: OperationArguments<O>
+) {
   try {
     return await nativeBindings.request(
       invocation,
@@ -16,7 +23,7 @@ export async function requestForInvocation(invocation: Native, operation: string
   }
 }
 
-export function request(operation: string, ...arguments_: unknown[]) {
+export function request<O extends string>(operation: O, ...arguments_: OperationArguments<O>) {
   return requestForInvocation(
     currentFrame()?.invocation ?? null,
     operation,

@@ -271,13 +271,14 @@ pub(crate) fn resolve_terminal_directory(
 }
 
 /// Where a new terminal opens.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) enum TerminalLocation {
     /// Beside the terminal it is opened from when that is in the container
     /// tool window with this stable ID, else in the container's last focused
     /// pane, else as its first tab.
     Container(String),
     /// In the last focused center pane.
+    #[default]
     Center,
 }
 

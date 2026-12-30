@@ -2,7 +2,6 @@
 //!
 //! Only adapters erase handler types. Application contexts own their foreground
 //! access and must never return a borrowed editor model from that access.
-
 //!
 //! A declaration supplies its typed adapter and linked descriptor through
 //! `#[host_operation]`; it requires an owned context and an asynchronous handler.
@@ -12,12 +11,14 @@ use std::{any::Any, collections::BTreeMap, fmt, future::Future, pin::Pin, sync::
 
 use crate::DocumentDestination;
 
-pub use knot_handler_macros::{HostError, host_operation};
+pub use knot_handler_macros::{HostArguments, HostError, host_operation};
 
 pub type HandlerFuture<T> = Pin<Box<dyn Future<Output = T>>>;
 
 /// Boundary decoding reads recognized fields directly, without author JSON hooks.
 pub trait ArgumentReader {
+    /// The object that carries an operation's named arguments.
+    fn named(&mut self) -> &mut dyn crate::arguments::ValueReader;
     fn optional_integer(&mut self, index: usize) -> Result<Option<u64>, DecodeError>;
     fn command_arguments(
         &mut self,
@@ -46,15 +47,24 @@ pub trait ArgumentReader {
     fn destination(&mut self, index: usize) -> Result<Option<DocumentDestination>, DecodeError>;
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DecodeError {
     Type(&'static str),
     Range(&'static str),
     Host(TransportError),
+    /// A named argument, or a value inside one, that breaks its declared shape.
+    Field(Box<crate::arguments::FieldError>),
+    /// Author code that the read ran threw; the exception is still pending in V8.
+    Thrown,
 }
 
 pub trait HostArguments: Clone + fmt::Debug + PartialEq + Send + Sync + 'static {
     fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError>;
+    /// The TypeScript type of the object that carries the arguments, when they
+    /// are named.
+    fn typescript() -> Option<String> {
+        None
+    }
     fn provider_mutation(&self) -> Option<crate::ProviderIdentity> {
         None
     }
@@ -437,6 +447,8 @@ pub struct OperationDescriptor {
     decode: fn(&'static Self, &mut dyn ArgumentReader) -> Result<DeclaredRequest, DecodeError>,
     invoke: InvokeAdapter,
     pub error_codes: fn() -> Vec<&'static str>,
+    /// The TypeScript type of the operation's named arguments.
+    pub typescript: fn() -> Option<String>,
     context_type: fn() -> std::any::TypeId,
     #[cfg(any(test, feature = "test-support"))]
     handler_type: fn() -> std::any::TypeId,
@@ -479,6 +491,7 @@ impl OperationDescriptor {
                 )
             },
             error_codes: H::Error::codes,
+            typescript: H::Arguments::typescript,
             context_type: std::any::TypeId::of::<H::Context>,
             #[cfg(any(test, feature = "test-support"))]
             handler_type: std::any::TypeId::of::<H>,
@@ -535,6 +548,29 @@ impl OperationRegistry {
 
     pub fn names(&self) -> impl Iterator<Item = &'static str> + '_ {
         self.0.keys().copied()
+    }
+
+    /// The TypeScript declarations of the operations that take named arguments.
+    pub fn typescript(&self) -> String {
+        let operations = self
+            .0
+            .values()
+            .filter_map(|descriptor| {
+                let arguments = (descriptor.typescript)()?;
+                Some(format!("{}: {arguments};", descriptor.name))
+            })
+            .collect::<Vec<_>>();
+        format!(
+            "\
+// Generated from the Rust argument structs by `just operation-types`. After
+// changing a struct, run it before using the change in the facade, whose type
+// check would otherwise fail the build that generates this file.
+
+/** The named arguments of each host operation that takes them. */
+interface HostOperations {}
+",
+            crate::arguments::object_type(&operations)
+        )
     }
 
     pub fn error_codes(&self) -> Vec<&'static str> {

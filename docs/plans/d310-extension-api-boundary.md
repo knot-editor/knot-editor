@@ -137,7 +137,7 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 
 ### Part 3: schema
 
-#### 10. Derive and generator, on terminals
+#### 10. 🚧 Derive and generator, on terminals
 
 - Add the derive, named decoding with field paths in errors, the generated `operations.d.ts`, and its freshness test. Type `request` from it.
 - Migrate `openTerminal`. Unmigrated operations keep the positional reader.

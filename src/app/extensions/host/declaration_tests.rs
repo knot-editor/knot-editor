@@ -38,6 +38,23 @@ fn declaration_codes_match_public_typescript() {
 }
 
 #[test]
+fn generated_operation_types_are_current() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("crates/knot-host/src/js/operations.d.ts");
+    let generated = registry().typescript();
+    if std::env::var_os("KNOT_UPDATE_OPERATION_TYPES").is_some() {
+        std::fs::write(&path, &generated).unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("\r\n", "\n"),
+        generated,
+        "run `just operation-types`"
+    );
+}
+
+#[test]
 fn responses_keep_the_extension_and_request_identity() {
     use super::handlers::{ContextArguments, active_buffer};
     use knot_protocol::{

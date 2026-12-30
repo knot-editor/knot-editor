@@ -65,15 +65,47 @@ impl From<SpawnError> for ProcessError {
     }
 }
 
+/// The variables a caller sets in the login-shell environment, or unsets with
+/// `None`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct EnvironmentOverrides(Vec<(String, Option<String>)>);
+
+impl EnvironmentOverrides {
+    /// The overrides that set each `NAME=value` entry of `env` and unset the
+    /// names in `unset`.
+    fn from_lists(env: Vec<String>, unset: Vec<String>) -> Self {
+        let mut overrides: Vec<_> = unset.into_iter().map(|name| (name, None)).collect();
+        overrides.extend(env.iter().filter_map(|entry| {
+            let (name, value) = entry.split_once('=')?;
+            Some((name.to_owned(), Some(value.to_owned())))
+        }));
+        Self(overrides)
+    }
+}
+
+impl ArgumentValue for EnvironmentOverrides {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        let variables = BTreeMap::<String, Option<String>>::decode(reader)?;
+        if variables
+            .keys()
+            .any(|name| name.is_empty() || name.contains('='))
+        {
+            return Err(DecodeError::invalid("must have nonempty names without ="));
+        }
+        Ok(Self(variables.into_iter().collect()))
+    }
+
+    fn typescript() -> String {
+        BTreeMap::<String, Option<String>>::typescript()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ProcessArguments {
     command: String,
     args: Vec<String>,
     cwd: Option<String>,
-    /// `NAME=value` entries merged over the inherited environment.
-    env: Vec<String>,
-    /// Names removed from the inherited environment.
-    unset: Vec<String>,
+    env: EnvironmentOverrides,
     stdin: Option<String>,
     windows_verbatim_args: bool,
 }
@@ -84,8 +116,7 @@ impl HostArguments for ProcessArguments {
             command: reader.text(2, "process command must be text")?,
             args: reader.text_list(3)?,
             cwd: reader.optional_text(4, "process cwd must be text")?,
-            env: reader.text_list(5)?,
-            unset: reader.text_list(6)?,
+            env: EnvironmentOverrides::from_lists(reader.text_list(5)?, reader.text_list(6)?),
             stdin: reader.optional_text(7, "process stdin must be text")?,
             windows_verbatim_args: reader
                 .optional_boolean(8, "process windowsVerbatimArguments must be a boolean")?
@@ -205,12 +236,10 @@ fn working_directory(cwd: Option<&str>) -> Result<PathBuf, ProcessError> {
     }
 }
 
-/// The login-shell environment with `env` merged over it and `unset` removed,
-/// when the caller declared the `process` entitlement.
+/// The login-shell environment with `overrides` applied, when the caller declared the `process` entitlement.
 pub(super) async fn caller_environment(
     context: &HostContext,
-    env: &[String],
-    unset: &[String],
+    overrides: &EnvironmentOverrides,
 ) -> Result<Vec<(String, String)>, ProcessError> {
     let key = caller(context);
     let inherited = context.foreground(|host, cx| {
@@ -223,13 +252,7 @@ pub(super) async fn caller_environment(
         return Err(ProcessError::EntitlementNotDeclared);
     };
     let base = inherited_environment(inherited).await;
-    let mut overrides: Vec<(String, Option<String>)> =
-        unset.iter().map(|name| (name.clone(), None)).collect();
-    overrides.extend(env.iter().filter_map(|entry| {
-        let (name, value) = entry.split_once('=')?;
-        Some((name.to_owned(), Some(value.to_owned())))
-    }));
-    Ok(knot_process::merge_environment(&base, &overrides))
+    Ok(knot_process::merge_environment(&base, &overrides.0))
 }
 
 /// Starts the process `arguments` describe for the caller, if it declared the
@@ -243,7 +266,7 @@ async fn start(
         command: arguments.command.clone(),
         args: arguments.args.clone(),
         cwd: working_directory(arguments.cwd.as_deref())?,
-        environment: caller_environment(context, &arguments.env, &arguments.unset).await?,
+        environment: caller_environment(context, &arguments.env).await?,
         windows_verbatim_args: arguments.windows_verbatim_args,
     };
     context.foreground(|host, _| {

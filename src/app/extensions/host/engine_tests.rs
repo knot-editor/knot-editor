@@ -24,6 +24,9 @@ fn keybindings_applied(error: Option<String>) -> knot_protocol::declarations::De
 fn clipboard_operation(text: &str) -> DeclaredRequest {
     struct Reader(String);
     impl knot_protocol::declarations::ArgumentReader for Reader {
+        fn named(&mut self) -> &mut dyn knot_protocol::arguments::ValueReader {
+            unreachable!()
+        }
         fn optional_integer(
             &mut self,
             _: usize,

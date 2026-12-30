@@ -33,6 +33,10 @@ fmt:
 ext:
     scripts/check-extensions.sh
 
+# Regenerate the TypeScript types of the host operations' arguments
+operation-types: ext-deps
+    KNOT_UPDATE_OPERATION_TYPES=1 cargo nextest run -p knot generated_operation_types_are_current
+
 # Run Knot
 run: ext-deps
     cargo run -p knot-app

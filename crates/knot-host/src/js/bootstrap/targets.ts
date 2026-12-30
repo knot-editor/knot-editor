@@ -109,11 +109,11 @@ export function destinationAuthority(options?: unknown) {
   if (target === undefined) return null;
   if (!isObject(target)) hostError("InvalidTarget");
   const window = liveWindows.get(target);
-  if (window) return { kind: "window", window: window.window };
+  if (window) return { kind: "window" as const, window: window.window };
   const pane = livePanes.get(target);
-  if (pane) return { kind: "pane", window: pane.window.window, workbench: pane.workbench, pane: pane.pane };
+  if (pane) return { kind: "pane" as const, window: pane.window.window, workbench: pane.workbench, pane: pane.pane };
   const view = livePresentations.get(target);
-  if (view) return { kind: "view", window: view.pane.window.window, workbench: view.pane.workbench,
+  if (view) return { kind: "view" as const, window: view.pane.window.window, workbench: view.pane.workbench,
     pane: view.pane.pane, tab: view.tab, presentation: view.presentation };
   hostError("InvalidTarget");
 }

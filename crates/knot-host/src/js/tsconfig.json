@@ -19,5 +19,5 @@
     "rootDir": ".",
     "paths": { "knot:bootstrap": ["./bootstrap.ts"] }
   },
-  "files": ["knot.d.ts", "native.d.ts", "bootstrap.ts", "knot.ts", "contract.ts"]
+  "files": ["knot.d.ts", "native.d.ts", "operations.d.ts", "bootstrap.ts", "knot.ts", "contract.ts"]
 }

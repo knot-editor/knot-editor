@@ -998,6 +998,15 @@ await commands.register("operations.terminal", async () => {{
   catch (error) {{ if (!(error instanceof TypeError)) throw error; }}
   try {{ await terminals.open({{ windowsVerbatimArguments: false }}); throw new Error("verbatim without command accepted"); }}
   catch (error) {{ if (!(error instanceof TypeError)) throw error; }}
+  for (const [options, message] of [
+    [{{ location: "" }}, 'location must be "editor" or a container view ID'],
+    [{{ command: "true", args: ["a", 1] }}, "args[1] must be text"],
+    [{{ command: "true", env: {{ KNOT_X: 1 }} }}, "env.KNOT_X must be text"],
+    [{{ command: "true", env: {{ "A=B": "x" }} }}, "env must have nonempty names without ="],
+  ]) {{
+    try {{ await terminals.open(options); throw new Error(`accepted: ${{message}}`); }}
+    catch (error) {{ if (!(error instanceof TypeError) || error.message !== message) throw error; }}
+  }}
   try {{ await terminals.open({{ command: "true", windowsVerbatimArguments: "yes" }}); throw new Error("terminal non-boolean verbatim accepted"); }}
   catch (error) {{ if (!(error instanceof TypeError)) throw error; }}
   try {{ await processes.run({{ command: "true", windowsVerbatimArguments: "yes" }}); throw new Error("run non-boolean verbatim accepted"); }}

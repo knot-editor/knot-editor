@@ -1,6 +1,7 @@
 //! Conversion between V8 values and Knot's typed host protocol.
 
 use super::*;
+use knot_protocol::{arguments::ValueReader, declarations::DecodeError};
 
 #[derive(Clone, Copy, Debug)]
 pub enum BoundaryError {
@@ -49,6 +50,28 @@ pub(super) fn boundary_exception<'s>(
             }
             exception
         }
+    }
+}
+
+/// The author-side exception for `error`.
+fn decode_exception<'s>(
+    scope: &mut v8::PinScope<'s, '_>,
+    error: &DecodeError,
+) -> v8::Local<'s, v8::Value> {
+    match error {
+        DecodeError::Type(message) => boundary_exception(scope, BoundaryError::Type(message)),
+        DecodeError::Range(message) => boundary_exception(scope, BoundaryError::Range(message)),
+        DecodeError::Host(error) => boundary_exception(scope, BoundaryError::Host(*error)),
+        DecodeError::Field(error) => {
+            let message = dynamic_v8_string(scope, &error.to_string())
+                .unwrap_or_else(|| v8::String::empty(scope));
+            if error.out_of_range {
+                v8::Exception::range_error(scope, message)
+            } else {
+                v8::Exception::type_error(scope, message)
+            }
+        }
+        DecodeError::Thrown => unreachable!("a pending exception is left to V8"),
     }
 }
 
@@ -151,9 +174,11 @@ pub fn host_request_callback<'s, 'i>(
     let root = frame_root(scope);
     let (operation, kind) = match parsed {
         Ok(parsed) => parsed,
+        // The facade's async request turns the pending exception into a rejection.
+        Err(DecodeError::Thrown) => return,
         Err(error) => {
             let active = state.status.load(Ordering::Acquire) == ACTIVE;
-            let exception = boundary_exception(scope, error);
+            let exception = decode_exception(scope, &error);
             reject(scope, active, exception, result);
             return;
         }
@@ -530,13 +555,107 @@ pub(super) fn workspace_root_uris<'s>(
 pub(super) struct DeclarationReader<'a, 's, 'i> {
     scope: &'a mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
     arguments: &'a v8::FunctionCallbackArguments<'s>,
+    /// The named arguments followed by the values entered inside them.
+    entered: Vec<v8::Local<'s, v8::Value>>,
+}
+
+impl<'s> DeclarationReader<'_, 's, '_> {
+    fn current(&self) -> v8::Local<'s, v8::Value> {
+        *self.entered.last().expect("a value to read")
+    }
+
+    fn enter(&mut self, value: Option<v8::Local<'s, v8::Value>>) -> Result<(), DecodeError> {
+        self.entered.push(value.ok_or(DecodeError::Thrown)?);
+        Ok(())
+    }
+}
+
+impl ValueReader for DeclarationReader<'_, '_, '_> {
+    fn is_undefined(&self) -> bool {
+        self.current().is_undefined()
+    }
+
+    fn is_null(&self) -> bool {
+        self.current().is_null()
+    }
+
+    fn is_record(&self) -> bool {
+        let value = self.current();
+        value.is_object() && !value.is_array() && !value.is_function()
+    }
+
+    fn text(&mut self) -> Option<String> {
+        let value = self.current();
+        value
+            .is_string()
+            .then(|| value.to_rust_string_lossy(self.scope))
+    }
+
+    fn boolean(&self) -> Option<bool> {
+        let value = self.current();
+        value.is_boolean().then(|| value.is_true())
+    }
+
+    fn number(&self) -> Option<f64> {
+        v8::Local::<v8::Number>::try_from(self.current())
+            .ok()
+            .map(|number| number.value())
+    }
+
+    fn length(&self) -> Option<u32> {
+        v8::Local::<v8::Array>::try_from(self.current())
+            .ok()
+            .map(|array| array.length())
+    }
+
+    fn keys(&mut self) -> Result<Vec<String>, DecodeError> {
+        let object = v8::Local::<v8::Object>::try_from(self.current()).expect("a record");
+        let names = object
+            .get_own_property_names(
+                self.scope,
+                v8::GetPropertyNamesArgs {
+                    key_conversion: v8::KeyConversionMode::ConvertToString,
+                    ..Default::default()
+                },
+            )
+            .ok_or(DecodeError::Thrown)?;
+        (0..names.length())
+            .map(|index| {
+                let name = names
+                    .get_index(self.scope, index)
+                    .ok_or(DecodeError::Thrown)?;
+                Ok(name.to_rust_string_lossy(self.scope))
+            })
+            .collect()
+    }
+
+    fn enter_field(&mut self, name: &str) -> Result<(), DecodeError> {
+        let object = v8::Local::<v8::Object>::try_from(self.current()).expect("a record");
+        let key =
+            v8::String::new_from_utf8(self.scope, name.as_bytes(), v8::NewStringType::Internalized)
+                .ok_or(DecodeError::Thrown)?;
+        let value = object.get(self.scope, key.into());
+        self.enter(value)
+    }
+
+    fn enter_item(&mut self, index: u32) -> Result<(), DecodeError> {
+        let array = v8::Local::<v8::Array>::try_from(self.current()).expect("an array");
+        let value = array.get_index(self.scope, index);
+        self.enter(value)
+    }
+
+    fn leave(&mut self) {
+        self.entered.pop();
+    }
 }
 
 impl knot_protocol::declarations::ArgumentReader for DeclarationReader<'_, '_, '_> {
-    fn optional_integer(
-        &mut self,
-        index: usize,
-    ) -> Result<Option<u64>, knot_protocol::declarations::DecodeError> {
+    fn named(&mut self) -> &mut dyn ValueReader {
+        self.entered = vec![self.arguments.get(2)];
+        self
+    }
+
+    fn optional_integer(&mut self, index: usize) -> Result<Option<u64>, DecodeError> {
         optional_u64(
             self.scope,
             self.arguments.get(index as i32),
@@ -544,38 +663,23 @@ impl knot_protocol::declarations::ArgumentReader for DeclarationReader<'_, '_, '
         )
         .map_err(declaration_decode_error)
     }
-    fn command_arguments(
-        &mut self,
-        index: usize,
-    ) -> Result<CommandArgumentValue, knot_protocol::declarations::DecodeError> {
+    fn command_arguments(&mut self, index: usize) -> Result<CommandArgumentValue, DecodeError> {
         command_argument_from_v8(self.scope, self.arguments.get(index as i32))
             .map_err(declaration_decode_error)
     }
-    fn outcome(
-        &mut self,
-        index: usize,
-    ) -> Result<CommandOutcome, knot_protocol::declarations::DecodeError> {
+    fn outcome(&mut self, index: usize) -> Result<CommandOutcome, DecodeError> {
         command_outcome_from_v8(self.scope, self.arguments.get(index as i32))
-            .map_err(|_| knot_protocol::declarations::DecodeError::Type("UnsupportedOperation"))
+            .map_err(|_| DecodeError::Type("UnsupportedOperation"))
     }
 
-    fn range(
-        &mut self,
-        index: usize,
-    ) -> Result<Option<ByteRange>, knot_protocol::declarations::DecodeError> {
+    fn range(&mut self, index: usize) -> Result<Option<ByteRange>, DecodeError> {
         optional_byte_range(self.scope, self.arguments.get(index as i32))
             .map_err(declaration_decode_error)
     }
-    fn edits(
-        &mut self,
-        index: usize,
-    ) -> Result<Vec<TextEdit>, knot_protocol::declarations::DecodeError> {
+    fn edits(&mut self, index: usize) -> Result<Vec<TextEdit>, DecodeError> {
         text_edits(self.scope, self.arguments.get(index as i32)).map_err(declaration_decode_error)
     }
-    fn contributions(
-        &mut self,
-        index: usize,
-    ) -> Result<Vec<EditorContribution>, knot_protocol::declarations::DecodeError> {
+    fn contributions(&mut self, index: usize) -> Result<Vec<EditorContribution>, DecodeError> {
         editor_contributions(self.scope, self.arguments.get(index as i32))
             .map_err(declaration_decode_error)
     }
@@ -584,7 +688,7 @@ impl knot_protocol::declarations::ArgumentReader for DeclarationReader<'_, '_, '
         &mut self,
         index: usize,
         message: &'static str,
-    ) -> Result<Option<String>, knot_protocol::declarations::DecodeError> {
+    ) -> Result<Option<String>, DecodeError> {
         optional_string(self.scope, self.arguments.get(index as i32), message)
             .map_err(declaration_decode_error)
     }
@@ -592,76 +696,61 @@ impl knot_protocol::declarations::ArgumentReader for DeclarationReader<'_, '_, '
         &mut self,
         index: usize,
         message: &'static str,
-    ) -> Result<Option<bool>, knot_protocol::declarations::DecodeError> {
+    ) -> Result<Option<bool>, DecodeError> {
         let value = self.arguments.get(index as i32);
         if value.is_null_or_undefined() {
             Ok(None)
         } else if value.is_boolean() {
             Ok(Some(value.is_true()))
         } else {
-            Err(knot_protocol::declarations::DecodeError::Type(message))
+            Err(DecodeError::Type(message))
         }
     }
-    fn text_list(
-        &mut self,
-        index: usize,
-    ) -> Result<Vec<String>, knot_protocol::declarations::DecodeError> {
+    fn text_list(&mut self, index: usize) -> Result<Vec<String>, DecodeError> {
         workspace_root_uris(self.scope, self.arguments.get(index as i32))
             .map_err(declaration_decode_error)
     }
 
-    fn integer(&mut self, index: usize) -> Result<u64, knot_protocol::declarations::DecodeError> {
+    fn integer(&mut self, index: usize) -> Result<u64, DecodeError> {
         argument_u64(self.scope, self.arguments, index as i32).map_err(declaration_decode_error)
     }
 
-    fn text(
-        &mut self,
-        index: usize,
-        message: &'static str,
-    ) -> Result<String, knot_protocol::declarations::DecodeError> {
+    fn text(&mut self, index: usize, message: &'static str) -> Result<String, DecodeError> {
         required_string(self.scope, self.arguments.get(index as i32), message)
             .map_err(declaration_decode_error)
     }
     fn destination(
         &mut self,
         index: usize,
-    ) -> Result<Option<knot_protocol::DocumentDestination>, knot_protocol::declarations::DecodeError>
-    {
+    ) -> Result<Option<knot_protocol::DocumentDestination>, DecodeError> {
         document_destination_from_v8(self.scope, self.arguments.get(index as i32))
             .map_err(declaration_decode_error)
     }
 }
 
-pub(super) fn declaration_decode_error(
-    error: BoundaryError,
-) -> knot_protocol::declarations::DecodeError {
+pub(super) fn declaration_decode_error(error: BoundaryError) -> DecodeError {
     match error {
-        BoundaryError::Type(message) => knot_protocol::declarations::DecodeError::Type(message),
-        BoundaryError::Range(message) => knot_protocol::declarations::DecodeError::Range(message),
+        BoundaryError::Type(message) => DecodeError::Type(message),
+        BoundaryError::Range(message) => DecodeError::Range(message),
         BoundaryError::Host(_) => unreachable!("argument decoding returns author errors"),
-    }
-}
-
-impl From<knot_protocol::declarations::DecodeError> for BoundaryError {
-    fn from(error: knot_protocol::declarations::DecodeError) -> Self {
-        match error {
-            knot_protocol::declarations::DecodeError::Type(message) => Self::Type(message),
-            knot_protocol::declarations::DecodeError::Range(message) => Self::Range(message),
-            knot_protocol::declarations::DecodeError::Host(error) => Self::Host(error),
-        }
     }
 }
 
 pub(super) fn parse_host_operation<'s, 'i>(
     scope: &mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
     arguments: &v8::FunctionCallbackArguments<'s>,
-) -> Result<(knot_protocol::declarations::DeclaredRequest, &'static str), BoundaryError> {
-    let operation = required_string(scope, arguments.get(1), "operation must be text")?;
+) -> Result<(knot_protocol::declarations::DeclaredRequest, &'static str), DecodeError> {
+    let operation = required_string(scope, arguments.get(1), "operation must be text")
+        .map_err(declaration_decode_error)?;
     if let Some(descriptor) = knot_protocol::declarations::registry().get(&operation) {
-        let request = descriptor.decode(&mut DeclarationReader { scope, arguments })?;
+        let request = descriptor.decode(&mut DeclarationReader {
+            scope,
+            arguments,
+            entered: Vec::new(),
+        })?;
         return Ok((request, descriptor.name));
     }
-    Err(BoundaryError::Host(TransportError::UnsupportedOperation))
+    Err(DecodeError::Host(TransportError::UnsupportedOperation))
 }
 
 pub(super) fn optional_u64(
@@ -1771,7 +1860,7 @@ pub(super) fn host_failure_exception<'s>(
     error: &HostFailure,
 ) -> v8::Local<'s, v8::Value> {
     if let Err(error) = knot_protocol::declarations::encode_json(&error.details) {
-        return boundary_exception(scope, error.into());
+        return decode_exception(scope, &error);
     }
 
     let message = dynamic_v8_string(scope, &error.message)
@@ -1802,7 +1891,7 @@ pub(super) fn declared_response_to_v8<'s>(
 ) -> Result<v8::Local<'s, v8::Value>, v8::Local<'s, v8::Value>> {
     use knot_protocol::declarations::{EncodedValue, encode_json};
     let json_value = |scope: &mut v8::PinScope<'s, '_>, value: &serde_json::Value| {
-        encode_json(value).map_err(|error| boundary_exception(scope, error.into()))?;
+        encode_json(value).map_err(|error| decode_exception(scope, &error))?;
         let json = serde_json::to_string(value).map_err(|_| {
             boundary_exception(
                 scope,
@@ -1832,7 +1921,7 @@ pub(super) fn declared_response_to_v8<'s>(
                 )
             }),
         Ok(Ok(EncodedValue::Json(value))) => json_value(scope, value),
-        Ok(Err(error)) => Err(boundary_exception(scope, (*error).into())),
+        Ok(Err(error)) => Err(decode_exception(scope, error)),
         Err(error) => Err(host_failure_exception(scope, error)),
     }
 }

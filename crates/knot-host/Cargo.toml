@@ -21,6 +21,7 @@ v8 = { workspace = true }
 
 [dev-dependencies]
 inventory = { workspace = true }
+knot-protocol = { path = "../knot-protocol", features = ["test-support"] }
 pollster = { workspace = true }
 tracing-subscriber = { workspace = true }
 

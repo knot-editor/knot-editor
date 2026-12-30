@@ -111,49 +111,39 @@ async fn load_document(
     context.foreground(move |host, cx| host.document_info(document, cx))?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct TerminalArguments {
-    pub cwd: Option<String>,
-    pub target: Option<knot_protocol::DocumentDestination>,
-    pub location: product::operations::TerminalLocation,
+    cwd: Option<String>,
+    target: Option<knot_protocol::DocumentDestination>,
+    #[argument(default)]
+    location: product::operations::TerminalLocation,
     /// The program to run instead of the login shell.
-    pub command: Option<String>,
-    pub args: Vec<String>,
-    /// `NAME=value` entries merged over the login-shell environment.
-    pub env: Vec<String>,
-    /// Names removed from the login-shell environment.
-    pub unset: Vec<String>,
-    pub name: Option<String>,
-    pub key: Option<String>,
-    pub append: bool,
-    pub windows_verbatim_args: bool,
+    command: Option<String>,
+    #[argument(default)]
+    args: Vec<String>,
+    #[argument(default)]
+    env: process::EnvironmentOverrides,
+    name: Option<String>,
+    key: Option<String>,
+    #[argument(default)]
+    append: bool,
+    #[argument(default)]
+    windows_verbatim_arguments: bool,
 }
 
-impl HostArguments for TerminalArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            cwd: reader.optional_text(2, "terminal directory must be text")?,
-            target: reader.destination(3)?,
-            location: match reader
-                .optional_text(4, "terminal location must be text")?
-                .as_deref()
-            {
-                None | Some("editor") => product::operations::TerminalLocation::Center,
-                Some(view) => product::operations::TerminalLocation::Container(view.to_owned()),
-            },
-            command: reader.optional_text(5, "terminal command must be text")?,
-            args: reader.text_list(6)?,
-            env: reader.text_list(7)?,
-            unset: reader.text_list(8)?,
-            name: reader.optional_text(9, "terminal name must be text")?,
-            key: reader.optional_text(10, "terminal key must be text")?,
-            append: reader
-                .optional_boolean(11, "terminal append must be a boolean")?
-                .unwrap_or(false),
-            windows_verbatim_args: reader
-                .optional_boolean(12, "terminal windowsVerbatimArguments must be a boolean")?
-                .unwrap_or(false),
-        })
+impl ArgumentValue for product::operations::TerminalLocation {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        match reader.text().as_deref() {
+            Some("editor") => Ok(Self::Center),
+            None | Some("") => Err(DecodeError::invalid(
+                "must be \"editor\" or a container view ID",
+            )),
+            Some(view) => Ok(Self::Container(view.to_owned())),
+        }
+    }
+
+    fn typescript() -> String {
+        "string".into()
     }
 }
 
@@ -183,13 +173,12 @@ async fn open_terminal(
     };
     let command = match arguments.command {
         Some(program) => {
-            let environment =
-                process::caller_environment(&context, &arguments.env, &arguments.unset)
-                    .await
-                    .map_err(|error| match error {
-                        process::ProcessError::Access(error) => OpenError::Access(error),
-                        _ => OpenError::EntitlementNotDeclared,
-                    })?;
+            let environment = process::caller_environment(&context, &arguments.env)
+                .await
+                .map_err(|error| match error {
+                    process::ProcessError::Access(error) => OpenError::Access(error),
+                    _ => OpenError::EntitlementNotDeclared,
+                })?;
             Some(crate::app::terminal::session::CommandSpec {
                 program,
                 args: arguments.args,
@@ -197,7 +186,7 @@ async fn open_terminal(
                 name: arguments.name,
                 key: arguments.key,
                 append: arguments.append,
-                windows_verbatim_args: arguments.windows_verbatim_args,
+                windows_verbatim_args: arguments.windows_verbatim_arguments,
             })
         }
         None => None,

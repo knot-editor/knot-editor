@@ -304,6 +304,101 @@ fn expand_handler(
     })
 }
 
+/// Decodes an operation's arguments from an object whose fields are those of the
+/// struct in camel case, and declares that object's TypeScript type. The struct
+/// can also be a value inside other arguments. `#[argument(default)]` gives a
+/// field its default value when it is left out.
+#[proc_macro_derive(HostArguments, attributes(argument))]
+pub fn host_arguments(item: TokenStream) -> TokenStream {
+    expand_arguments(parse_macro_input!(item as DeriveInput))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
+    if !input.generics.params.is_empty() {
+        return Err(syn::Error::new_spanned(
+            input.generics,
+            "host arguments cannot be generic",
+        ));
+    }
+    let ident = input.ident;
+    let syn::Data::Struct(syn::DataStruct {
+        fields: syn::Fields::Named(fields),
+        ..
+    }) = input.data
+    else {
+        return Err(syn::Error::new_spanned(
+            ident,
+            "HostArguments requires a struct with named fields",
+        ));
+    };
+    let mut names = Vec::new();
+    let mut decoders = Vec::new();
+    let mut types = Vec::new();
+    for field in fields.named {
+        let mut default = false;
+        for attribute in &field.attrs {
+            if attribute.path().is_ident("argument") {
+                attribute.parse_nested_meta(|meta| {
+                    if !meta.path.is_ident("default") {
+                        return Err(meta.error("expected default"));
+                    }
+                    default = true;
+                    Ok(())
+                })?;
+            }
+        }
+        let field_ident = field.ident.as_ref().unwrap();
+        let ty = &field.ty;
+        let name = camel_case(&field_ident.to_string());
+        let decode = if default {
+            quote! { decode_field_or_default }
+        } else {
+            quote! { decode_field }
+        };
+        decoders.push(quote! {
+            #field_ident: ::knot_protocol::arguments::#decode(reader, #name)?
+        });
+        types.push(quote! { ::knot_protocol::arguments::field_type::<#ty>(#name, #default) });
+        names.push(name);
+    }
+    Ok(quote! {
+        impl ::knot_protocol::arguments::ArgumentValue for #ident {
+            fn decode(
+                reader: &mut dyn ::knot_protocol::arguments::ValueReader,
+            ) -> Result<Self, ::knot_protocol::declarations::DecodeError> {
+                ::knot_protocol::arguments::expect_record(reader)?;
+                Ok(Self { #(#decoders),* })
+            }
+            fn typescript() -> String {
+                ::knot_protocol::arguments::object_type(&[#(#types),*])
+            }
+        }
+        impl ::knot_protocol::declarations::HostArguments for #ident {
+            fn decode(
+                reader: &mut dyn ::knot_protocol::declarations::ArgumentReader,
+            ) -> Result<Self, ::knot_protocol::declarations::DecodeError> {
+                ::knot_protocol::arguments::decode_named(reader.named(), &[#(#names),*])
+            }
+            fn typescript() -> Option<String> {
+                Some(<Self as ::knot_protocol::arguments::ArgumentValue>::typescript())
+            }
+        }
+    })
+}
+
+fn camel_case(name: &str) -> String {
+    let mut words = name.trim_start_matches("r#").split('_');
+    let mut result = words.next().unwrap_or_default().to_owned();
+    for word in words {
+        let mut letters = word.chars();
+        result.extend(letters.next().map(|first| first.to_ascii_uppercase()));
+        result.push_str(letters.as_str());
+    }
+    result
+}
+
 #[proc_macro_derive(HostError, attributes(error))]
 pub fn host_error(item: TokenStream) -> TokenStream {
     expand_error(parse_macro_input!(item as DeriveInput))
@@ -568,6 +663,33 @@ mod tests {
         assert!(expanded.contains("enum __command_EXAMPLE"));
         assert!(expanded.contains("const NAME : & 'static str = names :: EXAMPLE"));
         assert!(!expanded.contains("const EXAMPLE"));
+    }
+
+    #[test]
+    fn rejects_argument_shapes_without_named_fields_and_unknown_options() {
+        for declaration in [
+            syn::parse_quote!(
+                enum Arguments {
+                    One,
+                }
+            ),
+            syn::parse_quote!(
+                struct Arguments(String);
+            ),
+            syn::parse_quote!(
+                struct Arguments<T> {
+                    value: T,
+                }
+            ),
+            syn::parse_quote!(
+                struct Arguments {
+                    #[argument(optional)]
+                    value: String,
+                }
+            ),
+        ] {
+            assert!(expand_arguments(declaration).is_err());
+        }
     }
 
     #[test]

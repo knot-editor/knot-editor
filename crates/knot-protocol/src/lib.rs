@@ -6,6 +6,7 @@
 
 extern crate self as knot_protocol;
 
+pub mod arguments;
 pub mod declarations;
 
 use std::{borrow::Borrow, collections::BTreeMap, fmt, ops::Range, sync::Arc};

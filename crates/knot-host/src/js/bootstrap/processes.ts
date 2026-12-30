@@ -5,7 +5,7 @@ import { request } from "./requests.js";
 import { arrayItems, expectFunction, flag, type Fn, type Opts, record, string } from "./values.js";
 
 const processSignals = new Set(["SIGHUP", "SIGINT", "SIGQUIT", "SIGKILL", "SIGTERM", "SIGUSR1", "SIGUSR2"]);
-export function processArguments(options: Opts, allowStdin: unknown) {
+function processArguments(options: Opts, allowStdin: unknown) {
   const value = record(options, "process options must be an object");
   const command = string(value.command, "process command must be text");
   const args = value.args === undefined

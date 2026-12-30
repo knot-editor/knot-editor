@@ -347,6 +347,18 @@ semantic data, which handlers adapt without invoking commands or querying focus
 afterward. Open/save/root behavior belongs to [documents](documents-and-persistence.md);
 closure belongs to [workbench lifecycle](workbench-and-lifecycle.md).
 
+An operation declares its named arguments as one struct deriving
+[`HostArguments`](../../crates/knot-protocol/src/arguments.rs), which gives both
+its decoder and the type the facade's `request` checks. The generated types are
+checked in as
+[`operations.d.ts`](../../crates/knot-host/src/js/operations.d.ts), because the
+handlers' crate depends on the one that compiles the facade; a test fails when
+they are stale. Change the struct and run `just operation-types` before editing
+the facade, which otherwise fails to compile against the old types. Rust alone
+checks shapes, and names the path of a bad field; the facade keeps callbacks,
+handles, and rules across fields. An unknown field is an error only at the top
+level, which the facade builds. Other operations read positional arguments.
+
 The V8 boundary decodes recognized typed fields without conversion hooks and
 rejects numeric precision loss. Typed native failures supply stable public codes;
 argument and numeric errors stay author-side categories. Descriptor metadata
