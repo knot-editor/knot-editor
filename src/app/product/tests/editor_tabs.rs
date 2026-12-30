@@ -46,7 +46,7 @@ fn a_tab_shows_its_dirty_and_pinned_indicators(cx: &mut TestAppContext) {
 fn a_decorated_document_tab_keeps_its_indicators_and_follows_the_registry(cx: &mut TestAppContext) {
     use crate::app::resource::ResourceUri;
     use crate::app::resource_decorations::{
-        ApplicationResourceDecorations, Decoration, DecorationOwner, decoration_of,
+        ApplicationResourceDecorations, DecorationOwner, ResourceDecoration, decoration_of,
     };
     use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
@@ -84,7 +84,7 @@ fn a_decorated_document_tab_keeps_its_indicators_and_follows_the_registry(cx: &m
             source,
             vec![(
                 uri.clone(),
-                Some(Decoration {
+                Some(ResourceDecoration {
                     color: Some("diff.modified".into()),
                     tooltip: Some("Modified".into()),
                     ..Default::default()

@@ -24,56 +24,31 @@ impl From<AccessError> for WebViewError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct WebViewHtmlArguments {
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct WebViewOptions {
     html: String,
+    #[argument(default)]
     roots: Vec<knot_model::resource::ResourceUri>,
+    #[argument(default)]
     remote: bool,
 }
 
-impl HostArguments for WebViewHtmlArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            html: reader.text(2, "web view html must be text")?,
-            roots: reader
-                .text_list(3)?
-                .iter()
-                .map(|root| knot_model::resource::ResourceUri::parse(root))
-                .collect::<Result<_, _>>()
-                .map_err(|_| DecodeError::Type("web view roots must be resource URIs"))?,
-            remote: reader
-                .optional_boolean(4, "web view remote must be a boolean")?
-                .unwrap_or(false),
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct WebViewReference {
     view: u64,
 }
 
-impl HostArguments for WebViewReference {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            view: reader.integer(2)?,
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct WebViewTextArguments {
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct WebViewPage {
     view: u64,
-    text: String,
+    html: String,
 }
 
-impl HostArguments for WebViewTextArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            view: reader.integer(2)?,
-            text: reader.text(3, "web view text must be text")?,
-        })
-    }
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct WebViewMessage {
+    view: u64,
+    /// JSON text.
+    message: String,
 }
 
 fn caller(context: &HostContext) -> ExtensionKey {
@@ -84,7 +59,7 @@ fn caller(context: &HostContext) -> ExtensionKey {
 #[host_operation("createWebView")]
 async fn create_web_view(
     context: HostContext,
-    arguments: WebViewHtmlArguments,
+    arguments: WebViewOptions,
 ) -> Result<u64, WebViewError> {
     let key = caller(&context);
     context.foreground(|host, cx| {
@@ -99,14 +74,14 @@ async fn create_web_view(
 #[host_operation("setWebViewHtml")]
 async fn set_web_view_html(
     context: HostContext,
-    arguments: WebViewTextArguments,
+    arguments: WebViewPage,
 ) -> Result<(), WebViewError> {
     let key = caller(&context);
     context.foreground(|host, cx| {
         let view = host
             .owned_web_view(key, arguments.view)
             .ok_or(WebViewError::WebViewClosed)?;
-        view.update(cx, |view, cx| view.set_html(arguments.text, cx));
+        view.update(cx, |view, cx| view.set_html(arguments.html, cx));
         Ok(())
     })?
 }
@@ -115,14 +90,14 @@ async fn set_web_view_html(
 #[host_operation("postWebView")]
 async fn post_web_view(
     context: HostContext,
-    arguments: WebViewTextArguments,
+    arguments: WebViewMessage,
 ) -> Result<(), WebViewError> {
     let key = caller(&context);
     context.foreground(|host, cx| {
         let view = host
             .owned_web_view(key, arguments.view)
             .ok_or(WebViewError::WebViewClosed)?;
-        view.update(cx, |view, _| view.post(arguments.text));
+        view.update(cx, |view, _| view.post(arguments.message));
         Ok(())
     })?
 }

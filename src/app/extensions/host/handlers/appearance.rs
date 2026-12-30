@@ -1,6 +1,9 @@
 //! Themes, colors, and icons.
 
 use super::*;
+use crate::app::theme::{Appearance, ColorDefault};
+use knot_model::themes::SyntaxStyle;
+use knot_protocol::arguments::Entries;
 
 /// Failures of a theme operation.
 #[derive(Debug, HostError)]
@@ -34,28 +37,50 @@ fn theme_owner(context: &HostContext) -> ThemeOwner {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-struct ThemeDefinitionArguments(ThemeDefinition);
+/// A [`ThemeDefinition`] as an author gives it.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ThemeArguments::check)]
+struct ThemeArguments {
+    name: String,
+    appearance: Appearance,
+    #[argument(default)]
+    colors: Entries<String>,
+    #[argument(default)]
+    syntax: Entries<SyntaxStyle>,
+    #[argument(default)]
+    chrome: Entries<f32>,
+}
 
-impl HostArguments for ThemeDefinitionArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let definition: ThemeDefinition =
-            serde_json::from_value(setting_value(reader.command_arguments(2)?))
-                .map_err(|_| DecodeError::Type("invalid theme definition"))?;
-        match definition.invalid_value() {
-            Some(message) => Err(DecodeError::Type(message)),
-            None => Ok(Self(definition)),
+impl ThemeArguments {
+    fn definition(&self) -> ThemeDefinition {
+        let Self {
+            name,
+            appearance,
+            colors,
+            syntax,
+            chrome,
+        } = self.clone();
+        ThemeDefinition {
+            name,
+            appearance,
+            colors: colors.0,
+            syntax: syntax.0,
+            chrome: chrome.0,
         }
+    }
+
+    fn check(&self) -> Result<(), DecodeError> {
+        self.definition().check()
     }
 }
 
 #[host_operation("registerTheme")]
 async fn register_theme(
     context: HostContext,
-    arguments: ThemeDefinitionArguments,
+    arguments: ThemeArguments,
 ) -> Result<u64, ThemeError> {
-    let arguments = arguments.0;
-    if let Some(capture) = arguments.unknown_capture() {
+    let definition = arguments.definition();
+    if let Some(capture) = definition.unknown_capture() {
         return Err(ThemeError::UnknownCapture {
             capture: capture.into(),
         });
@@ -64,21 +89,13 @@ async fn register_theme(
     Ok(context.foreground(|_, cx| {
         cx.default_global::<ApplicationThemes>()
             .0
-            .register(owner, arguments)
+            .register(owner, definition)
     })?)
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ThemeRegistrationArguments {
     registration: u64,
-}
-
-impl HostArguments for ThemeRegistrationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            registration: reader.integer(2)?,
-        })
-    }
 }
 
 #[host_operation("unregisterTheme")]
@@ -127,86 +144,87 @@ fn icon_owner(context: &HostContext) -> IconOwner {
     }
 }
 
-fn icon_name(name: String) -> Result<String, DecodeError> {
-    if knot_model::icons::is_icon_name(&name) {
-        Ok(name)
+/// The name of an icon.
+#[derive(Clone, Debug, PartialEq)]
+struct IconName(String);
+
+impl ArgumentValue for IconName {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        let name = String::decode(reader)?;
+        check_icon_name(&name)?;
+        Ok(Self(name))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        String::typescript(types)
+    }
+}
+
+fn check_icon_name(name: &str) -> Result<(), DecodeError> {
+    if knot_model::icons::is_icon_name(name) {
+        Ok(())
     } else {
-        Err(DecodeError::Type(
-            "icon name must use letters, digits, and . - _",
+        Err(DecodeError::invalid(
+            "must use only letters, digits, and . - _",
         ))
     }
 }
 
-fn icon_definition(
-    value: knot_protocol::CommandArgumentValue,
-) -> Result<IconDefinition, DecodeError> {
-    let spec: IconSpec = serde_json::from_value(setting_value(value))
-        .map_err(|_| DecodeError::Type("invalid icon definition"))?;
-    if spec.lucide_name().is_some_and(|name| !glyph_exists(name)) {
-        return Err(DecodeError::Type("unknown Lucide icon"));
+/// An icon's definition, written as an [`IconSpec`].
+#[derive(Clone, Debug, PartialEq)]
+struct IconArgument(IconDefinition);
+
+impl ArgumentValue for IconArgument {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        let spec = <IconSpec as ArgumentValue>::decode(reader)?;
+        if spec.lucide_name().is_some_and(|name| !glyph_exists(name)) {
+            return Err(DecodeError::invalid("must be a Lucide icon").within("lucide"));
+        }
+        spec.definition().map(Self)
     }
-    spec.definition().map_err(DecodeError::Type)
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        <IconSpec as ArgumentValue>::typescript(types)
+    }
 }
 
 /// A name and the definition it gets.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct NamedIcon {
-    name: String,
-    definition: IconDefinition,
-}
-
-impl HostArguments for NamedIcon {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            name: icon_name(reader.text(2, "icon name must be text")?)?,
-            definition: icon_definition(reader.command_arguments(3)?)?,
-        })
-    }
+    name: IconName,
+    definition: IconArgument,
 }
 
 /// A pack's name and the icons it defines.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = IconPackArguments::check)]
 pub(crate) struct IconPackArguments {
     name: String,
-    icons: BTreeMap<String, IconDefinition>,
+    icons: Entries<IconArgument>,
 }
 
-impl HostArguments for IconPackArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let name = reader.text(2, "icon pack name must be text")?;
-        if name.is_empty() {
-            return Err(DecodeError::Type("icon pack name must be nonempty"));
-        }
-        let knot_protocol::CommandArgumentValue::Object(entries) = reader.command_arguments(3)?
-        else {
-            return Err(DecodeError::Type("icon pack icons must be an object"));
-        };
-        let icons = entries
-            .into_iter()
-            .map(|(icon, value)| Ok((icon_name(icon)?, icon_definition(value)?)))
-            .collect::<Result<_, DecodeError>>()?;
-        Ok(Self { name, icons })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct IconRegistrationArguments {
-    registration: u64,
-}
-
-impl HostArguments for IconRegistrationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            registration: reader.integer(2)?,
+impl IconPackArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("name", &self.name)?;
+        self.icons.0.keys().try_for_each(|name| {
+            check_icon_name(name).map_err(|error| error.within(name).within("icons"))
         })
     }
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct IconRegistrationArguments {
+    registration: u64,
 }
 
 #[host_operation("defineIcon")]
 async fn define_icon(context: HostContext, arguments: NamedIcon) -> Result<(), IconError> {
     let owner = icon_owner(&context);
     context.foreground(|_, cx| {
-        let NamedIcon { name, definition } = arguments;
+        let NamedIcon {
+            name: IconName(name),
+            definition: IconArgument(definition),
+        } = arguments;
         cx.default_global::<ApplicationIcons>()
             .0
             .define(owner, &name, definition)
@@ -225,8 +243,8 @@ async fn register_icon_override(
     Ok(context.foreground(|_, cx| {
         let id = cx.default_global::<ApplicationIcons>().0.register_override(
             owner,
-            &arguments.name,
-            arguments.definition,
+            &arguments.name.0,
+            arguments.definition.0,
         );
         refresh_icons(cx);
         id
@@ -263,7 +281,12 @@ async fn register_icon_pack(
         let id = cx.default_global::<ApplicationIcons>().0.register_pack(
             owner,
             &arguments.name,
-            arguments.icons,
+            arguments
+                .icons
+                .0
+                .into_iter()
+                .map(|(name, icon)| (name, icon.0))
+                .collect(),
         );
         refresh_icons(cx);
         id
@@ -291,35 +314,45 @@ async fn unregister_icon_pack(
 }
 
 /// Pattern-to-name maps for files, extensions, and folders.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct IconAssociationArguments(IconAssociation);
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = IconAssociationArguments::check)]
+pub(crate) struct IconAssociationArguments {
+    #[argument(default)]
+    files: BTreeMap<String, IconName>,
+    #[argument(default)]
+    extensions: BTreeMap<String, IconName>,
+    #[argument(default)]
+    folders: BTreeMap<String, IconName>,
+}
 
-impl HostArguments for IconAssociationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let mut claims = |index| {
-            let knot_protocol::CommandArgumentValue::Object(entries) =
-                reader.command_arguments(index)?
-            else {
-                return Err(DecodeError::Type("icon associations must be objects"));
-            };
-            entries
+impl IconAssociationArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        for (field, claims) in [
+            ("files", &self.files),
+            ("extensions", &self.extensions),
+            ("folders", &self.folders),
+        ] {
+            if claims.contains_key("") {
+                return Err(DecodeError::invalid("must not have an empty pattern").within(field));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl From<IconAssociationArguments> for IconAssociation {
+    fn from(arguments: IconAssociationArguments) -> Self {
+        let claims = |claims: BTreeMap<String, IconName>| {
+            claims
                 .into_iter()
-                .map(|(pattern, value)| {
-                    let knot_protocol::CommandArgumentValue::String(icon) = value else {
-                        return Err(DecodeError::Type("associated icon names must be text"));
-                    };
-                    if pattern.is_empty() {
-                        return Err(DecodeError::Type("association patterns must be nonempty"));
-                    }
-                    Ok((pattern, icon_name(icon)?))
-                })
-                .collect::<Result<_, DecodeError>>()
+                .map(|(pattern, icon)| (pattern, icon.0))
+                .collect()
         };
-        Ok(Self(IconAssociation {
-            files: claims(2)?,
-            extensions: claims(3)?,
-            folders: claims(4)?,
-        }))
+        Self {
+            files: claims(arguments.files),
+            extensions: claims(arguments.extensions),
+            folders: claims(arguments.folders),
+        }
     }
 }
 
@@ -333,7 +366,7 @@ async fn register_icon_association(
         let id = cx
             .default_global::<ApplicationIcons>()
             .0
-            .associate(owner, arguments.0);
+            .associate(owner, arguments.into());
         refresh_icons(cx);
         id
     })?)
@@ -377,17 +410,9 @@ async fn list_themes(context: HostContext, _: ()) -> Result<Vec<ThemeInfo>, Acce
     })
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ThemeName {
     name: String,
-}
-
-impl HostArguments for ThemeName {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            name: reader.text(2, "theme name must be text")?,
-        })
-    }
 }
 
 #[host_operation("getTheme")]
@@ -402,33 +427,24 @@ async fn get_theme(
 }
 
 /// The color a package defines.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct DefinedColor(ColorDefinition);
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = DefinedColor::check)]
+pub(crate) struct DefinedColor {
+    key: String,
+    description: String,
+    defaults: ColorDefaults,
+}
 
-impl HostArguments for DefinedColor {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let key = reader.text(2, "color key must be text")?;
-        let description = reader.text(3, "color description must be text")?;
-        let mut default = |index| {
-            reader
-                .text(index, "color default must be text")
-                .and_then(|text| {
-                    crate::app::themes::color_default(&text).ok_or(DecodeError::Type(
-                        "color default must be #rrggbb, #rrggbbaa, or a color key",
-                    ))
-                })
-        };
-        let dark = default(4)?;
-        let light = default(5)?;
-        if key.is_empty() {
-            return Err(DecodeError::Type("color key must be nonempty text"));
-        }
-        Ok(Self(ColorDefinition {
-            key,
-            description,
-            dark,
-            light,
-        }))
+/// A color's default for each appearance.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+struct ColorDefaults {
+    dark: ColorDefault,
+    light: ColorDefault,
+}
+
+impl DefinedColor {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("key", &self.key)
     }
 }
 
@@ -436,10 +452,20 @@ impl HostArguments for DefinedColor {
 async fn define_color(context: HostContext, arguments: DefinedColor) -> Result<(), ThemeError> {
     let owner = theme_owner(&context);
     context.foreground(|_, cx| {
-        let key = arguments.0.key.clone();
+        let DefinedColor {
+            key,
+            description,
+            defaults,
+        } = arguments;
+        let definition = ColorDefinition {
+            key: key.clone(),
+            description,
+            dark: defaults.dark,
+            light: defaults.light,
+        };
         cx.default_global::<ApplicationThemes>()
             .0
-            .define_color(owner, arguments.0)
+            .define_color(owner, definition)
             .map_err(|_| ThemeError::DuplicateColor { key })
     })?
 }

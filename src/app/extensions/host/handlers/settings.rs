@@ -40,11 +40,6 @@ impl SettingError {
     }
 }
 
-/// A JSON value from JavaScript; see [`knot_model::settings::restore_integers`].
-pub(super) fn setting_value(value: knot_protocol::CommandArgumentValue) -> serde_json::Value {
-    knot_model::settings::restore_integers(serde_json::to_value(value).expect("validated JSON"))
-}
-
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 #[argument(check = SettingDefinitionArguments::check)]
 struct SettingDefinitionArguments {

@@ -34,7 +34,7 @@ use crate::app::menus::{ApplicationMenus, MenuItem, MenuLocation, MenuOwner};
 use crate::app::picker::{PickerHighlight, PickerRequest};
 use crate::app::product::PickerScope;
 use crate::app::resource_decorations::{
-    ApplicationResourceDecorations, Decoration, DecorationOwner,
+    ApplicationResourceDecorations, DecorationOwner, ResourceDecoration,
 };
 use crate::app::settings::{
     ApplicationSettings, SettingDefinition, SettingOwner, SettingType, SettingsError, SettingsScope,
@@ -82,16 +82,16 @@ mod transient;
 mod views;
 mod web;
 pub(crate) use buffers::*;
+#[cfg(test)]
+pub(crate) use chrome::{ClipboardArguments, write_clipboard};
 pub(crate) use commands::*;
 pub(crate) use contracts::*;
 pub(crate) use documents::*;
 pub(crate) use editor::*;
 pub(crate) use files::*;
 use knot_protocol::declarations::{
-    ArgumentReader, DecodeError, EncodedValue, HostArguments, HostError, HostSuccess, encode_json,
-    host_operation,
+    DecodeError, EncodedValue, HostArguments, HostError, HostSuccess, encode_json, host_operation,
 };
-pub(crate) use settings::*;
 pub(crate) use storage::*;
 pub(crate) use transient::*;
 pub(crate) use views::*;
@@ -255,30 +255,10 @@ impl From<AccessError> for OpenError {
 
 #[cfg(test)]
 mod tests {
-    use super::chrome::{ClipboardArguments, write_clipboard};
     use super::*;
     use crate::test_support::settle;
     use gpui::TestAppContext;
     use knot_protocol::RequestId;
-
-    #[test]
-    fn setting_values_restore_integers_from_javascript_doubles() {
-        use knot_protocol::CommandArgumentValue as Js;
-        let value = Js::Object(
-            [
-                ("integer".into(), Js::Number(4.0)),
-                ("fraction".into(), Js::Number(4.5)),
-                ("unsafe".into(), Js::Number(1e17)),
-                ("list".into(), Js::Array(vec![Js::Number(-2.0)])),
-            ]
-            .into(),
-        );
-        let value = setting_value(value);
-        assert!(value["integer"].is_i64());
-        assert!(value["list"][0].is_i64());
-        assert!(value["fraction"].is_f64());
-        assert!(value["unsafe"].is_f64());
-    }
 
     #[gpui::test]
     async fn immediate_handler_commits_and_rejects_a_disposed_context(cx: &mut TestAppContext) {

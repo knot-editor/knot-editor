@@ -1033,24 +1033,5 @@ impl SettingsStore {
     }
 }
 
-/// A JSON value from JavaScript, whose numbers all arrive as doubles, with
-/// integral numbers restored as integers so they satisfy `integer`.
-pub fn restore_integers(value: Value) -> Value {
-    match value {
-        Value::Number(number) => match number.as_f64() {
-            Some(float) if float.fract() == 0.0 && float.abs() <= 9_007_199_254_740_991.0 => {
-                (float as i64).into()
-            }
-            _ => Value::Number(number),
-        },
-        Value::Array(items) => items.into_iter().map(restore_integers).collect(),
-        Value::Object(fields) => fields
-            .into_iter()
-            .map(|(key, value)| (key, restore_integers(value)))
-            .collect(),
-        other => other,
-    }
-}
-
 #[cfg(test)]
 mod tests;

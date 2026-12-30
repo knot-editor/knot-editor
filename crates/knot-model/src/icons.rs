@@ -16,7 +16,10 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{
+    ExtensionId, ExtensionLifecycleId,
+    declarations::{DecodeError, HostArguments},
+};
 
 /// The name of the icon painted for a name no level defines.
 pub const FALLBACK: &str = "fallback";
@@ -60,8 +63,9 @@ impl IconDefinition {
 
 /// An icon definition as an extension writes it: exactly one of `svg` and
 /// `lucide`, and an optional `color`.
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, HostArguments)]
 #[serde(deny_unknown_fields)]
+#[argument(strict)]
 pub struct IconSpec {
     #[serde(default)]
     svg: Option<String>,
@@ -77,20 +81,25 @@ impl IconSpec {
         self.lucide.as_deref()
     }
 
-    /// The definition, or why the spec is invalid.
-    pub fn definition(self) -> Result<IconDefinition, &'static str> {
+    /// The definition, or what is wrong with the spec.
+    pub fn definition(self) -> Result<IconDefinition, DecodeError> {
+        let invalid = |field: &str, problem: &str| DecodeError::invalid(problem).within(field);
         let source = match (self.svg, self.lucide) {
             (Some(svg), None) if looks_like_svg(&svg) => IconSource::Svg(svg),
-            (Some(_), None) => return Err("icon svg must be an SVG document"),
+            (Some(_), None) => return Err(invalid("svg", "must be an SVG document")),
             (None, Some(name)) if is_glyph_name(&name) => IconSource::Lucide(name),
-            (None, Some(_)) => return Err("icon lucide must be a glyph name"),
-            _ => return Err("an icon needs exactly one of svg and lucide"),
+            (None, Some(_)) => return Err(invalid("lucide", "must be a glyph name")),
+            _ => {
+                return Err(DecodeError::invalid(
+                    "must have exactly one of svg and lucide",
+                ));
+            }
         };
         let color = match self.color.as_deref() {
             None => IconColor::Surface,
-            Some("") => return Err("icon color must be nonempty"),
+            Some("") => return Err(invalid("color", "must not be empty")),
             Some("original") if matches!(source, IconSource::Svg(_)) => IconColor::Original,
-            Some("original") => return Err("only an svg icon can keep its original colors"),
+            Some("original") => return Err(invalid("color", "can be original only with svg")),
             Some(key) => IconColor::Key(key.to_owned()),
         };
         Ok(IconDefinition { source, color })

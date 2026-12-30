@@ -2,15 +2,15 @@ import { request } from "./requests.js";
 import { destinationAuthority, documentPresentationFromNative } from "./targets.js";
 import { expectFunction, type Opts, type Rec, string, validateJsonValue } from "./values.js";
 
-export async function storageRead(key: unknown) {
-  const result = await request("storageRead", string(key, "storage key must be text"));
+export async function storageRead(key: Native) {
+  const result = await request("storageRead", { key });
   return Object.freeze(result.found ? { found: true, value: validateJsonValue(result.value) } : { found: false });
 }
-export async function storageWrite(key: unknown, value: unknown) {
-  await request("storageWrite", string(key, "storage key must be text"), validateJsonValue(value));
+export async function storageWrite(key: Native, value: unknown) {
+  await request("storageWrite", { key, value: validateJsonValue(value) });
 }
-export async function storageDelete(key: unknown) {
-  await request("storageDelete", string(key, "storage key must be text"));
+export async function storageDelete(key: Native) {
+  await request("storageDelete", { key });
 }
 export async function storageList() {
   return Object.freeze(await request("storageList"));
@@ -65,11 +65,11 @@ export async function recoveryList() {
 export async function recoveryRetain(id: Native) {
   return captureFromNative(await request("recoveryRetain", { id }));
 }
-export async function recoveryRelease(id: unknown) {
-  return await request("recoveryRelease", string(id, "capture identity must be text"));
+export async function recoveryRelease(id: Native) {
+  return await request("recoveryRelease", { id });
 }
-export async function recoveryRestore(id: unknown, options?: Opts) {
-  const value = await request("recoveryRestore", string(id, "capture identity must be text"), destinationAuthority(options));
+export async function recoveryRestore(id: Native, options?: Opts) {
+  const value = await request("recoveryRestore", { id, target: destinationAuthority(options) });
   const presentation = documentPresentationFromNative(value.presentation);
   return Object.freeze(value.outcome === "restored"
     ? { outcome: "restored", resource: value.resource, ...presentation }

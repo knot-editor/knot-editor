@@ -11,21 +11,21 @@ fn uri(text: &str) -> ResourceUri {
     ResourceUri::parse(text).unwrap()
 }
 
-fn color(key: &str) -> Decoration {
-    Decoration {
+fn color(key: &str) -> ResourceDecoration {
+    ResourceDecoration {
         color: Some(key.into()),
-        ..Decoration::default()
+        ..ResourceDecoration::default()
     }
 }
 
-fn propagating(key: &str) -> Decoration {
-    Decoration {
+fn propagating(key: &str) -> ResourceDecoration {
+    ResourceDecoration {
         propagate: true,
         ..color(key)
     }
 }
 
-fn set(registry: &mut DecorationRegistry, source: u64, text: &str, decoration: Decoration) {
+fn set(registry: &mut DecorationRegistry, source: u64, text: &str, decoration: ResourceDecoration) {
     registry
         .set(
             owner(1),
@@ -64,7 +64,7 @@ fn color_badge_and_tooltip_merge_separately() {
         &mut registry,
         first,
         "file:///a",
-        Decoration {
+        ResourceDecoration {
             color: Some("warning".into()),
             badge: Some(Badge::Text("W".into())),
             tooltip: Some("one".into()),
@@ -75,7 +75,7 @@ fn color_badge_and_tooltip_merge_separately() {
         &mut registry,
         second,
         "file:///a",
-        Decoration {
+        ResourceDecoration {
             color: Some("vcs.added".into()),
             badge: Some(Badge::Icon("vcs.added".into())),
             tooltip: Some("two".into()),
@@ -99,9 +99,9 @@ fn a_badge_competes_only_with_other_badges() {
         &mut registry,
         first,
         "file:///a",
-        Decoration {
+        ResourceDecoration {
             badge: Some(Badge::Text("M".into())),
-            ..Decoration::default()
+            ..ResourceDecoration::default()
         },
     );
     set(&mut registry, second, "file:///a", color("error"));
@@ -118,7 +118,7 @@ fn propagation_reaches_ancestors_of_the_same_authority_only() {
         &mut registry,
         source,
         "file:///repo/src/main.rs",
-        Decoration {
+        ResourceDecoration {
             badge: Some(Badge::Text("M".into())),
             tooltip: Some("Modified".into()),
             ..propagating("vcs.modified")
@@ -166,9 +166,9 @@ fn a_direct_color_beats_a_propagated_one_and_a_propagated_one_fills_in() {
         &mut registry,
         source,
         "file:///repo",
-        Decoration {
+        ResourceDecoration {
             badge: Some(Badge::Text("D".into())),
-            ..Decoration::default()
+            ..ResourceDecoration::default()
         },
     );
     let resolved = registry.lookup(&uri("file:///repo")).unwrap();
@@ -293,21 +293,22 @@ fn removing_a_source_or_lifecycle_removes_its_decorations() {
 
 #[test]
 fn badge_text_holds_one_or_two_grapheme_clusters() {
-    let text = |text: &str| Decoration {
+    let text = |text: &str| ResourceDecoration {
         badge: Some(Badge::Text(text.into())),
-        ..Decoration::default()
+        ..ResourceDecoration::default()
     };
-    assert!(text("M").is_valid());
-    assert!(text("MM").is_valid());
-    assert!(text("👨‍👩‍👧é").is_valid());
-    assert!(!text("").is_valid());
-    assert!(!text("MMM").is_valid());
+    assert!(text("M").check().is_ok());
+    assert!(text("MM").check().is_ok());
+    assert!(text("👨‍👩‍👧é").check().is_ok());
+    assert!(!text("").check().is_ok());
+    assert!(!text("MMM").check().is_ok());
     assert!(
-        !Decoration {
+        !ResourceDecoration {
             badge: Some(Badge::Icon(String::new())),
-            ..Decoration::default()
+            ..ResourceDecoration::default()
         }
-        .is_valid()
+        .check()
+        .is_ok()
     );
 }
 
@@ -324,10 +325,10 @@ fn a_folder_configurations_decorations_stop_at_its_root() {
     );
     let mut registry = DecorationRegistry::default();
     let source = registry.create_source(owner);
-    let error = Decoration {
+    let error = ResourceDecoration {
         color: Some("error".into()),
         propagate: true,
-        ..Decoration::default()
+        ..ResourceDecoration::default()
     };
     registry.set(
         owner,

@@ -17,11 +17,19 @@ fn definition(name: &str, appearance: Appearance, background: &str) -> ThemeDefi
             "keyword".into(),
             SyntaxStyle {
                 color: Some("#ff0000".into()),
-                font_weight: Some(700),
+                font_weight: Some(FontWeight(700)),
                 ..Default::default()
             },
         )]),
         chrome: BTreeMap::new(),
+    }
+}
+
+/// What `check` finds wrong with an invalid theme.
+fn problem(theme: &ThemeDefinition) -> String {
+    match theme.check() {
+        Err(DecodeError::Field(error)) => error.to_string(),
+        other => panic!("expected a field error, got {other:?}"),
     }
 }
 
@@ -142,21 +150,27 @@ fn validation_rejects_bad_colors_captures_and_weights_but_keeps_open_keys() {
         .colors
         .insert("some.extension.key".into(), "#22222280".into());
     theme.syntax.insert("markup".into(), SyntaxStyle::default());
-    assert_eq!(theme.invalid_value(), None);
+    assert_eq!(theme.check(), Ok(()));
     assert_eq!(theme.unknown_capture(), None);
 
     let mut invalid = theme.clone();
     invalid.colors.insert("text".into(), "red".into());
-    assert!(invalid.invalid_value().is_some());
+    assert_eq!(
+        problem(&invalid),
+        "colors.text must be #rrggbb or #rrggbbaa"
+    );
     let mut invalid = theme.clone();
     invalid.syntax.insert(
         "type".into(),
         SyntaxStyle {
-            font_weight: Some(950),
+            font_weight: Some(FontWeight(950)),
             ..Default::default()
         },
     );
-    assert!(invalid.invalid_value().is_some());
+    assert_eq!(
+        problem(&invalid),
+        "syntax.type.fontWeight must be an integer from 100 to 900"
+    );
     let mut invalid = theme;
     invalid
         .syntax
@@ -170,7 +184,7 @@ fn validation_rejects_bad_colors_captures_and_weights_but_keeps_open_keys() {
 fn a_theme_sets_chrome_values_and_the_rest_keep_the_islands_defaults() {
     let mut flat = definition("Flat", Appearance::Dark, "#101010");
     flat.chrome = BTreeMap::from([("cardRadius".into(), 0.), ("cardBorder".into(), 1.)]);
-    assert_eq!(flat.invalid_value(), None);
+    assert_eq!(flat.check(), Ok(()));
     let theme = flat.theme(&native_color_definitions());
     assert_eq!(theme.chrome.card_radius, 0.);
     assert_eq!(theme.chrome.card_border, 1.);
@@ -179,13 +193,17 @@ fn a_theme_sets_chrome_values_and_the_rest_keep_the_islands_defaults() {
 
 #[test]
 fn chrome_values_must_be_known_and_within_their_range() {
-    for (key, value) in [
-        ("cardRadius", 100.),
-        ("cardRadius", -1.),
-        ("cornerRadius", 1.),
+    for (key, value, expected) in [
+        ("cardRadius", 100., "chrome.cardRadius must be from 0 to 24"),
+        ("cardRadius", -1., "chrome.cardRadius must be from 0 to 24"),
+        (
+            "cornerRadius",
+            1.,
+            "chrome.cornerRadius is not a known field",
+        ),
     ] {
         let mut theme = definition("Bad", Appearance::Dark, "#101010");
         theme.chrome = BTreeMap::from([(key.into(), value)]);
-        assert!(theme.invalid_value().is_some(), "{key} {value}");
+        assert_eq!(problem(&theme), expected);
     }
 }

@@ -1,4 +1,3 @@
-import { decorationFields, TREE_DECORATION_FIELDS } from "./chrome.js";
 import { nativeLayout } from "./composites.js";
 import { errorStack } from "./errors.js";
 import { nativeBindings } from "./native.js";
@@ -7,8 +6,8 @@ import { callable, inTurn, registerCallable, request, whenRegistered } from "./r
 import { withSurfaceCallback } from "./surfaces.js";
 import { optionalWindowAuthority, windowTarget } from "./targets.js";
 import {
-  arrayItems, expectFunction, expectRecord, flag, type Fn, iconRef, iterableItems, optionalText, type Opts, record,
-  safeInteger, string, styledText, token, validateJsonValue,
+  arrayItems, expectFunction, expectRecord, flag, type Fn, iconRef, iterableItems, optionalText, type Opts, type Rec,
+  record, safeInteger, string, styledText, token, validateJsonValue,
 } from "./values.js";
 
 function treeActionOrder(value: unknown) {
@@ -67,6 +66,31 @@ function treePill(value: unknown) {
     color: string(value.color, "tree item pill color must be a theme color key"),
   };
 }
+const DECORATION_FIELDS = ["color", "badge", "tooltip"];
+function treeDecoration(value: unknown) {
+  if (value == null) return null;
+  const entry = record(value, "tree item decoration must be an object");
+  for (const field of Object.keys(entry)) {
+    if (!DECORATION_FIELDS.includes(field)) throw new TypeError(`unknown decoration field: ${field}`);
+  }
+  let badge: Rec | null = null;
+  if (entry.badge != null) {
+    const given = record(entry.badge, "decoration badge must be { icon } or { text }");
+    const keys = Object.keys(given);
+    if (keys.length !== 1 || (keys[0] !== "icon" && keys[0] !== "text")) {
+      throw new TypeError("decoration badge must be { icon } or { text }");
+    }
+    const name = string(given[keys[0]], `decoration badge ${keys[0]} must be text`);
+    if (keys[0] === "icon") {
+      if (name.length === 0) throw new TypeError("decoration badge icon must be nonempty");
+    } else {
+      const length = [...new Intl.Segmenter().segment(name)].length;
+      if (length < 1 || length > 2) throw new TypeError("decoration badge text must be one or two characters");
+    }
+    badge = { [keys[0]]: name };
+  }
+  return { color: optionalText(entry.color), badge, tooltip: optionalText(entry.tooltip) };
+}
 // An item of a tree that declares `columns` columns.
 function treeItem(value: unknown, columns: number) {
   expectRecord(value, "tree item must be an object");
@@ -107,7 +131,7 @@ function treeItem(value: unknown, columns: number) {
     draggable: value.draggable == null ? false : flag(value.draggable, "tree item draggable must be a boolean"),
     dropTarget: value.dropTarget == null ? false : flag(value.dropTarget, "tree item dropTarget must be a boolean"),
     resource: treeResource(value.resource),
-    decoration: value.decoration == null ? null : decorationFields(value.decoration, "tree item decoration", TREE_DECORATION_FIELDS),
+    decoration: treeDecoration(value.decoration),
     decorationColor: decorationColor === null ? "label" : decorationColor,
   };
 }

@@ -2132,10 +2132,7 @@ await commands.register("editor.outer", async () => {
 
 #[gpui::test]
 fn wrong_arguments_reject_with_the_path_of_the_bad_field(cx: &mut TestAppContext) {
-    let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
-    let key = operations::install_operation_fixture(
-        &host,
+    run_argument_cases(
         r#"
 import { commands, completionContract, documents, keymaps, languages, settings, windows, workbench } from "knot";
 await commands.register("extension.arguments", async () => {
@@ -2186,9 +2183,93 @@ await commands.register("extension.arguments", async () => {
   if (await settings.get("x.size") !== 4) throw new Error("size not set");
 });
 "#,
-        "extension.arguments",
         cx,
     );
+}
+
+#[gpui::test]
+fn wrong_appearance_and_chrome_arguments_reject_with_the_path_of_the_bad_field(
+    cx: &mut TestAppContext,
+) {
+    run_argument_cases(
+        r##"
+import { commands, decorations, icons, menus, processes, recovery, storage, themes, web, workbench } from "knot";
+await commands.register("extension.arguments", async () => {
+  const theme = (fields) => themes.register({ name: "x", appearance: "dark", ...fields });
+  const color = (fields) => themes.defineColor({ key: "x", description: "", defaults: { dark: "#000000", light: "text" }, ...fields });
+  const status = (fields) => workbench.registerStatusItem("x", { text: "x", ...fields });
+  const menu = (fields, location = "tab") => menus.add(location, { command: "x", ...fields });
+  const notice = (fields) => workbench.showNotice({ message: "x", ...fields });
+  const process = (fields) => processes.run({ command: "x", ...fields });
+  await using source = await decorations.createSource();
+  await using item = await status({});
+  const decorate = (decoration) => source.set({ "file:///a": decoration });
+  const cases = [
+    [() => theme({ name: "" }), "TypeError: name must not be empty"],
+    [() => theme({ appearance: "dim" }), `TypeError: appearance must be "dark" or "light"`],
+    [() => theme({ colors: { text: "red" } }), "TypeError: colors.text must be #rrggbb or #rrggbbaa"],
+    [() => theme({ syntax: { comment: { fontWeight: 50 } } }), "TypeError: syntax.comment.fontWeight must be an integer from 100 to 900"],
+    [() => theme({ syntax: { comment: { bold: true } } }), "TypeError: syntax.comment.bold is not a known field"],
+    [() => theme({ chrome: { cardRadius: 100 } }), "TypeError: chrome.cardRadius must be from 0 to 24"],
+    [() => themes.get(1), "TypeError: name must be text"],
+    [() => color({ key: "" }), "TypeError: key must not be empty"],
+    [() => color({ defaults: { dark: "#12", light: "text" } }), "TypeError: defaults.dark must be #rrggbb, #rrggbbaa, or a color key"],
+    [() => icons.define("a b", { lucide: "file" }), "TypeError: name must use only letters, digits, and . - _"],
+    [() => icons.define("x", {}), "TypeError: definition must have exactly one of svg and lucide"],
+    [() => icons.define("x", { lucide: "no-such-glyph" }), "TypeError: definition.lucide must be a Lucide icon"],
+    [() => icons.override("x", { lucide: "file", color: "original" }), "TypeError: definition.color can be original only with svg"],
+    [() => icons.registerPack({ name: "x", icons: { file: { lucide: "file", size: 2 } } }), "TypeError: icons.file.size is not a known field"],
+    [() => icons.associate({ files: { "": "file" } }), "TypeError: files must not have an empty pattern"],
+    [() => icons.associate({ folders: { src: 1 } }), "TypeError: folders.src must be text"],
+    [() => workbench.registerStatusItem("", { text: "x" }), "TypeError: id must not be empty"],
+    [() => status({ side: "top" }), `TypeError: options.side must be "left" or "right"`],
+    [() => status({ badge: { text: "x" } }), "TypeError: options.badge.color is required"],
+    [() => status({ priority: 0.5 }), "TypeError: options.priority must be a safe integer"],
+    [() => item.update(null), "TypeError: options is required without a window"],
+    [() => menu({}, "menubar.help"), "TypeError: location must be a menu location"],
+    [() => menu({ command: "" }), "TypeError: item.command must not be empty"],
+    [() => menu({ context: "selection" }), "TypeError: item.context needs a view"],
+    [() => menu({ view: "editor" }, "menubar.edit"), "TypeError: item.view must not be given in the menu bar"],
+    [() => menu({ when: ["resource:disk"] }), "RangeError: item.when[0] must be a valid condition term"],
+    [() => notice({ severity: "fatal" }), `TypeError: severity must be "info", "warning" or "error"`],
+    [() => notice({ actions: [{ title: "x", command: {} }] }), "TypeError: actions[0].command.name is required"],
+    [() => workbench.showMessage(1), "TypeError: text must be text"],
+    [() => workbench.markNotificationsRead([1, -1]), "TypeError: ids[1] must be a nonnegative safe integer"],
+    [() => decorate({ colour: "error" }), "TypeError: decorations.file:///a.colour is not a known field"],
+    [() => decorate({ badge: "M" }), "TypeError: decorations.file:///a.badge must be { icon } or { text }"],
+    [() => decorate({ badge: { text: "MMM" } }), "TypeError: decorations.file:///a.badge.text must be one or two characters"],
+    [() => decorate({ badge: { icon: "" } }), "TypeError: decorations.file:///a.badge.icon must not be empty"],
+    [() => workbench.writeClipboardText(1), "TypeError: text must be text"],
+    [() => workbench.openExternal("file:///a"), "TypeError: url must be an http, https, or mailto URL"],
+    [() => storage.read(1), "TypeError: key must be text"],
+    [() => recovery.release(1), "TypeError: id must be text"],
+    [() => process({ args: ["a", 1] }), "TypeError: args[1] must be text"],
+    [() => process({ env: { "A=B": "c" } }), "TypeError: env must have nonempty names without ="],
+    [() => process({ stdin: 1 }), "TypeError: stdin must be text"],
+    [() => web.create({ html: 1 }), "TypeError: html must be text"],
+    [() => web.create({ html: "", roots: ["file:///a", "nope"] }), "TypeError: roots[1] must be a resource URI"],
+    [() => web.create({ html: "", script: "" }), "TypeError: script is not a known field"],
+  ];
+  for (const [action, expected] of cases) {
+    let actual = "no error";
+    try { await action(); } catch (error) { actual = `${error.name}: ${error.message}`; }
+    if (actual !== expected) throw new Error(`expected ${expected}, got ${actual}`);
+  }
+  await theme({ colors: { text: undefined, icon: "#ffffff" }, syntax: { comment: undefined }, chrome: { cardGap: undefined } });
+  const { colors, syntax } = await themes.get("x");
+  if (Object.keys(colors).join() !== "icon" || Object.keys(syntax).length !== 0) throw new Error("undefined entries were kept");
+});
+"##,
+        cx,
+    );
+}
+
+/// Runs the command `extension.arguments` of a package, which throws when an
+/// error of its cases isn't the expected one.
+fn run_argument_cases(source: &str, cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let host = cx.update(crate::app::extensions::host::install);
+    let key = operations::install_operation_fixture(&host, source, "extension.arguments", cx);
     let (window, native_window) = operations::empty_headless_window(&documents, cx);
     assert_eq!(
         wait_for_command(

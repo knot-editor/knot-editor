@@ -2,21 +2,13 @@
 
 use super::*;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ClipboardArguments {
-    pub(super) text: String,
-}
-
-impl HostArguments for ClipboardArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            text: reader.text(2, "clipboard text must be text")?,
-        })
-    }
+    pub(crate) text: String,
 }
 
 #[host_operation("writeClipboardText")]
-pub(super) async fn write_clipboard(
+pub(crate) async fn write_clipboard(
     context: HostContext,
     arguments: ClipboardArguments,
 ) -> Result<(), AccessError> {
@@ -24,22 +16,21 @@ pub(super) async fn write_clipboard(
         .foreground(|_, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(arguments.text)))
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ExternalUrlArguments::check)]
 pub(crate) struct ExternalUrlArguments {
     url: String,
 }
 
-impl HostArguments for ExternalUrlArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let url = reader.text(2, "url must be text")?;
-        let allowed = url::Url::parse(&url)
+impl ExternalUrlArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        let allowed = url::Url::parse(&self.url)
             .is_ok_and(|parsed| matches!(parsed.scheme(), "http" | "https" | "mailto"));
-        if !allowed {
-            return Err(DecodeError::Type(
-                "url must be an http, https, or mailto URL",
-            ));
+        if allowed {
+            Ok(())
+        } else {
+            Err(DecodeError::invalid("must be an http, https, or mailto URL").within("url"))
         }
-        Ok(Self { url })
     }
 }
 
@@ -84,23 +75,16 @@ fn status_owner(context: &HostContext) -> StatusOwner {
     }
 }
 
-fn status_item(value: knot_protocol::CommandArgumentValue) -> Result<StatusItem, DecodeError> {
-    serde_json::from_value(setting_value(value))
-        .map_err(|_| DecodeError::Type("invalid status item"))
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = StatusItemRegistration::check)]
 pub(crate) struct StatusItemRegistration {
     id: String,
-    item: StatusItem,
+    options: StatusItem,
 }
 
-impl HostArguments for StatusItemRegistration {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            id: reader.text(2, "status item id must be text")?,
-            item: status_item(reader.command_arguments(3)?)?,
-        })
+impl StatusItemRegistration {
+    fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("id", &self.id)
     }
 }
 
@@ -111,32 +95,30 @@ async fn register_status_item(
 ) -> Result<u64, StatusItemError> {
     let owner = status_owner(&context);
     Ok(context.foreground(|_, cx| {
-        cx.default_global::<ApplicationStatusBar>()
-            .0
-            .register(owner, arguments.id, arguments.item)
+        cx.default_global::<ApplicationStatusBar>().0.register(
+            owner,
+            arguments.id,
+            arguments.options,
+        )
     })?)
 }
 
 /// A new value for a registration, or for one window's replacement of it,
 /// where null clears the replacement.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = StatusItemUpdate::check)]
 pub(crate) struct StatusItemUpdate {
     registration: u64,
-    item: Option<StatusItem>,
+    options: Option<StatusItem>,
     window: Option<String>,
 }
 
-impl HostArguments for StatusItemUpdate {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let item = match reader.command_arguments(3)? {
-            knot_protocol::CommandArgumentValue::Null => None,
-            value => Some(status_item(value)?),
-        };
-        Ok(Self {
-            registration: reader.integer(2)?,
-            item,
-            window: reader.optional_text(4, "window target must be text or null")?,
-        })
+impl StatusItemUpdate {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.options.is_none() && self.window.is_none() {
+            return Err(DecodeError::invalid("is required without a window").within("options"));
+        }
+        Ok(())
     }
 }
 
@@ -154,7 +136,7 @@ async fn update_status_item(
                 owner,
                 arguments.registration,
                 arguments.window.as_deref(),
-                arguments.item.as_ref(),
+                arguments.options.as_ref(),
             )
         });
         if unchanged {
@@ -164,7 +146,7 @@ async fn update_status_item(
             owner,
             arguments.registration,
             arguments.window,
-            arguments.item,
+            arguments.options,
         ) {
             Ok(())
         } else {
@@ -173,13 +155,9 @@ async fn update_status_item(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct StatusItemRegistrationId(u64);
-
-impl HostArguments for StatusItemRegistrationId {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self(reader.integer(2)?))
-    }
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct StatusItemRegistrationId {
+    registration: u64,
 }
 
 #[host_operation("unregisterStatusItem")]
@@ -192,7 +170,7 @@ async fn unregister_status_item(
         if cx
             .default_global::<ApplicationStatusBar>()
             .0
-            .unregister(owner, arguments.0)
+            .unregister(owner, arguments.registration)
         {
             Ok(())
         } else {
@@ -244,37 +222,10 @@ async fn create_decoration_source(context: HostContext, _: ()) -> Result<u64, De
 
 /// The changes one `set` makes to a source: URIs mapped to a decoration, or
 /// to null to remove it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct DecorationChanges {
     source: u64,
-    changes: Vec<(String, Option<Decoration>)>,
-}
-
-impl HostArguments for DecorationChanges {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let source = reader.integer(2)?;
-        let serde_json::Value::Object(entries) = setting_value(reader.command_arguments(3)?) else {
-            return Err(DecodeError::Type("decorations must be an object"));
-        };
-        let changes = entries
-            .into_iter()
-            .map(|(uri, value)| {
-                let decoration = match value {
-                    serde_json::Value::Null => None,
-                    value => {
-                        let decoration: Decoration = serde_json::from_value(value)
-                            .map_err(|_| DecodeError::Type("invalid decoration"))?;
-                        if !decoration.is_valid() {
-                            return Err(DecodeError::Type("invalid decoration badge"));
-                        }
-                        Some(decoration)
-                    }
-                };
-                Ok((uri, decoration))
-            })
-            .collect::<Result<_, DecodeError>>()?;
-        Ok(Self { source, changes })
-    }
+    decorations: BTreeMap<String, Option<ResourceDecoration>>,
 }
 
 #[host_operation("setDecorations")]
@@ -284,8 +235,8 @@ async fn set_decorations(
 ) -> Result<(), DecorationError> {
     let owner = decoration_owner(&context);
     let providers = context.foreground(|_, cx| KnotWindow::filesystems(cx))?;
-    let mut changes = Vec::with_capacity(arguments.changes.len());
-    for (uri, decoration) in arguments.changes {
+    let mut changes = Vec::with_capacity(arguments.decorations.len());
+    for (uri, decoration) in arguments.decorations {
         let uri = knot_model::files::normalize(&providers, &uri)
             .await
             .map_err(|error| product::operations::resource_error(error.into()))?;
@@ -309,13 +260,9 @@ async fn set_decorations(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct DecorationSourceId(u64);
-
-impl HostArguments for DecorationSourceId {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self(reader.integer(2)?))
-    }
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct DecorationSourceId {
+    source: u64,
 }
 
 #[host_operation("clearDecorations")]
@@ -329,7 +276,7 @@ async fn clear_decorations(
         match cx
             .default_global::<ApplicationResourceDecorations>()
             .0
-            .clear(owner, arguments.0, &owners)
+            .clear(owner, arguments.source, &owners)
         {
             Some(true) => {
                 crate::app::resource_decorations::refresh(cx);
@@ -352,7 +299,7 @@ async fn remove_decoration_source(
         if cx
             .default_global::<ApplicationResourceDecorations>()
             .0
-            .remove_source(owner, arguments.0, &owners)
+            .remove_source(owner, arguments.source, &owners)
         {
             crate::app::resource_decorations::refresh(cx);
             Ok(())
@@ -387,21 +334,18 @@ fn menu_owner(context: &HostContext) -> MenuOwner {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = MenuItemRegistration::check)]
 pub(crate) struct MenuItemRegistration {
     location: MenuLocation,
     item: MenuItem,
 }
 
-impl HostArguments for MenuItemRegistration {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let location = MenuLocation::parse(&reader.text(2, "menu location must be text")?)
-            .ok_or(DecodeError::Type("unknown menu location"))?;
-        let item: MenuItem = serde_json::from_value(setting_value(reader.command_arguments(3)?))
-            .map_err(|_| DecodeError::Type("invalid menu item"))?;
-        item.validate(location)
-            .map_err(|_| DecodeError::Type("invalid menu item"))?;
-        Ok(Self { location, item })
+impl MenuItemRegistration {
+    fn check(&self) -> Result<(), DecodeError> {
+        self.item
+            .check(self.location)
+            .map_err(|error| error.within("item"))
     }
 }
 
@@ -419,13 +363,9 @@ async fn add_menu_item(
     })?)
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct MenuItemRegistrationId(u64);
-
-impl HostArguments for MenuItemRegistrationId {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self(reader.integer(2)?))
-    }
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct MenuItemRegistrationId {
+    registration: u64,
 }
 
 #[host_operation("removeMenuItem")]
@@ -438,7 +378,7 @@ async fn remove_menu_item(
         if cx
             .default_global::<ApplicationMenus>()
             .0
-            .remove(owner, arguments.0)
+            .remove(owner, arguments.registration)
         {
             Ok(())
         } else {
@@ -447,38 +387,16 @@ async fn remove_menu_item(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct NoticeActionValue {
-    title: String,
-    command: crate::app::status_bar::StatusCommand,
-}
-
-#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct NoticeValue {
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct NoticeArguments {
     message: String,
     title: Option<String>,
-    severity: String,
+    #[argument(default)]
+    severity: notifications::Severity,
     auto_dismiss: Option<bool>,
-    actions: Vec<NoticeActionValue>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct NoticeArguments {
-    notice: NoticeValue,
+    #[argument(default)]
+    actions: Vec<notifications::NoticeAction>,
     target: Option<String>,
-}
-
-impl HostArguments for NoticeArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let notice = serde_json::from_value(setting_value(reader.command_arguments(2)?))
-            .map_err(|_| DecodeError::Type("invalid notice"))?;
-        Ok(Self {
-            notice,
-            target: reader.optional_text(3, "window target must be text")?,
-        })
-    }
 }
 
 /// Record a notice, which pops up without waiting for the user, and return its
@@ -489,11 +407,8 @@ pub(crate) async fn show_notice(
     arguments: NoticeArguments,
 ) -> Result<u64, AccessError> {
     let request = context.request;
-    let NoticeArguments { notice, target } = arguments;
-    let severity =
-        notifications::Severity::parse(&notice.severity).ok_or(AccessError::InvalidTarget)?;
     context.foreground(move |host, cx| {
-        if let Some(window) = &target
+        if let Some(window) = &arguments.target
             && product::find_window(window, cx).is_none()
         {
             return Err(AccessError::InvalidTarget);
@@ -502,38 +417,22 @@ pub(crate) async fn show_notice(
             .lifecycle_label(ExtensionKey::new(request.extension, request.lifecycle))
             .unwrap_or_else(|| "Knot".to_owned());
         let spec = notifications::NoticeSpec {
-            message: notice.message,
-            title: notice.title,
-            severity,
-            auto_dismiss: notice.auto_dismiss,
-            actions: notice
-                .actions
-                .into_iter()
-                .map(|action| notifications::NoticeAction {
-                    title: action.title,
-                    command: action.command,
-                })
-                .collect(),
-            target,
+            message: arguments.message,
+            title: arguments.title,
+            severity: arguments.severity,
+            auto_dismiss: arguments.auto_dismiss,
+            actions: arguments.actions,
+            target: arguments.target,
             source,
         };
         Ok(notifications::raise(spec, cx))
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct MessageArguments {
     text: String,
     target: Option<String>,
-}
-
-impl HostArguments for MessageArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            text: reader.text(2, "message must be text")?,
-            target: reader.optional_text(3, "window target must be text")?,
-        })
-    }
 }
 
 /// Show a transient message in the target window, or the active one.
@@ -554,15 +453,9 @@ pub(crate) async fn show_message(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct NoticeIds(Vec<u64>);
-
-impl HostArguments for NoticeIds {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        serde_json::from_value(setting_value(reader.command_arguments(2)?))
-            .map(Self)
-            .map_err(|_| DecodeError::Type("notice IDs must be integers"))
-    }
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct NoticeIds {
+    ids: Vec<Count>,
 }
 
 #[host_operation("markNotificationsRead")]
@@ -571,17 +464,14 @@ pub(crate) async fn mark_notifications_read(
     arguments: NoticeIds,
 ) -> Result<(), AccessError> {
     context.foreground(move |_, cx| {
-        notifications::update(cx, |store| store.mark_read(&arguments.0));
+        let ids = arguments.ids.iter().map(|id| id.0).collect::<Vec<_>>();
+        notifications::update(cx, |store| store.mark_read(&ids));
     })
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct NoticeId(u64);
-
-impl HostArguments for NoticeId {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self(reader.integer(2)?))
-    }
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct NoticeId {
+    id: Count,
 }
 
 #[host_operation("dismissNotification")]
@@ -590,7 +480,7 @@ pub(crate) async fn dismiss_notification(
     arguments: NoticeId,
 ) -> Result<(), AccessError> {
     context.foreground(move |_, cx| {
-        notifications::update(cx, |store| store.dismiss(arguments.0));
+        notifications::update(cx, |store| store.dismiss(arguments.id.0));
     })
 }
 

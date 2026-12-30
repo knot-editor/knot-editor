@@ -265,7 +265,7 @@ fn named_folders_prefer_their_open_form_when_expanded() {
     assert_eq!(icon("other", false), IconDefinition::lucide("folder"));
 }
 
-fn spec(json: &str) -> Result<IconDefinition, &'static str> {
+fn spec(json: &str) -> Result<IconDefinition, DecodeError> {
     serde_json::from_str::<IconSpec>(json).unwrap().definition()
 }
 

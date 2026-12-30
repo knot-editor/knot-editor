@@ -2,6 +2,10 @@
 
 use std::{fmt, str::FromStr};
 
+use knot_protocol::{
+    arguments::{ArgumentValue, NamedTypes, ValueReader},
+    declarations::DecodeError,
+};
 use url::Url;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -134,6 +138,17 @@ impl ResourceUri {
             && self.0.password() == other.0.password()
             && self.0.host_str() == other.0.host_str()
             && self.0.port() == other.0.port()
+    }
+}
+
+impl ArgumentValue for ResourceUri {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        Self::parse(&String::decode(reader)?)
+            .map_err(|_| DecodeError::invalid("must be a resource URI"))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        String::typescript(types)
     }
 }
 

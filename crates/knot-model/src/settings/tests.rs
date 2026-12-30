@@ -505,15 +505,6 @@ fn file_ignore_settings_default_to_the_shared_policy() {
 }
 
 #[test]
-fn doubles_that_hold_integers_become_integers() {
-    let restored = restore_integers(json!({"a": [1.0, 2.5, "x"], "b": 9.0e18, "c": null}));
-    assert_eq!(restored["a"][0].as_i64(), Some(1));
-    assert!(restored["a"][1].as_i64().is_none());
-    assert!(restored["b"].as_i64().is_none());
-    assert!(restored["c"].is_null());
-}
-
-#[test]
 fn a_scope_names_its_facts() {
     assert_eq!(SettingsScope::default().describe(), "every context");
     assert_eq!(rust_editor().describe(), "language rust, view editor");

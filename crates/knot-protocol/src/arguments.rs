@@ -525,22 +525,53 @@ impl<T: ArgumentValue> ArgumentValue for (T, T) {
 
 impl<T: ArgumentValue> ArgumentValue for BTreeMap<String, T> {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
-        expect_record(reader)?;
-        reader
-            .keys()?
-            .into_iter()
-            .map(|key| {
-                reader.enter_field(&key)?;
-                let value = T::decode(reader).map_err(|error| error.within(&key))?;
-                reader.leave();
-                Ok((key, value))
-            })
-            .collect()
+        decode_entries(reader, |_| true)
     }
 
     fn typescript(types: &mut NamedTypes) -> String {
         format!("Readonly<Record<string, {}>>", T::typescript(types))
     }
+}
+
+/// A record whose `undefined` entries count as left out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entries<T>(pub BTreeMap<String, T>);
+
+impl<T> Default for Entries<T> {
+    fn default() -> Self {
+        Self(BTreeMap::new())
+    }
+}
+
+impl<T: ArgumentValue> ArgumentValue for Entries<T> {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        decode_entries(reader, |entry| !entry.is_undefined()).map(Self)
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        format!(
+            "Readonly<Record<string, {} | undefined>>",
+            T::typescript(types)
+        )
+    }
+}
+
+/// Decodes the entries of the current record that `included` holds for.
+fn decode_entries<T: ArgumentValue>(
+    reader: &mut dyn ValueReader,
+    included: impl Fn(&dyn ValueReader) -> bool,
+) -> Result<BTreeMap<String, T>, DecodeError> {
+    expect_record(reader)?;
+    let mut entries = BTreeMap::new();
+    for key in reader.keys()? {
+        reader.enter_field(&key)?;
+        if included(reader) {
+            let value = T::decode(reader).map_err(|error| error.within(&key))?;
+            entries.insert(key, value);
+        }
+        reader.leave();
+    }
+    Ok(entries)
 }
 
 impl ArgumentValue for crate::IconRef {
@@ -566,6 +597,26 @@ impl ArgumentValue for crate::IconRef {
             "IconRef",
             "string | { file: string } | { folder: string }".into(),
         )
+    }
+}
+
+/// Whether the badge can be painted is up to what holds it.
+impl ArgumentValue for crate::Badge {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        let problem = || DecodeError::invalid("must be { icon } or { text }");
+        if !reader.is_record() {
+            return Err(problem());
+        }
+        check_fields(reader, &["icon", "text"])?;
+        match (decode_field(reader, "icon")?, decode_field(reader, "text")?) {
+            (Some(icon), None) => Ok(Self::Icon(icon)),
+            (None, Some(text)) => Ok(Self::Text(text)),
+            _ => Err(problem()),
+        }
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        types.declare("Badge", "{ icon: string } | { text: string }".into())
     }
 }
 
@@ -1197,6 +1248,33 @@ type Row = {
         assert_eq!(
             error::<DocumentDestination>(value),
             "arguments has an unknown kind"
+        );
+    }
+
+    #[test]
+    fn a_badge_has_an_icon_or_a_text() {
+        use crate::Badge;
+        assert_eq!(
+            decode_test_value(&serde_json::json!({ "icon": "file" })),
+            Ok(Badge::Icon("file".into()))
+        );
+        assert_eq!(
+            decode_test_value(&serde_json::json!({ "text": "M" })),
+            Ok(Badge::Text("M".into()))
+        );
+        for value in [
+            serde_json::json!("M"),
+            serde_json::json!({}),
+            serde_json::json!({ "icon": "file", "text": "M" }),
+        ] {
+            assert_eq!(
+                error::<Badge>(value),
+                "arguments must be { icon } or { text }"
+            );
+        }
+        assert_eq!(
+            error::<Badge>(serde_json::json!({ "text": "M", "color": "error" })),
+            "color is not a known field"
         );
     }
 

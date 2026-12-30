@@ -10,11 +10,14 @@
 
 use std::collections::HashMap;
 
-use serde::Deserialize;
 use unicode_segmentation::UnicodeSegmentation;
 
 pub use knot_protocol::{Badge, ResolvedDecoration};
-use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
+use knot_protocol::{
+    ExtensionId, ExtensionKey, ExtensionLifecycleId,
+    arguments::check_not_empty,
+    declarations::{DecodeError, HostArguments},
+};
 
 use crate::{buffer::decoration_precedence, folder_config::OwnerScope, resource::ResourceUri};
 
@@ -22,31 +25,34 @@ use crate::{buffer::decoration_precedence, folder_config::OwnerScope, resource::
 pub const MAX_BADGE_GRAPHEMES: usize = 2;
 
 /// One source's decoration of one resource.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Decoration {
+#[derive(Clone, Debug, Default, Eq, PartialEq, HostArguments)]
+#[argument(strict, check = ResourceDecoration::check)]
+pub struct ResourceDecoration {
     /// A theme color key that tints the label.
-    #[serde(default)]
     pub color: Option<String>,
-    #[serde(default)]
     pub badge: Option<Badge>,
-    #[serde(default)]
     pub tooltip: Option<String>,
     /// Whether the color also tints the ancestors of the resource.
-    #[serde(default)]
+    #[argument(default)]
     pub propagate: bool,
 }
 
-impl Decoration {
-    /// Whether the decoration is well formed: a text badge holds one or two
-    /// grapheme clusters, and an icon badge a name.
-    pub fn is_valid(&self) -> bool {
+impl ResourceDecoration {
+    /// Checks that a text badge holds one or two grapheme clusters, and an icon
+    /// badge a name.
+    fn check(&self) -> Result<(), DecodeError> {
         match &self.badge {
-            Some(Badge::Text(text)) => {
-                (1..=MAX_BADGE_GRAPHEMES).contains(&text.graphemes(true).count())
+            Some(Badge::Text(text))
+                if !(1..=MAX_BADGE_GRAPHEMES).contains(&text.graphemes(true).count()) =>
+            {
+                Err(DecodeError::invalid("must be one or two characters")
+                    .within("text")
+                    .within("badge"))
             }
-            Some(Badge::Icon(name)) => !name.is_empty(),
-            None => true,
+            Some(Badge::Icon(name)) => {
+                check_not_empty("icon", name).map_err(|error| error.within("badge"))
+            }
+            _ => Ok(()),
         }
     }
 }
@@ -67,7 +73,7 @@ impl DecorationOwner {
 struct Source {
     id: u64,
     owner: DecorationOwner,
-    entries: HashMap<ResourceUri, Decoration>,
+    entries: HashMap<ResourceUri, ResourceDecoration>,
 }
 
 /// A color or badge candidate: where it ranks, among its competitors.
@@ -101,7 +107,7 @@ impl DecorationRegistry {
         &mut self,
         owner: DecorationOwner,
         id: u64,
-        changes: Vec<(ResourceUri, Option<Decoration>)>,
+        changes: Vec<(ResourceUri, Option<ResourceDecoration>)>,
         owners: &OwnerScope,
     ) -> Option<bool> {
         let source = self

@@ -15,7 +15,12 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{
+    ExtensionId, ExtensionLifecycleId,
+    arguments::{ArgumentValue, NamedTypes, ValueReader, check_not_empty},
+    contributions::FontWeight,
+    declarations::{DecodeError, HostArguments},
+};
 
 use crate::{
     style::{Color, FontStyle, HighlightStyle, Underline},
@@ -33,15 +38,16 @@ pub struct ThemeOwner {
 }
 
 /// How a theme styles one capture name.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, HostArguments)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[argument(strict)]
 pub struct SyntaxStyle {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_style: Option<FontStyle>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub font_weight: Option<u16>,
+    pub font_weight: Option<FontWeight>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underline: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -49,11 +55,26 @@ pub struct SyntaxStyle {
 }
 
 impl SyntaxStyle {
+    fn check(&self) -> Result<(), DecodeError> {
+        if let Some(color) = &self.color {
+            check_color(color).map_err(|error| error.within("color"))?;
+        }
+        if self
+            .font_weight
+            .is_some_and(|weight| !(100..=900).contains(&weight.0))
+        {
+            return Err(
+                DecodeError::invalid("must be an integer from 100 to 900").within("fontWeight")
+            );
+        }
+        Ok(())
+    }
+
     fn highlight(&self) -> HighlightStyle {
         HighlightStyle {
             color: self.color.as_deref().and_then(Color::parse),
             font_style: self.font_style,
-            font_weight: self.font_weight,
+            font_weight: self.font_weight.map(|weight| weight.0),
             underline: self
                 .underline
                 .filter(|underline| *underline)
@@ -83,32 +104,21 @@ pub struct ThemeDefinition {
 }
 
 impl ThemeDefinition {
-    /// Why a name, color, font weight, or chrome value is invalid, if one is.
-    pub fn invalid_value(&self) -> Option<&'static str> {
-        if self.name.is_empty() {
-            return Some("theme name must be nonempty");
+    /// Checks the name, the colors, the font weights, and the chrome values.
+    pub fn check(&self) -> Result<(), DecodeError> {
+        check_not_empty("name", &self.name)?;
+        for (key, color) in &self.colors {
+            check_color(color).map_err(|error| error.within(key).within("colors"))?;
+        }
+        for (capture, style) in &self.syntax {
+            style
+                .check()
+                .map_err(|error| error.within(capture).within("syntax"))?;
         }
         for (key, value) in &self.chrome {
-            let known = CHROME_KEYS.iter().find(|known| known.key == key);
-            if !known.is_some_and(|known| (known.min..=known.max).contains(value)) {
-                return Some("theme chrome values must be known keys within their range");
-            }
+            check_chrome(key, *value).map_err(|error| error.within(key).within("chrome"))?;
         }
-        let colors = self.colors.values().map(String::as_str).chain(
-            self.syntax
-                .values()
-                .filter_map(|style| style.color.as_deref()),
-        );
-        for color in colors {
-            if Color::parse(color).is_none() {
-                return Some("theme colors must be #rrggbb or #rrggbbaa");
-            }
-        }
-        self.syntax
-            .values()
-            .filter_map(|style| style.font_weight)
-            .any(|weight| !(100..=900).contains(&weight))
-            .then_some("theme font weights must be from 100 to 900")
+        Ok(())
     }
 
     /// A syntax key that names no capture or capture prefix; color keys
@@ -140,6 +150,27 @@ impl ThemeDefinition {
     }
 }
 
+fn check_color(text: &str) -> Result<(), DecodeError> {
+    match Color::parse(text) {
+        Some(_) => Ok(()),
+        None => Err(DecodeError::invalid("must be #rrggbb or #rrggbbaa")),
+    }
+}
+
+fn check_chrome(key: &str, value: f32) -> Result<(), DecodeError> {
+    let Some(known) = CHROME_KEYS.iter().find(|known| known.key == key) else {
+        return Err(DecodeError::invalid("is not a known field"));
+    };
+    if (known.min..=known.max).contains(&value) {
+        Ok(())
+    } else {
+        Err(DecodeError::invalid(format!(
+            "must be from {} to {}",
+            known.min, known.max
+        )))
+    }
+}
+
 /// A color default as written: `#rrggbb`, `#rrggbbaa`, or another key.
 pub fn color_default(text: &str) -> Option<ColorDefault> {
     if text.starts_with('#') {
@@ -148,6 +179,17 @@ pub fn color_default(text: &str) -> Option<ColorDefault> {
         None
     } else {
         Some(ColorDefault::Key(text.to_owned()))
+    }
+}
+
+impl ArgumentValue for ColorDefault {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        color_default(&String::decode(reader)?)
+            .ok_or_else(|| DecodeError::invalid("must be #rrggbb, #rrggbbaa, or a color key"))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        String::typescript(types)
     }
 }
 

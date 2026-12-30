@@ -11,6 +11,8 @@ type Annotation = {
   command?: ContributionCommand | null | undefined;
 };
 
+type Badge = { icon: string } | { text: string };
+
 type BarButton = {
   id: string;
   icon: IconRef;
@@ -69,6 +71,11 @@ type BracketPair = {
 type ByteRange = {
   startByteOffset: number;
   endByteOffset: number;
+};
+
+type ColorDefaults = {
+  dark: string;
+  light: string;
 };
 
 type Command = {
@@ -238,6 +245,12 @@ type GutterMark = {
 
 type IconRef = string | { file: string } | { folder: string };
 
+type IconSpec = {
+  svg?: string | null | undefined;
+  lucide?: string | null | undefined;
+  color?: string | null | undefined;
+};
+
 type LabelPiece = {
   text: string;
   color?: string | null | undefined;
@@ -273,8 +286,23 @@ type LinkedLines = {
   second: LineRange;
 };
 
+type MenuItem = {
+  command: string;
+  arguments?: unknown | null | undefined;
+  group?: string | null | undefined;
+  order?: number | null | undefined;
+  view?: string | null | undefined;
+  context?: string | null | undefined;
+  when?: ReadonlyArray<string> | null | undefined;
+};
+
 type ModalSize = {
   pixels: number;
+};
+
+type NoticeAction = {
+  title: string;
+  command: StatusCommand;
 };
 
 type PaneTarget = { window: string; workbench: string; pane: string };
@@ -353,6 +381,13 @@ type PresetBinding = {
   context?: string | null | undefined;
 };
 
+type ResourceDecoration = {
+  color?: string | null | undefined;
+  badge?: Badge | null | undefined;
+  tooltip?: string | null | undefined;
+  propagate?: boolean | null | undefined;
+};
+
 type ScrollLink = {
   first: string;
   second: string;
@@ -381,9 +416,39 @@ type SettingsScope = {
   path?: string | null | undefined;
 };
 
+type StatusBadge = {
+  text: string;
+  color: string;
+};
+
+type StatusCommand = {
+  name: string;
+  arguments?: unknown | null | undefined;
+};
+
+type StatusItem = {
+  text: string;
+  badge?: StatusBadge | null | undefined;
+  icon?: IconRef | null | undefined;
+  tooltip?: string | null | undefined;
+  command?: StatusCommand | null | undefined;
+  color?: string | null | undefined;
+  side?: "left" | "right" | null | undefined;
+  placement?: "statusBar" | "toolbar" | null | undefined;
+  priority?: number | null | undefined;
+};
+
 type SuspendedDocument = {
   document: string;
   capture?: string | null | undefined;
+};
+
+type SyntaxStyle = {
+  color?: string | null | undefined;
+  fontStyle?: "normal" | "italic" | null | undefined;
+  fontWeight?: number | null | undefined;
+  underline?: boolean | null | undefined;
+  strikethrough?: boolean | null | undefined;
 };
 
 type TextEdit = {
@@ -508,6 +573,10 @@ interface HostOperations {
   activeBuffer: {
     target?: number | null | undefined;
   };
+  addMenuItem: {
+    location: string;
+    item: MenuItem;
+  };
   applyEdits: {
     buffer: number;
     edits: ReadonlyArray<TextEdit>;
@@ -533,6 +602,9 @@ interface HostOperations {
   captureLayout: {
     target: string;
   };
+  clearDecorations: {
+    source: number;
+  };
   clearPersistedBuffer: {
     buffer: number;
   };
@@ -542,6 +614,9 @@ interface HostOperations {
   closePresentation: {
     target: PresentationTarget;
     discard?: boolean | null | undefined;
+  };
+  closeProcessInput: {
+    process: number;
   };
   closeTextSearch: {
     search: number;
@@ -581,6 +656,20 @@ interface HostOperations {
   createUntitled: {
     target?: DocumentDestination | null | undefined;
   };
+  createWebView: {
+    html: string;
+    roots?: ReadonlyArray<string> | null | undefined;
+    remote?: boolean | null | undefined;
+  };
+  defineColor: {
+    key: string;
+    description: string;
+    defaults: ColorDefaults;
+  };
+  defineIcon: {
+    name: string;
+    definition: IconSpec;
+  };
   defineSetting: {
     key: string;
     type: "boolean" | "integer" | "number" | "string" | "strings" | "integers" | "integerOrString";
@@ -597,6 +686,9 @@ interface HostOperations {
     ignoreWhitespace?: boolean | null | undefined;
     inline?: boolean | null | undefined;
   };
+  dismissNotification: {
+    id: number;
+  };
   disposeBuffer: {
     buffer: number;
   };
@@ -606,6 +698,12 @@ interface HostOperations {
   disposeMark: {
     buffer: number;
     mark: number;
+  };
+  disposeProcess: {
+    process: number;
+  };
+  disposeWebView: {
+    view: number;
   };
   documentSymbols: {
     id: string;
@@ -795,6 +893,9 @@ interface HostOperations {
     key: string;
     scope?: SettingsScope | null | undefined;
   };
+  getTheme: {
+    name: string;
+  };
   getWindow: {
     target: string;
   };
@@ -823,6 +924,10 @@ interface HostOperations {
   };
   keepComposite: {
     target: PresentationTarget;
+  };
+  killProcess: {
+    process: number;
+    signal?: string | null | undefined;
   };
   languageForFile: {
     uri: string;
@@ -853,6 +958,9 @@ interface HostOperations {
     uri: string;
     target?: DocumentDestination | null | undefined;
   };
+  markNotificationsRead: {
+    ids: ReadonlyArray<number>;
+  };
   markPosition: {
     buffer: number;
     mark: number;
@@ -864,6 +972,9 @@ interface HostOperations {
   };
   nextTextSearch: {
     search: number;
+  };
+  nextWebViewEvent: {
+    view: number;
   };
   observeSetting: {
     key: string;
@@ -892,6 +1003,9 @@ interface HostOperations {
   };
   openEditor: {
     target: ViewNodeTarget;
+  };
+  openExternal: {
+    url: string;
   };
   openFolder: {
     uri: string;
@@ -925,12 +1039,27 @@ interface HostOperations {
   pickFolder: {
     target?: string | null | undefined;
   };
+  postWebView: {
+    view: number;
+    message: string;
+  };
   presentDocument: {
     id: string;
     target?: DocumentDestination | null | undefined;
   };
   readFileText: {
     uri: string;
+  };
+  readProcessOutput: {
+    process: number;
+    stream: "stdout" | "stderr";
+  };
+  recoveryRelease: {
+    id: string;
+  };
+  recoveryRestore: {
+    id: string;
+    target?: DocumentDestination | null | undefined;
   };
   recoveryRetain: {
     id: string;
@@ -947,6 +1076,19 @@ interface HostOperations {
   };
   registerComposite: {
     kind: string;
+  };
+  registerIconAssociation: {
+    files?: Readonly<Record<string, string>> | null | undefined;
+    extensions?: Readonly<Record<string, string>> | null | undefined;
+    folders?: Readonly<Record<string, string>> | null | undefined;
+  };
+  registerIconOverride: {
+    name: string;
+    definition: IconSpec;
+  };
+  registerIconPack: {
+    name: string;
+    icons: Readonly<Record<string, IconSpec | undefined>>;
   };
   registerKeymapPreset: {
     name: string;
@@ -965,6 +1107,17 @@ interface HostOperations {
     brackets?: ReadonlyArray<BracketPair> | null | undefined;
     autoCloseBefore?: string | null | undefined;
     settings?: Readonly<Record<string, unknown>> | null | undefined;
+  };
+  registerStatusItem: {
+    id: string;
+    options: StatusItem;
+  };
+  registerTheme: {
+    name: string;
+    appearance: "dark" | "light";
+    colors?: Readonly<Record<string, string | undefined>> | null | undefined;
+    syntax?: Readonly<Record<string, SyntaxStyle | undefined>> | null | undefined;
+    chrome?: Readonly<Record<string, number | undefined>> | null | undefined;
   };
   registerView: {
     id: string;
@@ -985,6 +1138,12 @@ interface HostOperations {
   };
   reloadDocument: {
     id: string;
+  };
+  removeDecorationSource: {
+    source: number;
+  };
+  removeMenuItem: {
+    registration: number;
   };
   renameFile: {
     from: string;
@@ -1034,6 +1193,14 @@ interface HostOperations {
     window?: string | null | undefined;
     key?: string | null | undefined;
   };
+  runProcess: {
+    command: string;
+    args?: ReadonlyArray<string> | null | undefined;
+    cwd?: string | null | undefined;
+    env?: Readonly<Record<string, string | null>> | null | undefined;
+    stdin?: string | null | undefined;
+    windowsVerbatimArguments?: boolean | null | undefined;
+  };
   saveDocument: {
     id: string;
     uri?: string | null | undefined;
@@ -1057,6 +1224,10 @@ interface HostOperations {
     text: string;
     lineActions?: ReadonlyArray<ContributionCommand | null> | null | undefined;
   };
+  setDecorations: {
+    source: number;
+    decorations: Readonly<Record<string, ResourceDecoration | null>>;
+  };
   setDocumentLanguage: {
     id: string;
     language?: string | null | undefined;
@@ -1072,6 +1243,10 @@ interface HostOperations {
   setViewBadge: {
     registration: number;
     badge?: "info" | "warning" | "error" | null | undefined;
+  };
+  setWebViewHtml: {
+    view: number;
+    html: string;
   };
   setWindowAccent: {
     target: string;
@@ -1096,6 +1271,18 @@ interface HostOperations {
     history?: ReadonlyArray<string> | null | undefined;
     placeholder?: string | null | undefined;
     session?: number | null | undefined;
+  };
+  showMessage: {
+    text: string;
+    target?: string | null | undefined;
+  };
+  showNotice: {
+    message: string;
+    title?: string | null | undefined;
+    severity?: "info" | "warning" | "error" | null | undefined;
+    autoDismiss?: boolean | null | undefined;
+    actions?: ReadonlyArray<NoticeAction> | null | undefined;
+    target?: string | null | undefined;
   };
   showPicker: {
     session: number;
@@ -1125,6 +1312,14 @@ interface HostOperations {
     buffer: number;
     range?: ByteRange | null | undefined;
   };
+  spawnProcess: {
+    command: string;
+    args?: ReadonlyArray<string> | null | undefined;
+    cwd?: string | null | undefined;
+    env?: Readonly<Record<string, string | null>> | null | undefined;
+    stdin?: string | null | undefined;
+    windowsVerbatimArguments?: boolean | null | undefined;
+  };
   startTextSearch: {
     directories: ReadonlyArray<string>;
     query: string;
@@ -1138,6 +1333,16 @@ interface HostOperations {
   };
   statFile: {
     uri: string;
+  };
+  storageDelete: {
+    key: string;
+  };
+  storageRead: {
+    key: string;
+  };
+  storageWrite: {
+    key: string;
+    value: unknown;
   };
   subscribeBufferChanges: {
     buffer: number;
@@ -1168,6 +1373,15 @@ interface HostOperations {
   unregisterComposite: {
     kind: string;
   };
+  unregisterIconAssociation: {
+    registration: number;
+  };
+  unregisterIconOverride: {
+    registration: number;
+  };
+  unregisterIconPack: {
+    registration: number;
+  };
   unregisterKeymapPreset: {
     registration: number;
   };
@@ -1175,6 +1389,12 @@ interface HostOperations {
     registration: number;
   };
   unregisterProvider: {
+    registration: number;
+  };
+  unregisterStatusItem: {
+    registration: number;
+  };
+  unregisterTheme: {
     registration: number;
   };
   unregisterView: {
@@ -1205,11 +1425,19 @@ interface HostOperations {
     toolbar?: ReadonlyArray<ToolbarButton> | null | undefined;
     layout?: LayoutWire | null | undefined;
   };
+  updateStatusItem: {
+    registration: number;
+    options?: StatusItem | null | undefined;
+    window?: string | null | undefined;
+  };
   updateView: {
     registration: number;
     layout?: LayoutWire | null | undefined;
     toolbar?: ReadonlyArray<ToolbarButton> | null | undefined;
     window?: string | null | undefined;
+  };
+  waitProcess: {
+    process: number;
   };
   watchDocumentSymbols: {
     id: string;
@@ -1255,8 +1483,15 @@ interface HostOperations {
     active: boolean;
     window?: string | null | undefined;
   };
+  writeClipboardText: {
+    text: string;
+  };
   writeFileText: {
     uri: string;
+    text: string;
+  };
+  writeProcessInput: {
+    process: number;
     text: string;
   };
 }

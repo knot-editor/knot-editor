@@ -70,19 +70,6 @@ impl From<SpawnError> for ProcessError {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct EnvironmentOverrides(Vec<(String, Option<String>)>);
 
-impl EnvironmentOverrides {
-    /// The overrides that set each `NAME=value` entry of `env` and unset the
-    /// names in `unset`.
-    fn from_lists(env: Vec<String>, unset: Vec<String>) -> Self {
-        let mut overrides: Vec<_> = unset.into_iter().map(|name| (name, None)).collect();
-        overrides.extend(env.iter().filter_map(|entry| {
-            let (name, value) = entry.split_once('=')?;
-            Some((name.to_owned(), Some(value.to_owned())))
-        }));
-        Self(overrides)
-    }
-}
-
 impl ArgumentValue for EnvironmentOverrides {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         let variables = BTreeMap::<String, Option<String>>::decode(reader)?;
@@ -100,86 +87,64 @@ impl ArgumentValue for EnvironmentOverrides {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ProcessArguments {
     command: String,
+    #[argument(default)]
     args: Vec<String>,
     cwd: Option<String>,
+    #[argument(default)]
     env: EnvironmentOverrides,
+    /// The whole input of a process that `runProcess` waits for.
     stdin: Option<String>,
-    windows_verbatim_args: bool,
+    #[argument(default)]
+    windows_verbatim_arguments: bool,
 }
 
-impl HostArguments for ProcessArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            command: reader.text(2, "process command must be text")?,
-            args: reader.text_list(3)?,
-            cwd: reader.optional_text(4, "process cwd must be text")?,
-            env: EnvironmentOverrides::from_lists(reader.text_list(5)?, reader.text_list(6)?),
-            stdin: reader.optional_text(7, "process stdin must be text")?,
-            windows_verbatim_args: reader
-                .optional_boolean(8, "process windowsVerbatimArguments must be a boolean")?
-                .unwrap_or(false),
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ProcessReference {
     process: u64,
 }
 
-impl HostArguments for ProcessReference {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            process: reader.integer(2)?,
-        })
-    }
+/// An output stream of a process.
+#[derive(Clone, Copy, Debug, PartialEq, HostArguments)]
+enum OutputStream {
+    Stdout,
+    Stderr,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ProcessStreamArguments {
     process: u64,
-    stream: String,
+    stream: OutputStream,
 }
 
-impl HostArguments for ProcessStreamArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            process: reader.integer(2)?,
-            stream: reader.text(3, "process stream must be text")?,
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ProcessWriteArguments {
     process: u64,
     text: String,
 }
 
-impl HostArguments for ProcessWriteArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            process: reader.integer(2)?,
-            text: reader.text(3, "process input must be text")?,
-        })
-    }
-}
+/// The signals an author can send. Not every platform has them all.
+const SIGNALS: [&str; 7] = [
+    "SIGHUP", "SIGINT", "SIGQUIT", "SIGKILL", "SIGTERM", "SIGUSR1", "SIGUSR2",
+];
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ProcessKillArguments::check)]
 pub(crate) struct ProcessKillArguments {
     process: u64,
     signal: Option<String>,
 }
 
-impl HostArguments for ProcessKillArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            process: reader.integer(2)?,
-            signal: reader.optional_text(3, "process signal must be text")?,
-        })
+impl ProcessKillArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        match self.signal.as_deref() {
+            Some(signal) if !SIGNALS.contains(&signal) => {
+                Err(DecodeError::invalid("must be a supported signal").within("signal"))
+            }
+            _ => Ok(()),
+        }
     }
 }
 
@@ -267,7 +232,7 @@ async fn start(
         args: arguments.args.clone(),
         cwd: working_directory(arguments.cwd.as_deref())?,
         environment: caller_environment(context, &arguments.env).await?,
-        windows_verbatim_args: arguments.windows_verbatim_args,
+        windows_verbatim_args: arguments.windows_verbatim_arguments,
     };
     context.foreground(|host, _| {
         let process = Process::spawn(&spec)?;
@@ -372,10 +337,9 @@ async fn read_process_output(
     arguments: ProcessStreamArguments,
 ) -> Result<Option<String>, ProcessError> {
     let process = owned(&context, arguments.process)?;
-    let (stream, ended) = match arguments.stream.as_str() {
-        "stdout" => (process.stdout.clone(), process.stdout_ended.clone()),
-        "stderr" => (process.stderr.clone(), process.stderr_ended.clone()),
-        _ => return Err(AccessError::InvalidTarget.into()),
+    let (stream, ended) = match arguments.stream {
+        OutputStream::Stdout => (process.stdout.clone(), process.stdout_ended.clone()),
+        OutputStream::Stderr => (process.stderr.clone(), process.stderr_ended.clone()),
     };
     let chunk = stream.lock().await.next().await;
     if chunk.is_none() {

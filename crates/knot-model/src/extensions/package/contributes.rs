@@ -192,7 +192,7 @@ pub(super) fn resolve_contributions(
         let definition = spec
             .clone()
             .definition()
-            .map_err(|cause| format!("icon {name}: {cause}"))?;
+            .map_err(|error| cause(error.within(name).within("icons")))?;
         icons.push((name.clone(), definition));
     }
 
@@ -231,9 +231,9 @@ pub(super) fn resolve_contributions(
             brackets: language.brackets.clone(),
             auto_close_before: language.auto_close_before.clone(),
         };
-        if let Err(DecodeError::Field(cause)) = editing.check() {
-            return Err(format!("language {}: {cause}", language.id));
-        }
+        editing
+            .check()
+            .map_err(|error| format!("language {}: {}", language.id, cause(error)))?;
         let id = &language.id;
         let queries = LanguageQueries {
             highlights: resolve_query(
@@ -292,9 +292,9 @@ pub(super) fn resolve_contributions(
                 .map_err(|error| format!("theme {path}: invalid JSONC: {error}"))?;
         let theme: ThemeDefinition =
             serde_json::from_value(value).map_err(|error| format!("theme {path}: {error}"))?;
-        if let Some(cause) = theme.invalid_value() {
-            return Err(format!("theme {path}: {cause}"));
-        }
+        theme
+            .check()
+            .map_err(|error| format!("theme {path}: {}", cause(error)))?;
         if let Some(capture) = theme.unknown_capture() {
             return Err(format!(
                 "theme {path}: {capture} is not a highlight capture name or prefix"
@@ -325,6 +325,14 @@ pub(super) fn resolve_contributions(
         themes,
         keymap_presets,
     })
+}
+
+/// The text of an error from a check that manifests share with the API.
+fn cause(error: DecodeError) -> String {
+    match error {
+        DecodeError::Field(error) => error.to_string(),
+        other => format!("{other:?}"),
+    }
 }
 
 fn resolve_query(

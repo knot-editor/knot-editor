@@ -829,7 +829,7 @@ fn rejects_invalid_contribution_paths_and_malformed_data_files() {
     );
     check(
         r#"{"icons":{"file.x":{}}}"#,
-        "icon file.x: an icon needs exactly one of svg and lucide",
+        "icons.file.x must have exactly one of svg and lucide",
     );
     check(
         r#"{"languages":[{"id":"bad id","name":"X","grammar":"x","queries":{"highlights":"queries/ok.scm"}}]}"#,
@@ -851,7 +851,7 @@ fn rejects_invalid_contribution_paths_and_malformed_data_files() {
     .unwrap();
     check(
         r#"{"themes":["themes/bad-color.jsonc"]}"#,
-        "theme themes/bad-color.jsonc: theme colors must be #rrggbb or #rrggbbaa",
+        "theme themes/bad-color.jsonc: colors.background must be #rrggbb or #rrggbbaa",
     );
 
     fs::write(

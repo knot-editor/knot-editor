@@ -438,7 +438,16 @@ pub fn native_color_definitions() -> Vec<ColorDefinition> {
         .collect()
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    knot_protocol::declarations::HostArguments,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum Appearance {
     Dark,

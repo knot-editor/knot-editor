@@ -8,8 +8,11 @@
 //! one, that live context. It may also carry a command condition, and shows
 //! only where that holds.
 
-use knot_protocol::{CommandArgumentValue, ExtensionId, ExtensionLifecycleId};
-use serde::Deserialize;
+use knot_protocol::{
+    CommandArgumentValue, ExtensionId, ExtensionLifecycleId,
+    arguments::{ArgumentValue, NamedTypes, ValueReader, check_not_empty},
+    declarations::{DecodeError, HostArguments},
+};
 
 use crate::commands::condition::{Condition, ContextScope};
 
@@ -50,70 +53,63 @@ impl MenuLocation {
     }
 }
 
-/// A command a menu runs, with what it shows and where it sits.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MenuItem {
-    pub command: String,
-    #[serde(default = "no_arguments")]
-    pub arguments: CommandArgumentValue,
-    /// Items of one group sit together, groups in alphabetical order and
-    /// ungrouped items last, with a separator between groups.
-    #[serde(default)]
-    pub group: Option<String>,
-    /// Within a group, lower values come first.
-    #[serde(default)]
-    pub order: i64,
-    /// The view kind a surface must have.
-    #[serde(default)]
-    pub view: Option<String>,
-    /// A key context the surface must have; only with a view.
-    #[serde(default)]
-    pub context: Option<String>,
-    /// Condition terms, as a command's `when`, that must hold for the
-    /// surface.
-    #[serde(default, deserialize_with = "condition")]
-    pub when: Condition,
-}
+impl ArgumentValue for MenuLocation {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        reader
+            .text()
+            .and_then(|name| Self::parse(&name))
+            .ok_or_else(|| DecodeError::invalid("must be a menu location"))
+    }
 
-fn no_arguments() -> CommandArgumentValue {
-    CommandArgumentValue::Null
-}
-
-fn condition<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Condition, D::Error> {
-    let terms = Vec::<String>::deserialize(deserializer)?;
-    Condition::parse(&terms).map_err(serde::de::Error::custom)
-}
-
-impl MenuItem {
-    /// Whether the item may be added at `location`.
-    pub fn validate(&self, location: MenuLocation) -> Result<(), MenuError> {
-        if self.command.is_empty() {
-            return Err(MenuError::Command);
-        }
-        if location.is_menubar()
-            && (self.view.is_some() || self.context.is_some() || !self.when.is_empty())
-        {
-            return Err(MenuError::MenubarScope);
-        }
-        if self.context.as_deref().is_some_and(str::is_empty)
-            || (self.context.is_some() && self.view.is_none())
-        {
-            return Err(MenuError::Context);
-        }
-        Ok(())
+    fn typescript(types: &mut NamedTypes) -> String {
+        String::typescript(types)
     }
 }
 
-/// Why an item cannot be added.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum MenuError {
-    /// The command name is empty.
-    Command,
-    /// A menu bar item names a view, a context, or a condition.
-    MenubarScope,
-    /// A context without a view.
-    Context,
+/// A command a menu runs, with what it shows and where it sits.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub struct MenuItem {
+    pub command: String,
+    #[argument(default = CommandArgumentValue::Null)]
+    pub arguments: CommandArgumentValue,
+    /// Items of one group sit together, groups in alphabetical order and
+    /// ungrouped items last, with a separator between groups.
+    pub group: Option<String>,
+    /// Within a group, lower values come first.
+    #[argument(default)]
+    pub order: i64,
+    /// The view kind a surface must have.
+    pub view: Option<String>,
+    /// A key context the surface must have; only with a view.
+    pub context: Option<String>,
+    /// Condition terms, as a command's `when`, that must hold for the
+    /// surface.
+    #[argument(default)]
+    pub when: Condition,
+}
+
+impl MenuItem {
+    /// Checks that the item may be added at `location`.
+    pub fn check(&self, location: MenuLocation) -> Result<(), DecodeError> {
+        check_not_empty("command", &self.command)?;
+        if location.is_menubar() {
+            let given = [
+                ("view", self.view.is_some()),
+                ("context", self.context.is_some()),
+                ("when", !self.when.is_empty()),
+            ];
+            if let Some((field, _)) = given.into_iter().find(|(_, given)| *given) {
+                return Err(DecodeError::invalid("must not be given in the menu bar").within(field));
+            }
+        }
+        if let Some(context) = &self.context {
+            check_not_empty("context", context)?;
+            if self.view.is_none() {
+                return Err(DecodeError::invalid("needs a view").within("context"));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// The lifecycle that owns an item.
@@ -169,8 +165,8 @@ impl MenuRegistry {
         owner: MenuOwner,
         location: MenuLocation,
         item: MenuItem,
-    ) -> Result<u64, MenuError> {
-        item.validate(location)?;
+    ) -> Result<u64, DecodeError> {
+        item.check(location)?;
         self.next_id += 1;
         self.registrations.push(Registration {
             id: self.next_id,

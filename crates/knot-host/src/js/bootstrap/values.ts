@@ -135,7 +135,3 @@ export function validateJsonValue(value: unknown, seen = new Set<object>()): Jso
   seen.delete(value);
   return Object.freeze(copy);
 }
-
-export function textList(value: unknown, message: string) {
-  return value === undefined ? [] : arrayItems(value, (item: unknown) => string(item, message));
-}

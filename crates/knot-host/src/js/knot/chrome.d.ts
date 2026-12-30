@@ -146,8 +146,9 @@ declare module "knot" {
   export const menus: Readonly<{
     /** Adds a command to a menu until the returned handle or the owning
      * lifecycle is disposed.
-     * @throws TypeError for an unknown location, a bad item or `when` term,
-     * or a view, context, or `when` on a menu bar location. */
+     * @throws TypeError for an unknown location, a bad item, or a view,
+     * context, or `when` on a menu bar location; RangeError for a bad `when`
+     * term. */
     add(location: MenuLocation, item: MenuItemOptions): Promise<Disposable>;
   }>;
 }

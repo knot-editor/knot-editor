@@ -182,59 +182,50 @@ fn removing_an_item_or_a_lifecycle_removes_its_items() {
 #[test]
 fn invalid_items_are_rejected() {
     let mut registry = MenuRegistry::default();
-    let add = |registry: &mut MenuRegistry, location, item| registry.add(owner(1), location, item);
-    assert_eq!(
-        add(&mut registry, MenuLocation::Tab, item("")),
-        Err(MenuError::Command)
-    );
-    for location in [MenuLocation::MenubarFile, MenuLocation::MenubarGo] {
-        assert_eq!(
-            add(
-                &mut registry,
-                location,
-                MenuItem {
-                    view: Some("editor".into()),
-                    ..item("a")
-                }
-            ),
-            Err(MenuError::MenubarScope)
-        );
-        assert_eq!(
-            add(
-                &mut registry,
-                location,
-                MenuItem {
-                    view: Some("editor".into()),
-                    context: Some("selection".into()),
-                    ..item("a")
-                }
-            ),
-            Err(MenuError::MenubarScope)
-        );
-        assert_eq!(
-            add(
-                &mut registry,
-                location,
-                MenuItem {
-                    when: Condition::parse(&["resource:file"]).unwrap(),
-                    ..item("a")
-                }
-            ),
-            Err(MenuError::MenubarScope)
-        );
-    }
-    assert_eq!(
-        add(
-            &mut registry,
-            MenuLocation::Content,
-            MenuItem {
-                context: Some("selection".into()),
-                ..item("a")
-            }
+    let scoped = |view: Option<&str>, context: Option<&str>, when: &[&str]| MenuItem {
+        view: view.map(Into::into),
+        context: context.map(Into::into),
+        when: Condition::parse(when).unwrap(),
+        ..item("a")
+    };
+    for (location, item, expected) in [
+        (MenuLocation::Tab, item(""), "command must not be empty"),
+        (
+            MenuLocation::MenubarFile,
+            scoped(Some("editor"), None, &[]),
+            "view must not be given in the menu bar",
         ),
-        Err(MenuError::Context)
+        (
+            MenuLocation::MenubarGo,
+            scoped(None, Some("selection"), &[]),
+            "context must not be given in the menu bar",
+        ),
+        (
+            MenuLocation::MenubarGo,
+            scoped(None, None, &["resource:file"]),
+            "when must not be given in the menu bar",
+        ),
+        (
+            MenuLocation::Content,
+            scoped(None, Some("selection"), &[]),
+            "context needs a view",
+        ),
+        (
+            MenuLocation::Content,
+            scoped(Some("editor"), Some(""), &[]),
+            "context must not be empty",
+        ),
+    ] {
+        let Err(DecodeError::Field(error)) = registry.add(owner(1), location, item) else {
+            panic!("expected: {expected}");
+        };
+        assert_eq!(error.to_string(), expected);
+    }
+    assert!(
+        registry
+            .add(owner(1), MenuLocation::MenubarEdit, item("a"))
+            .is_ok()
     );
-    assert!(add(&mut registry, MenuLocation::MenubarEdit, item("a")).is_ok());
 }
 
 #[test]
@@ -282,8 +273,9 @@ fn an_item_shows_only_where_its_condition_holds() {
 }
 
 #[test]
-fn a_malformed_condition_does_not_deserialize() {
-    let parse = |value: serde_json::Value| serde_json::from_value::<MenuItem>(value);
+fn a_malformed_condition_does_not_decode() {
+    let parse =
+        |value: serde_json::Value| knot_protocol::arguments::decode_test_value::<MenuItem>(&value);
     let item = parse(serde_json::json!({ "command": "a", "when": ["resource:file"] })).unwrap();
     assert!(!item.when.is_empty());
     assert!(parse(serde_json::json!({ "command": "a", "when": ["resource:tab"] })).is_err());

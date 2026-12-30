@@ -8,15 +8,15 @@
 
 use std::collections::HashMap;
 
-use serde::Deserialize;
-
-use knot_protocol::{CommandArgumentValue, ExtensionId, ExtensionKey, ExtensionLifecycleId};
+use knot_protocol::{
+    CommandArgumentValue, ExtensionId, ExtensionKey, ExtensionLifecycleId,
+    declarations::HostArguments,
+};
 
 use crate::folder_config::WindowView;
 
 /// Which end of the bar an item sits at.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, HostArguments)]
 pub enum StatusSide {
     #[default]
     Left,
@@ -24,8 +24,7 @@ pub enum StatusSide {
 }
 
 /// Which bar shows an item.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, HostArguments)]
 pub enum StatusPlacement {
     #[default]
     StatusBar,
@@ -33,21 +32,15 @@ pub enum StatusPlacement {
 }
 
 /// A command a click on an item runs.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub struct StatusCommand {
     pub name: String,
-    #[serde(default = "no_arguments")]
+    #[argument(default = CommandArgumentValue::Null)]
     pub arguments: CommandArgumentValue,
 }
 
-fn no_arguments() -> CommandArgumentValue {
-    CommandArgumentValue::Null
-}
-
 /// A short label in a pill tinted with a theme color.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub struct StatusBadge {
     pub text: String,
     /// A theme color key.
@@ -55,30 +48,24 @@ pub struct StatusBadge {
 }
 
 /// What the bar shows for one item.
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub struct StatusItem {
     pub text: String,
     /// A pill painted before the icon and the text.
-    #[serde(default)]
     pub badge: Option<StatusBadge>,
     /// An icon painted before the text, in `color` when one is set.
-    #[serde(default)]
     pub icon: Option<knot_protocol::IconRef>,
-    #[serde(default)]
     pub tooltip: Option<String>,
-    #[serde(default)]
     pub command: Option<StatusCommand>,
     /// A theme color key for the text.
-    #[serde(default)]
     pub color: Option<String>,
-    #[serde(default)]
+    #[argument(default)]
     pub side: StatusSide,
     /// The bar that shows the item.
-    #[serde(default)]
+    #[argument(default)]
     pub placement: StatusPlacement,
     /// Higher values sit further left.
-    #[serde(default)]
+    #[argument(default)]
     pub priority: i64,
 }
 

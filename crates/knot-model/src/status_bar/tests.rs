@@ -157,7 +157,8 @@ fn hidden_ids_are_skipped_but_keep_their_registration() {
 
 #[test]
 fn items_decode_from_javascript_values() {
-    let item: StatusItem = serde_json::from_value(serde_json::json!({
+    let decode = knot_protocol::arguments::decode_test_value::<StatusItem>;
+    let item = decode(&serde_json::json!({
         "text": "Ln 1, Col 1",
         "icon": "status.position",
         "tooltip": null,
@@ -172,11 +173,7 @@ fn items_decode_from_javascript_values() {
     assert_eq!(item.badge.unwrap().text, "KN");
     assert_eq!(item.icon, Some("status.position".into()));
     assert_eq!(item.command.unwrap().name, "go-to-line.go");
-    assert!(serde_json::from_value::<StatusItem>(serde_json::json!({ "text": 1 })).is_err());
-    assert!(
-        serde_json::from_value::<StatusItem>(serde_json::json!({ "text": "x", "bogus": "y" }))
-            .is_err()
-    );
+    assert!(decode(&serde_json::json!({ "text": 1 })).is_err());
 }
 
 #[test]

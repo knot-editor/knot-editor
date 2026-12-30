@@ -10,14 +10,14 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use knot_protocol::{NoticeActionInfo, NoticeInfo, WindowTarget};
+use knot_protocol::{NoticeActionInfo, NoticeInfo, WindowTarget, declarations::HostArguments};
 
 use crate::status_bar::StatusCommand;
 
 /// How many notices the history keeps.
 pub const HISTORY_LIMIT: usize = 100;
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, HostArguments)]
 pub enum Severity {
     #[default]
     Info,
@@ -31,16 +31,6 @@ impl Severity {
             Self::Info => "info",
             Self::Warning => "warning",
             Self::Error => "error",
-        }
-    }
-
-    /// The severity a name selects, if it is one.
-    pub fn parse(name: &str) -> Option<Self> {
-        match name {
-            "info" => Some(Self::Info),
-            "warning" => Some(Self::Warning),
-            "error" => Some(Self::Error),
-            _ => None,
         }
     }
 }
@@ -75,7 +65,7 @@ impl Position {
 }
 
 /// A button on a notice that runs a command.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub struct NoticeAction {
     pub title: String,
     pub command: StatusCommand,

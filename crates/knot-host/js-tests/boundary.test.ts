@@ -79,20 +79,13 @@ test("dispose waits for tracked work and reports a failed release", async () => 
   assert.deepEqual(order, ["removed", "release", "settled"]);
 });
 
-test("arguments are validated before a request leaves the isolate", async () => {
+test("a stored value is validated before a request leaves the isolate", async () => {
   stub.calls.length = 0;
   await assert.rejects(host.storageWrite("k", Number.NaN), /finite numbers/);
-  await assert.rejects(host.storageWrite(1 as never, 1), /storage key must be text/);
   assert.equal(stub.calls.length, 0);
   await host.storageWrite("k", { a: [1] });
   assert.equal(stub.calls[0]?.operation, "storageWrite");
-  assert.deepEqual(JSON.parse(JSON.stringify(stub.calls[0]?.args)), ["k", { a: [1] }]);
-});
-
-test("a notice rejects an unknown severity without asking the host", async () => {
-  stub.calls.length = 0;
-  await assert.rejects(host.showNotice({ message: "m", severity: "fatal" }), /notice severity/);
-  assert.equal(stub.calls.length, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(stub.calls[0]?.args)), [{ key: "k", value: { a: [1] } }]);
 });
 
 test("a snapshot converts between UTF-16 and UTF-8 offsets", async () => {

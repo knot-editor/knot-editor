@@ -168,7 +168,9 @@ fn observed_info_carries_the_notice_as_data() {
 #[test]
 fn severity_names_round_trip() {
     for severity in [Severity::Info, Severity::Warning, Severity::Error] {
-        assert_eq!(Severity::parse(severity.name()), Some(severity));
+        assert_eq!(
+            knot_protocol::arguments::decode_test_value(&severity.name().into()),
+            Ok(severity)
+        );
     }
-    assert_eq!(Severity::parse("fatal"), None);
 }

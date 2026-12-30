@@ -55,30 +55,15 @@ impl HostContext {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct RecordKey {
     key: String,
 }
-impl HostArguments for RecordKey {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            key: reader.text(2, "storage key must be text")?,
-        })
-    }
-}
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct RecordWrite {
     pub(super) key: String,
     pub(super) value: serde_json::Value,
-}
-impl HostArguments for RecordWrite {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            key: reader.text(2, "storage key must be text")?,
-            value: serde_json::to_value(reader.command_arguments(3)?).expect("validated JSON"),
-        })
-    }
 }
 
 pub(crate) struct RecordResult(Option<serde_json::Value>);
@@ -209,32 +194,15 @@ impl HostSuccess for RetainedCapture {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct CaptureLookup {
     pub(super) id: String,
 }
 
-impl HostArguments for CaptureLookup {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            id: reader.text(2, "capture identity must be text")?,
-        })
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct CaptureRestore {
     id: String,
     target: Option<knot_protocol::DocumentDestination>,
-}
-
-impl HostArguments for CaptureRestore {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            id: reader.text(2, "capture identity must be text")?,
-            target: reader.destination(3)?,
-        })
-    }
 }
 
 pub(crate) struct RecoveryRestore {
