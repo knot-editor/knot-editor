@@ -81,14 +81,6 @@ fn keybinding_item(
         _ => {}
     }
     PickerItem {
-        tabs: Vec::new(),
-        section: None,
-        badge: None,
-        actions: Vec::new(),
-        opens: false,
-        disabled: false,
-        icon: None,
-        selected: false,
         id: index.to_string(),
         label,
         description: Some(description),
@@ -100,6 +92,7 @@ fn keybinding_item(
         } else {
             display_key(&binding.key)
         }),
+        ..PickerItem::default()
     }
 }
 

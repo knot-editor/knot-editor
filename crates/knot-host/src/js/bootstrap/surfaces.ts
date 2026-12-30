@@ -4,15 +4,17 @@ import { currentFrame, type Frame, withFrame } from "./frames.js";
 // The callback a command passes to a native surface it opens (picker
 // highlights and queries, input values, tree-edit validation). The surface
 // calls it as tasks of this package while the command awaits the surface's
-// result; each call runs in the command's frame, so it has the command's
+// result, and returns its answer as JSON text (`nativeBindings.answer`), or
+// null for none; each call runs in the command's frame, so it has the command's
 // authority until the surface settles, and a call still running afterwards
 // keeps only the command's root. A failing call stops further calls and
 // rethrows once the surface settles, so a surface never stays open unowned.
 // Calls for which `supersedes` holds overlap, and only the failure of the
 // latest of them counts, since the surface drops the others' answers.
+type SurfaceCallback = (event: Native) => Promise<string | null>;
 type SurfaceState = {
   open: boolean;
-  callback: (event: Native) => unknown;
+  callback: SurfaceCallback;
   supersedes: (event: Native) => boolean;
   latest: number;
   failure: { error: unknown } | null;
@@ -22,7 +24,7 @@ const surfaceCallbacks = new Map<number, SurfaceState>();
 let nextSurfaceSession = 1;
 
 export async function withSurfaceCallback<T>(
-  callback: (event: Native) => unknown,
+  callback: SurfaceCallback,
   open: (session: number) => Promise<T>,
   supersedes: (event: Native) => boolean = () => false,
 ): Promise<T> {
@@ -55,7 +57,7 @@ globalThis.__knotSurfaceCallback = async (session: number, argument: string) => 
   const call = state.supersedes(event) ? ++state.latest : null;
   try {
     const result = await withFrame(state.frame, () => state.callback(event));
-    return { result: JSON.stringify(result ?? null) };
+    return { result: result ?? "null" };
   } catch (error) {
     if (call === null || call === state.latest) state.failure ??= { error };
     return { error: errorMessage(error) };

@@ -52,19 +52,10 @@ impl KnotWindow {
                 .iter()
                 .enumerate()
                 .map(|(index, snapshot)| PickerItem {
-            tabs: Vec::new(),
-            section: None,
-            badge: None,
-            actions: Vec::new(),
-            opens: false,
-            disabled: false,
-                    detail: None,
-                    hint: None,
-                    icon: None,
-                    selected: false,
                     id: index.to_string(),
                     label: snapshot.title.clone(),
                     description: Some(describe_snapshot(snapshot, now)),
+                    ..PickerItem::default()
                 })
                 .collect();
             let Ok(Ok(receiver)) = this.update(cx, |window, cx| {

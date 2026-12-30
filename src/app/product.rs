@@ -3023,6 +3023,7 @@ impl KnotWindow {
 
     /// Present a lifecycle-authorized picker, or reject when another extension
     /// interaction already owns this window.
+    #[cfg(test)]
     pub(crate) fn begin_picker(
         &mut self,
         owner: TransientOwner,

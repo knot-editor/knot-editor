@@ -90,19 +90,10 @@ impl KnotWindow {
         let items = roots
             .iter()
             .map(|root| knot_protocol::PickerItem {
-                tabs: Vec::new(),
-                section: None,
-                badge: None,
-                actions: Vec::new(),
-                opens: false,
-                disabled: false,
-                hint: None,
-                icon: None,
-                selected: false,
                 id: root.as_url().to_string(),
                 label: root.file_name(),
-                description: None,
                 detail: Some(root.display_path()),
+                ..knot_protocol::PickerItem::default()
             })
             .collect();
         let Ok(receiver) = self.begin_owned_picker(None, title.into(), items, None, cx) else {

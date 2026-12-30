@@ -54,8 +54,8 @@ use knot_protocol::{
     Command, CommandInvokeDispatch, CommandName, CommandOutcome, CommandRegistrationId,
 };
 use knot_protocol::{
-    ConfirmationResult, FolderPickerResult, InputCompletion, InputResult, PickerItem, PickerResult,
-    PickerRow, PickerSection, PickerTab, ProviderIdentity, TreeAction, TreeProviderRegistrationId,
+    ConfirmationResult, FolderPickerResult, InputResult, PickerItem, PickerResult, PickerRow,
+    PickerSection, PickerTab, ProviderIdentity, TreeAction, TreeProviderRegistrationId,
     ViewContentKind,
 };
 

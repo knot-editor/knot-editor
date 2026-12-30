@@ -355,8 +355,12 @@ checked in as
 handlers' crate depends on the one that compiles the facade; a test fails when
 they are stale. Change the struct and run `just operation-types` before editing
 the facade, which otherwise fails to compile against the old types. Rust alone
-checks shapes, and names the path of a bad field; the facade keeps callbacks,
-handles, and rules across fields. An unknown field is an error only at the top
+checks shapes and the rules between data fields, such as unique IDs, and names
+the path of a bad field; the facade keeps callbacks, handles, and the rules
+about callbacks. The [answers](../../crates/knot-protocol/src/answers.rs) of
+picker and input callbacks derive from the same structs: when a callback
+returns, the facade passes its value to a synchronous native binding, which
+throws in the callback's own call. An unknown field is an error only at the top
 level, which the facade builds. Other operations read positional arguments.
 
 The V8 boundary decodes recognized typed fields without conversion hooks and

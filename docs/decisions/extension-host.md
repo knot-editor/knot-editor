@@ -96,7 +96,11 @@ tables. Explicit error codes survive Rust renames. Short foreground requests run
 in the dispatch turn rather than on the executor, to preserve the order of key
 commands and typed text.
 
-Values crossing from Rust into JavaScript, such as provider results, command
+The answers of picker and input callbacks share their rows with the arguments
+that open those surfaces, so the same derived structs decode both; a second
+validator in the facade would drift and word its errors differently.
+
+Other values crossing between callbacks and Rust, such as provider results, command
 outcomes, and listener events, keep one hand-written decoder per type: no
 handler descriptor exists in that direction to drive generation, and the
 declaration reader delegates to the same decoders, so each type has exactly one

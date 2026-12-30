@@ -31,16 +31,6 @@ impl KnotWindow {
             .then(|| crate::app::languages::effective_language(model.read(cx)));
         let mut choices = vec![None];
         let mut items = vec![PickerItem {
-            tabs: Vec::new(),
-            section: None,
-            badge: None,
-            actions: Vec::new(),
-            opens: false,
-            disabled: false,
-            detail: None,
-            hint: None,
-            icon: None,
-            selected: false,
             id: "0".into(),
             label: "Auto Detect".into(),
             description: Some(
@@ -51,6 +41,7 @@ impl KnotWindow {
                 }
                 .into(),
             ),
+            ..PickerItem::default()
         }];
         for language in crate::app::languages::list_for(uri.as_ref(), cx) {
             let description = if current.as_deref() == Some(&language.id) {
@@ -59,19 +50,10 @@ impl KnotWindow {
                 language.id.clone()
             };
             items.push(PickerItem {
-                tabs: Vec::new(),
-                section: None,
-                badge: None,
-                actions: Vec::new(),
-                opens: false,
-                disabled: false,
-                detail: None,
-                hint: None,
-                icon: None,
-                selected: false,
                 id: choices.len().to_string(),
                 label: language.name,
                 description: Some(description),
+                ..PickerItem::default()
             });
             choices.push(Some(language.id));
         }

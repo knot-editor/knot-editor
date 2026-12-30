@@ -1093,7 +1093,12 @@ fn probe(script: &str) -> String {
     let global = context.global(scope);
     let request = v8::Function::new(scope, host_request_callback).unwrap();
     let decoded = v8::Function::new(scope, decoded).unwrap();
-    for (name, function) in [("request", request), ("decoded", decoded)] {
+    let answer = v8::Function::new(scope, answer_callback).unwrap();
+    for (name, function) in [
+        ("request", request),
+        ("decoded", decoded),
+        ("answer", answer),
+    ] {
         let name = v8::String::new(scope, name).unwrap();
         global.set(scope, name.into(), function.into()).unwrap();
     }
@@ -1233,6 +1238,81 @@ fn nested_values_ignore_unknown_fields_and_never_convert() {
         probe_error("{ title: { toString: () => 'T' } }"),
         "TypeError: title must be text"
     );
+}
+
+/// What `answer` returns for a callback's `value`, or the error it throws.
+fn probe_answer(kind: &str, value: &str) -> String {
+    probe(&format!(
+        "try {{ globalThis.result = answer('{kind}', {value}); }}
+         catch (error) {{ globalThis.result = `${{error.name}}: ${{error.message}}`; }}"
+    ))
+}
+
+#[test]
+fn an_answer_is_checked_and_returned_as_json_text() {
+    let text = probe_answer(
+        "pickerAnswer",
+        "{ rows: [{ id: 'a', label: 'A', icon: { file: 'a.rs' }, command: 'demo.run',
+             labelMatches: [[0, 1]] }], sections: null, footer: 'F', tab: 't', more: true }",
+    );
+    let answer: knot_protocol::PickerAnswer = serde_json::from_str(&text).unwrap();
+    assert_eq!(answer.rows[0].label_matches, Some(vec![[0, 1]]));
+    let item = &answer.rows[0].item;
+    assert_eq!(
+        item.icon,
+        Some(knot_protocol::IconRef::File {
+            file: "a.rs".into()
+        })
+    );
+    assert_eq!(item.command.as_deref(), Some("demo.run"));
+    assert_eq!(
+        (answer.footer.as_deref(), answer.tab.as_deref(), answer.more),
+        (Some("F"), Some("t"), true)
+    );
+}
+
+#[test]
+fn a_bad_answer_throws_with_its_path() {
+    for (kind, value, expected) in [
+        ("pickerAnswer", "{}", "TypeError: rows is required"),
+        (
+            "pickerAnswer",
+            "{ rows: [{ id: 'a', label: 'A' }, { id: 'b', label: 7 }] }",
+            "TypeError: rows[1].label must be text",
+        ),
+        (
+            "pickerAnswer",
+            "{ rows: [{ id: 'a', label: 'A', selected: 1 }] }",
+            "TypeError: rows[0].selected must be a boolean",
+        ),
+        (
+            "pickerAnswer",
+            "{ rows: [{ id: 'a', label: 'A', icon: {} }] }",
+            "TypeError: rows[0].icon must be a name, { file } or { folder }",
+        ),
+        (
+            "pickerAnswer",
+            "{ rows: [{ id: 'a', label: 'A', labelMatches: [[0, 1], [2]] }] }",
+            "TypeError: rows[0].labelMatches[1] must be a pair",
+        ),
+        (
+            "pickerAnswer",
+            "{ rows: [{ id: 'a', label: 'A', opens: true }] }",
+            "TypeError: rows[0].opens requires the picker's onOpen",
+        ),
+        (
+            "pickerLevel",
+            "{ title: 'T', tabs: [{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }] }",
+            "TypeError: tabs[1].id must be unique",
+        ),
+        (
+            "fieldFeedback",
+            "{ items: [{ label: 'a', get value() { throw new SyntaxError('mine'); } }] }",
+            "SyntaxError: mine",
+        ),
+    ] {
+        assert_eq!(probe_answer(kind, value), expected, "{value}");
+    }
 }
 
 #[test]

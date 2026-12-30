@@ -49,19 +49,10 @@ impl KnotWindow {
                         .collect::<Vec<_>>()
                         .join(", ");
                     PickerItem {
-                        tabs: Vec::new(),
-                        section: None,
-                        badge: None,
-                        actions: Vec::new(),
-                        opens: false,
-                        disabled: false,
-                        detail: None,
-                        hint: None,
-                        icon: None,
-                        selected: false,
                         id: candidate.name.clone(),
                         label: format!("{} {}", candidate.display_name, candidate.version),
                         description: Some(format!("{}: {wants}", candidate.state.describe())),
+                        ..PickerItem::default()
                     }
                 })
                 .collect::<Vec<_>>();

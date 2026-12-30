@@ -57,6 +57,8 @@ pub struct PickerEntry {
     pub actions: Vec<String>,
     /// Accepting the row opens a nested list of its own.
     pub opens: bool,
+    /// The command that opens the list in place of the picker's owner.
+    pub command: Option<String>,
     /// Byte ranges of the label and description a supplied row highlights.
     pub label_matches: Vec<Range<usize>>,
     pub description_matches: Vec<Range<usize>>,
@@ -76,7 +78,8 @@ impl From<knot_protocol::PickerItem> for PickerEntry {
             badge: item.badge,
             disabled: item.disabled,
             actions: item.actions,
-            opens: item.opens,
+            opens: item.opens || item.command.is_some(),
+            command: item.command,
             ..Self::new(item.label)
         }
     }

@@ -144,8 +144,9 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 - An optional field takes `null` as left out, so `terminals.open({ cwd: null })` no longer throws.
 - `processes` keeps the facade's `processArguments` until checkpoint 17, which can reuse the `EnvironmentOverrides` type that terminals decode `env` into.
 
-#### 11. Pickers and prompts
+#### 11. 🚧 Pickers and prompts
 
+- **Measured** in a release build, 10,000 rows, on the extension's thread: `showPicker({ items })` takes 12 ms, from 74 ms; checking an `onQuery` answer takes 19 ms, from 11 ms.
 - Migrate the picker, input, confirmation, and folder picker operations, the hardest shapes: nested rows, tabs, sections, and callbacks beside data.
 - Decode the answers of `onQuery`, `onOpen`, and `onChange` with the same derived structs, through a synchronous native binding that throws with the path of the bad field. They share their rows, tabs, sections, and actions with the arguments, which would otherwise have two validators.
 - Remove the facade checks Rust now makes. A flag that isn't a boolean becomes an error instead of counting as false.

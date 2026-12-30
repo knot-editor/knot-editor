@@ -241,6 +241,33 @@ pub fn host_request_callback<'s, 'i>(
     result.set(resolver.get_promise(scope).into());
 }
 
+/// `answer(kind, value)` checks what a surface's callback returned and returns
+/// it as JSON text, or throws with the path of the bad field.
+pub(super) fn answer_callback<'s, 'i>(
+    scope: &mut v8::PinnedRef<'s, v8::HandleScope<'i>>,
+    arguments: v8::FunctionCallbackArguments<'s>,
+    mut result: v8::ReturnValue,
+) {
+    let kind = arguments.get(0).to_rust_string_lossy(scope);
+    let mut reader = DeclarationReader {
+        scope,
+        arguments: &arguments,
+        entered: vec![arguments.get(1)],
+    };
+    let error = match knot_protocol::answers::encode(&kind, &mut reader) {
+        Ok(text) => match dynamic_v8_string(scope, &text) {
+            Some(text) => return result.set(text.into()),
+            None => DecodeError::Range("the answer is too large"),
+        },
+        Err(DecodeError::Thrown) => return,
+        Err(error) => error,
+    };
+    if !scope.is_execution_terminating() {
+        let exception = decode_exception(scope, &error);
+        scope.throw_exception(exception);
+    }
+}
+
 /// Record one `console` call at the level that matches its method; `log` is
 /// `info`. The target is fixed because a record's target is static, so the
 /// package travels as a field.

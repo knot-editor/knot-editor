@@ -307,7 +307,8 @@ fn expand_handler(
 /// Decodes an operation's arguments from an object whose fields are those of the
 /// struct in camel case, and declares that object's TypeScript type. The struct
 /// can also be a value inside other arguments. `#[argument(default)]` gives a
-/// field its default value when it is left out.
+/// field its default value when it is left out. `#[argument(check = path)]` on
+/// the struct names a function that checks the rules between decoded fields.
 #[proc_macro_derive(HostArguments, attributes(argument))]
 pub fn host_arguments(item: TokenStream) -> TokenStream {
     expand_arguments(parse_macro_input!(item as DeriveInput))
@@ -333,6 +334,19 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
             "HostArguments requires a struct with named fields",
         ));
     };
+    let mut check = None;
+    for attribute in &input.attrs {
+        if attribute.path().is_ident("argument") {
+            attribute.parse_nested_meta(|meta| {
+                if !meta.path.is_ident("check") {
+                    return Err(meta.error("expected check"));
+                }
+                check = Some(meta.value()?.parse::<syn::Path>()?);
+                Ok(())
+            })?;
+        }
+    }
+    let check = check.map(|check| quote! { #check(&value)?; });
     let mut names = Vec::new();
     let mut decoders = Vec::new();
     let mut types = Vec::new();
@@ -369,7 +383,9 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
                 reader: &mut dyn ::knot_protocol::arguments::ValueReader,
             ) -> Result<Self, ::knot_protocol::declarations::DecodeError> {
                 ::knot_protocol::arguments::expect_record(reader)?;
-                Ok(Self { #(#decoders),* })
+                let value = Self { #(#decoders),* };
+                #check
+                Ok(value)
             }
             fn typescript() -> String {
                 ::knot_protocol::arguments::object_type(&[#(#types),*])
@@ -684,6 +700,12 @@ mod tests {
             syn::parse_quote!(
                 struct Arguments {
                     #[argument(optional)]
+                    value: String,
+                }
+            ),
+            syn::parse_quote!(
+                #[argument(default)]
+                struct Arguments {
                     value: String,
                 }
             ),

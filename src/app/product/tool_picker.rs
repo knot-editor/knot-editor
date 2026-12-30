@@ -18,19 +18,9 @@ impl KnotWindow {
         let items = tools
             .into_iter()
             .map(|(id, title)| PickerItem {
-                tabs: Vec::new(),
-                section: None,
-                badge: None,
-                actions: Vec::new(),
-                opens: false,
-                disabled: false,
-                detail: None,
-                hint: None,
-                icon: None,
-                selected: false,
                 id,
                 label: title,
-                description: None,
+                ..PickerItem::default()
             })
             .collect();
         let Ok(receiver) = self.begin_owned_picker(None, TOGGLE_TOOL_TITLE.into(), items, None, cx)

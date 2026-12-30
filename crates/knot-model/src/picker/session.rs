@@ -70,6 +70,8 @@ pub struct PickerOpen {
     id: u64,
     /// The path that ends with the row's ID.
     pub path: Vec<String>,
+    /// The command the row runs, whose picker stands in for its list.
+    pub command: Option<String>,
 }
 
 /// The highlighted row's ID, `None` when nothing matches, and the path of
@@ -764,6 +766,7 @@ impl PickerSession {
             let open = PickerOpen {
                 id: self.opens,
                 path,
+                command: row.command.clone(),
             };
             self.opening = Some(open.clone());
             PickerEvent::Open(open)

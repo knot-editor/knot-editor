@@ -1,6 +1,7 @@
 import { decorationFields, TREE_DECORATION_FIELDS } from "./chrome.js";
 import { compositeLayoutJson, compositeToolbar } from "./composites.js";
 import { errorStack } from "./errors.js";
+import { nativeBindings } from "./native.js";
 import { disposableHandle, ownership } from "./ownership.js";
 import { callable, inTurn, registerCallable, request, whenRegistered } from "./requests.js";
 import { withSurfaceCallback } from "./surfaces.js";
@@ -368,7 +369,9 @@ async function editTree(registration: number, newRow: unknown, id: unknown, opti
   );
   const result = validate == null ? await edit(null) : await withSurfaceCallback(async (current: unknown) => {
     const message = await validate(current);
-    return { message: message == null ? null : string(message, "edit validate must return text or nothing") };
+    return nativeBindings.answer("fieldFeedback", {
+      message: message == null ? null : string(message, "edit validate must return text or nothing"),
+    });
   }, edit);
   return Object.freeze(result);
 }

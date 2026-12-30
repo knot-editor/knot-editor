@@ -1,67 +1,112 @@
 //! Pickers, inputs, confirmations, and the folder picker.
 
 use super::*;
+use knot_protocol::{FieldFeedback, answers};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = PickerArguments::check)]
 pub(crate) struct PickerArguments {
-    pub title: String,
-    pub items: Vec<PickerItem>,
-    pub target: Option<String>,
+    /// The callback session the bootstrap numbered for this picker.
+    session: u64,
+    target: Option<String>,
+    title: String,
+    #[argument(default)]
+    items: Vec<PickerItem>,
+    /// Whether the callback supplies the rows for each query.
+    queried: bool,
+    /// Whether the callback follows the highlighted item.
+    highlights: bool,
+    /// Whether the callback answers the rows that open lists.
+    opens: bool,
+    #[argument(default)]
+    tabs: Vec<PickerTab>,
+    /// The ID of the tab that starts active; the first when absent.
+    initial_tab: Option<String>,
+    #[argument(default)]
+    sections: Vec<PickerSection>,
+    #[argument(default)]
+    actions: Vec<knot_protocol::PickerAction>,
+    #[argument(default)]
+    toggles: Vec<knot_protocol::PickerToggle>,
+    /// The text the field starts with.
+    #[argument(default)]
+    query: String,
+    /// The IDs of the rows already opened, with the list each opened.
+    path: Vec<String>,
+    levels: Vec<knot_protocol::PickerLevel>,
+    /// Whether the alternate accept key settles with the query.
+    #[argument(default)]
+    accepts_query: bool,
+    /// Whether the picker reopens with its last query.
+    #[argument(default)]
+    restore_query: bool,
+    #[argument(default)]
+    badge_side: BadgeSide,
 }
-impl HostArguments for PickerArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let items = serde_json::to_value(reader.command_arguments(3)?)
-            .ok()
-            .and_then(|value| serde_json::from_value::<Vec<PickerItem>>(value).ok())
-            .ok_or(DecodeError::Type("invalid picker items"))?;
-        Ok(Self {
-            title: reader.text(2, "picker title must be text")?,
-            items,
-            target: reader.optional_text(4, "window target must be text")?,
-        })
+
+impl PickerArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        answers::check_list(
+            &self.items,
+            &self.tabs,
+            self.initial_tab.as_deref(),
+            &self.sections,
+            &self.actions,
+        )?;
+        answers::check_unique("toggles", self.toggles.iter().map(|toggle| &toggle.id))?;
+        if !self.queried && !self.toggles.is_empty() {
+            return Err(DecodeError::invalid("requires onQuery").within("toggles"));
+        }
+        if !self.opens {
+            answers::check_no_opening("items", self.items.iter())?;
+        }
+        Ok(())
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// The side of a picker's rows that their badges sit on.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum BadgeSide {
+    #[default]
+    Start,
+    End,
+}
+
+impl ArgumentValue for BadgeSide {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        match reader.text().as_deref() {
+            Some("start") => Ok(Self::Start),
+            Some("end") => Ok(Self::End),
+            _ => Err(DecodeError::invalid("must be \"start\" or \"end\"")),
+        }
+    }
+
+    fn typescript() -> String {
+        r#""start" | "end""#.into()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct InputArguments {
-    pub title: String,
-    pub value: Option<String>,
-    pub prompt: Option<String>,
-    pub target: Option<String>,
-    pub history: Vec<String>,
-    pub placeholder: Option<String>,
-}
-impl HostArguments for InputArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            title: reader.text(2, "input title must be text")?,
-            value: reader.optional_text(3, "input value must be text or null")?,
-            prompt: reader.optional_text(4, "input prompt must be text or null")?,
-            target: reader.optional_text(5, "window target must be text")?,
-            history: reader.text_list(6)?,
-            placeholder: reader.optional_text(7, "input placeholder must be text or null")?,
-        })
-    }
+    title: String,
+    value: Option<String>,
+    prompt: Option<String>,
+    target: Option<String>,
+    #[argument(default)]
+    history: Vec<String>,
+    placeholder: Option<String>,
+    /// The callback session the bootstrap numbered for this input, when a
+    /// callback answers its values.
+    session: Option<u64>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ConfirmationArguments {
-    pub title: String,
-    pub message: Option<String>,
-    pub confirm_label: Option<String>,
-    pub cancel_label: Option<String>,
-    pub target: Option<String>,
-}
-impl HostArguments for ConfirmationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            title: reader.text(2, "confirmation title must be text")?,
-            message: reader.optional_text(3, "confirmation message must be text or null")?,
-            confirm_label: reader.optional_text(4, "confirm label must be text or null")?,
-            cancel_label: reader.optional_text(5, "cancel label must be text or null")?,
-            target: reader.optional_text(6, "window target must be text")?,
-        })
-    }
+    title: String,
+    message: Option<String>,
+    confirm_label: Option<String>,
+    cancel_label: Option<String>,
+    target: Option<String>,
 }
 
 fn transient_owner(request: &knot_protocol::RequestContext) -> TransientOwner {
@@ -83,32 +128,6 @@ fn picker_owner(
             .invocation
             .and_then(|invocation| host.commands.root_of(invocation)),
         ..transient_owner(request)
-    }
-}
-
-#[host_operation("showPicker")]
-pub(crate) async fn show_picker(
-    context: HostContext,
-    arguments: PickerArguments,
-) -> Result<PickerResult, TransientError> {
-    let request = context.request;
-    let PickerArguments {
-        title,
-        items,
-        target,
-    } = arguments;
-    let receiver = context.foreground(|host, cx| {
-        let owner = picker_owner(host, &request);
-        host.with_transient_window(
-            &request,
-            target.as_deref(),
-            move |window, cx| window.begin_picker(owner, title, items, None, cx),
-            cx,
-        )
-    })??;
-    match receiver.await {
-        Ok(outcome) => picker_result(outcome),
-        Err(_) => Err(TransientError::Cancelled),
     }
 }
 
@@ -332,107 +351,40 @@ pub(super) async fn follow_surface<Q: Clone>(
     outcome.map_err(|_| TransientError::Cancelled)
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct FollowPickerArguments {
-    picker: PickerArguments,
-    /// The callback session the bootstrap numbered for this picker.
-    session: u64,
-    /// Whether the callback supplies the rows for each query.
-    queried: bool,
-    /// Whether the callback follows the highlighted item.
-    highlights: bool,
-    tabs: Vec<PickerTab>,
-    /// The index of the tab that starts active.
-    initial_tab: usize,
-    sections: Vec<PickerSection>,
-    actions: Vec<knot_protocol::PickerAction>,
-    toggles: Vec<knot_protocol::PickerToggle>,
-    /// The text the field starts with.
-    query: String,
-    /// Whether the callback answers the rows that open lists.
-    opens: bool,
-    /// The IDs of the rows already opened, with the list each opened.
-    path: Vec<String>,
-    levels: Vec<knot_protocol::PickerLevel>,
-    /// Whether the alternate accept key settles with the query.
-    accepts_query: bool,
-    /// Whether row badges end their rows instead of leading them.
-    badges_at_end: bool,
-    /// Whether the picker reopens with its last query.
-    restore_query: bool,
-}
-impl HostArguments for FollowPickerArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            picker: PickerArguments::decode(reader)?,
-            session: reader.integer(5)?,
-            queried: reader.integer(6)? != 0,
-            highlights: reader.integer(7)? != 0,
-            tabs: serde_json::to_value(reader.command_arguments(8)?)
-                .ok()
-                .and_then(|value| serde_json::from_value::<Vec<PickerTab>>(value).ok())
-                .ok_or(DecodeError::Type("invalid picker tabs"))?,
-            initial_tab: reader.integer(9)? as usize,
-            sections: serde_json::to_value(reader.command_arguments(10)?)
-                .ok()
-                .and_then(|value| serde_json::from_value::<Vec<PickerSection>>(value).ok())
-                .ok_or(DecodeError::Type("invalid picker sections"))?,
-            actions: serde_json::to_value(reader.command_arguments(11)?)
-                .ok()
-                .and_then(|value| serde_json::from_value(value).ok())
-                .ok_or(DecodeError::Type("invalid picker actions"))?,
-            query: reader.text(12, "picker query must be text")?,
-            opens: reader.integer(13)? != 0,
-            path: reader.text_list(14)?,
-            levels: serde_json::to_value(reader.command_arguments(15)?)
-                .ok()
-                .and_then(|value| serde_json::from_value(value).ok())
-                .ok_or(DecodeError::Type("invalid picker levels"))?,
-            toggles: serde_json::to_value(reader.command_arguments(16)?)
-                .ok()
-                .and_then(|value| serde_json::from_value(value).ok())
-                .ok_or(DecodeError::Type("invalid picker toggles"))?,
-            accepts_query: reader.integer(17)? != 0,
-            badges_at_end: reader.integer(18)? != 0,
-            restore_query: reader.integer(19)? != 0,
-        })
-    }
-}
-
-/// Open a picker with tabs, or whose callback follows its highlight or
-/// supplies the rows for each query, and settle with its outcome.
-#[host_operation("followPicker")]
-pub(crate) async fn follow_picker(
+/// Open a picker whose callback follows its highlight, supplies the rows for
+/// each query, and answers the rows that open lists, and settle with its
+/// outcome.
+#[host_operation("showPicker")]
+pub(crate) async fn show_picker(
     context: HostContext,
-    arguments: FollowPickerArguments,
+    arguments: PickerArguments,
 ) -> Result<PickerResult, TransientError> {
     let request = context.request;
-    let FollowPickerArguments {
-        picker:
-            PickerArguments {
-                title,
-                items,
-                target,
-            },
+    let PickerArguments {
         session,
+        target,
+        title,
+        items,
         queried,
         highlights,
+        opens: _,
         tabs,
         initial_tab,
         sections,
         actions,
         toggles,
         query,
-        opens,
         path,
         levels,
         accepts_query,
-        badges_at_end,
         restore_query,
+        badge_side,
     } = arguments;
     let scope = PickerScope {
+        initial_tab: initial_tab
+            .and_then(|id| tabs.iter().position(|tab| tab.id == id))
+            .unwrap_or(0),
         tabs,
-        initial_tab,
         sections,
         actions,
         toggles,
@@ -440,7 +392,7 @@ pub(crate) async fn follow_picker(
         path,
         levels,
         accepts_query,
-        badges_at_end,
+        badges_at_end: badge_side == BadgeSide::End,
         restore_query,
     };
     let (sender, changes) = tokio::sync::watch::channel(PickerHighlight::default());
@@ -459,7 +411,7 @@ pub(crate) async fn follow_picker(
                         title,
                         items,
                         scope,
-                        (Some(sender), opens.then_some(query_sender)),
+                        (Some(sender), Some(query_sender)),
                         cx,
                     )
                 }
@@ -468,11 +420,11 @@ pub(crate) async fn follow_picker(
         )
     })??;
     let answered = Answered {
-        values: (queried || opens).then_some(queries),
+        values: Some(queries),
         concurrent: true,
         argument: |ask: &Option<PickerRequest>| match ask {
             Some(PickerRequest::Open(open)) => {
-                serde_json::json!({ "kind": "open", "path": open.path })
+                serde_json::json!({ "kind": "open", "path": open.path, "command": open.command })
             }
             Some(PickerRequest::Rows { ask, path }) => serde_json::json!({
                 "kind": "query",
@@ -565,14 +517,6 @@ fn picker_entry(row: PickerRow) -> crate::app::picker::PickerEntry {
     }
 }
 
-/// What a callback following a text field answers for one value.
-#[derive(Default, serde::Deserialize)]
-pub(super) struct FieldFeedback {
-    pub(super) message: Option<String>,
-    #[serde(default)]
-    items: Vec<InputCompletion>,
-}
-
 /// The answers of a field's callback to `changes`, serially: each value is
 /// passed as JSON text, and `feedback` shows the answer for the value it
 /// answers, or no message and completions when the callback failed.
@@ -598,6 +542,8 @@ pub(super) fn field_answers(
     }
 }
 
+/// Open an input and settle with its outcome. With a session, its callback
+/// answers each value with a message and completions.
 #[host_operation("showInput")]
 pub(crate) async fn show_input(
     context: HostContext,
@@ -612,71 +558,6 @@ pub(crate) async fn show_input(
         target,
         history,
         placeholder,
-    } = arguments;
-    let (receiver, _) = context.foreground(|host, cx| {
-        host.with_transient_window(
-            &request,
-            target.as_deref(),
-            move |window, cx| {
-                window.begin_input(
-                    owner,
-                    InputSpec {
-                        title,
-                        initial: value.unwrap_or_default(),
-                        prompt,
-                        history,
-                        placeholder,
-                    },
-                    None,
-                    cx,
-                )
-            },
-            cx,
-        )
-    })??;
-    match receiver.await {
-        Ok(TransientOutcome::Input(value, highlighted)) => {
-            Ok(InputResult::Accepted { value, highlighted })
-        }
-        Ok(TransientOutcome::Dismissed) => Ok(InputResult::Dismissed),
-        _ => Err(TransientError::Cancelled),
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct FollowInputArguments {
-    input: InputArguments,
-    /// The callback session the bootstrap numbered for this input.
-    session: u64,
-}
-impl HostArguments for FollowInputArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            input: InputArguments::decode(reader)?,
-            session: reader.integer(8)?,
-        })
-    }
-}
-
-/// Open an input whose callback answers each value with a message and
-/// completions, and settle with its outcome.
-#[host_operation("followInput")]
-pub(crate) async fn follow_input(
-    context: HostContext,
-    arguments: FollowInputArguments,
-) -> Result<InputResult, TransientError> {
-    let request = context.request;
-    let owner = transient_owner(&request);
-    let FollowInputArguments {
-        input:
-            InputArguments {
-                title,
-                value,
-                prompt,
-                target,
-                history,
-                placeholder,
-            },
         session,
     } = arguments;
     let (sender, changes) = tokio::sync::watch::channel(None);
@@ -694,13 +575,16 @@ pub(crate) async fn follow_input(
                         history,
                         placeholder,
                     },
-                    Some(sender),
+                    session.is_some().then_some(sender),
                     cx,
                 )
             },
             cx,
         )
     })??;
+    let Some(session) = session else {
+        return input_result(completion.await.unwrap_or(TransientOutcome::Cancelled));
+    };
     let answered = field_answers(changes, move |context, value, feedback| {
         let Some(input) = input.upgrade() else { return };
         let _ = context.foreground(|_, cx| {
@@ -711,7 +595,12 @@ pub(crate) async fn follow_input(
             })
         });
     });
-    match follow_surface(&context, session, completion, answered, None).await? {
+    input_result(follow_surface(&context, session, completion, answered, None).await?)
+}
+
+/// The public result of a settled input.
+fn input_result(outcome: TransientOutcome) -> Result<InputResult, TransientError> {
+    match outcome {
         TransientOutcome::Input(value, highlighted) => {
             Ok(InputResult::Accepted { value, highlighted })
         }
@@ -720,28 +609,11 @@ pub(crate) async fn follow_input(
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct MatchArguments {
-    pub query: String,
-    pub candidates: Vec<String>,
-    pub styles: Option<Vec<String>>,
-}
-impl HostArguments for MatchArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let candidates = serde_json::to_value(reader.command_arguments(3)?)
-            .ok()
-            .and_then(|value| serde_json::from_value::<Vec<String>>(value).ok())
-            .ok_or(DecodeError::Type("match candidates must be text"))?;
-        let styles = serde_json::to_value(reader.command_arguments(4)?)
-            .ok()
-            .and_then(|value| serde_json::from_value::<Option<Vec<String>>>(value).ok())
-            .ok_or(DecodeError::Type("match styles must be text"))?;
-        Ok(Self {
-            query: reader.text(2, "match query must be text")?,
-            candidates,
-            styles,
-        })
-    }
+    query: String,
+    candidates: Vec<String>,
+    styles: Option<Vec<String>>,
 }
 
 /// Match candidates against a query in the user's `completion.styles`, or the
@@ -812,17 +684,9 @@ pub(crate) async fn show_confirmation(
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct FolderPickerArguments {
-    pub target: Option<String>,
-}
-
-impl HostArguments for FolderPickerArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            target: reader.optional_text(2, "window target must be text")?,
-        })
-    }
+    target: Option<String>,
 }
 
 #[host_operation("pickFolder")]

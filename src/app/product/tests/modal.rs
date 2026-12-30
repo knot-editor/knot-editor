@@ -439,19 +439,9 @@ fn no_picker_opens_over_a_modal(cx: &mut TestAppContext) {
     let (window, _, _, _) = window(cx);
     open_dialog(&window, cx);
     let item = knot_protocol::PickerItem {
-        tabs: Vec::new(),
-        section: None,
-        badge: None,
-        actions: Vec::new(),
-        opens: false,
-        disabled: false,
-        icon: None,
-        selected: false,
         id: "row".into(),
         label: "Row".into(),
-        description: None,
-        detail: None,
-        hint: None,
+        ..knot_protocol::PickerItem::default()
     };
     let picker = window.update(cx, |window, cx| {
         window.begin_owned_picker(None, "Pick".into(), vec![item], None, cx)

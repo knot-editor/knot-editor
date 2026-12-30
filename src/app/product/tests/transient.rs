@@ -18,37 +18,19 @@ fn owner(invocation: Option<u64>) -> TransientOwner {
 fn picker_items() -> Vec<PickerItem> {
     vec![
         PickerItem {
-            tabs: Vec::new(),
-            section: None,
-            badge: None,
-            actions: Vec::new(),
-            opens: false,
-            disabled: false,
-            detail: None,
-            hint: None,
-
             id: "alpha".into(),
             icon: Some(knot_protocol::IconRef::File {
                 file: "alpha.rs".into(),
             }),
-            selected: false,
             label: "Alpha".into(),
             description: Some("first".into()),
+            ..PickerItem::default()
         },
         PickerItem {
-            tabs: Vec::new(),
-            section: None,
-            badge: None,
-            actions: Vec::new(),
-            opens: false,
-            disabled: false,
-            detail: None,
-            hint: None,
-            icon: None,
-            selected: false,
             id: "beta".into(),
             label: "Beta".into(),
             description: Some("second".into()),
+            ..PickerItem::default()
         },
     ]
 }
@@ -2541,7 +2523,7 @@ fn an_opening_row_without_on_open_is_rejected(cx: &mut TestAppContext) {
     assert_eq!(wait_for_command(pending, cx), CommandOutcome::Completed);
     assert_eq!(
         clipboard(cx).as_deref(),
-        Some("|picker items that open require onOpen")
+        Some("|items[0].opens requires the picker's onOpen")
     );
 }
 

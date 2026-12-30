@@ -31,16 +31,6 @@ impl KnotWindow {
             .filter_map(|entry| {
                 let name = entry.name.clone()?;
                 Some(PickerItem {
-                    tabs: Vec::new(),
-                    section: None,
-                    badge: None,
-                    actions: Vec::new(),
-                    opens: false,
-                    disabled: false,
-                    detail: None,
-                    hint: None,
-                    icon: None,
-                    selected: false,
                     id: name.clone(),
                     label: name,
                     description: Some(match &entry.result {
@@ -48,6 +38,7 @@ impl KnotWindow {
                         LoadResult::NotLoaded(cause) => cause.clone(),
                         LoadResult::Failed(cause) => format!("failed: {cause}"),
                     }),
+                    ..PickerItem::default()
                 })
             })
             .collect::<Vec<_>>();

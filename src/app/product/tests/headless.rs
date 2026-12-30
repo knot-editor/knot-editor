@@ -61,19 +61,9 @@ fn a_transient_picker_and_input_settle_from_keys(cx: &mut TestAppContext) {
     let (window, model) = headless_window(&documents, cx);
     let items = ["one", "two", "three"]
         .map(|label| PickerItem {
-            tabs: Vec::new(),
-            section: None,
-            badge: None,
-            actions: Vec::new(),
-            opens: false,
-            disabled: false,
             id: label.to_uppercase(),
             label: label.into(),
-            description: None,
-            detail: None,
-            hint: None,
-            icon: None,
-            selected: false,
+            ..PickerItem::default()
         })
         .to_vec();
     let pick = |items: Vec<PickerItem>, cx: &mut TestAppContext| {

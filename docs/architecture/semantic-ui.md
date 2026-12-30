@@ -617,7 +617,7 @@ awaits the picker, which settles with the chosen item
 
 ```text
 showPicker({ onHighlight, onQuery })
-  followPicker ──> selected | dismissed
+  showPicker ──> selected | dismissed
   native ──> onHighlight(id) | onQuery(query, tab) ──> answer (rows)
 ```
 
@@ -759,7 +759,7 @@ the caller's list answers the accepted text.
 
 Native code keeps only the latest unread highlight, so a slow callback skips
 intermediate items, and a settled picker wins over an unread highlight.
-An input with `onChange` follows its typed value the same way (`followInput`),
+An input with `onChange` follows its typed value the same way,
 one call at a time with later values coalesced: the message the callback
 returns shows as a muted line under the field, with the completion list it
 may return. Feedback applies only while the field still holds the value the

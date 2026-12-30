@@ -6,6 +6,7 @@
 
 extern crate self as knot_protocol;
 
+pub mod answers;
 pub mod arguments;
 pub mod declarations;
 
@@ -777,7 +778,9 @@ pub enum ViewContentKind {
 }
 
 /// One scope tab of an extension picker.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 pub struct PickerTab {
     pub id: String,
     pub label: String,
@@ -788,7 +791,9 @@ pub struct PickerTab {
 
 /// An option an extension picker shows beside its field, on or off; its
 /// `onQuery` reads it with each query.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 pub struct PickerToggle {
     pub id: String,
     pub icon: IconRef,
@@ -796,12 +801,15 @@ pub struct PickerToggle {
     pub tooltip: Option<String>,
     /// Whether it starts on.
     #[serde(default)]
+    #[argument(default)]
     pub toggled: bool,
 }
 
 /// One section of an extension picker: a group of rows under an optional
 /// header.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 pub struct PickerSection {
     pub id: String,
     /// The header text; a section without one starts a new group with no
@@ -812,7 +820,9 @@ pub struct PickerSection {
 
 /// Text in a pill tinted with a theme color: a picker row's badge or one of a
 /// tree row's pills.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 pub struct PickerBadge {
     pub text: String,
     /// A theme color key.
@@ -821,7 +831,9 @@ pub struct PickerBadge {
 
 /// One action a picker offers on its rows. A row lists the IDs of the actions
 /// it offers.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 pub struct PickerAction {
     pub id: String,
     pub label: String,
@@ -830,7 +842,15 @@ pub struct PickerAction {
 }
 
 /// One selectable row offered to an extension picker.
-#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    serde::Deserialize,
+    serde::Serialize,
+    declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct PickerItem {
     pub id: String,
@@ -845,9 +865,11 @@ pub struct PickerItem {
     pub icon: Option<IconRef>,
     /// The picker opens with this row highlighted.
     #[serde(default)]
+    #[argument(default)]
     pub selected: bool,
     /// The IDs of the tabs the row shows in; every tab when empty.
     #[serde(default)]
+    #[argument(default)]
     pub tabs: Vec<String>,
     /// The ID of the section the row belongs to; the first section when
     /// absent.
@@ -858,35 +880,56 @@ pub struct PickerItem {
     /// The row is struck through and dimmed, and accepting it does nothing;
     /// its actions still work.
     #[serde(default)]
+    #[argument(default)]
     pub disabled: bool,
     /// The IDs of the picker's actions the row offers, in order, starting
     /// with its default.
     #[serde(default)]
+    #[argument(default)]
     pub actions: Vec<String>,
     /// Accepting the row opens a nested list in place of this one.
     #[serde(default)]
+    #[argument(default)]
     pub opens: bool,
+    /// The command accepting the row runs; the picker it shows stands in for
+    /// the row's list.
+    #[serde(default)]
+    pub command: Option<String>,
 }
 
 /// A nested list a picker shows after a row opens it: the rows and
 /// declarations of a picker, with `queried` when a callback answers each
 /// query instead of `items`.
-#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    serde::Deserialize,
+    serde::Serialize,
+    declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
+#[argument(check = PickerLevel::check)]
 pub struct PickerLevel {
     pub title: String,
     #[serde(default)]
+    #[argument(default)]
     pub items: Vec<PickerItem>,
     #[serde(default)]
+    #[argument(default)]
     pub queried: bool,
     #[serde(default)]
+    #[argument(default)]
     pub tabs: Vec<PickerTab>,
     /// The ID of the tab that starts active; the first when absent.
     #[serde(default)]
     pub initial_tab: Option<String>,
     #[serde(default)]
+    #[argument(default)]
     pub sections: Vec<PickerSection>,
     #[serde(default)]
+    #[argument(default)]
     pub actions: Vec<PickerAction>,
 }
 
@@ -897,17 +940,21 @@ pub struct PickerLevel {
 pub struct PickerRow {
     #[serde(flatten)]
     pub item: PickerItem,
-    #[serde(default, deserialize_with = "unit_ranges")]
+    #[serde(default)]
     pub label_matches: Option<Vec<[usize; 2]>>,
-    #[serde(default, deserialize_with = "unit_ranges")]
+    #[serde(default)]
     pub description_matches: Option<Vec<[usize; 2]>>,
 }
 
 /// What a picker's `onQuery` answers: the rows, the sections they group
 /// into, which replace the list's, the text under them, and the tab to show.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
+#[argument(check = PickerAnswer::check)]
 pub struct PickerAnswer {
     pub rows: Vec<PickerRow>,
+    #[argument(default)]
     pub sections: Vec<PickerSection>,
     #[serde(default)]
     pub footer: Option<String>,
@@ -917,7 +964,12 @@ pub struct PickerAnswer {
     /// Whether the callback may have a later answer to the same query, which
     /// replaces this one.
     #[serde(default)]
+    #[argument(default)]
     pub more: bool,
+    /// Whether the picker answers rows that open lists.
+    #[argument(default)]
+    #[serde(skip)]
+    pub opens: bool,
 }
 
 /// Settled outcome of a picker interaction.
@@ -960,7 +1012,9 @@ pub enum PickerResult {
 
 /// One completion offered under a text input: accepting it replaces the
 /// whole field with `value`.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct InputCompletion {
     pub label: String,
@@ -973,34 +1027,28 @@ pub struct InputCompletion {
     #[serde(default)]
     pub icon: Option<IconRef>,
     /// UTF-16 code unit ranges of the label to highlight as matched.
-    #[serde(default, deserialize_with = "unit_ranges")]
+    #[serde(default)]
     pub matches: Option<Vec<[usize; 2]>>,
     /// UTF-16 code unit ranges of the description to highlight as matched.
-    #[serde(default, deserialize_with = "unit_ranges")]
+    #[serde(default)]
     pub description_matches: Option<Vec<[usize; 2]>>,
 }
 
-/// Ranges of whole numbers, which cross the host boundary as floating point.
-fn unit_ranges<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Vec<[usize; 2]>>, D::Error> {
-    use serde::Deserialize as _;
-    let ranges = Option::<Vec<[f64; 2]>>::deserialize(deserializer)?;
-    ranges
-        .map(|ranges| {
-            ranges
-                .into_iter()
-                .map(|range| {
-                    let unit = |value: f64| {
-                        (value >= 0. && value.fract() == 0. && value < 9_007_199_254_740_992.)
-                            .then_some(value as usize)
-                            .ok_or_else(|| serde::de::Error::custom("expected a text offset"))
-                    };
-                    Ok([unit(range[0])?, unit(range[1])?])
-                })
-                .collect()
-        })
-        .transpose()
+/// What a callback following a text field answers for one value: the message
+/// shown under the field, and the completions of an input.
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    serde::Deserialize,
+    serde::Serialize,
+    declarations::HostArguments,
+)]
+pub struct FieldFeedback {
+    pub message: Option<String>,
+    #[argument(default)]
+    pub items: Vec<InputCompletion>,
 }
 
 /// One candidate that matched a query: its index in the candidates passed and

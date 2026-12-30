@@ -73,7 +73,7 @@ impl DecodeError {
     }
 
     /// Prefixes the path of a field error with the `segment` that contains it.
-    fn within(mut self, segment: &str) -> Self {
+    pub fn within(mut self, segment: &str) -> Self {
         if let Self::Field(error) = &mut self {
             let separator = if error.path.is_empty() || error.path.starts_with('[') {
                 ""
@@ -143,6 +143,16 @@ impl ArgumentValue for u64 {
     }
 }
 
+impl ArgumentValue for usize {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        u64::decode(reader).map(|number| number as usize)
+    }
+
+    fn typescript() -> String {
+        u64::typescript()
+    }
+}
+
 /// An optional field takes `null` as left out.
 impl<T: ArgumentValue> ArgumentValue for Option<T> {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
@@ -183,6 +193,18 @@ impl<T: ArgumentValue> ArgumentValue for Vec<T> {
     }
 }
 
+impl<T: ArgumentValue> ArgumentValue for [T; 2] {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        Vec::decode(reader)?
+            .try_into()
+            .map_err(|_| DecodeError::invalid("must be a pair"))
+    }
+
+    fn typescript() -> String {
+        format!("readonly [{0}, {0}]", T::typescript())
+    }
+}
+
 impl<T: ArgumentValue> ArgumentValue for BTreeMap<String, T> {
     fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
         expect_record(reader)?;
@@ -200,6 +222,29 @@ impl<T: ArgumentValue> ArgumentValue for BTreeMap<String, T> {
 
     fn typescript() -> String {
         format!("Readonly<Record<string, {}>>", T::typescript())
+    }
+}
+
+impl ArgumentValue for crate::IconRef {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        if let Some(name) = reader.text() {
+            return Ok(Self::Name(name));
+        }
+        if reader.is_record() {
+            if let Some(file) = decode_field(reader, "file")? {
+                return Ok(Self::File { file });
+            }
+            if let Some(folder) = decode_field(reader, "folder")? {
+                return Ok(Self::Folder { folder });
+            }
+        }
+        Err(DecodeError::invalid(
+            "must be a name, { file } or { folder }",
+        ))
+    }
+
+    fn typescript() -> String {
+        "string | { file: string } | { folder: string }".into()
     }
 }
 
