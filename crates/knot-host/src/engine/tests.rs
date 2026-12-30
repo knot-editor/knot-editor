@@ -321,6 +321,11 @@ fn package_module_imports_stay_within_the_supplied_graph() {
         ),
         ("import './missing.js';", "package module not found"),
         ("import 'knot:bootstrap';", "not importable"),
+        ("import 'knot:bootstrap/values';", "must be relative"),
+        (
+            "import './bootstrap/values.js';",
+            "package module not found",
+        ),
         ("import 'knot:editor';", "must be relative"),
     ]
     .into_iter()

@@ -210,7 +210,9 @@ compiles its own modules (`bootstrap`, `knot`, and `contract` in
 `crates/knot-host/src/js`, strict TypeScript checked against `knot.d.ts`) the
 same way, rerunning `tsc` when anything in that directory or the lockfile
 changes; its `tsconfig.json` does not extend the package base, so package
-settings never rebuild the host. CI installs a pinned Node in
+settings never rebuild the host. The build joins `bootstrap` and its domain
+modules in `src/js/bootstrap/` into one module, because every isolate loads
+them. CI installs a pinned Node in
 every job that builds Rust. On macOS, release builds also need the Metal
 Toolchain, because gpui precompiles its shaders outside debug builds:
 `xcodebuild -downloadComponent MetalToolchain`.

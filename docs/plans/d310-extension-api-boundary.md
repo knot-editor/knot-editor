@@ -125,10 +125,11 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 
 - **Done.** One module per domain under [`host/`](../../src/app/extensions/host/); `host.rs` keeps the struct, lifecycle, and request routing.
 
-#### 8. `bootstrap.ts`
+#### 8. 🚧 `bootstrap.ts`
 
 - One module per domain, plus shared modules for `request`, validation, ownership, and frames. `bootstrap.ts` re-exports them for `knot.ts`.
 - **Implementation context:** `crates/knot-host/src/engine/mod.rs` embeds each compiled module with `include_str!`, and `resolve_module_specifier` in `engine/modules.rs` must let private modules import each other while extensions still can't. Update the `knot:bootstrap` paths in `src/js/tsconfig.json` and `scripts/extensions/tsconfig.test.json`. `tests/handler_linking.rs` scans `bootstrap.ts` for operation names and must read every module.
+- **Measured** on an empty package, release build: separate modules started in 5.2 ms with 0.82 MB of heap, against 4.6 ms and 0.71 MB before, so the build joins them, which matches the old figures. The engine is unchanged.
 - **Review gate:** a test shows an extension can't import a private module, and the time and heap of an empty package's start are no worse than before beyond noise. If they are, concatenate the modules at build time.
 - **Model:** Opus 5.6; module resolution and shared mutable state.
 

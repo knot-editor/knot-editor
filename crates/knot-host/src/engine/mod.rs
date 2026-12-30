@@ -69,9 +69,9 @@ const CONTRACT_SPECIFIER: &str = "knot/contract";
 /// that defines them.
 const OWNED_CONTRACT_PREFIX: &str = "knot/contract#";
 const NATIVE_BINDINGS_GLOBAL: &str = "__knotNativeBindings";
-// The host's own modules, compiled from `src/js/*.ts` by the build script.
-const PRIVATE_BOOTSTRAP_SOURCE: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/host-js/bootstrap.js"));
+// The host's own modules, compiled from `src/js/` by the build script, which
+// joins the bootstrap and its modules into one.
+const PRIVATE_BOOTSTRAP_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/bootstrap.js"));
 const PUBLIC_FACADE_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/host-js/knot.js"));
 const CONTRACT_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/host-js/contract.js"));
 

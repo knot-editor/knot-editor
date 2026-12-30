@@ -834,7 +834,7 @@ mod tests {
                 "{name}"
             );
         }
-        let bootstrap = include_str!("../../knot-host/src/js/bootstrap.ts");
+        let bootstrap = include_str!("../../knot-host/src/js/bootstrap/contracts.ts");
         let list = bootstrap
             .split("const completionKinds = [")
             .nth(1)

@@ -4,7 +4,14 @@
 fn product_library_links_every_facade_capability() {
     use std::collections::BTreeSet;
     let registry = knot::declarations::registry();
-    let bootstrap = include_str!("../crates/knot-host/src/js/bootstrap.ts");
+    let directory = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/crates/knot-host/src/js/bootstrap"
+    );
+    let bootstrap = std::fs::read_dir(directory)
+        .unwrap()
+        .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())
+        .collect::<String>();
     let mut expected = BTreeSet::new();
     for tail in bootstrap.split("request(").skip(1) {
         let tail = tail.trim_start();

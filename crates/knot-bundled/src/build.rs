@@ -194,11 +194,14 @@ fn compile_packages_at(
 }
 
 /// Compiles the host's own TypeScript modules (the `.ts` files named by
-/// `crates/knot-host/src/js/tsconfig.json`) into `OUT_DIR/host-js` and returns
-/// that directory. The project is checked against the same pinned compiler, and
+/// `crates/knot-host/src/js/tsconfig.json`, and what they import) into
+/// `OUT_DIR/host-js`, and joins `bootstrap.js` with the modules it imports into
+/// `OUT_DIR/bootstrap.js`: every isolate loads them, and compiling them apart
+/// costs each one time and heap. The project is checked against the same pinned
+/// compiler, and
 /// is recompiled only when something in its directory or the lockfile changed.
 /// Call it from the build script of a crate two levels below the workspace root.
-pub fn compile_host_modules() -> PathBuf {
+pub fn compile_host_modules() {
     let root = workspace_root();
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let tools = root.join("scripts/extensions");
@@ -221,7 +224,80 @@ pub fn compile_host_modules() -> PathBuf {
         &stamp,
         &current,
     );
-    dist
+
+    fs::write(
+        out.join("bootstrap.js"),
+        join_modules(&dist, "bootstrap.js"),
+    )
+    .unwrap();
+}
+
+/// The compiled module `entry` of `dist` and the modules it reaches by relative
+/// imports as one module with the exports of `entry`. They run in the order
+/// separate modules would, but share one scope, so two modules declaring the
+/// same top-level name make a syntax error. `tsc` puts each import and
+/// re-export on one line; other forms than those the host uses panic.
+fn join_modules(dist: &Path, entry: &str) -> String {
+    let mut joined = Joined::default();
+    joined.add(dist, Path::new(entry), true);
+    joined.imports + &joined.body
+}
+
+#[derive(Default)]
+struct Joined {
+    seen: Vec<PathBuf>,
+    /// Imports from outside `dist`.
+    imports: String,
+    body: String,
+}
+
+impl Joined {
+    fn add(&mut self, dist: &Path, module: &Path, entry: bool) {
+        if self.seen.iter().any(|seen| seen == module) {
+            return;
+        }
+        self.seen.push(module.to_owned());
+        let path = dist.join(module);
+        let source = fs::read_to_string(&path)
+            .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
+        let mut body = String::new();
+        for line in source.lines() {
+            let import = line.starts_with("import ");
+            let list = line.starts_with("export {");
+            if !import && !list {
+                let declaration = line.strip_prefix("export ").filter(|_| !entry);
+                assert!(
+                    !line.starts_with("export *") && !line.starts_with("export default"),
+                    "cannot join {}: {line}",
+                    path.display()
+                );
+                body.push_str(declaration.unwrap_or(line));
+                body.push('\n');
+                continue;
+            }
+            let (names, from) = line
+                .strip_suffix("\";")
+                .and_then(|statement| statement.rsplit_once('"'))
+                .unwrap_or_else(|| panic!("cannot join {}: {line}", path.display()));
+            if !from.starts_with("./") {
+                assert!(import, "cannot join {}: {line}", path.display());
+                self.imports.push_str(line);
+                self.imports.push('\n');
+                continue;
+            }
+            assert!(
+                !names.contains(" as ") && (import || entry),
+                "cannot join {}: {line}",
+                path.display()
+            );
+            self.add(dist, &normalize(&module.with_file_name(from)), false);
+            if list {
+                body.push_str(names.trim_end().strip_suffix(" from").unwrap());
+                body.push_str(";\n");
+            }
+        }
+        self.body.push_str(&body);
+    }
 }
 
 // Not canonicalized: on Windows that yields a verbatim `\\?\` path, which tsc
@@ -561,6 +637,46 @@ mod tests {
             .set_modified(older)
             .unwrap();
         verify_tools(tools);
+    }
+
+    #[test]
+    fn joined_modules_run_in_import_order_and_keep_only_the_entry_exports() {
+        let temp = tempfile::tempdir().unwrap();
+        let dist = temp.path();
+        fs::create_dir_all(dist.join("parts")).unwrap();
+        for (name, source) in [
+            (
+                "main.js",
+                "import \"./parts/setup.js\";\nexport { b, } from \"./parts/b.js\";\n",
+            ),
+            ("parts/setup.js", "setup();\n"),
+            (
+                "parts/a.js",
+                "import { b } from \"./b.js\";\nexport const a = () => b;\n",
+            ),
+            (
+                "parts/b.js",
+                "import { s } from \"outside\";\nimport { a } from \"./a.js\";\nexport function b() { return a(s); }\n",
+            ),
+        ] {
+            fs::write(dist.join(name), source).unwrap();
+        }
+        assert_eq!(
+            join_modules(dist, "main.js"),
+            "import { s } from \"outside\";\nsetup();\nconst a = () => b;\nfunction b() { return a(s); }\nexport { b, };\n"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "cannot join")]
+    fn joining_rejects_a_renamed_import() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(
+            temp.path().join("main.js"),
+            "import { a as b } from \"./a.js\";\n",
+        )
+        .unwrap();
+        join_modules(temp.path(), "main.js");
     }
 
     fn write_test_package(root: &Path, name: &str, files: &[(&str, &str)]) {

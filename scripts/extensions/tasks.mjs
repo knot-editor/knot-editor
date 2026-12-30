@@ -67,7 +67,7 @@ const hostSources = join(root, "crates/knot-host/src/js");
 // bindings declaration, where a value from the Rust side is named `Native`.
 function checkNoAny() {
   const offenders = [];
-  for (const name of readdirSync(hostSources)) {
+  for (const name of readdirSync(hostSources, { recursive: true })) {
     if (!name.endsWith(".ts") || name.endsWith(".d.ts")) continue;
     const code = readFileSync(join(hostSources, name), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "")
