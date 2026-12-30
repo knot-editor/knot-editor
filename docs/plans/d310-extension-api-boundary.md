@@ -33,11 +33,7 @@ Status: 🚧 in progress. Executes [D310](../roadmap.md).
 - Values JavaScript returns to Rust (provider answers, command outcomes) and native events, except the answers of picker and input callbacks, keep their [hand-written decoders](../decisions/extension-host.md#handler-declarations).
 - The ordered keybinding batch keeps its own path.
 - Running the TypeScript tests inside the real editor.
-
-### Deferred decisions
-
-- Whether to continue replacing the fake: checkpoint 1.
-- Whether to migrate every domain, and whether results are typed too: checkpoint 11.
+- Typing the results of operations.
 
 Every checkpoint ends with `just check` and updates the docs that link a moved file.
 
@@ -144,15 +140,12 @@ Moves only: no renames or behavior changes, so each diff reviews as moved code. 
 - An optional field takes `null` as left out, so `terminals.open({ cwd: null })` no longer throws.
 - `processes` keeps the facade's `processArguments` until checkpoint 17, which can reuse the `EnvironmentOverrides` type that terminals decode `env` into.
 
-#### 11. 🚧 Pickers and prompts
+#### 11. ✅ Pickers and prompts
 
-- **Measured** in a release build, 10,000 rows, on the extension's thread: `showPicker({ items })` takes 12 ms, from 74 ms; checking an `onQuery` answer takes 19 ms, from 11 ms.
-- Migrate the picker, input, confirmation, and folder picker operations, the hardest shapes: nested rows, tabs, sections, and callbacks beside data.
-- Decode the answers of `onQuery`, `onOpen`, and `onChange` with the same derived structs, through a synchronous native binding that throws with the path of the bad field. They share their rows, tabs, sections, and actions with the arguments, which would otherwise have two validators.
-- Remove the facade checks Rust now makes. A flag that isn't a boolean becomes an error instead of counting as false.
-- **Implementation context:** `PickerArguments`, `FollowPickerArguments`, and their neighbors in the transient handlers; `showPicker` and `pickerSpec` in the facade.
-- **Review gate (go/no-go):** compare lines and error messages before and after, and time a large picker. Decide whether to migrate the rest, and whether to type results.
-- **Model:** Opus 5.6; the hard case that decides the rest.
+- **Go:** migrate the remaining domains. Results stay untyped: Rust already builds them, so typing them would remove no checks.
+- **Done.** The answers of picker and input callbacks [decode with the same structs](../architecture/extension-host.md#handler-declarations-and-transport) as the arguments. The facade's `transient.ts` went from 372 lines to 157, and the handlers from 864 to 728; the shared rules are in `answers.rs`.
+- In a release build with 10,000 rows, on the extension's thread, `showPicker({ items })` takes 12 ms, from 74 ms, and checking an `onQuery` answer takes 19 ms, from 11 ms.
+- `just operation-types` fails when the facade already uses the new types: generate them before editing the facade, or set its edits aside.
 
 #### 12–17. Remaining domains
 
