@@ -2,199 +2,193 @@
 
 use super::*;
 
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct TreeArguments {
+/// A view a package registers.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = ViewArguments::check)]
+pub(crate) struct ViewArguments {
     pub id: String,
     pub title: String,
-    pub content: ViewContentKind,
+    /// A view without content is a container: a tool window for tabs opened
+    /// into it.
+    pub content: Option<ViewContent>,
+    #[argument(default)]
+    pub placement: ViewPlacement,
+    #[argument(default)]
     pub actions: Vec<TreeAction>,
-    pub location: crate::app::workbench::Slot,
-    pub order: Option<u64>,
-    pub visible: bool,
     /// A container's command that opens a tab in it.
     pub new_tab: Option<String>,
     /// A tree's command that runs when a row is dropped onto another.
     pub drop: Option<String>,
     /// Whether composites host the view instead of a tool window.
+    #[argument(default)]
     pub embedded: bool,
-    /// Whether the view shows in the empty center instead of a tool window.
-    pub empty_center: bool,
-    /// How much room a tree's rows take.
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(tag = "kind")]
+pub(crate) enum ViewContent {
+    Tree(TreeLook),
+    Layout,
+}
+
+/// How a view's trees show their rows.
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(crate) struct TreeLook {
+    #[argument(default)]
     pub density: crate::app::tree_view::TreeDensity,
-    /// The widths of a tree's columns for its rows' cells.
-    pub columns: Vec<f32>,
-    /// Whether a tree's row menus end with the `resource` menu items.
+    /// The columns for the rows' cells.
+    #[argument(default)]
+    pub columns: Vec<TreeColumn>,
+    /// Whether row menus end with the `resource` menu items.
+    #[argument(default = true)]
     pub resource_menu: bool,
 }
-impl HostArguments for TreeArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let placement = reader.text(4, "view placement must be text")?;
-        let empty_center = placement == "emptyCenter";
-        let location = match placement.as_str() {
-            "leftTop" | "emptyCenter" => crate::app::workbench::Slot::LeftTop,
-            "leftBottom" => crate::app::workbench::Slot::LeftBottom,
-            "rightTop" => crate::app::workbench::Slot::RightTop,
-            "rightBottom" => crate::app::workbench::Slot::RightBottom,
-            "bottomLeft" => crate::app::workbench::Slot::BottomLeft,
-            "bottomRight" => crate::app::workbench::Slot::BottomRight,
-            _ => return Err(DecodeError::Type("invalid view placement")),
-        };
-        let content = match reader.text(7, "view content kind must be text")?.as_str() {
-            "tree" => ViewContentKind::Tree,
-            "layout" => ViewContentKind::Layout,
-            "container" => ViewContentKind::Container,
-            _ => return Err(DecodeError::Type("invalid view content kind")),
-        };
-        let actions = serde_json::to_value(reader.command_arguments(8)?)
-            .ok()
-            .and_then(|value| serde_json::from_value::<Vec<TreeAction>>(value).ok())
-            .ok_or(DecodeError::Type("invalid view actions"))?;
-        Ok(Self {
-            id: reader.text(2, "view id must be text")?,
-            title: reader.text(3, "view title must be text")?,
-            content,
-            actions,
-            location,
-            order: reader.optional_integer(5)?,
-            visible: reader.integer(6)? != 0,
-            new_tab: reader.optional_text(9, "view new tab command must be text or null")?,
-            drop: reader.optional_text(10, "view drop command must be text or null")?,
-            embedded: reader.integer(11)? != 0,
-            empty_center,
-            density: match reader.text(12, "tree density must be text")?.as_str() {
-                "standard" => crate::app::tree_view::TreeDensity::Standard,
-                "comfortable" => crate::app::tree_view::TreeDensity::Comfortable,
-                _ => return Err(DecodeError::Type("invalid tree density")),
-            },
-            resource_menu: reader.integer(13)? != 0,
-            columns: serde_json::to_value(reader.command_arguments(14)?)
-                .ok()
-                .and_then(|value| serde_json::from_value(value).ok())
-                .ok_or(DecodeError::Type("invalid tree columns"))?,
-        })
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+#[argument(check = TreeColumn::check)]
+pub(crate) struct TreeColumn {
+    pub width: f32,
+}
+
+impl TreeColumn {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.width <= 0. {
+            return Err(DecodeError::out_of_range("must be positive").within("width"));
+        }
+        Ok(())
     }
 }
-#[derive(Clone, Debug, PartialEq)]
+
+#[derive(Clone, Debug, Default, PartialEq, HostArguments)]
+#[argument(check = ViewPlacement::check)]
+pub(crate) struct ViewPlacement {
+    #[argument(default)]
+    pub location: ViewLocation,
+    pub order: Option<u64>,
+    /// Whether the view starts shown, as it does unless told.
+    pub visible: Option<bool>,
+}
+
+impl ViewPlacement {
+    fn check(&self) -> Result<(), DecodeError> {
+        if self.location == ViewLocation::EmptyCenter {
+            for (field, given) in [
+                ("order", self.order.is_some()),
+                ("visible", self.visible.is_some()),
+            ] {
+                if given {
+                    return Err(DecodeError::invalid("is not for the emptyCenter").within(field));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, HostArguments)]
+pub(crate) enum ViewLocation {
+    #[default]
+    LeftTop,
+    LeftBottom,
+    RightTop,
+    RightBottom,
+    BottomLeft,
+    BottomRight,
+    /// In the empty center instead of a tool window.
+    EmptyCenter,
+}
+
+impl ViewLocation {
+    /// The slot of a tool window here; the default one for the empty center,
+    /// which has none.
+    pub(crate) fn slot(self) -> crate::app::workbench::Slot {
+        use crate::app::workbench::Slot;
+        match self {
+            Self::LeftTop | Self::EmptyCenter => Slot::LeftTop,
+            Self::LeftBottom => Slot::LeftBottom,
+            Self::RightTop => Slot::RightTop,
+            Self::RightBottom => Slot::RightBottom,
+            Self::BottomLeft => Slot::BottomLeft,
+            Self::BottomRight => Slot::BottomRight,
+        }
+    }
+}
+
+impl ViewArguments {
+    fn check(&self) -> Result<(), DecodeError> {
+        let wrong = |field: &str, problem: &str| Err(DecodeError::invalid(problem).within(field));
+        if self.id.is_empty()
+            || self.id.starts_with("knot.")
+            || self.id.contains(char::is_whitespace)
+            || ["editor", "terminal"].contains(&self.id.as_str())
+        {
+            return wrong("id", "must be a namespaced name that is not reserved");
+        }
+        let is_tree = matches!(self.content, Some(ViewContent::Tree(_)));
+        if self.new_tab.is_some() && self.content.is_some() {
+            return wrong("newTab", "is only for a container");
+        }
+        if self.drop.is_some() && !is_tree {
+            return wrong("drop", "is only for a tree");
+        }
+        if self.embedded && !is_tree {
+            return wrong("embedded", "is only for a tree");
+        }
+        if self.placement.location == ViewLocation::EmptyCenter
+            && self.content != Some(ViewContent::Layout)
+        {
+            return wrong("placement.location", "is the emptyCenter only for a layout");
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct TreeRegistrationArguments {
+    #[argument(mutates = Tree)]
     pub registration: TreeProviderRegistrationId,
 }
-impl HostArguments for TreeRegistrationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
-        })
-    }
-    fn provider_mutation(&self) -> Option<ProviderIdentity> {
-        Some(ProviderIdentity::Tree(self.registration))
-    }
-}
-#[derive(Clone, Debug, PartialEq)]
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct TreeInvalidationArguments {
+    #[argument(mutates = Tree)]
     pub registration: TreeProviderRegistrationId,
     pub parent_id: Option<String>,
     pub window: Option<String>,
     /// The layout member whose tree is meant.
     pub key: Option<String>,
 }
-impl HostArguments for TreeInvalidationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
-            parent_id: reader.optional_text(3, "UnsupportedOperation")?,
-            window: reader.optional_text(4, "window target must be text")?,
-            key: reader.optional_text(5, "member key must be text")?,
-        })
-    }
-    fn provider_mutation(&self) -> Option<ProviderIdentity> {
-        Some(ProviderIdentity::Tree(self.registration))
-    }
-}
-#[derive(Clone, Debug, PartialEq)]
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct TreeRevealArguments {
+    #[argument(mutates = Tree)]
     pub registration: TreeProviderRegistrationId,
     pub id_path: Vec<String>,
     pub window: Option<String>,
     /// The layout member whose tree is meant.
     pub key: Option<String>,
 }
-impl HostArguments for TreeRevealArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
-            id_path: reader.text_list(3)?,
-            window: reader.optional_text(4, "window target must be text")?,
-            key: reader.optional_text(5, "member key must be text")?,
-        })
-    }
-    fn provider_mutation(&self) -> Option<ProviderIdentity> {
-        Some(ProviderIdentity::Tree(self.registration))
-    }
-}
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ViewBadgeArguments {
+    #[argument(mutates = Tree)]
     pub registration: TreeProviderRegistrationId,
     pub badge: Option<crate::app::workbench::ToolBadge>,
 }
-impl HostArguments for ViewBadgeArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        use crate::app::workbench::ToolBadge;
-        let badge = match reader
-            .optional_text(3, "view badge must be text or null")?
-            .as_deref()
-        {
-            None => None,
-            Some("info") => Some(ToolBadge::Info),
-            Some("warning") => Some(ToolBadge::Warning),
-            Some("error") => Some(ToolBadge::Error),
-            Some(_) => return Err(DecodeError::Type("invalid view badge")),
-        };
-        Ok(Self {
-            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
-            badge,
-        })
-    }
-    fn provider_mutation(&self) -> Option<ProviderIdentity> {
-        Some(ProviderIdentity::Tree(self.registration))
-    }
-}
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ViewActionsArguments {
+    #[argument(mutates = Tree)]
     pub registration: TreeProviderRegistrationId,
+    #[argument(default)]
     pub actions: Vec<TreeAction>,
 }
-impl HostArguments for ViewActionsArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let actions = serde_json::to_value(reader.command_arguments(3)?)
-            .ok()
-            .and_then(|value| serde_json::from_value::<Vec<TreeAction>>(value).ok())
-            .ok_or(DecodeError::Type("invalid view actions"))?;
-        Ok(Self {
-            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
-            actions,
-        })
-    }
-    fn provider_mutation(&self) -> Option<ProviderIdentity> {
-        Some(ProviderIdentity::Tree(self.registration))
-    }
-}
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ViewOperationArguments {
+    #[argument(mutates = Tree)]
     pub registration: TreeProviderRegistrationId,
     pub window: Option<String>,
-}
-impl HostArguments for ViewOperationArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
-            window: reader.optional_text(3, "window target must be text")?,
-        })
-    }
-    fn provider_mutation(&self) -> Option<ProviderIdentity> {
-        Some(ProviderIdentity::Tree(self.registration))
-    }
 }
 
 /// Failures of an inline edit of a tree row.
@@ -226,46 +220,20 @@ impl From<AccessError> for TreeEditError {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct TreeEditArguments {
     pub registration: TreeProviderRegistrationId,
     /// Whether the edit makes a new row rather than renaming one.
     pub new_row: bool,
     /// The row to rename, or the parent of the new row.
     pub id: String,
+    #[argument(default)]
     pub value: String,
     /// UTF-16 code unit range of `value` to select; all when omitted.
-    pub selection: Option<[usize; 2]>,
+    pub selection: Option<[Count; 2]>,
     pub icon: Option<knot_protocol::IconRef>,
     /// The callback session that validates each value, if any.
     pub session: Option<u64>,
-    pub window: Option<String>,
-}
-
-impl HostArguments for TreeEditArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        let selection = serde_json::to_value(reader.command_arguments(6)?)
-            .ok()
-            .and_then(|value| serde_json::from_value::<Option<[f64; 2]>>(value).ok())
-            .ok_or(DecodeError::Type("edit selection must be two offsets"))?
-            .map(|[start, end]| [start as usize, end as usize]);
-        let icon = serde_json::to_value(reader.command_arguments(7)?)
-            .ok()
-            .and_then(|value| serde_json::from_value::<Option<knot_protocol::IconRef>>(value).ok())
-            .ok_or(DecodeError::Type("invalid edit icon"))?;
-        Ok(Self {
-            registration: TreeProviderRegistrationId::new(reader.integer(2)?),
-            new_row: reader.integer(3)? != 0,
-            id: reader.text(4, "tree item ID must be text")?,
-            value: reader
-                .optional_text(5, "edit value must be text or null")?
-                .unwrap_or_default(),
-            selection,
-            icon,
-            session: reader.optional_integer(8)?,
-            window: reader.optional_text(9, "window target must be text")?,
-        })
-    }
 }
 
 /// Edit a row's label or a new row inline, with a callback that validates
@@ -308,7 +276,7 @@ pub(crate) async fn edit_tree_item(
 #[host_operation("registerView")]
 pub(crate) async fn register_tree_provider(
     context: HostContext,
-    arguments: TreeArguments,
+    arguments: ViewArguments,
 ) -> Result<TreeProviderRegistrationId, SemanticError> {
     let request = context.request;
     context.foreground(|host, cx| host.register_view(&request, arguments, cx))?
@@ -551,22 +519,13 @@ pub(crate) async fn hide_view(
     })?
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct FocusViewArguments {
-    pub view: ViewOperationArguments,
+    #[argument(mutates = Tree)]
+    pub registration: TreeProviderRegistrationId,
+    pub window: Option<String>,
     /// The key of the layout member to focus, instead of the view's own focus.
     pub member: Option<String>,
-}
-impl HostArguments for FocusViewArguments {
-    fn decode(reader: &mut dyn ArgumentReader) -> Result<Self, DecodeError> {
-        Ok(Self {
-            view: ViewOperationArguments::decode(reader)?,
-            member: reader.optional_text(4, "layout member key must be text")?,
-        })
-    }
-    fn provider_mutation(&self) -> Option<ProviderIdentity> {
-        self.view.provider_mutation()
-    }
 }
 
 #[host_operation("focusView")]
@@ -578,8 +537,8 @@ pub(crate) async fn focus_view(
     context.foreground(|host, cx| {
         host.present_view(
             &request,
-            arguments.view.registration,
-            arguments.view.window.as_deref(),
+            arguments.registration,
+            arguments.window.as_deref(),
             ViewPresentation::Focus,
             arguments.member.as_deref(),
             cx,
@@ -758,4 +717,83 @@ pub(crate) async fn acknowledge_modal(
 ) -> Result<ModalClosedReason, AccessError> {
     let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
     context.foreground(|host, _| ModalClosedReason(host.acknowledge_modal(owner, arguments.modal)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use knot_protocol::arguments::decode_test_value;
+    use serde_json::json;
+
+    #[test]
+    fn a_view_has_only_the_fields_of_its_content() {
+        let problem = |fields: serde_json::Value| {
+            let mut value = json!({ "id": "a.view", "title": "A" });
+            for (name, field) in fields.as_object().unwrap() {
+                value[name] = field.clone();
+            }
+            match decode_test_value::<ViewArguments>(&value) {
+                Ok(_) => String::new(),
+                Err(DecodeError::Field(error)) => error.to_string(),
+                Err(error) => panic!("a field error: {error:?}"),
+            }
+        };
+        let tree = json!({ "kind": "tree" });
+        let layout = json!({ "kind": "layout" });
+        let center = json!({ "location": "emptyCenter" });
+        for (fields, expected) in [
+            (json!({ "newTab": "a.open" }), ""),
+            (
+                json!({ "content": tree, "drop": "a.drop", "embedded": true }),
+                "",
+            ),
+            (json!({ "content": layout, "placement": center }), ""),
+            (
+                json!({ "id": "knot.view" }),
+                "id must be a namespaced name that is not reserved",
+            ),
+            (
+                json!({ "id": "a view" }),
+                "id must be a namespaced name that is not reserved",
+            ),
+            (
+                json!({ "id": "editor" }),
+                "id must be a namespaced name that is not reserved",
+            ),
+            (
+                json!({ "content": tree, "newTab": "a.open" }),
+                "newTab is only for a container",
+            ),
+            (
+                json!({ "content": layout, "drop": "a.drop" }),
+                "drop is only for a tree",
+            ),
+            (
+                json!({ "content": layout, "embedded": true }),
+                "embedded is only for a tree",
+            ),
+            (
+                json!({ "content": { "kind": "container" } }),
+                r#"content.kind must be "tree" or "layout""#,
+            ),
+            (
+                json!({ "content": { "kind": "tree", "columns": [{ "width": 0 }] } }),
+                "content.columns[0].width must be positive",
+            ),
+            (
+                json!({ "content": tree, "placement": center }),
+                "placement.location is the emptyCenter only for a layout",
+            ),
+            (
+                json!({ "content": layout, "placement": { "location": "emptyCenter", "order": 1 } }),
+                "placement.order is not for the emptyCenter",
+            ),
+            (
+                json!({ "actions": [{ "label": "A", "command": "a", "order": 0.5 }] }),
+                "actions[0].order must be an integer",
+            ),
+        ] {
+            assert_eq!(problem(fields), expected);
+        }
+    }
 }

@@ -322,6 +322,7 @@ macro_rules! identity_arguments {
 identity_arguments!(
     crate::BufferHandle,
     crate::BufferSubscriptionId,
+    crate::TreeProviderRegistrationId,
     crate::WatchSubscriptionId,
     crate::WorkbenchSubscriptionId,
 );
@@ -417,6 +418,39 @@ impl<T: ArgumentValue> ArgumentValue for Option<T> {
 
     fn absent() -> Option<Self> {
         Some(None)
+    }
+}
+
+/// What an update does with a part it can clear: a part left out stays.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Change<T> {
+    Keep,
+    Clear,
+    Set(T),
+}
+
+impl<T> Change<T> {
+    /// Changes `part` as told.
+    pub fn apply(self, part: &mut Option<T>) {
+        match self {
+            Self::Keep => {}
+            Self::Clear => *part = None,
+            Self::Set(value) => *part = Some(value),
+        }
+    }
+}
+
+impl<T: ArgumentValue> ArgumentValue for Change<T> {
+    fn decode(reader: &mut dyn ValueReader) -> Result<Self, DecodeError> {
+        Ok(Option::decode(reader)?.map_or(Self::Clear, Self::Set))
+    }
+
+    fn typescript(types: &mut NamedTypes) -> String {
+        Option::<T>::typescript(types)
+    }
+
+    fn absent() -> Option<Self> {
+        Some(Self::Keep)
     }
 }
 
@@ -884,6 +918,40 @@ type Row = {
                 declarations.contains(expected),
                 "{expected}:\n{declarations}"
             );
+        }
+    }
+
+    #[derive(Clone, Debug, PartialEq, HostArguments)]
+    struct Mutation {
+        #[argument(mutates = Tree)]
+        registration: crate::TreeProviderRegistrationId,
+    }
+
+    #[test]
+    fn arguments_name_the_provider_their_operation_changes() {
+        let registration = crate::TreeProviderRegistrationId::new(3);
+        assert_eq!(
+            HostArguments::provider_mutation(&Mutation { registration }),
+            Some(crate::ProviderIdentity::Tree(registration))
+        );
+    }
+
+    #[derive(Clone, Debug, PartialEq, HostArguments)]
+    struct Update {
+        icon: Change<String>,
+    }
+
+    #[test]
+    fn an_update_keeps_clears_or_sets_a_part() {
+        for (value, expected) in [
+            (serde_json::json!({}), Some("old")),
+            (serde_json::json!({ "icon": null }), None),
+            (serde_json::json!({ "icon": "new" }), Some("new")),
+        ] {
+            let mut icon = Some("old".to_owned());
+            let update: Update = decode_test_value(&value).unwrap();
+            update.icon.apply(&mut icon);
+            assert_eq!(icon.as_deref(), expected);
         }
     }
 

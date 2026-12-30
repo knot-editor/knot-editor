@@ -1847,15 +1847,13 @@ fn a_command_on_a_document_tab_captures_its_root_editor_view(cx: &mut TestAppCon
 }
 
 #[gpui::test]
-fn wrong_buffer_and_editor_arguments_reject_with_the_path_of_the_bad_field(
-    cx: &mut TestAppContext,
-) {
+fn wrong_arguments_reject_with_the_path_of_the_bad_field(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let host = cx.update(crate::app::extensions::host::install);
     let key = install_operation_fixture(
         &host,
         r#"
-import { buffers, commands, diff } from "knot";
+import { buffers, commands, diff, workbench } from "knot";
 await commands.register("api.arguments", async ({ buffer, editor }) => {
   const revision = { ifRevision: (await buffer.snapshot()).revision };
   const range = { startByteOffset: 0, endByteOffset: 0 };
@@ -1867,7 +1865,18 @@ await commands.register("api.arguments", async ({ buffer, editor }) => {
   let nested = "no error";
   try { await editor.openZone("x", { line: 0, layout: deep }); } catch (error) { nested = error.message; }
   if (!nested.endsWith("is nested too deeply")) throw new Error(nested);
+  const content = { kind: "tree", provider: { getChildren: () => [] } };
+  await using tree = await workbench.registerView({ id: "api.tree", title: "Tree", content });
   const cases = [
+    [() => workbench.registerView({ id: "api.view" }), "TypeError: title is required"],
+    [() => workbench.registerView({ id: "api.view", title: "View", content: { kind: "tree" } }), "TypeError: tree content requires a provider object"],
+    [() => workbench.registerView({ id: "api.view", title: "View", content: { ...content, columns: [{ width: 0 }] } }), "RangeError: content.columns[0].width must be positive"],
+    [() => workbench.registerView({ id: "api.view", title: "View", placement: { location: "top" } }), `TypeError: placement.location must be "leftTop", "leftBottom", "rightTop", "rightBottom", "bottomLeft", "bottomRight" or "emptyCenter"`],
+    [() => tree.setBadge("red"), `TypeError: badge must be "info", "warning" or "error"`],
+    [() => tree.setActions([{ label: "a" }]), "TypeError: actions[0].command is required"],
+    [() => tree.reveal(["a", 1]), "TypeError: idPath[1] must be text"],
+    [() => tree.focus(undefined, { member: 1 }), "TypeError: member must be text"],
+    [() => tree.editLabel("a", { selection: [-1, 0] }), "TypeError: selection[0] must be a nonnegative safe integer"],
     [() => buffer.lineAt("1"), "TypeError: offset must be a number"],
     [() => buffer.lineRange(-1), "RangeError: line must be a nonnegative safe integer"],
     [() => buffer.snapshot({ startByteOffset: 2, endByteOffset: 1 }), "RangeError: range must not end before it starts"],

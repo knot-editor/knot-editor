@@ -92,7 +92,7 @@ export function nativeLayout(node: Native): Native {
     }
     case "tree": {
       const embedded = embeddedViews.get(node.view);
-      if (embedded?.content !== "tree") throw new TypeError("composite tree must be a tree view registered with embedded");
+      if (embedded === undefined) throw new TypeError("composite tree must be a tree view registered with embedded");
       embedded.owned.assertActive();
       return { ...node, view: embedded.id };
     }
@@ -406,7 +406,7 @@ function compositeLayout(node: unknown, root: boolean, inTabs: boolean, seen: Co
     wire.view = view;
   } else if (type === "tree") {
     const embedded = isObject(given.view) ? embeddedViews.get(given.view) : undefined;
-    if (embedded === undefined || embedded.content !== "tree") {
+    if (embedded === undefined) {
       throw new TypeError("composite tree must be a tree view registered with embedded");
     }
     embedded.owned.assertActive();

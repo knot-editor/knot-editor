@@ -2,10 +2,10 @@
 
 use super::super::design_system;
 use super::super::theme::color;
-use knot_protocol::{TreeDecorationColor, TreeGroupStyle};
+use knot_protocol::{TreeDecorationColor, TreeGroupStyle, declarations::HostArguments};
 
 /// How much room a tree's rows take.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, HostArguments)]
 pub(crate) enum TreeDensity {
     /// Tool-window rows.
     #[default]

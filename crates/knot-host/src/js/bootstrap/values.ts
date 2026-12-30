@@ -105,13 +105,6 @@ export function iterableItems<T>(value: unknown, convert: (item: unknown) => T):
   return Array.from(value as Iterable<unknown>, convert);
 }
 
-export function textRange(value: unknown) {
-  if (!Array.isArray(value) || value.length !== 2 || !value.every((unit) => Number.isSafeInteger(unit) && unit >= 0)) {
-    throw new TypeError("input completion matches must be pairs of text offsets");
-  }
-  return [value[0], value[1]];
-}
-
 type Json = null | string | number | boolean | readonly Json[] | { readonly [key: string]: Json };
 
 export function validateJsonValue(value: unknown, seen = new Set<object>()): Json {

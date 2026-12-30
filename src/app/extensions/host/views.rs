@@ -349,7 +349,7 @@ impl ProductExtensionHost {
     pub(crate) fn register_view(
         &mut self,
         request: &knot_protocol::RequestContext,
-        arguments: handlers::TreeArguments,
+        arguments: handlers::ViewArguments,
         cx: &mut Context<Self>,
     ) -> Result<
         knot_protocol::TreeProviderRegistrationId,
@@ -357,7 +357,7 @@ impl ProductExtensionHost {
     > {
         let id = arguments.id.clone();
         let title = arguments.title.clone();
-        let tool_window = !arguments.empty_center;
+        let tool_window = arguments.placement.location != handlers::ViewLocation::EmptyCenter;
         let registration = self
             .semantics
             .register_tree_provider(request, arguments, cx)?;
@@ -424,7 +424,7 @@ impl ProductExtensionHost {
     }
 
     /// Start an inline edit in the tree view `arguments.registration`
-    /// contributes to the resolved window.
+    /// contributes to the window the command runs in.
     pub(crate) fn begin_tree_edit(
         &mut self,
         request: &knot_protocol::RequestContext,
@@ -453,16 +453,17 @@ impl ProductExtensionHost {
             selection,
             icon,
             session,
-            window,
         } = arguments;
         let kind = self.semantics.owned_kind(registration, request)?;
-        let knot_window = self.transient_session(request, window.as_deref(), cx)?;
+        let knot_window = self.transient_session(request, None, cx)?;
         let (tree, handle) = knot_window
             .read(cx)
             .contributed_tree(&kind)
             .ok_or(crate::app::extensions::semantics::SemanticError::ViewNotFound)?;
-        let selection =
-            selection.and_then(|range| knot_model::matching::byte_ranges(&value, &[range]).pop());
+        let selection = selection.and_then(|range| {
+            let range = range.map(|unit| unit.saturating_size());
+            knot_model::matching::byte_ranges(&value, &[range]).pop()
+        });
         let target = if new_row {
             EditTarget::New { parent: id, icon }
         } else {

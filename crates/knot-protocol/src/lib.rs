@@ -612,17 +612,22 @@ impl From<&str> for IconRef {
 }
 
 /// One semantic command-backed action attached to a row, group, or frame.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostArguments,
+)]
 #[serde(rename_all = "camelCase")]
+#[argument(check = TreeAction::check)]
 pub struct TreeAction {
     pub label: String,
     pub command: String,
+    #[argument(default)]
     pub arguments: CommandArgumentValue,
     /// The action then renders as an icon button.
     #[serde(default)]
     pub icon: Option<IconRef>,
     /// Offer the action only in the context menu.
     #[serde(default)]
+    #[argument(default)]
     pub menu_only: bool,
     /// Context menu actions of one group sit together, groups in alphabetical
     /// order and ungrouped actions last, with a separator between groups.
@@ -630,14 +635,26 @@ pub struct TreeAction {
     pub group: Option<String>,
     /// Within a group, lower values come first.
     #[serde(default)]
+    #[argument(default)]
     pub order: f64,
     /// Show the action's button only while the row is pointed at or selected.
     #[serde(default)]
+    #[argument(default)]
     pub show_on_hover: bool,
     /// A frame action's button draws pressed. In a menu, the entry draws a
     /// checkmark.
     #[serde(default)]
+    #[argument(default)]
     pub toggled: bool,
+}
+
+impl TreeAction {
+    fn check(&self) -> Result<(), declarations::DecodeError> {
+        if self.order.fract() != 0. {
+            return Err(declarations::DecodeError::invalid("must be an integer").within("order"));
+        }
+        Ok(())
+    }
 }
 
 /// Whether a tree row is ordinary selectable content or a group header.

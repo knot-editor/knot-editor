@@ -3367,21 +3367,21 @@ fn install_semantic_providers(
         .unwrap_or_else(|| panic!("no registerView request: {:?}", pool.diagnostics()));
     assert_eq!(
         tree.operation,
-        operation::<declared::register_tree_provider>(declared::TreeArguments {
+        operation::<declared::register_tree_provider>(declared::ViewArguments {
             id: "example.outline".into(),
             title: "Outline".into(),
-            content: knot_protocol::ViewContentKind::Tree,
+            content: Some(declared::ViewContent::Tree(declared::TreeLook {
+                density: crate::app::tree_view::TreeDensity::Comfortable,
+                columns: [120., 80.5]
+                    .map(|width| declared::TreeColumn { width })
+                    .to_vec(),
+                resource_menu: true,
+            })),
+            placement: Default::default(),
             actions: Vec::new(),
-            location: crate::app::workbench::Slot::LeftTop,
-            order: None,
-            visible: true,
             new_tab: None,
             drop: None,
             embedded: false,
-            empty_center: false,
-            density: crate::app::tree_view::TreeDensity::Comfortable,
-            columns: vec![120., 80.5],
-            resource_menu: true,
         })
     );
     pool.respond(HostResponse {

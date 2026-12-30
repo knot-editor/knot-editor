@@ -330,6 +330,32 @@ type ToolbarBadge = {
 
 type ToolbarButton = { spacer: true } | { badge: ToolbarBadge } | { label: string; icon: IconRef; command: string; arguments?: unknown; toggled?: boolean | ToggledView | null | undefined; disabled?: boolean | null | undefined };
 
+type TreeAction = {
+  label: string;
+  command: string;
+  arguments?: unknown | null | undefined;
+  icon?: IconRef | null | undefined;
+  menuOnly?: boolean | null | undefined;
+  group?: string | null | undefined;
+  order?: number | null | undefined;
+  showOnHover?: boolean | null | undefined;
+  toggled?: boolean | null | undefined;
+};
+
+type TreeColumn = {
+  width: number;
+};
+
+type TreeLook = {
+  density?: "standard" | "comfortable" | null | undefined;
+  columns?: ReadonlyArray<TreeColumn> | null | undefined;
+  resourceMenu?: boolean | null | undefined;
+};
+
+type ViewContent = { kind: "tree"; } & TreeLook | {
+  kind: "layout";
+};
+
 type ViewDecoration = {
   range: ByteRange;
   decoration?: Decoration | null | undefined;
@@ -340,6 +366,12 @@ type ViewDecoration = {
 type ViewNodeTarget = {
   window: string;
   view: string;
+};
+
+type ViewPlacement = {
+  location?: "leftTop" | "leftBottom" | "rightTop" | "rightBottom" | "bottomLeft" | "bottomRight" | "emptyCenter" | null | undefined;
+  order?: number | null | undefined;
+  visible?: boolean | null | undefined;
 };
 
 type ViewStateOffsets = {
@@ -380,6 +412,12 @@ interface HostOperations {
   };
   acknowledgeEditorZones: {
     authority: number;
+  };
+  acknowledgeTreeSelection: {
+    registration: number;
+  };
+  acknowledgeViewShown: {
+    registration: number;
   };
   applyEdits: {
     buffer: number;
@@ -444,6 +482,15 @@ interface HostOperations {
   };
   documentSymbols: {
     id: string;
+  };
+  editTreeItem: {
+    registration: number;
+    newRow: boolean;
+    id: string;
+    value?: string | null | undefined;
+    selection?: readonly [number, number] | null | undefined;
+    icon?: IconRef | null | undefined;
+    session?: number | null | undefined;
   };
   editorBarFields: {
     authority: number;
@@ -600,6 +647,11 @@ interface HostOperations {
     range?: ByteRange | null | undefined;
     limit?: number | null | undefined;
   };
+  focusView: {
+    registration: number;
+    window?: string | null | undefined;
+    member?: string | null | undefined;
+  };
   focusWindow: {
     target: string;
   };
@@ -611,6 +663,16 @@ interface HostOperations {
   };
   getWorkspace: {
     target: string;
+  };
+  hideView: {
+    registration: number;
+    window?: string | null | undefined;
+  };
+  invalidateView: {
+    registration: number;
+    parentId?: string | null | undefined;
+    window?: string | null | undefined;
+    key?: string | null | undefined;
   };
   isFileIgnored: {
     uri: string;
@@ -699,6 +761,16 @@ interface HostOperations {
   recoveryRetain: {
     id: string;
   };
+  registerView: {
+    id: string;
+    title: string;
+    content?: ViewContent | null | undefined;
+    placement?: ViewPlacement | null | undefined;
+    actions?: ReadonlyArray<TreeAction> | null | undefined;
+    newTab?: string | null | undefined;
+    drop?: string | null | undefined;
+    embedded?: boolean | null | undefined;
+  };
   releaseEditor: {
     authority: number;
   };
@@ -743,6 +815,12 @@ interface HostOperations {
   revealFile: {
     uri: string;
   };
+  revealViewItem: {
+    registration: number;
+    idPath: ReadonlyArray<string>;
+    window?: string | null | undefined;
+    key?: string | null | undefined;
+  };
   saveDocument: {
     id: string;
     uri?: string | null | undefined;
@@ -756,6 +834,14 @@ interface HostOperations {
     buffer: number;
     text: string;
     lineActions?: ReadonlyArray<ContributionCommand | null> | null | undefined;
+  };
+  setViewActions: {
+    registration: number;
+    actions?: ReadonlyArray<TreeAction> | null | undefined;
+  };
+  setViewBadge: {
+    registration: number;
+    badge?: "info" | "warning" | "error" | null | undefined;
   };
   setWindowAccent: {
     target: string;
@@ -801,6 +887,10 @@ interface HostOperations {
     restoreQuery?: boolean | null | undefined;
     badgeSide?: "start" | "end" | null | undefined;
   };
+  showView: {
+    registration: number;
+    window?: string | null | undefined;
+  };
   snapshot: {
     buffer: number;
     range?: ByteRange | null | undefined;
@@ -822,8 +912,15 @@ interface HostOperations {
   subscribeBufferChanges: {
     buffer: number;
   };
+  toggleView: {
+    registration: number;
+    window?: string | null | undefined;
+  };
   unobserveWorkbench: {
     subscription: number;
+  };
+  unregisterView: {
+    registration: number;
   };
   unsubscribeBufferChanges: {
     subscription: number;
@@ -859,6 +956,12 @@ interface HostOperations {
     uri: string;
     recursive?: boolean | null | undefined;
     includeHidden?: boolean | null | undefined;
+  };
+  watchTreeSelection: {
+    registration: number;
+  };
+  watchViewShown: {
+    registration: number;
   };
   wordAt: {
     buffer: number;

@@ -309,7 +309,9 @@ fn expand_handler(
 /// can also be a value inside other arguments. `#[argument(default)]` gives a
 /// field its default value when it is left out, and `#[argument(default = value)]`
 /// gives it `value`. `#[argument(check = path)]` on the type names a function
-/// that checks the rules between decoded fields.
+/// that checks the rules between decoded fields. `#[argument(mutates = variant)]`
+/// on a field names the `ProviderIdentity` variant that holds it: the operation
+/// changes that provider, whose pending calls it may cancel.
 ///
 /// An enum is only a value inside other arguments. One without fields is the
 /// name of a variant in camel case. `#[argument(tag = "type")]` makes it an
@@ -372,7 +374,15 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
         names,
         decoders,
         types,
+        mutates,
     } = fields;
+    let provider_mutation = mutates.map(|(variant, field)| {
+        quote! {
+            fn provider_mutation(&self) -> Option<::knot_protocol::ProviderIdentity> {
+                Some(::knot_protocol::ProviderIdentity::#variant(self.#field))
+            }
+        }
+    });
     let definition = quote! { ::knot_protocol::arguments::object_type(&[#(#types),*]) };
     Ok(quote! {
         impl ::knot_protocol::arguments::ArgumentValue for #ident {
@@ -400,6 +410,7 @@ fn expand_arguments(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream>
             ) -> Option<String> {
                 Some(#definition)
             }
+            #provider_mutation
         }
     })
 }
@@ -410,6 +421,8 @@ struct ArgumentFields {
     names: Vec<String>,
     decoders: Vec<proc_macro2::TokenStream>,
     types: Vec<proc_macro2::TokenStream>,
+    /// The variant and the field of the provider the operation changes.
+    mutates: Option<(syn::Ident, syn::Ident)>,
 }
 
 impl ArgumentFields {
@@ -418,15 +431,21 @@ impl ArgumentFields {
             names: Vec::new(),
             decoders: Vec::new(),
             types: Vec::new(),
+            mutates: None,
         };
         for field in fields.named {
+            let ident = field.ident.as_ref().unwrap();
             let mut has_default = false;
             let mut default = None;
             for attribute in &field.attrs {
                 if attribute.path().is_ident("argument") {
                     attribute.parse_nested_meta(|meta| {
+                        if meta.path.is_ident("mutates") {
+                            parsed.mutates = Some((meta.value()?.parse()?, ident.clone()));
+                            return Ok(());
+                        }
                         if !meta.path.is_ident("default") {
-                            return Err(meta.error("expected default"));
+                            return Err(meta.error("expected default or mutates"));
                         }
                         has_default = true;
                         if meta.input.peek(syn::Token![=]) {
@@ -436,7 +455,6 @@ impl ArgumentFields {
                     })?;
                 }
             }
-            let ident = field.ident.as_ref().unwrap();
             let ty = &field.ty;
             let name = camel_case(&ident.to_string());
             let decoder = match (has_default, default) {

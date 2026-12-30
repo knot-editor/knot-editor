@@ -56,7 +56,6 @@ use knot_protocol::{
 use knot_protocol::{
     ConfirmationResult, FolderPickerResult, InputResult, PickerItem, PickerResult, PickerRow,
     PickerSection, PickerTab, ProviderIdentity, TreeAction, TreeProviderRegistrationId,
-    ViewContentKind,
 };
 
 mod appearance;

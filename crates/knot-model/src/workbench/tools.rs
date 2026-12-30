@@ -118,7 +118,9 @@ impl Slot {
 }
 
 /// The dot on a tool window's stripe button, from the least urgent.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(
+    Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, knot_protocol::declarations::HostArguments,
+)]
 pub enum ToolBadge {
     Info,
     Warning,

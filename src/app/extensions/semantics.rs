@@ -19,8 +19,8 @@ use knot_protocol::{
 };
 
 use crate::app::extensions::host::handlers::{
-    AccessError, TreeArguments, TreeInvalidationArguments, TreeRegistrationArguments,
-    TreeRevealArguments,
+    AccessError, TreeInvalidationArguments, TreeLook, TreeRegistrationArguments,
+    TreeRevealArguments, ViewArguments, ViewContent, ViewLocation,
 };
 use crate::app::workbench::Slot;
 use knot_protocol::declarations::HostError;
@@ -96,12 +96,8 @@ struct TreeRegistration {
     identity: TreeProviderIdentity,
     /// A tree's command that runs when a row is dropped onto another.
     drop: Option<String>,
-    /// How much room the tree's rows take.
-    density: crate::app::tree_view::TreeDensity,
-    /// The widths of the tree's columns for its rows' cells.
-    columns: Vec<f32>,
-    /// Whether the tree's row menus end with the `resource` menu items.
-    resource_menu: bool,
+    /// How a tree shows its rows; absent for another content.
+    look: Option<TreeLook>,
     /// What the last update to every window set on a layout, which windows
     /// created later start with.
     layout: RetainedLayout,
@@ -109,6 +105,12 @@ struct TreeRegistration {
     selection: Option<SelectionWatch>,
     /// Present once the owner listens to where a tool window is shown.
     shown: Option<ShownWatch>,
+}
+
+fn apply_look(tree: &mut TreeView, look: &TreeLook, cx: &mut gpui::Context<TreeView>) {
+    tree.set_density(look.density, cx);
+    tree.set_columns(look.columns.iter().map(|column| column.width).collect(), cx);
+    tree.set_resource_menu(look.resource_menu);
 }
 
 /// What the owner of a tool window knows of the windows showing it.
@@ -227,15 +229,13 @@ impl ExtensionSemanticBridge {
         {
             let actions = registration.definition.actions.clone();
             let drop = registration.drop.clone();
-            let density = registration.density;
-            let columns = registration.columns.clone();
-            let resource_menu = registration.resource_menu;
+            let look = registration.look.clone();
             view.update(cx, |tree, cx| {
                 tree.register_provider(&kind, registration.identity, actions, cx)?;
                 tree.set_drop_command(drop);
-                tree.set_density(density, cx);
-                tree.set_columns(columns, cx);
-                tree.set_resource_menu(resource_menu);
+                if let Some(look) = &look {
+                    apply_look(tree, look, cx);
+                }
                 Ok(())
             })?;
         }
@@ -295,39 +295,33 @@ impl ExtensionSemanticBridge {
     pub(crate) fn register_tree_provider(
         &mut self,
         request: &RequestContext,
-        arguments: TreeArguments,
+        arguments: ViewArguments,
         cx: &mut App,
     ) -> Result<TreeProviderRegistrationId, SemanticError> {
         self.validate(request)?;
-        let TreeArguments {
+        let ViewArguments {
             id,
             title,
             content,
+            placement,
             actions,
-            location,
-            order,
-            visible,
             new_tab,
             drop,
             embedded,
-            empty_center,
-            density,
-            columns,
-            resource_menu,
         } = arguments;
+        let empty_center = placement.location == ViewLocation::EmptyCenter;
+        let (content, look) = match content {
+            None => (ViewContentKind::Container, None),
+            Some(ViewContent::Layout) => (ViewContentKind::Layout, None),
+            Some(ViewContent::Tree(look)) => (ViewContentKind::Tree, Some(look)),
+        };
 
-        if id.is_empty() || id.starts_with("knot.") {
-            return Err(SemanticError::InvalidViewId);
-        }
         if self
             .tree_registrations
             .values()
             .any(|entry| entry.definition.id == id)
         {
             return Err(SemanticError::ViewIdInUse);
-        }
-        if empty_center && content != ViewContentKind::Layout {
-            return Err(SemanticError::ContentKindMismatch);
         }
         if empty_center && self.empty_center_definition().is_some() {
             return Err(SemanticError::EmptyCenterInUse);
@@ -338,7 +332,7 @@ impl ExtensionSemanticBridge {
             lifecycle: request.lifecycle,
             registration,
         };
-        let order = order.unwrap_or_else(|| {
+        let order = placement.order.unwrap_or_else(|| {
             let order = self.next_default_order;
             self.next_default_order = self
                 .next_default_order
@@ -352,22 +346,20 @@ impl ExtensionSemanticBridge {
             title,
             content,
             actions: actions.clone(),
-            location,
+            location: placement.location.slot(),
             order: order.try_into().expect("view order fits usize"),
-            visible,
+            visible: placement.visible.unwrap_or(true),
             new_tab,
             badge: None,
             embedded,
             empty_center,
         };
-        if content == ViewContentKind::Tree {
+        if let Some(look) = &look {
             for view in self.live_tree_views(&id, None) {
                 view.update(cx, |tree, cx| {
                     tree.register_provider(&id, identity, actions.clone(), cx)?;
                     tree.set_drop_command(drop.clone());
-                    tree.set_density(density, cx);
-                    tree.set_columns(columns.clone(), cx);
-                    tree.set_resource_menu(resource_menu);
+                    apply_look(tree, look, cx);
                     Ok(())
                 })
                 .map_err(map_tree_error)?;
@@ -383,9 +375,7 @@ impl ExtensionSemanticBridge {
                 definition,
                 identity,
                 drop,
-                density,
-                columns,
-                resource_menu,
+                look,
                 layout: RetainedLayout::default(),
                 selection: None,
                 shown: None,
@@ -950,22 +940,20 @@ mod tests {
         }
     }
 
-    fn arguments(id: &str) -> TreeArguments {
-        TreeArguments {
+    fn arguments(id: &str) -> ViewArguments {
+        ViewArguments {
             id: id.into(),
             title: "Outline".into(),
-            content: ViewContentKind::Tree,
+            content: Some(ViewContent::Tree(TreeLook {
+                density: crate::app::tree_view::TreeDensity::Standard,
+                columns: Vec::new(),
+                resource_menu: true,
+            })),
+            placement: Default::default(),
             actions: Vec::new(),
-            location: Slot::LeftTop,
-            order: None,
-            visible: true,
             new_tab: None,
             drop: None,
             embedded: false,
-            empty_center: false,
-            density: crate::app::tree_view::TreeDensity::Standard,
-            columns: Vec::new(),
-            resource_menu: true,
         }
     }
 
@@ -1136,20 +1124,12 @@ mod tests {
     }
 
     #[gpui::test]
-    fn duplicate_ids_and_reserved_names_are_rejected(cx: &mut TestAppContext) {
+    fn duplicate_ids_are_rejected(cx: &mut TestAppContext) {
         let extension = ExtensionId::new(9);
         let lifecycle = ExtensionLifecycleId::new(4);
         cx.update(|cx| {
             let mut bridge = ExtensionSemanticBridge::new();
             bridge.admit_lifecycle(extension, lifecycle);
-            assert_eq!(
-                bridge.register_tree_provider(
-                    &request(extension, lifecycle, 1),
-                    arguments("knot.explorer"),
-                    cx
-                ),
-                Err(SemanticError::InvalidViewId)
-            );
             bridge
                 .register_tree_provider(
                     &request(extension, lifecycle, 2),
