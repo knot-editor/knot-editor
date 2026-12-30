@@ -550,8 +550,7 @@ impl OperationRegistry {
         self.0.keys().copied()
     }
 
-    /// The TypeScript declarations of the operations that take named arguments,
-    /// and of the answers callbacks give.
+    /// The TypeScript declarations of the operations that take named arguments.
     pub fn typescript(&self) -> String {
         let operations = self
             .0
@@ -561,10 +560,6 @@ impl OperationRegistry {
                 Some(format!("{}: {arguments};", descriptor.name))
             })
             .collect::<Vec<_>>();
-        let answers = crate::answers::KINDS
-            .iter()
-            .map(|kind| format!("{}: {};", kind.name, (kind.typescript)()))
-            .collect::<Vec<_>>();
         format!(
             "\
 // Generated from the Rust argument structs by `just operation-types`. After
@@ -573,12 +568,8 @@ impl OperationRegistry {
 
 /** The named arguments of each host operation that takes them. */
 interface HostOperations {}
-
-/** What the callbacks of pickers and text fields answer, by kind. */
-interface HostAnswers {}
 ",
-            crate::arguments::object_type(&operations),
-            crate::arguments::object_type(&answers)
+            crate::arguments::object_type(&operations)
         )
     }
 

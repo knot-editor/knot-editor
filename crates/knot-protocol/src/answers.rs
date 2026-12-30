@@ -12,23 +12,21 @@ use crate::{
 };
 
 /// One kind of answer the facade can encode.
-pub(crate) struct AnswerKind {
-    pub(crate) name: &'static str,
-    pub(crate) typescript: fn() -> String,
+struct AnswerKind {
+    name: &'static str,
     encode: fn(&mut dyn ValueReader) -> Result<String, DecodeError>,
 }
 
 const fn kind<T: ArgumentValue + serde::Serialize>(name: &'static str) -> AnswerKind {
     AnswerKind {
         name,
-        typescript: T::typescript,
         encode: |reader| {
             Ok(serde_json::to_string(&T::decode(reader)?).expect("an answer is plain data"))
         },
     }
 }
 
-pub(crate) const KINDS: [AnswerKind; 3] = [
+const KINDS: [AnswerKind; 3] = [
     kind::<FieldFeedback>("fieldFeedback"),
     kind::<PickerAnswer>("pickerAnswer"),
     kind::<PickerLevel>("pickerLevel"),
