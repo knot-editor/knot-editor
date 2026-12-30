@@ -30,7 +30,7 @@ Status: 🚧 in progress. Executes [D310](../roadmap.md).
 
 ### Excluded
 
-- Values JavaScript returns to Rust (provider answers, command outcomes) and native events, except the answers of picker and input callbacks, keep their [hand-written decoders](../decisions/extension-host.md#handler-declarations).
+- Values JavaScript returns to Rust and native events, except the answers of picker and input callbacks (11) and of providers (18), keep their [hand-written decoders](../decisions/extension-host.md#handler-declarations).
 - The ordered keybinding batch keeps its own path.
 - Running the TypeScript tests inside the real editor.
 - Typing the results of operations.
@@ -154,7 +154,7 @@ One checkpoint per line. Each migrates its operations and removes the facade che
 - **12.** ✅ Documents, windows, workspaces, and files. `documentSymbols`, `watchDocumentSymbols`, `languageForFile`, and `recoveryRetain` are already migrated.
 - **13.** ✅ Buffers, and the editor's selection, scrolling, folds, undo groups, and recordings. Buffer contributions move with the decorations of 14, whose items they share. In a release build, reading the arguments of `setSelection` takes 1 µs, from 0.15 µs, and those of `selection` 0.5 µs, from 0.1 µs; the Vim suite takes 2.2 s, from 2.1 s, within the variation between runs.
 - **14.** ✅ Editor decorations, blocks, annotations, bars, popovers, and zones.
-- **15.** 🚧 Trees, views, composites, and modals. What tree providers answer keeps its hand-written decoder, so the facade still checks tree items.
+- **15.** 🚧 Trees, views, composites, and modals. The facade still checks the items tree providers answer, until 18.
 - **16.** Commands, keymap presets, contracts, languages, and settings.
 - **17.** Themes, icons, status items, menus, notices, decorations, storage, recovery, processes, and web views.
 
@@ -162,7 +162,16 @@ One checkpoint per line. Each migrates its operations and removes the facade che
 - **Review gate:** the domain's tests pass with only error wording changed, and `operations.d.ts` shows its operations.
 - **Model:** Sonnet 5.6; repeats an agreed pattern. Opus 5.6 for 13, on the hot path.
 
-#### 18. Remove the positional reader
+#### 18. Provider answers
+
+- **Why:** a tree item is checked twice, by `treeItem` in `views.ts` and by the hand-written decoder in `engine/marshal.rs`. It comes after 17, which derives the decorations that tree items carry.
+- **Go:** derive the decoder of tree items and remove `treeItem` and the helpers only it uses. Decode straight into the Rust type instead of through JSON text, because trees can be large. The facade keeps the callbacks.
+- **Audit:** list the other values callbacks return (such as completions and command outcomes) that both sides check. Agree with the user which ones to migrate here before changing them.
+- Correct the [handler declarations decision](../decisions/extension-host.md#handler-declarations), which says that nothing in this direction can drive generation and that each type has one conversion.
+- **Review gate:** the tree tests pass with only error wording changed, and a release build decodes an answer of 10,000 tree items no slower than before, or the difference is agreed.
+- **Model:** Opus 5.6; a new decoding path, on large answers.
+
+#### 19. Remove the positional reader
 
 - Delete `ArgumentReader`'s positional methods and any helper left unused.
 - Update `docs/architecture/extension-host.md`, the guide for adding an operation, and the handler declarations decision. Then remove this plan and the roadmap item.
