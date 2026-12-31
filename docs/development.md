@@ -21,7 +21,7 @@ quit that Knot to run your build.
 Rust tests run under [cargo-nextest](https://nexte.st), which runs each test
 in its own process and in parallel across test binaries: install it with
 `cargo install --locked cargo-nextest` and run `cargo nextest run
---workspace --all-targets`. The project writes no doc tests: nextest does not run
+--workspace --tests --benches`. The project writes no doc tests: nextest does not run
 them and their harness is slow. [`.config/nextest.toml`](../.config/nextest.toml) holds the
 `ci` profile, which reports every failure instead of stopping at the first and
 writes a JUnit report. CI uploads it as the `junit` artifact even when tests
@@ -57,7 +57,8 @@ so failures shrink.
 
 Each extra test binary is a link of its own, so a crate's integration tests
 build one, `tests/<name>/main.rs`, and a target without unit tests sets
-`test = false`.
+`test = false` and `bench = false`. The suite does not run with
+`--all-targets`, which ignores both settings and also links every example.
 
 The [CI workflow](../.github/workflows/ci.yml) runs on pull requests and pushes
 to `main`:

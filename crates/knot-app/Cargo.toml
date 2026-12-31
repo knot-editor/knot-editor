@@ -12,11 +12,13 @@ workspace = true
 name = "knot_app"
 path = "src/lib.rs"
 test = false
+bench = false
 
 [[bin]]
 name = "knot"
 path = "src/main.rs"
 test = false
+bench = false
 
 [dependencies]
 knot = { path = "../.." }
