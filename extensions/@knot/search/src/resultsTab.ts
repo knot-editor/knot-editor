@@ -18,10 +18,10 @@ import type {
   WindowTarget,
 } from "knot";
 import { CASE, REGEX, SEARCHING, WORD } from "./options.js";
-import { relocate, render, stepIndex, summary } from "./results.js";
+import { relocate, render, summary } from "./results.js";
 import type { ResultMatch } from "./results.js";
 import type { Match, Source } from "./rows.js";
-import { changeSearch, placeCaret, refresh, show, titleOf, typed } from "./session.js";
+import { changeSearch, refresh, show, step as stepTab, titleOf, typed } from "./session.js";
 import type { Search, Tab } from "./session.js";
 import { shortcut } from "./shortcuts.js";
 
@@ -199,12 +199,8 @@ async function step(context: CommandContext, forward: boolean) {
   const tab = tabOf(context) ?? last;
   if (tab === null || tab.closed || tab.rendered === null) commands.unavailable();
   last = tab;
-  const { matches } = tab.rendered;
-  if (matches.length === 0) return;
-  const line = await tab.buffer.lineAt((await tab.editor.selection()).caret);
-  const index = stepIndex(matches, line, forward);
-  await placeCaret(tab, index);
-  await openResult(matches[index]!.match);
+  const match = await stepTab(tab, forward);
+  if (match !== null) await openResult(match);
 }
 
 async function toggle(context: CommandContext) {
