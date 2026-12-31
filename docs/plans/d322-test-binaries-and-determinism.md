@@ -74,21 +74,10 @@ has armed its timers by then. The fixed sleeps left check that nothing happens,
 each with a comment. The stress run also exposed a bug in `@knot/search`, now
 fixed: a search that was finishing could undo a Next or Previous Result.
 
-### 6. A window helper that does not leak, for terminal tests 🚧
+### 6. A window helper that does not leak, for terminal tests ✅
 
-**Implementation context**
-- A test helper beside the driver's `product_window` (`driver/setup.rs`), built
-  on `add_window` and `VisualTestContext::from_window`, that returns the view
-  and its context.
-- Use it in `terminal/{mouse_tests,session_tests,view/tests}.rs` (37 calls),
-  which leak PTYs.
-
-**Tests:** one test that the application is released when the helper's context
-is dropped.
-
-**Review gate:** `just check`, then `cargo test -p knot --lib app::terminal`.
-
-**Model:** Sonnet; one helper, then mechanical.
+The driver's `window_view` replaces gpui's `add_window_view`, which leaks its
+context and with it the application. The terminal tests use it.
 
 ### 7. The remaining windows, and the ban
 
