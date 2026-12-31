@@ -231,7 +231,9 @@ Product tests are made cheap one at a time, not by sharing a started product
 across tests. Sharing would need a reset at every layer (documents, windows,
 sessions, stores, package state) and would fight nextest's process per test
 and gpui's per-test contexts; only the table-driven suites reuse a product,
-within one test. The costs that mattered were found by profiling: drawing
+within one test. The language cases are therefore one test for all topics:
+startup is most of its 3.4 s, and a test per topic would repeat it in each
+nextest process. The costs that mattered were found by profiling: drawing
 test windows, then waits that spun a core, then, once those were gone, the
 operating system file watch, whose start blocks about 100 ms on macOS and
 queues across parallel processes. Test file providers therefore report no
@@ -253,6 +255,12 @@ recurring timers (caret blink, notification frames) have no horizon, and a test
 could no longer observe the state before a timeout. Waiting stays opt-in
 (`wait_until`) for events from real threads, and driver actions settle by
 default so a forgotten wait cannot pass on a fast machine only.
+
+Tests never change their own process environment: `set_var` is undefined
+behavior under multi-threaded `cargo test`, which the platform CI jobs run.
+Extension processes take theirs from the application's process environment
+global, so the driver installs one isolated from the machine's git, and a test
+of what a child inherits from Knot runs itself again as a child process.
 
 References: [extension guide](../extension-api/README.md#write-and-test-in-typescript)
 and [development](../development.md).

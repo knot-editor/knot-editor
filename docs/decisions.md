@@ -185,8 +185,9 @@ touches.
   batched `tsc -b` in a read-only `build.rs`; a fake host that holds state but
   computes nothing native; behavior cases without a native
   window, on a fixture language and a reused editor; cross-domain tests in
-  `knot-app`; cheap per-test products, not shared ones; the fake clock moves
-  only through an explicit advance.
+  `knot-app`; cheap per-test products, not shared ones; one test for all
+  language topics; the fake clock moves only through an explicit advance;
+  tests inject the environment rather than set it.
 - [Editor handles](decisions/extension-host.md#editor-handles): bound to one tab
   presentation; coalesced notifications carrying the current selection; one-request reads
   of the caret's lines; open/close undo groups.
