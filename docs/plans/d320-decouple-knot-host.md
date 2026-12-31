@@ -58,29 +58,12 @@ on `v8`.
 All engine tests run in `knot-host`. The host tests one fixture error code; the
 real codes stay covered in `knot` by `declaration_codes_match_public_typescript`.
 
-### 4. 🚧 `knot` stops using the host's test hooks
+### 4. ✅ `knot` stops using the host's test hooks
 
-**Implementation context**
-- `crates/knot-host/src/scheduler.rs`, `engine/pool.rs`, `pool.rs`: compile
-  `Activity`, `activity`, `wait_for_turn`, `is_released`, and the
-  `finished_turns` and `turn_finished` state behind them unconditionally. The
-  users are `src/app/product/driver/mod.rs` and `src/app/extensions/host/testing.rs`.
-- `ProductExtensionHost::load` in `testing.rs` calls the test-only
-  `ExtensionPool::load`: use `load_package` with an empty one-file module graph.
-  Its callers are in `host/tests.rs`, `host/handlers.rs`, and
-  `product/tests/sessions.rs`.
-- `src/app/extensions/host/tests.rs`: build the pool with `PoolConfig::new` and
-  an inert `TimerDriver` instead of `single_worker`, and assert through
-  `activity` and the lifecycle events instead of `diagnostics`. Move an
-  assertion about scheduler state alone to `scheduler/tests.rs`.
-- Remove `knot-host/test-support` from the root `test-support` feature and the
-  root dev-dependency on it.
-
-**Tests:** the existing `knot` and `knot-ext-*` suites pass.
-
-**Review gate:** `just check`; no `knot-host/test-support` in any manifest.
-
-**Model:** Opus; the driver's waiting decides whether every product test is stable.
+No manifest enables `knot-host/test-support`. The pool's `activity`,
+`wait_for_turn`, and `is_released` are ordinary API, and the tests in `knot`
+load an empty package through `load_package`. An extension can be loaded again
+only once `is_released` holds, since its entry turn may still be running.
 
 ### 5. The host loses its `test-support` feature
 
