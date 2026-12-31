@@ -210,7 +210,7 @@ impl KnotWindow {
         cx: &mut Context<Self>,
     ) {
         let target = OpenTarget::from_command(&self.capture_command_target(cx));
-        self.present_open_document(document, &target, false, false, cx);
+        self.present_open_document(document, &target, &Default::default(), cx);
     }
 
     /// Raise a notice without actions in `this` window, if it is still open.

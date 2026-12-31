@@ -737,19 +737,19 @@ impl KnotWindow {
             // that is still loading.
             for request in files {
                 let Ok(finished) = this.update(cx, |this, cx| {
-                    this.start_open_operation(request, target.clone(), replace_target, cx)
+                    let options = operations::OpenOptions {
+                        replace_target,
+                        in_target_pane: true,
+                        ..Default::default()
+                    };
+                    this.start_open_operation_with(request, target.clone(), options, cx)
                 }) else {
                     return;
                 };
                 match finished.await {
                     Ok(Ok(OpenCommit::Document { target: opened, .. })) => {
-                        // A file already open in another pane is shown there;
-                        // the next one still opens where the drop landed.
-                        let pane = |target: &OpenTarget| target.tab.map(|tab| tab.pane);
-                        if target.tab.is_none() || pane(&opened) == pane(&target) {
-                            target = opened;
-                            replace_target = false;
-                        }
+                        target = opened;
+                        replace_target = false;
                     }
                     Ok(Err(OpenFailure::Resource(_))) => {}
                     _ => return,

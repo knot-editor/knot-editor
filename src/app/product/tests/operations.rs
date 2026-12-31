@@ -1132,7 +1132,7 @@ fn loading_a_document_opens_it_without_a_tab_and_it_closes_with_its_last_view(
     cx.update_window(window_handle, |_, native_window, cx| {
         let target = current_open_target(&window, cx);
         window.update(cx, |window, cx| {
-            let shown = window.present_open_document(document, &target, false, false, cx);
+            let shown = window.present_open_document(document, &target, &Default::default(), cx);
             let tab = shown.tab.unwrap();
             assert_eq!(
                 window.close_tab(tab.pane, tab.tab, document, native_window, cx),

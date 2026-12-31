@@ -17,7 +17,8 @@ needs no platform code.
 - **Editor area, files.** Same targets and previews as a dragged explorer row:
   tab bar, pane body, split edges, empty center. Files always open in the
   window and pane they were dropped on, even when another window's project
-  contains them, because that is what the preview showed. Several files open
+  contains them or another pane already shows them, because that is what the
+  preview showed; dragged explorer rows do the same. Several files open
   one after another in the same pane, and an edge drop splits once.
 - **Editor area, folders.** Each folder goes through launch placement, like
   `knot <dir>`: focus the window that has it as a root, else open a new
@@ -44,14 +45,7 @@ needs no platform code.
 - Adding a dropped folder to the current workspace.
 - Drops between rows or on a tree's empty space; a root's row takes them.
 - Dropped text, URLs, or images without a file.
-
-## Deferred decisions
-
-- Drops over a web view, whose native child view may take the drag before gpui.
-  From the code, `WryWebView` handles drags itself and Knot sets no
-  `drag_drop_handler`, so gpui should see the drag leave the window and the page
-  receive the drop. The review gate of checkpoint 1 confirms it; if it
-  misbehaves, stop and discuss.
+- Drops over a web view ([D330](../roadmap.md)).
 
 ## Checkpoints
 
@@ -78,7 +72,7 @@ center, a file inside another window's root, exit clearing the preview, and no
 target while the palette is open.
 
 **Review gate:** `just check`, then `cargo run`: drop one and several files from
-Finder on a pane, an edge, a tab bar, the empty center, and a Markdown preview.
+Finder on a pane, an edge, a tab bar, and the empty center.
 
 **Model:** Opus; async opens against a target that can disappear.
 

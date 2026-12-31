@@ -302,7 +302,7 @@ impl KnotWindow {
                 let place = place(document, cx);
                 self.jumps.update(cx, |jumps, _| jumps.arriving = place);
                 self.next_open_generation();
-                self.present_open_document(document, &open, false, false, cx);
+                self.present_open_document(document, &open, &Default::default(), cx);
                 self.focus_active_surface(cx);
                 self.adopt_center_editor(cx);
                 let editor = self

@@ -30,6 +30,8 @@ impl OperationCaller {
 #[derive(Default)]
 pub(super) struct OpenOptions {
     pub(super) replace_target: bool,
+    /// Open in the target's pane even when another pane shows the document.
+    pub(super) in_target_pane: bool,
     /// Present a newly shown document as the pane's preview tab.
     pub(super) preview: bool,
     /// Leave the focus where it is instead of moving it to the opened tab.
@@ -814,7 +816,7 @@ pub(crate) fn present_document(
         .ok_or(OpenError::DocumentNotFound)?;
     let target = window.update(cx, |window, cx| {
         window.next_open_generation();
-        let target = window.present_open_document(document, &target, false, false, cx);
+        let target = window.present_open_document(document, &target, &OpenOptions::default(), cx);
         window.focus_active_surface(cx);
         cx.notify();
         target

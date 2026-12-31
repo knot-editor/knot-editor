@@ -511,7 +511,8 @@ source and target row IDs and arguments and whether Option was held; Escape or
 a drop elsewhere cancels. A draggable row with a `resource` also targets the
 editor area: the window previews the same pane, tab bar, and split-edge targets
 as [tab dragging](workbench-and-lifecycle.md) and opens the resource pinned
-through the ordinary open path. A split edge splits the pane and replaces the
+through the ordinary open path, in that pane even when another one shows it. A
+split edge splits the pane and replaces the
 duplicated tab with the opened document.
 
 `editLabel` turns a row's label into the shared `TextInput`, and `editNewItem`

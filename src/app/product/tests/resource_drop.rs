@@ -473,15 +473,31 @@ fn files_dropped_on_an_edge_split_once(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_file_open_in_another_pane_leaves_the_rest_where_they_were_dropped(cx: &mut TestAppContext) {
+fn a_file_open_in_another_pane_opens_again_where_it_was_dropped(cx: &mut TestAppContext) {
     let drops = FileDrops::new(cx);
-    drops.drop(&["a.txt"], pane_center, &[&["a.txt"]], cx);
+    drops.drop(&["a.txt", "b.txt"], pane_center, &[&["a.txt", "b.txt"]], cx);
     drops.drop(
-        &["a.txt", "b.txt", "c.txt"],
+        &["a.txt", "c.txt"],
         pane_right_edge,
-        &[&["a.txt"], &["b.txt", "c.txt"]],
+        &[&["a.txt", "b.txt"], &["a.txt", "c.txt"]],
         cx,
     );
+}
+
+#[gpui::test]
+fn a_file_open_in_the_pane_it_is_dropped_on_keeps_its_tab(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    drops.drop(&["a.txt", "b.txt"], pane_center, &[&["a.txt", "b.txt"]], cx);
+    let active = |cx: &mut TestAppContext| {
+        cx.read(|cx| {
+            let workbench = drops.window.read(cx).workbench.read(cx);
+            let pane = workbench.center_pane().unwrap();
+            workbench.pane(pane).unwrap().active_tab_id()
+        })
+    };
+    let shown = active(cx);
+    drops.drop(&["a.txt"], pane_center, &[&["a.txt", "b.txt"]], cx);
+    crate::test_support::wait_until(cx, |cx| active(cx) != shown);
 }
 
 #[gpui::test]

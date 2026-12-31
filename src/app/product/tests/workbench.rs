@@ -186,7 +186,15 @@ fn replacing_a_shared_blank_tab_preserves_the_other_windows_document(cx: &mut Te
                     presentation: pane.active_tab().presentation(),
                 }),
             };
-            window.present_open_document(replacement, &target, true, false, cx);
+            window.present_open_document(
+                replacement,
+                &target,
+                &super::super::operations::OpenOptions {
+                    replace_target: true,
+                    ..Default::default()
+                },
+                cx,
+            );
         });
     });
     cx.read(|cx| {

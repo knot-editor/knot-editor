@@ -348,14 +348,7 @@ impl KnotWindow {
                             this.record_jump_from_current(cx);
                         }
                         let committed = this
-                            .apply_open_result(
-                                loaded,
-                                &target,
-                                options.replace_target,
-                                options.preview,
-                                !options.keep_focus,
-                                cx,
-                            )
+                            .apply_open_result(loaded, &target, &options, cx)
                             .map_err(OpenFailure::Resource);
                         if let Ok(OpenCommit::Document { target, .. }) = &committed {
                             this.place_opened(target, &options, cx);
@@ -377,11 +370,10 @@ impl KnotWindow {
         &mut self,
         result: Result<OpenResource, crate::app::open::OpenResourceError>,
         target: &OpenTarget,
-        replace_target: bool,
-        preview: bool,
-        focus: bool,
+        options: &operations::OpenOptions,
         cx: &mut Context<Self>,
     ) -> Result<OpenCommit, crate::app::open::OpenResourceError> {
+        let focus = !options.keep_focus;
         let previous_focus = self.workbench.read(cx).focused_pane_id();
         let committed = match result {
             Ok(OpenResource::Directory(root)) => {
@@ -390,8 +382,7 @@ impl KnotWindow {
             Ok(resource) => {
                 let document = Self::resource_document(resource, cx)
                     .expect("files and missing resources are documents");
-                let target =
-                    self.present_open_document(document, target, replace_target, preview, cx);
+                let target = self.present_open_document(document, target, options, cx);
                 OpenCommit::Document { document, target }
             }
             Err(error) => return Err(error),
@@ -492,17 +483,26 @@ impl KnotWindow {
         &mut self,
         document: DocumentId,
         target: &OpenTarget,
-        replace_target: bool,
-        preview: bool,
+        options: &operations::OpenOptions,
         cx: &mut Context<Self>,
     ) -> OpenTarget {
-        let existing = self.workbench.read(cx).panes().iter().find_map(|pane| {
-            pane.tabs()
-                .iter()
-                .find(|tab| tab.document_id() == Some(document))
-                .map(|tab| (pane.id(), tab.id()))
-        });
-        let preview = preview
+        let only_pane = target
+            .tab
+            .filter(|_| options.in_target_pane)
+            .map(|tab| tab.pane);
+        let existing = self
+            .workbench
+            .read(cx)
+            .panes()
+            .iter()
+            .filter(|pane| only_pane.is_none_or(|only| pane.id() == only))
+            .find_map(|pane| {
+                pane.tabs()
+                    .iter()
+                    .find(|tab| tab.document_id() == Some(document))
+                    .map(|tab| (pane.id(), tab.id()))
+            });
+        let preview = options.preview
             && crate::app::settings::boolean(crate::app::settings::WORKBENCH_PREVIEW_TABS, cx);
         let (pane, tab) = if let Some((pane, tab)) = existing {
             // Opening a document again without a preview keeps its tab.
@@ -530,7 +530,7 @@ impl KnotWindow {
             let model = documents.read(cx).get(document).unwrap().model().clone();
             match target.tab {
                 Some(captured)
-                    if replace_target
+                    if options.replace_target
                         && let TabSurfaceId::Document(previous) = captured.surface =>
                 {
                     let replaced = self.workbench.update(cx, |workbench, cx| {
