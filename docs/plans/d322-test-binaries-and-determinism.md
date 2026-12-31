@@ -52,7 +52,7 @@ Crates without unit tests build no empty test binary, `knot-app` links only
 Topics return their failures and the test reports them together. A malformed
 case file or fixture still stops the test.
 
-### 3. One `knot-terminal` binary
+### 3. One `knot-terminal` binary 🚧
 
 **Implementation context**
 - Move the six files of `crates/knot-terminal/tests/` to `tests/terminal/` as
