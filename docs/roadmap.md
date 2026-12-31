@@ -28,7 +28,7 @@ point.
 
 ## Next up
 
-- D320 — Decouple `knot-host` from downstream `knot` handlers and clean up root crate dependencies.
+- D320 — Decouple `knot-host` from downstream `knot` handlers and clean up root crate dependencies. 🚧
 - D322 — Cut test compile/link fan-out and fix test determinism and soundness.
 - D327 — Deduplicate SQLite setup, Picker DTOs, handler boilerplate, and shared TS utilities.
 - D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection.
@@ -157,20 +157,15 @@ hold the analyses that support some items.
     native tables) from Rust instead of hand-mirroring and string-splitting
     ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
 
-- **D320 — Decouple `knot-host` from downstream `knot` handlers and clean up root crate dependencies**
+- **D320 — Decouple `knot-host` from downstream `knot` handlers and clean up root crate dependencies** 🚧
   - Depends on: none
-  - Description: `knot-host` relies on `inventory`-registered operations
-    defined only in downstream `knot` (hardcoding
-    `registry().get("mutateKeybindings").expect(...)` in `capsule.rs`), which
-    forces 5.2k LOC of engine tests (`src/app/extensions/host/engine_tests.rs`)
-    into `knot`, leaks `v8` into root `Cargo.toml` `[dependencies]` for a
-    single test, and requires exposing `knot-host` internals under
-    `test-support`. Pass the operation registry and keybinding hook into
-    `knot-host` explicitly so engine tests live in `knot-host`, remove `v8` and
-    unused `unicode-width` from root `Cargo.toml`, gate test-only `tempfile`
-    and `jsonc-parser` behind `test-support`, and drop `interprocess` once
-    `knot-model` re-exports its listener type
-    ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
+  - Description: The engine's tests live in `knot` because they use its
+    handlers, which leaks `v8` into the root crate and `knot-host` internals
+    into `test-support`; the root crate also has unused and test-only
+    dependencies. Make `knot-host` test itself without a `test-support`
+    feature, and clean up the root dependencies
+    ([plan](plans/d320-decouple-knot-host.md),
+    [report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
 
 - **D322 — Cut test compile/link fan-out and fix test determinism and soundness**
   - Depends on: none
@@ -197,8 +192,7 @@ hold the analyses that support some items.
   - Description: 303 `#[cfg(...feature = "test-support"...)]` gates live in
     production code, and several silently alter real behavior:
     `src/app/extensions/host/storage.rs` swaps user SQLite for in-memory via
-    `#[cfg]`, `knot-host` adds extra channels and per-request fault locks under
-    `test-support`, and `#[cfg(test)]` stand-ins in `product/commands.rs` and
+    `#[cfg]`, and `#[cfg(test)]` stand-ins in `product/commands.rs` and
     `product/stripes.rs` make `knot` unit tests run different command/stripe
     paths than production and `knot-ext-*`. Meanwhile, `src/app/product/tests.rs`
     parallels `src/app/product/driver/`, and `benches/tree.rs` is gated on
