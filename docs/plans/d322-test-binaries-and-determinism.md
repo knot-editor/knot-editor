@@ -47,23 +47,10 @@ never moves the fake clock while polling. Nothing changes for the user.
 Crates without unit tests build no empty test binary, `knot-app` links only
 `app`, and the startup test takes the package names from their manifests.
 
-### 2. Language cases report every topic 🚧
+### 2. Language cases report every topic ✅
 
-A failing topic no longer hides the ones after it.
-
-**Implementation context**
-- `src/test_support/cases.rs`: `Failures` gains a way to merge another one and
-  to record a failure without a case, for the "must have cases" checks.
-- `crates/knot-ext-languages/tests/languages/`: each topic's `check` returns
-  `Failures`, including `highlights.rs` and `paste.rs`, which do not use it
-  today. `main.rs` merges them, labelled by topic, and calls `assert_none`.
-
-**Tests:** a unit test in `cases.rs` that merged failures are all reported.
-
-**Review gate:** `just check`; break one case in a `brackets.jsonc` and one in a
-`folds.jsonc`, and the test lists both.
-
-**Model:** Sonnet; small and local.
+Topics return their failures and the test reports them together. A malformed
+case file or fixture still stops the test.
 
 ### 3. One `knot-terminal` binary
 
