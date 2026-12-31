@@ -8,8 +8,6 @@ mod contracts;
 mod declaration_tests;
 mod documents;
 mod editor_handles;
-#[cfg(test)]
-mod engine_tests;
 mod entitlement_toggles;
 pub(crate) mod extension_buffers;
 mod file_watches;

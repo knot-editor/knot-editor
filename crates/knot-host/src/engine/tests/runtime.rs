@@ -804,3 +804,93 @@ fn panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor() {
     assert_eq!(run(&pool, neighbor, "String(globalThis.ticked)"), "true");
     pool.shutdown();
 }
+
+#[test]
+fn public_facade_is_semantic_and_private_bindings_are_hidden() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(1);
+    pool.load(runtime, IsolateConfig::default()).unwrap();
+    pool.execute_fixture_module(
+        runtime,
+        "file:///fixtures/facade.js",
+        r#"
+            import * as knot from "knot";
+            if (typeof Deno !== "undefined") throw new Error("Deno is exposed");
+            if (typeof globalThis.__knotNativeBindings !== "undefined") {
+                throw new Error("private native bindings are exposed");
+            }
+            if (Object.keys(knot).sort().join(",") !== "buffers,commands,completion,completionContract,decorations,diff,documents,editor,files,folderConfig,history,homeUri,icons,keymaps,languages,menus,pasteContract,platform,processes,recovery,settings,storage,terminals,themes,web,windows,workbench,workspaces") {
+                throw new Error("unexpected public exports");
+            }
+            if (!Object.isFrozen(knot.editor) || !Object.isFrozen(knot.commands) || !Object.isFrozen(knot.workbench) || !Object.isFrozen(knot.storage)) {
+                throw new Error("facade objects are mutable");
+            }
+            if (!Object.isFrozen(knot.files) || Object.keys(knot.files).sort().join(",") !== "copy,createDirectory,createFile,delete,isIgnored,list,onIndexChanged,readText,rename,reveal,search,searchText,stat,watch,writeText") {
+                throw new Error("unexpected files facade");
+            }
+            if (Object.keys(knot.storage).sort().join(",") !== "delete,list,read,write") {
+                throw new Error("storage facade is incomplete");
+            }
+            if (!Object.isFrozen(knot.recovery) || Object.keys(knot.recovery).sort().join(",") !== "list,release,restore,retain") {
+                throw new Error("recovery facade is incomplete");
+            }
+            if (!Object.isFrozen(knot.settings) || Object.keys(knot.settings).sort().join(",") !== "define,get,observe,reset,set") {
+                throw new Error("settings facade is incomplete");
+            }
+            if (!Object.isFrozen(knot.themes) || Object.keys(knot.themes).sort().join(",") !== "defineColor,get,list,register") {
+                throw new Error("themes facade is incomplete");
+            }
+            if (!Object.isFrozen(knot.icons) || Object.keys(knot.icons).sort().join(",") !== "associate,define,listPacks,override,registerPack") {
+                throw new Error("icons facade is incomplete");
+            }
+            if (!Object.isFrozen(knot.decorations) || Object.keys(knot.decorations).join(",") !== "createSource") {
+                throw new Error("decorations facade is incomplete");
+            }
+            if (!Object.isFrozen(knot.menus) || Object.keys(knot.menus).join(",") !== "add") {
+                throw new Error("menus facade is incomplete");
+            }
+            if (!Object.isFrozen(knot.keymaps) || Object.keys(knot.keymaps).sort().join(",") !== "bind,bindText,getPreset,listPresets,registerPreset,unbind,unbindText") {
+                throw new Error("keymaps facade is incomplete");
+            }
+            if (!["macos", "windows", "linux"].includes(knot.platform)) {
+                throw new Error("platform is missing");
+            }
+            if (knot.homeUri !== null && !(typeof knot.homeUri === "string" && knot.homeUri.startsWith("file:"))) {
+                throw new Error("homeUri is neither a file URI nor null");
+            }
+            if (typeof knot.editor.activeBuffer !== "function"
+                || typeof knot.commands.invalidArguments !== "function"
+                || typeof knot.commands.invoke !== "function"
+                || typeof knot.commands.register !== "function"
+                || typeof knot.workbench.registerView !== "function") {
+                throw new Error("facade shape is incomplete");
+            }
+        "#,
+    )
+    .unwrap()
+    .wait()
+    .unwrap();
+
+    let unsupported = pool
+        .execute_fixture_module(
+            runtime,
+            "file:///fixtures/unsupported.js",
+            r#"
+                import * as knot from "knot"; const { workbench } = knot;
+                await workbench.writeClipboardText("wait");
+            "#,
+        )
+        .unwrap();
+    let request = pool.receive_request().unwrap();
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: request.id,
+        result: Err(test_failure("UnsupportedOperation")),
+    })
+    .unwrap();
+    let unsupported = unsupported.wait().unwrap_err();
+    assert_eq!(unsupported.kind(), RuntimeErrorKind::Rejection);
+    assert!(unsupported.message().contains("UnsupportedOperation"));
+    pool.shutdown();
+}

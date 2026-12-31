@@ -53,7 +53,7 @@ the fixtures in `engine/tests/operations.rs`. A fixture takes every argument the
 facade sends, because the host rejects an unknown one. `knot` no longer depends
 on `v8`.
 
-### 3. The provider and command tests move
+### 3. 🚧 The provider and command tests move
 
 Moves the rest, trees, completion providers, commands, cancellation, heap
 exhaustion, and logged failures, then deletes `engine_tests.rs` and its `mod`
@@ -61,7 +61,7 @@ in `src/app/extensions/host.rs`.
 
 **Implementation context**
 - `engine/tests/operations.rs`: add the remaining fixtures. A contract's schema
-  is a `serde_json::Value` and tree density is a string, replacing
+  is its JSON text and tree density is a string, replacing
   `knot_model::contracts::ContractSchema` and `TreeDensity`.
 - `facade_maps_every_host_error_to_a_stable_javascript_name`: the facade treats
   every code alike, so test one fixture code, sent as an ordinary failed
