@@ -1,6 +1,6 @@
 use crate::app::keys::{Keystroke, Modifiers};
 #[cfg(unix)]
-use crate::test_support::settle;
+use crate::test_support::{settle, wait_until};
 #[cfg(unix)]
 use gpui::AppContext;
 use gpui::TestAppContext;
@@ -304,13 +304,9 @@ fn restart_chip_shown(
 ) -> bool {
     use crate::app::terminal::session::TerminalStatus;
     let (_view, cx) = cx.add_window_view(|_, cx| super::TerminalView::new(session.clone(), cx));
-    for _ in 0..200 {
-        settle(cx);
-        if cx.read(|cx| matches!(session.read(cx).status(), TerminalStatus::Exited(_))) {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    wait_until(cx, |cx| {
+        cx.read(|cx| matches!(session.read(cx).status(), TerminalStatus::Exited(_)))
+    });
     cx.refresh().unwrap();
     cx.debug_bounds("restart-chip").is_some()
 }
