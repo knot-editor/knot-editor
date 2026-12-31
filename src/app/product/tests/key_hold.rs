@@ -36,14 +36,13 @@ const SOURCE: &str = r#"
       await editor.focusBarField("recall", "query");
     });
     keymaps.bind("f4", "hold.bar");
-    // A picker whose rows wait for "go <query>" on the clipboard, then a new
-    // document for what was picked.
+    // A picker whose rows wait for a clipboard write, which a test can hold,
+    // then a new document for what was picked.
     await commands.register("hold.open", async () => {
       const picked = await workbench.showPicker({
         title: "Open",
         onQuery: async (query) => {
-          await workbench.writeClipboardText(`waiting ${query}`);
-          while ((await workbench.readClipboardText()) !== `go ${query}`) {}
+          await workbench.writeClipboardText(`rows ${query}`);
           return [{ id: query, label: query }];
         },
       });
@@ -190,15 +189,36 @@ impl Fixture {
     /// Open the `hold.open` picker and type `query` into it, with its rows
     /// for `query` shown when `answer` is set and still pending otherwise.
     fn open_picker(&self, query: &str, answer: bool, cx: &mut TestAppContext) {
-        self.keys("f9", cx);
-        answer_query("", cx);
+        self.ask_query("f9", cx);
+        assert!(self.picker_labels_now(cx).is_empty());
+        self.answer_query(cx);
         wait_for_api_condition(cx, |cx| self.picker_labels(cx) == [""]);
-        self.keys(query, cx);
-        wait_for_clipboard_text(&format!("waiting {query}"), cx);
+        self.ask_query(query, cx);
+        assert_eq!(self.picker_labels_now(cx), [""], "the rows are pending");
         if answer {
-            answer_query(query, cx);
+            self.answer_query(cx);
             wait_for_api_condition(cx, |cx| self.picker_labels(cx) == [query]);
         }
+    }
+
+    /// Press `keys`, which make the picker ask for rows, and hold the answer.
+    fn ask_query(&self, keys: &str, cx: &mut TestAppContext) {
+        self.host.update(cx, |host, _| host.hold_clipboard_writes());
+        self.keys(keys, cx);
+        wait_for_api_condition(cx, |cx| {
+            self.host.read(cx).pending_view_request_count() == 1
+        });
+    }
+
+    /// Let the rows held by [`Self::ask_query`] arrive.
+    fn answer_query(&self, cx: &mut TestAppContext) {
+        self.host
+            .update(cx, |host, cx| host.release_view_requests(cx));
+    }
+
+    fn picker_labels_now(&self, cx: &mut TestAppContext) -> Vec<String> {
+        settle(cx);
+        cx.read(|cx| self.picker_labels(cx))
     }
 
     fn picker_labels(&self, cx: &gpui::App) -> Vec<String> {
@@ -234,12 +254,6 @@ impl Fixture {
     }
 }
 
-/// Let the `hold.open` rows for `query` arrive once the picker asks for them.
-fn answer_query(query: &str, cx: &mut TestAppContext) {
-    wait_for_clipboard_text(&format!("waiting {query}"), cx);
-    cx.write_to_clipboard(gpui::ClipboardItem::new_string(format!("go {query}")));
-}
-
 fn wait_for_clipboard_text(expected: &str, cx: &mut TestAppContext) {
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard()
@@ -266,11 +280,9 @@ fn keys_after_enter_on_pending_rows_reach_the_opened_document(cx: &mut TestAppCo
     fixture.open_picker("a", false, cx);
     fixture.keys("enter b c", cx);
     // The timeout waits for the picker to confirm.
-    cx.executor()
-        .advance_clock(super::super::key_hold::KEY_HOLD_TIMEOUT * 2);
-    crate::test_support::park(cx);
+    advance(cx, super::super::key_hold::KEY_HOLD_TIMEOUT * 2);
     assert!(fixture.holds_keys(cx));
-    answer_query("a", cx);
+    fixture.answer_query(cx);
     fixture.settle(cx);
     assert_ne!(focused_editor(&fixture.window, cx), fixture.editor);
     assert_eq!(fixture.focused_text(cx), "bc");
@@ -285,7 +297,7 @@ fn escape_at_a_pending_picker_dismisses_it_and_drops_the_held_keys(cx: &mut Test
     assert!(!fixture.holds_keys(cx));
     cx.read(|cx| assert!(fixture.window.read(cx).transient.is_none()));
     fixture.keys("c", cx);
-    answer_query("a", cx);
+    fixture.answer_query(cx);
     settle(cx);
     assert_eq!(focused_editor(&fixture.window, cx), fixture.editor);
     assert_eq!(fixture.text(cx), "xyzc");
