@@ -1312,15 +1312,18 @@ fn a_terminal_changing_directory_records_the_window_layout(cx: &mut TestAppConte
             .sessions[&id]
             .clone()
     });
-    session.update(cx, |session, _| session.send(b"cd nested\r".to_vec()));
-    // Nothing but the shell's output tells the window about the change, so
-    // the session must also have seen some.
+    // Nothing but the shell's output tells the window about the change. The
+    // shell then waits on `read`, so no prompt follows to put off the check of
+    // its directory while the clock moves.
+    session.update(cx, |session, _| {
+        session.send(b"cd nested && printf 'at-%s' nested && read -r line\r".to_vec())
+    });
     wait_until(cx, |cx| {
         session.read_with(cx, |session, _| {
             session.quiet_check_pending()
                 && session
-                    .current_directory()
-                    .is_some_and(|directory| directory.ends_with("nested"))
+                    .with_terminal(|terminal| terminal.text())
+                    .is_some_and(|text| text.contains("at-nested"))
         })
     });
     let layout = published(cx);

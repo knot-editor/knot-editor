@@ -54,7 +54,9 @@ fn wait_for(
 #[track_caller]
 fn fall_quiet(cx: &mut TestAppContext, session: &Entity<TerminalSession>) {
     wait_for(cx, session, TerminalSession::quiet_check_pending);
-    advance(cx, Duration::from_secs(1));
+    // Output that arrives while the clock moves puts the check off, so this is
+    // many times the delay.
+    advance(cx, Duration::from_secs(5));
 }
 
 fn process_exists(pid: u32) -> bool {
