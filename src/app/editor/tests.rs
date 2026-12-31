@@ -1,4 +1,4 @@
-use crate::test_support::settle;
+use crate::test_support::{advance, settle, wait_until, wait_until_eq};
 use gpui::{
     AppContext, EntityInputHandler, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
     ScrollDelta, ScrollEvent, TestAppContext, point, px,
@@ -1354,8 +1354,7 @@ fn the_caret_blinks_while_focused_and_shows_again_after_typing(cx: &mut TestAppC
     });
     settle(cx);
     assert!(visible(cx));
-    cx.executor().advance_clock(super::CARET_BLINK_INTERVAL);
-    settle(cx);
+    advance(cx, super::CARET_BLINK_INTERVAL);
     assert!(!visible(cx));
 
     cx.update(|window, cx| {
@@ -1365,11 +1364,9 @@ fn the_caret_blinks_while_focused_and_shows_again_after_typing(cx: &mut TestAppC
     });
     settle(cx);
     assert!(visible(cx));
-    cx.executor().advance_clock(super::CARET_BLINK_INTERVAL);
-    settle(cx);
+    advance(cx, super::CARET_BLINK_INTERVAL);
     assert!(!visible(cx));
-    cx.executor().advance_clock(super::CARET_BLINK_INTERVAL);
-    settle(cx);
+    advance(cx, super::CARET_BLINK_INTERVAL);
     assert!(visible(cx));
 
     cx.update(|window, cx| window.blur(cx));
@@ -1721,21 +1718,15 @@ fn hover(
 
 /// Waits for the hovered file location to resolve.
 fn wait_resolved(editor: &gpui::Entity<EditorView>, cx: &mut gpui::VisualTestContext) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while std::time::Instant::now() < deadline {
-        settle(cx);
-        if cx.read(|cx| {
+    wait_until(cx, |cx| {
+        cx.read(|cx| {
             editor
                 .read(cx)
                 .file_hover
                 .as_ref()
                 .is_some_and(|hover| hover.locations.is_some())
-        }) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    panic!("the file location did not resolve");
+        })
+    });
 }
 
 #[gpui::test]
@@ -1898,28 +1889,24 @@ fn caret_commands_follow_the_url_or_file_under_the_caret(cx: &mut TestAppContext
 
     assert!(follow_at_caret(&editor, file_col, false, cx));
     let uri = url::Url::from_file_path(&file).unwrap().to_string();
-    for _ in 0..200 {
-        settle(cx);
-        if !opened.borrow().is_empty() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    assert_eq!(*opened.borrow(), [(uri.clone(), Some(3), Some(5))]);
+    wait_until_eq(
+        cx,
+        |_| opened.borrow().clone(),
+        [(uri.clone(), Some(3), Some(5))],
+    );
 
     assert!(follow_at_caret(&editor, file_col, true, cx));
-    for _ in 0..200 {
-        settle(cx);
-        if external.borrow().len() == 2 {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    assert_eq!(external.borrow()[1], uri);
+    wait_until_eq(
+        cx,
+        |_| external.borrow().clone(),
+        ["https://example.test/a".to_owned(), uri],
+    );
 
     // A location naming no file, and plain text, do nothing.
     assert!(follow_at_caret(&editor, missing_col, false, cx));
     settle(cx);
+    // A negative check: a location that names no file reports nothing once its
+    // lookup ends, so give a wrong open time to happen.
     std::thread::sleep(std::time::Duration::from_millis(100));
     settle(cx);
     assert_eq!(opened.borrow().len(), 1);
