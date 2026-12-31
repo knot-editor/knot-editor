@@ -13,7 +13,7 @@ use knot::test_support::cases::{Failures, read_groups, topic_files, unmark};
 use knot::test_support::editing::{Action, run};
 
 /// Run every case of this topic on the started `product`.
-pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
+pub fn check(product: &TestProduct, cx: &mut TestAppContext) -> Failures {
     let mut tested = Vec::new();
     let mut failures = Failures::default();
     for path in topic_files(&language_packages(), "symbols") {
@@ -37,6 +37,8 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
         .filter(|language| language.symbols && !tested.contains(&language.id))
         .map(|language| language.id)
         .collect();
-    failures.assert_none();
-    assert!(untested.is_empty(), "no symbol cases for {untested:?}");
+    if !untested.is_empty() {
+        failures.record(format!("no symbol cases for {untested:?}"));
+    }
+    failures
 }

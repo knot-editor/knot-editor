@@ -26,7 +26,7 @@ struct BlockCase {
 }
 
 /// Run every case of this topic on the started `product`.
-pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
+pub fn check(product: &TestProduct, cx: &mut TestAppContext) -> Failures {
     let languages = product.languages(cx);
 
     let mut tested = Vec::new();
@@ -37,7 +37,8 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
             let block_cases = group.cases::<BlockCase>("block");
             for id in group.field::<Vec<String>>("languages") {
                 let Some(language) = languages.iter().find(|language| language.id == id) else {
-                    panic!("{}: {id} is not registered", path.display());
+                    failures.record(format!("{}: {id} is not registered", path.display()));
+                    continue;
                 };
                 for case in &line_cases {
                     let before = case.value.before.join("\n");
@@ -54,7 +55,10 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
                     && block_cases.is_empty()
                     && std::env::var("KNOT_CASES").is_err()
                 {
-                    panic!("{}: {id} has no block comment cases", path.display());
+                    failures.record(format!(
+                        "{}: {id} has no block comment cases",
+                        path.display()
+                    ));
                 }
                 tested.push(id);
             }
@@ -69,6 +73,8 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
         })
         .map(|language| language.id.as_str())
         .collect();
-    failures.assert_none();
-    assert!(untested.is_empty(), "no comment cases for {untested:?}");
+    if !untested.is_empty() {
+        failures.record(format!("no comment cases for {untested:?}"));
+    }
+    failures
 }

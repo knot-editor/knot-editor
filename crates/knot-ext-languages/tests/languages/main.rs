@@ -11,8 +11,11 @@ mod paste;
 mod symbols;
 mod textobjects;
 
+use knot::test_support::cases::Failures;
+
 /// One product runs every topic: starting the language packages compiles
-/// every query, which costs more than all the cases together.
+/// every query, which costs more than all the cases together. Topics return
+/// their failures, so the test reports all of them at once.
 #[gpui::test]
 fn bundled_language_cases_run_on_their_registered_languages(cx: &mut gpui::TestAppContext) {
     let product = knot::test_support::TestProduct::start(bundled::PACKAGES, cx);
@@ -26,14 +29,16 @@ fn bundled_language_cases_run_on_their_registered_languages(cx: &mut gpui::TestA
         matches!(isolates[..], [line] if line.starts_with("- @knot/language-markdown:")),
         "{memory}"
     );
-    brackets::check(&product, cx);
-    editing::check(&product, cx);
-    folds::check(&product, cx);
-    highlights::check(&product, cx);
-    indents::check(&product, cx);
-    paste::check_all(&product, cx);
-    symbols::check(&product, cx);
-    textobjects::check(&product, cx);
+    let mut failures = Failures::default();
+    failures.merge("brackets", brackets::check(&product, cx));
+    failures.merge("comments", editing::check(&product, cx));
+    failures.merge("folds", folds::check(&product, cx));
+    failures.merge("highlights", highlights::check(&product, cx));
+    failures.merge("indents", indents::check(&product, cx));
+    failures.merge("paste", paste::check_all(&product, cx));
+    failures.merge("symbols", symbols::check(&product, cx));
+    failures.merge("textobjects", textobjects::check(&product, cx));
+    failures.assert_none();
 }
 
 mod bundled {

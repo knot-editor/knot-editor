@@ -220,6 +220,18 @@ impl Failures {
             .push(format!("{} {context}{}\n  {detail}", case.at, case.name));
     }
 
+    /// Record a failure that no single case stands for.
+    pub fn record(&mut self, failure: String) {
+        self.0.push(failure);
+    }
+
+    /// Take in what `other` recorded, labelled with `label` such as a topic.
+    pub fn merge(&mut self, label: &str, other: Failures) {
+        let labelled = other.0.into_iter();
+        self.0
+            .extend(labelled.map(|failure| format!("{label}: {failure}")));
+    }
+
     /// Fail the test if anything was recorded.
     pub fn assert_none(self) {
         assert!(self.0.is_empty(), "\n{}", self.0.join("\n"));
@@ -395,6 +407,22 @@ mod tests {
             anchor: Some((0, 0)),
         });
         assert_eq!(text.lines(), ["‸ 00", " 01", " ‸02"]);
+    }
+
+    #[test]
+    fn merged_failures_are_all_reported() {
+        let mut brackets = Failures::default();
+        brackets.record("one".into());
+        brackets.record("two".into());
+        let mut folds = Failures::default();
+        folds.record("three".into());
+        let mut failures = Failures::default();
+        failures.merge("brackets", brackets);
+        failures.merge("folds", folds);
+        assert_eq!(
+            failures.0,
+            ["brackets: one", "brackets: two", "folds: three"]
+        );
     }
 
     #[test]
