@@ -1,8 +1,14 @@
 mod arguments;
+mod buffers;
 mod config;
 mod console;
+mod disposal;
+mod keybindings;
 mod limits;
+mod observation;
+mod operations;
 mod packages;
+mod requests;
 mod runtime;
 mod timers;
 
@@ -14,7 +20,12 @@ use crate::{
 };
 use knot_protocol::ExtensionLifecycleId;
 use knot_protocol::declarations::HostArguments;
-use knot_protocol::{BufferChange, BufferHandle, BufferSubscriptionId, ExtensionId};
+use knot_protocol::{
+    BufferChange, BufferHandle, BufferSubscriptionId, ByteRange, CommandCapture,
+    CommandRegistrationId, ExtensionId, KeybindingArguments, ProviderRegistrationId, TextEdit,
+    TreeProviderRegistrationId,
+};
+use operations::{clipboard_operation, clipboard_written, keybindings_applied, operation, success};
 use std::{
     collections::HashSet,
     pin::pin,
@@ -71,4 +82,85 @@ fn run(pool: &RuntimePool, runtime: ExtensionKey, source: &str) -> String {
         .unwrap()
         .value
         .to_string()
+}
+
+fn test_failure(code: &'static str) -> HostFailure {
+    HostFailure {
+        code,
+        message: code.into(),
+        details: serde_json::Value::Null,
+    }
+}
+
+/// A native completion request of provider `registration` for `prefix`.
+fn completion_call(registration: ProviderRegistrationId, prefix: &str) -> ProviderCallRequest {
+    ProviderCallRequest {
+        registration,
+        method: "provideCompletions".into(),
+        argument: serde_json::json!({
+            "document": "document",
+            "revision": 1,
+            "cursorByteOffset": 0,
+            "prefix": prefix,
+            "languageId": null,
+            "trigger": { "kind": "invoked" },
+        })
+        .to_string(),
+        window: None,
+    }
+}
+
+fn execute_captured_fixture(
+    pool: &RuntimePool,
+    runtime: ExtensionKey,
+    module: impl AsRef<str>,
+    source: &str,
+) -> RuntimeCommandExecution {
+    let source = format!(
+        "import * as knot from 'knot'; const {{ editor, commands }} = knot; await commands.register('fixture.setup', async () => {{\n{source}\n}});"
+    );
+    let setup = pool
+        .execute_fixture_module(runtime, module.as_ref(), source.as_str())
+        .unwrap();
+    let registration_request = pool.receive_request().unwrap();
+    let registration = CommandRegistrationId::new(900);
+    assert!(
+        registration_request
+            .operation
+            .arguments::<operations::register_command>()
+            .is_some()
+    );
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: registration_request.id,
+        result: Ok(success::<operations::register_command>(registration)),
+    })
+    .unwrap();
+    setup.wait().unwrap();
+    pool.invoke_command(
+        runtime,
+        CommandInvocation {
+            id: CommandInvocationId::new(900),
+            name: "test.command".into(),
+            registration,
+            extension: runtime.extension,
+            lifecycle: runtime.lifecycle,
+            arguments: CommandArgumentValue::Null,
+            capture: Some(Box::new(CommandCapture {
+                authority: CommandInvocationId::new(900),
+                window: "fixture-window".into(),
+                view: None,
+                view_target: None,
+                tool: None,
+                resource: None,
+                editor: false,
+                focused_view: None,
+                view_chain: Vec::new(),
+                active_editor: None,
+            })),
+        },
+        Some(BufferHandle::new(3)),
+    )
+    .unwrap()
 }

@@ -1,16 +1,5 @@
 use super::*;
 
-#[derive(knot_protocol::declarations::HostError)]
-enum TestClipboardError {
-    #[error(code = "ProbeFailed", message = "{message}")]
-    ProbeFailed { message: String },
-}
-
-#[knot_protocol::declarations::host_operation("readClipboardText")]
-async fn test_read_clipboard(_: (), _: ()) -> Result<String, TestClipboardError> {
-    Ok(String::new())
-}
-
 #[test]
 fn heap_exhaustion_at_host_boundaries_child() {
     if std::env::var_os("KNOT_RUN_HOST_BOUNDARY_OOM_PROBE").is_none() {
@@ -265,7 +254,7 @@ fn oversized_host_response_and_failure_strings_reject_only_the_offending_call() 
         id: third.id,
         result: Err(HostFailure {
             details: serde_json::Value::String(oversized),
-            ..TestClipboardError::ProbeFailed {
+            ..operations::ClipboardError::ProbeFailed {
                 message: "short message".into(),
             }
             .into_failure()

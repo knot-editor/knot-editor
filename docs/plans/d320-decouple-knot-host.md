@@ -46,7 +46,7 @@ The root crate depends only on what it uses: `tempfile` and `jsonc-parser` come
 with `test-support`, and `libc` is limited to Unix. Not compiled for Windows
 locally.
 
-### 2. Fixture operations, and the runtime tests move
+### 2. 🚧 Fixture operations, and the runtime tests move
 
 Moves the tests of `src/app/extensions/host/engine_tests.rs` up to
 `unload_settles_waiting_execution_and_rejects_stale_responses` and the shutdown

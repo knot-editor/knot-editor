@@ -168,3 +168,86 @@ fn personal_config_can_have_only_post_init() {
     pool.unload(runtime).unwrap();
     pool.shutdown();
 }
+
+#[test]
+fn personal_config_phases_share_one_awaited_lifecycle() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let mut inbox = pool.take_event_inbox().unwrap();
+    let runtime = key(90);
+    let graph = config_graph(
+        &["pre-init.js", "post-init.js"],
+        &[
+            (
+                "counter.mjs",
+                "export let count = 0; export function increment() { count++; }",
+            ),
+            (
+                "pre-init.js",
+                "import * as knot from 'knot'; const { commands } = knot; import { increment } from './counter.mjs'; globalThis.phaseOrder = ['pre']; increment(); await Promise.resolve(); globalThis.configCommand = await commands.register('knot.config.test', () => {});",
+            ),
+            (
+                "post-init.js",
+                "import { count, increment } from './counter.mjs'; if (count !== 1 || !globalThis.configCommand) throw new Error('lost pre-init state'); increment(); await Promise.resolve(); globalThis.phaseOrder.push('post');",
+            ),
+        ],
+    );
+    pool.load_personal_config(runtime, IsolateConfig::default(), graph)
+        .unwrap();
+    let pre = pool
+        .evaluate_personal_config_phase(runtime, ConfigPhase::PreInit)
+        .unwrap();
+    let Some(EngineEvent::Request(request)) = inbox.receive_timeout(Duration::from_secs(1)) else {
+        panic!("personal config registration request was not received");
+    };
+    assert_eq!(
+        request.operation,
+        operation::<operations::register_command>("knot.config.test".into())
+    );
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: request.id,
+        result: Ok(success::<operations::register_command>(
+            CommandRegistrationId::new(100),
+        )),
+    })
+    .unwrap();
+    pre.wait().unwrap();
+    let extension = key(94);
+    pool.load_package(
+        extension,
+        IsolateConfig::default(),
+        package_graph(
+            "file:///extensions/%40example/during-config/",
+            "main.js",
+            &[("main.js", "globalThis.extensionStarted = true;")],
+        ),
+    )
+    .unwrap()
+    .wait()
+    .unwrap();
+    pool.evaluate_personal_config_phase(runtime, ConfigPhase::PostInit)
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert_eq!(
+        pool.execute(runtime, "verify.js", "phaseOrder.join(',')")
+            .unwrap()
+            .wait()
+            .unwrap()
+            .value
+            .as_ref(),
+        "pre,post"
+    );
+    pool.unload(runtime).unwrap();
+    assert!(matches!(
+        inbox.receive_timeout(Duration::from_secs(1)),
+        Some(EngineEvent::LifecycleEnded { key: ended, reason: LifecycleEnd::Unloaded }) if ended == runtime
+    ));
+    assert!(
+        pool.evaluate_personal_config_phase(runtime, ConfigPhase::PostInit)
+            .is_err()
+    );
+    pool.unload(extension).unwrap();
+    pool.shutdown();
+}
