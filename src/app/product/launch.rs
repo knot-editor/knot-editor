@@ -282,7 +282,7 @@ pub(super) fn dispatch_launch_request(batch: Option<LaunchBatch>, cx: &mut App) 
 /// The kind of each resource of `batch`, with its URI normalized the way a
 /// window's roots are. A resource that cannot be examined counts as a file,
 /// whose open reports the failure.
-async fn resolve_batch(
+pub(super) async fn resolve_batch(
     providers: Arc<FileSystemProviderRegistry>,
     batch: LaunchBatch,
 ) -> Vec<PlacedRequest> {

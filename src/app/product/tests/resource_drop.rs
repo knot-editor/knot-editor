@@ -1,9 +1,13 @@
-//! Dragging tree rows that stand for a resource onto the editor area.
+//! Dragging tree rows that stand for a resource, and files from another
+//! application, onto the editor area.
 use super::operations::empty_product_window;
 use super::*;
 use crate::app::workbench::Area;
 use crate::test_support::settle;
-use gpui::{Modifiers, MouseButton, VisualTestContext, point, px};
+use gpui::{
+    ExternalPaths, FileDropEvent, Modifiers, MouseButton, Pixels, Point, VisualTestContext, point,
+    px,
+};
 use knot_model::tree::TreeProviderIdentity;
 use knot_protocol::{
     ExtensionId, ExtensionLifecycleId, TreeChildrenResponse, TreeCollapsibleState, TreeItem,
@@ -118,11 +122,7 @@ fn open_files(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<Vec<Strin
                     .iter()
                     .filter_map(|tab| {
                         let uri = documents.get(tab.document_id()?)?.resource_uri()?;
-                        Some(
-                            uri.to_string()
-                                .trim_start_matches("mem://product/")
-                                .to_owned(),
-                        )
+                        Some(OpenRequest::from_uri_for_product(uri.clone()).title())
                     })
                     .collect()
             })
@@ -136,7 +136,7 @@ fn drag_row(
     window: &Entity<KnotWindow>,
     native_window: gpui::AnyWindowHandle,
     index: usize,
-    to: impl Fn(&mut VisualTestContext) -> gpui::Point<gpui::Pixels>,
+    to: impl Fn(&mut VisualTestContext) -> Point<Pixels>,
     cx: &mut TestAppContext,
 ) -> bool {
     let mut visual = VisualTestContext::from_window(native_window, cx);
@@ -339,4 +339,224 @@ await view.update({ layout: { type: "column", children: [{ type: "editor", buffe
     );
     assert!(previewed);
     assert_eq!(open_files(&window, cx), [["notes.txt"]]);
+}
+
+/// A window over the local file system, and a folder with `a.txt`, `b.txt`,
+/// `c.txt`, and the folder `sub`.
+struct FileDrops {
+    directory: tempfile::TempDir,
+    window: Entity<KnotWindow>,
+    native_window: gpui::AnyWindowHandle,
+}
+
+impl FileDrops {
+    fn new(cx: &mut TestAppContext) -> Self {
+        let documents = install_globals(cx);
+        let mut filesystems = FileSystemProviderRegistry::default();
+        filesystems
+            .register(
+                "file",
+                Arc::new(knot_model::filesystem::LocalFileSystemProvider::unrestricted()),
+            )
+            .unwrap();
+        cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
+        let directory = tempfile::tempdir().unwrap();
+        for name in ["a.txt", "b.txt", "c.txt"] {
+            std::fs::write(directory.path().join(name), name).unwrap();
+        }
+        std::fs::create_dir(directory.path().join("sub")).unwrap();
+        let (window, native_window) = empty_product_window(&documents, cx);
+        settle(cx);
+        Self {
+            directory,
+            window,
+            native_window,
+        }
+    }
+
+    /// Drag `names` in from another application to `to(visual)`, returning
+    /// that position and whether a preview shows.
+    fn enter(
+        &self,
+        names: &[&str],
+        to: impl Fn(&mut VisualTestContext) -> Point<Pixels>,
+        cx: &mut TestAppContext,
+    ) -> (Point<Pixels>, bool) {
+        let mut visual = VisualTestContext::from_window(self.native_window, cx);
+        visual.update(|window, _| window.refresh());
+        settle(&mut visual);
+        let position = to(&mut visual);
+        let paths = names
+            .iter()
+            .map(|name| self.directory.path().join(name))
+            .collect();
+        visual.simulate_event(FileDropEvent::Entered {
+            position,
+            paths: ExternalPaths(paths),
+        });
+        settle(&mut visual);
+        (position, self.previews(cx))
+    }
+
+    fn exit(&self, cx: &mut TestAppContext) {
+        let mut visual = VisualTestContext::from_window(self.native_window, cx);
+        visual.simulate_event(FileDropEvent::Exited);
+        settle(&mut visual);
+    }
+
+    fn submit(&self, position: Point<Pixels>, cx: &mut TestAppContext) {
+        let mut visual = VisualTestContext::from_window(self.native_window, cx);
+        visual.simulate_event(FileDropEvent::Submit { position });
+        settle(&mut visual);
+    }
+
+    fn previews(&self, cx: &TestAppContext) -> bool {
+        cx.read(|cx| {
+            let window = self.window.read(cx);
+            window.tab_drag.borrow().resource_preview.is_some()
+        })
+    }
+
+    /// Drop `names` at `to(visual)`, over a preview, and wait until the center
+    /// panes show the `expected` files.
+    fn drop(
+        &self,
+        names: &[&str],
+        to: impl Fn(&mut VisualTestContext) -> Point<Pixels>,
+        expected: &[&[&str]],
+        cx: &mut TestAppContext,
+    ) {
+        let (position, previewed) = self.enter(names, to, cx);
+        assert!(previewed);
+        self.submit(position, cx);
+        assert!(!self.previews(cx));
+        crate::test_support::wait_until(cx, |cx| open_files(&self.window, cx) == expected);
+    }
+}
+
+fn pane_center(visual: &mut VisualTestContext) -> Point<Pixels> {
+    visual.debug_bounds("pane-1").unwrap().center()
+}
+
+fn pane_right_edge(visual: &mut VisualTestContext) -> Point<Pixels> {
+    let pane = visual.debug_bounds("pane-1").unwrap();
+    point(pane.right() - px(5.), pane.center().y)
+}
+
+#[gpui::test]
+fn a_dropped_file_opens_in_the_pane_under_it(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    drops.drop(&["a.txt"], pane_center, &[&["a.txt"]], cx);
+}
+
+#[gpui::test]
+fn dropped_files_open_in_order_and_folders_are_ignored(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    drops.drop(
+        &["a.txt", "sub", "b.txt", "c.txt"],
+        pane_center,
+        &[&["a.txt", "b.txt", "c.txt"]],
+        cx,
+    );
+    cx.read(|cx| assert_eq!(cx.windows().len(), 1));
+}
+
+#[gpui::test]
+fn files_dropped_on_an_edge_split_once(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    drops.drop(
+        &["a.txt", "b.txt"],
+        pane_right_edge,
+        &[&[], &["a.txt", "b.txt"]],
+        cx,
+    );
+}
+
+#[gpui::test]
+fn a_file_open_in_another_pane_leaves_the_rest_where_they_were_dropped(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    drops.drop(&["a.txt"], pane_center, &[&["a.txt"]], cx);
+    drops.drop(
+        &["a.txt", "b.txt", "c.txt"],
+        pane_right_edge,
+        &[&["a.txt"], &["b.txt", "c.txt"]],
+        cx,
+    );
+}
+
+#[gpui::test]
+fn files_dropped_in_the_empty_center_open_there(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    cx.update_window(drops.native_window, |_, native_window, cx| {
+        drops
+            .window
+            .update(cx, |window, cx| window.close_active_tab(native_window, cx))
+    })
+    .unwrap();
+    settle(cx);
+    drops.drop(
+        &["a.txt", "b.txt"],
+        |visual| visual.debug_bounds("empty-center").unwrap().center(),
+        &[&["a.txt", "b.txt"]],
+        cx,
+    );
+}
+
+#[gpui::test]
+fn a_file_of_another_windows_project_opens_where_it_was_dropped(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    let other = cx.update(|cx| super::super::launch::open_product_window_with(None, None, cx));
+    let root = ResourceUri::from_url(url::Url::from_file_path(drops.directory.path()).unwrap());
+    other.update(cx, |window, cx| {
+        window.replace_workspace_roots(vec![root], cx);
+    });
+    settle(cx);
+    drops.drop(&["a.txt"], pane_center, &[&["a.txt"]], cx);
+    assert!(open_files(&other, cx).concat().is_empty());
+}
+
+#[gpui::test]
+fn a_file_drag_that_leaves_the_window_clears_the_preview(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    let (_, previewed) = drops.enter(&["a.txt"], pane_center, cx);
+    assert!(previewed);
+    drops.exit(cx);
+    assert!(!drops.previews(cx));
+}
+
+#[gpui::test]
+fn dropped_files_have_no_target_while_the_palette_is_open(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    drops
+        .window
+        .update(cx, |window, cx| window.open_command_palette(cx));
+    settle(cx);
+    let (position, previewed) = drops.enter(&["a.txt"], pane_center, cx);
+    assert!(!previewed);
+    drops.submit(position, cx);
+    assert!(open_files(&drops.window, cx).concat().is_empty());
+}
+
+#[gpui::test]
+fn files_target_the_tab_bar_of_a_terminal_but_not_its_body(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    let command = dispatch_product_command(
+        &drops.window,
+        drops.native_window,
+        NEW_TERMINAL_IN_CENTER_COMMAND,
+        cx,
+    );
+    assert_eq!(wait_for_command(command, cx), CommandOutcome::Completed);
+    let (_, previewed) = drops.enter(&["a.txt"], pane_center, cx);
+    assert!(!previewed);
+    drops.exit(cx);
+    drops.drop(
+        &["a.txt"],
+        |visual| {
+            let pane = visual.debug_bounds("pane-1").unwrap();
+            point(pane.center().x, pane.top() + px(8.))
+        },
+        &[&["a.txt"]],
+        cx,
+    );
 }

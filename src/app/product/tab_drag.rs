@@ -6,7 +6,6 @@ use crate::app::convert::ThemePaint as _;
 use crate::app::design_system;
 use crate::app::prepaint::PrepaintExt as _;
 use crate::app::theme::{color, theme};
-use crate::app::tree_view::TreeDrag;
 use crate::app::workbench::{
     DockLocation, SplitEdge, TabMoveCapture, TabMoveDestination, TabMovePlacement, TabSurfaceId,
 };
@@ -23,7 +22,7 @@ pub(super) struct TabDragState {
     /// The painted empty center, which takes center-capable kinds.
     empty_center: Option<Bounds<Pixels>>,
     preview: Option<DropTarget>,
-    /// Where a dragged tree row with a resource would open.
+    /// Where a dragged resource would open.
     pub(super) resource_preview: Option<DropTarget>,
 }
 
@@ -41,6 +40,14 @@ struct PaneGeometry {
 pub(super) struct DropTarget {
     tab: TabMoveDestination,
     bounds: Bounds<Pixels>,
+}
+
+/// What a drag that opens resources started from.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum ResourceDragSource {
+    TreeRow,
+    /// Files dragged from another application.
+    ExternalFiles,
 }
 
 impl TabDragState {
@@ -69,9 +76,24 @@ impl TabDragState {
     }
 
     /// The drop target under `position` for a resource that opens as a
-    /// document: the center's panes and its empty area.
-    fn resource_target_at(&self, position: Point<Pixels>) -> Option<DropTarget> {
-        self.target_where(position, true, |pane| pane.area == Area::Center)
+    /// document: the center's panes and its empty area. The body of a terminal
+    /// takes no external files.
+    fn resource_target_at(
+        &self,
+        position: Point<Pixels>,
+        source: ResourceDragSource,
+        workbench: &Workbench,
+    ) -> Option<DropTarget> {
+        self.target_where(position, true, |pane| {
+            let on_body = pane.bar.is_some_and(|bar| position.y >= bar.bottom());
+            let shows_terminal = || {
+                workbench.pane(pane.pane).is_some_and(|pane| {
+                    matches!(pane.active_tab().surface_id(), TabSurfaceId::Terminal(_))
+                })
+            };
+            pane.area == Area::Center
+                && !(source == ResourceDragSource::ExternalFiles && on_body && shows_terminal())
+        })
     }
 
     fn target_where(
@@ -653,94 +675,123 @@ impl KnotWindow {
         self.command_palette.is_none()
     }
 
-    /// A tree row with a resource moved over the window: preview where it
-    /// would open.
+    fn resource_landing(
+        &self,
+        source: ResourceDragSource,
+        position: Point<Pixels>,
+        cx: &App,
+    ) -> Option<DropTarget> {
+        if !self.takes_resource_drops() {
+            return None;
+        }
+        self.tab_drag
+            .borrow()
+            .resource_target_at(position, source, self.workbench.read(cx))
+    }
+
+    /// Dragged resources moved over the window: preview where they would open.
     pub(super) fn resource_drag_moved(
         &mut self,
-        drag: &TreeDrag,
+        source: ResourceDragSource,
         position: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        let target = drag
-            .resource()
-            .filter(|_| self.takes_resource_drops())
-            .and_then(|_| self.tab_drag.borrow().resource_target_at(position));
-        let changed = target.map(|target| target.bounds)
-            != self
-                .tab_drag
-                .borrow()
-                .resource_preview
-                .map(|target| target.bounds);
-        self.tab_drag.borrow_mut().resource_preview = target;
-        if changed {
+        let target = self.resource_landing(source, position, cx);
+        let previous = std::mem::replace(&mut self.tab_drag.borrow_mut().resource_preview, target);
+        if target.map(|target| target.bounds) != previous.map(|target| target.bounds) {
             cx.notify();
         }
     }
 
-    /// A tree row with a resource dropped at `position`: open it in the pane
-    /// or split the pointer was over.
-    pub(super) fn drop_resource(
+    /// Resources dropped at `position`: open them in the pane or split the
+    /// pointer was over. Folders from another application are ignored.
+    pub(super) fn drop_resources(
         &mut self,
-        drag: &TreeDrag,
+        source: ResourceDragSource,
+        requests: Vec<OpenRequest>,
         position: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
         self.tab_drag.borrow_mut().resource_preview = None;
-        let Some(uri) = drag
-            .resource()
-            .filter(|_| self.takes_resource_drops())
-            .and_then(|resource| crate::app::resource::ResourceUri::parse(resource).ok())
-        else {
+        cx.notify();
+        let Some(landing) = self.resource_landing(source, position, cx) else {
             return;
         };
-        let Some(landing) = self.tab_drag.borrow().resource_target_at(position) else {
-            return;
-        };
-        let window = cx.weak_entity();
-        let (target, replace_target) = match landing.tab {
-            TabMoveDestination::At {
-                anchor,
-                placement: TabMovePlacement::Split(edge),
-            } => {
-                // The split shows the anchor's document; opening replaces it.
-                let (direction, placement) = edge.split();
-                let Some(pane) = self.workbench.update(cx, |workbench, cx| {
-                    workbench.split_pane(anchor.tab.pane_id, direction, placement, cx)
+        let providers = Self::filesystems(cx);
+        let task = cx.spawn(async move |this, cx| {
+            let files = launch::resolve_batch(providers, LaunchBatch::new(requests))
+                .await
+                .into_iter()
+                .filter(|item| source == ResourceDragSource::TreeRow || !item.directory)
+                .map(|item| item.request)
+                .collect::<Vec<_>>();
+            if files.is_empty() {
+                return;
+            }
+            let Ok(Some((mut target, mut replace_target))) =
+                this.update(cx, |this, cx| this.resource_open_target(landing.tab, cx))
+            else {
+                return;
+            };
+            // One after another, since a later open supersedes an earlier one
+            // that is still loading.
+            for request in files {
+                let Ok(finished) = this.update(cx, |this, cx| {
+                    this.start_open_operation(request, target.clone(), replace_target, cx)
                 }) else {
                     return;
                 };
-                let tab = self.workbench.read(cx).pane(pane).unwrap().active_tab_id();
-                (OpenTarget::at(window, &self.workbench, pane, tab, cx), true)
+                match finished.await {
+                    Ok(Ok(OpenCommit::Document { target: opened, .. })) => {
+                        // A file already open in another pane is shown there;
+                        // the next one still opens where the drop landed.
+                        let pane = |target: &OpenTarget| target.tab.map(|tab| tab.pane);
+                        if target.tab.is_none() || pane(&opened) == pane(&target) {
+                            target = opened;
+                            replace_target = false;
+                        }
+                    }
+                    Ok(Err(OpenFailure::Resource(_))) => {}
+                    _ => return,
+                }
             }
-            TabMoveDestination::At { anchor, .. } => (
-                OpenTarget::at(
-                    window,
-                    &self.workbench,
-                    anchor.tab.pane_id,
-                    anchor.tab.tab_id,
-                    cx,
-                ),
-                false,
-            ),
-            TabMoveDestination::Empty | TabMoveDestination::Area(_) => (
-                OpenTarget {
-                    window,
-                    workbench: self.workbench.downgrade(),
-                    tab: None,
-                },
-                false,
-            ),
+        });
+        self.tasks.push(task);
+    }
+
+    /// Where resources dropped on `destination` open, splitting its pane for an
+    /// edge drop, and whether the first one replaces the target's tab. `None`
+    /// once the destination is gone.
+    fn resource_open_target(
+        &mut self,
+        destination: TabMoveDestination,
+        cx: &mut Context<Self>,
+    ) -> Option<(OpenTarget, bool)> {
+        let window = cx.weak_entity();
+        let TabMoveDestination::At { anchor, placement } = destination else {
+            let target = OpenTarget {
+                window,
+                workbench: self.workbench.downgrade(),
+                tab: None,
+            };
+            return Some((target, false));
         };
-        drop(self.start_open_operation_with(
-            OpenRequest::from_uri_for_product(uri),
-            target,
-            operations::OpenOptions {
-                replace_target,
-                ..Default::default()
-            },
-            cx,
-        ));
-        cx.notify();
+        let (pane_id, tab_id) = (anchor.tab.pane_id, anchor.tab.tab_id);
+        if self.workbench.read(cx).capture_tab_move(pane_id, tab_id) != Some(anchor) {
+            return None;
+        }
+        let TabMovePlacement::Split(edge) = placement else {
+            let target = OpenTarget::at(window, &self.workbench, pane_id, tab_id, cx);
+            return Some((target, false));
+        };
+        // The split shows the anchor's document; opening replaces it.
+        let (direction, placement) = edge.split();
+        let pane = self.workbench.update(cx, |workbench, cx| {
+            workbench.split_pane(pane_id, direction, placement, cx)
+        })?;
+        let tab = self.workbench.read(cx).pane(pane)?.active_tab_id();
+        let target = OpenTarget::at(window, &self.workbench, pane, tab, cx);
+        Some((target, true))
     }
 
     pub(super) fn cancel_tab_drag(
@@ -827,6 +878,12 @@ impl KnotWindow {
                 {
                     native_window.paint_quad(fill(preview.bounds, drop_target));
                 }
+                let exited = state.clone();
+                native_window.on_mouse_event(move |event: &FileDropEvent, phase, _, _| {
+                    if phase == DispatchPhase::Capture && matches!(event, FileDropEvent::Exited) {
+                        exited.borrow_mut().resource_preview = None;
+                    }
+                });
                 let moves = coordinator.clone();
                 let resize_window = window.clone();
                 native_window.on_mouse_event(

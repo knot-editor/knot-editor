@@ -5,11 +5,13 @@ use crate::app::convert::ThemePaint as _;
 use crate::app::design_system;
 use crate::app::documents::{DocumentDirty, ExternalChange};
 use crate::app::prepaint::PrepaintExt as _;
+use crate::app::resource::ResourceUri;
 use crate::app::status_bar::{BarItem, StatusItem};
 use crate::app::theme::{Chrome, chrome, color, theme};
 use crate::app::tree_view::TreeDrag;
 use crate::app::workbench::{BottomDockLayout, ToolKind};
 use crate::app::zoom;
+use tab_drag::ResourceDragSource;
 
 /// The widest a terminal tab's label gets, in rems, before it ends in an ellipsis.
 const TERMINAL_TAB_MAX_WIDTH: f32 = 200.;
@@ -1365,17 +1367,54 @@ impl Render for KnotWindow {
                                     .relative()
                                     .on_drag_move::<TreeDrag>(cx.listener(
                                         |this, event: &DragMoveEvent<TreeDrag>, _, cx| {
-                                            let drag = event.drag(cx).clone();
+                                            if event.drag(cx).resource().is_some() {
+                                                this.resource_drag_moved(
+                                                    ResourceDragSource::TreeRow,
+                                                    event.event.position,
+                                                    cx,
+                                                );
+                                            }
+                                        },
+                                    ))
+                                    .on_drop::<TreeDrag>(cx.listener(
+                                        |this, drag: &TreeDrag, window, cx| {
+                                            let request = drag
+                                                .resource()
+                                                .and_then(|uri| ResourceUri::parse(uri).ok())
+                                                .map(OpenRequest::from_uri_for_product);
+                                            this.drop_resources(
+                                                ResourceDragSource::TreeRow,
+                                                request.into_iter().collect(),
+                                                window.mouse_position(),
+                                                cx,
+                                            );
+                                        },
+                                    ))
+                                    .on_drag_move::<ExternalPaths>(cx.listener(
+                                        |this, event: &DragMoveEvent<ExternalPaths>, _, cx| {
                                             this.resource_drag_moved(
-                                                &drag,
+                                                ResourceDragSource::ExternalFiles,
                                                 event.event.position,
                                                 cx,
                                             );
                                         },
                                     ))
-                                    .on_drop::<TreeDrag>(cx.listener(
-                                        |this, drag: &TreeDrag, window, cx| {
-                                            this.drop_resource(drag, window.mouse_position(), cx);
+                                    .on_drop::<ExternalPaths>(cx.listener(
+                                        |this, paths: &ExternalPaths, window, cx| {
+                                            let requests = paths
+                                                .paths()
+                                                .iter()
+                                                .filter_map(|path| {
+                                                    OpenRequest::from_path(path, Path::new("/"))
+                                                        .ok()
+                                                })
+                                                .collect();
+                                            this.drop_resources(
+                                                ResourceDragSource::ExternalFiles,
+                                                requests,
+                                                window.mouse_position(),
+                                                cx,
+                                            );
                                         },
                                     ))
                                     .child(workbench)

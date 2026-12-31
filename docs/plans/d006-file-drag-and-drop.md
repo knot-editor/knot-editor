@@ -1,6 +1,6 @@
 # File drag and drop
 
-Status: 🚧 not started. Roadmap item [D006](../roadmap.md).
+Status: 🚧 in progress. Roadmap item [D006](../roadmap.md).
 
 ## Goal
 
@@ -48,11 +48,14 @@ needs no platform code.
 ## Deferred decisions
 
 - Drops over a web view, whose native child view may take the drag before gpui.
-  Checkpoint 1 finds out what happens; if it misbehaves, stop and discuss.
+  From the code, `WryWebView` handles drags itself and Knot sets no
+  `drag_drop_handler`, so gpui should see the drag leave the window and the page
+  receive the drop. The review gate of checkpoint 1 confirms it; if it
+  misbehaves, stop and discuss.
 
 ## Checkpoints
 
-### 1. Files open in the editor area
+### 1. Files open in the editor area 🚧
 
 Dropped files preview and open at the pane, tab bar, split, or empty center
 under the pointer. The preview clears when the drag leaves the window.
@@ -62,7 +65,8 @@ under the pointer. The preview clears when the drag leaves the window.
   `drop_resource` from `TreeDrag` to a list of URIs. `resource_target_at`
   offers no target on the body of a terminal pane for external files.
 - `src/app/product/render.rs`: add `ExternalPaths` hooks beside the `TreeDrag`
-  ones, and `on_file_drop_exit` to clear `resource_preview`.
+  ones. `drag_listener` clears `resource_preview` on `FileDropEvent::Exited`,
+  since `on_file_drop_exit` misses exits over an element that covers the root.
 - `src/app/product/launch.rs`: reuse `resolve_batch` to normalize paths and
   tell folders apart. Resolve before splitting, then revalidate the target.
   Await each open before the next, as `place_batch` does, because a later open
