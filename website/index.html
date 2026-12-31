@@ -54,16 +54,16 @@ brew install --cask knot@nightly</code></pre>
     <section class="example">
       <h2>Your config is code</h2>
       <p>A few lines in <code>post-init.js</code> put lazygit one key away.</p>
-      <pre><code>import { commands, keymaps, terminals, workspaces } from "knot";
+      <pre><code><span class="k">import</span> { commands, keymaps, terminals, workspaces } <span class="k">from</span> <span class="s">"knot"</span>;
 
-// Open lazygit in a maximized terminal.
-await commands.register("me.lazygit", async ({ target }) =&gt; {
-  const workspace = await workspaces.get(target.windowTarget);
-  await terminals.open({ command: "lazygit", cwd: workspace?.roots[0]?.uri });
-  await commands.invoke("workbench.toggle-maximize-pane");
+<span class="c">// Open lazygit in a maximized terminal.</span>
+<span class="k">await</span> commands.<span class="f">register</span>(<span class="s">"me.lazygit"</span>, <span class="k">async</span> ({ target }) <span class="k">=&gt;</span> {
+  <span class="k">const</span> workspace = <span class="k">await</span> workspaces.<span class="f">get</span>(target.windowTarget);
+  <span class="k">await</span> terminals.<span class="f">open</span>({ command: <span class="s">"lazygit"</span>, cwd: workspace?.roots[<span class="n">0</span>]?.uri });
+  <span class="k">await</span> commands.<span class="f">invoke</span>(<span class="s">"workbench.toggle-maximize-pane"</span>);
 });
 
-keymaps.bind("cmd-shift-g", "me.lazygit");</code></pre>
+keymaps.<span class="f">bind</span>(<span class="s">"cmd-shift-g"</span>, <span class="s">"me.lazygit"</span>);</code></pre>
     </section>
 
     <section class="features" aria-label="Features">

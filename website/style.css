@@ -11,6 +11,11 @@
   --accent-text: #fbfaf3;
   --border: #e2dfcc;
 
+  --code-keyword: #8a3b12;
+  --code-string: #1c5e34;
+  --code-function: #1f5a85;
+  --code-number: #7a3f8c;
+
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
@@ -26,6 +31,10 @@
     --accent: var(--lime);
     --accent-text: #1a1714;
     --border: #3a332d;
+    --code-keyword: #e5a06f;
+    --code-string: #d4dd7d;
+    --code-function: #8fc1e3;
+    --code-number: #cfa3dc;
     color-scheme: dark;
   }
 }
@@ -184,6 +193,13 @@ h1 {
 }
 
 .example code { font-family: var(--mono); }
+
+/* Tokens: comment, keyword, string, function, number. */
+.example .c { color: var(--muted); font-style: italic; }
+.example .k { color: var(--code-keyword); }
+.example .s { color: var(--code-string); }
+.example .f { color: var(--code-function); }
+.example .n { color: var(--code-number); }
 
 .features {
   display: grid;
