@@ -1,7 +1,8 @@
-//! The environment a program inherits from the editor. A test binary of its
-//! own, since it changes the process environment.
+//! The environment a program inherits from the editor. The test runs itself
+//! again as a child process, which has the editor's environment.
 
 use std::{
+    process::Command,
     sync::{Arc, Mutex, mpsc},
     time::{Duration, Instant},
 };
@@ -10,15 +11,32 @@ use knot_terminal::{Pty, PtyEvent, PtyOptions, Shell, Terminal, TerminalSize};
 
 #[test]
 fn programs_do_not_inherit_the_editors_stripped_variables() {
-    // SAFETY: this binary's only test, and no other thread reads the
-    // environment yet.
-    unsafe {
-        std::env::set_var("EDITOR", "nvim");
-        std::env::set_var("VISUAL", "nvim");
-        std::env::set_var("XDG_ACTIVATION_TOKEN", "token");
-        std::env::set_var("DESKTOP_STARTUP_ID", "startup");
-        std::env::set_var("KNOT_INHERITED", "kept");
-        std::env::set_var("KNOT_CASE_VAR", "old");
+    const CHILD: &str = "KNOT_TERMINAL_ENVIRONMENT_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "environment::programs_do_not_inherit_the_editors_stripped_variables",
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .envs([
+                ("EDITOR", "nvim"),
+                ("VISUAL", "nvim"),
+                ("XDG_ACTIVATION_TOKEN", "token"),
+                ("DESKTOP_STARTUP_ID", "startup"),
+                ("KNOT_INHERITED", "kept"),
+                ("KNOT_CASE_VAR", "old"),
+            ])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "{stdout}{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
     }
     let size = TerminalSize {
         columns: 120,
