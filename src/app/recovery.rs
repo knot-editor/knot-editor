@@ -646,7 +646,7 @@ impl Global for ApplicationRecovery {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::settle;
+    use crate::test_support::{advance, settle};
 
     #[gpui::test]
     async fn a_capture_is_written_after_its_delay(cx: &mut gpui::TestAppContext) {
@@ -664,8 +664,7 @@ mod tests {
         settle(cx);
         assert!(store.automatic(id).await.unwrap().is_none());
 
-        cx.background_executor.advance_clock(plain::SETTLE);
-        settle(cx);
+        advance(cx, plain::SETTLE);
         assert_eq!(store.last_error(), None);
         assert_eq!(store.automatic(id).await.unwrap().unwrap().text, "unsaved");
     }

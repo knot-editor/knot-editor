@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use super::tooltip;
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 
 struct Trigger;
 
@@ -29,8 +29,7 @@ fn a_hovered_element_shows_its_tooltip_text(cx: &mut TestAppContext) {
     settle(cx);
     assert!(cx.debug_bounds("tooltip: Close the tab").is_none());
     cx.simulate_mouse_move(point(px(20.), px(10.)), None, Modifiers::default());
-    cx.executor().advance_clock(Duration::from_secs(1));
-    settle(cx);
+    advance(cx, Duration::from_secs(1));
     assert!(cx.debug_bounds("tooltip: Close the tab").is_some());
     let window = cx.update(|window, _| window.window_handle());
     crate::app::web_view::assert_overlay(window, "tooltip: Close the tab", cx);

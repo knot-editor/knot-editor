@@ -1,6 +1,6 @@
 //! Product commit-boundary regressions for application metadata observation.
 
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 
 use super::*;
 use crate::app::documents::DocumentDirty;
@@ -1295,8 +1295,7 @@ fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAp
         cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone()),
         cx,
     );
-    cx.executor()
-        .advance_clock(super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
+    advance(cx, super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
     take_events(&host, cx);
     let editor = cx.read(|cx| {
         window
@@ -1332,20 +1331,17 @@ fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAp
                 )
             })
         });
-        cx.executor()
-            .advance_clock(super::super::view_state::VIEW_STATE_DEBOUNCE / 2);
+        advance(cx, super::super::view_state::VIEW_STATE_DEBOUNCE / 2);
         assert!(settled(cx).is_empty());
     }
-    cx.executor()
-        .advance_clock(super::super::view_state::VIEW_STATE_DEBOUNCE);
+    advance(cx, super::super::view_state::VIEW_STATE_DEBOUNCE);
     assert_eq!(
         settled(cx),
         [crate::app::product::test_window_id(native_window)]
     );
     // An unchanged layout reports nothing, and other windows stay quiet.
     window.update(cx, |_, cx| cx.notify());
-    cx.executor()
-        .advance_clock(super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
+    advance(cx, super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
     assert!(settled(cx).is_empty());
     // A focused-pane or dock-size change is view state too.
     window.update(cx, |window, cx| {
@@ -1357,8 +1353,7 @@ fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAp
         });
         cx.notify();
     });
-    cx.executor()
-        .advance_clock(super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
+    advance(cx, super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
     assert_eq!(
         settled(cx),
         [crate::app::product::test_window_id(native_window)]

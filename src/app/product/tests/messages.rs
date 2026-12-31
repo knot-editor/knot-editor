@@ -4,7 +4,7 @@ use super::*;
 use crate::app::settings::{
     ApplicationSettings, MESSAGES_PLACEMENT, MESSAGES_TIMEOUT, STATUS_BAR_VISIBLE,
 };
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 use std::time::Duration;
 
 fn set_setting(key: &str, value: serde_json::Value, cx: &mut TestAppContext) {
@@ -66,12 +66,12 @@ fn a_message_replaces_the_current_one_and_hides_after_its_timeout(cx: &mut TestA
     show(&window, "first", cx);
     assert!(painted(native_window, cx));
 
-    cx.executor().advance_clock(Duration::from_secs(3));
+    advance(cx, Duration::from_secs(3));
     show(&window, "second", cx);
     // The first message's timeout passes without hiding its replacement.
-    cx.executor().advance_clock(Duration::from_secs(3));
+    advance(cx, Duration::from_secs(3));
     assert_eq!(current(&window, cx).as_deref(), Some("second"));
-    cx.executor().advance_clock(Duration::from_secs(3));
+    advance(cx, Duration::from_secs(3));
     assert_eq!(current(&window, cx), None);
     assert!(!painted(native_window, cx));
 }

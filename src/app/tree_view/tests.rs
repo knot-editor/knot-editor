@@ -1,4 +1,4 @@
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -1001,10 +1001,9 @@ fn resting_on_a_collapsed_target_expands_it(cx: &mut TestAppContext) {
             .update(cx, |tree, _, _| tree.state.is_expanded("dir"))
             .unwrap()
     };
-    cx.executor().advance_clock(super::drag::EXPAND_DELAY / 2);
+    advance(cx, super::drag::EXPAND_DELAY / 2);
     assert!(!expanded(cx));
-    cx.executor().advance_clock(super::drag::EXPAND_DELAY);
-    settle(cx);
+    advance(cx, super::drag::EXPAND_DELAY);
     assert!(expanded(cx));
     drag.release(cx, target, gpui::Modifiers::default());
 }
@@ -1020,13 +1019,11 @@ fn moving_on_before_the_delay_does_not_expand_the_target(cx: &mut TestAppContext
     );
     let target = drag.center(cx, 0);
     drag.move_to(cx, target, gpui::Modifiers::default());
-    cx.executor().advance_clock(super::drag::EXPAND_DELAY / 2);
+    advance(cx, super::drag::EXPAND_DELAY / 2);
     let elsewhere = drag.center(cx, 3);
     drag.move_to(cx, elsewhere, gpui::Modifiers::default());
     drag.move_to(cx, target, gpui::Modifiers::default());
-    cx.executor()
-        .advance_clock(super::drag::EXPAND_DELAY * 3 / 4);
-    settle(cx);
+    advance(cx, super::drag::EXPAND_DELAY * 3 / 4);
     let expanded = drag
         .fixture
         .window
@@ -1069,15 +1066,13 @@ fn a_drag_near_the_bottom_edge_scrolls_the_list(cx: &mut TestAppContext) {
         gpui::Modifiers::default(),
     );
     for _ in 0..10 {
-        cx.executor().advance_clock(super::drag::EDGE_TICK);
-        settle(cx);
+        advance(cx, super::drag::EDGE_TICK);
     }
     assert!(top(cx) > 0);
     // Letting go ends the scrolling.
     drag.release(cx, start, gpui::Modifiers::default());
     let settled = top(cx);
-    cx.executor().advance_clock(super::drag::EDGE_TICK * 5);
-    settle(cx);
+    advance(cx, super::drag::EDGE_TICK * 5);
     assert_eq!(top(cx), settled);
 }
 

@@ -1,6 +1,6 @@
 //! Buffers that packages create: ownership, lifecycle, and persisted text.
 
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 
 use super::storage_tests::{finish, host};
 use super::*;
@@ -176,9 +176,7 @@ fn persisted_text_is_written_after_edits_and_starts_a_later_buffer(cx: &mut Test
         cx,
     );
     assert_eq!(stored(&data, "knot.buffer:message"), None, "debounced");
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(600));
-    settle(cx);
+    advance(cx, std::time::Duration::from_millis(600));
     wait_for_record(&data, "knot.buffer:message", Some("adraft"), cx);
     unload(&host, 1, cx);
     // Disposal and unload keep the text; a new buffer starts from it.
@@ -231,9 +229,7 @@ fn persisted_text_is_written_after_edits_and_starts_a_later_buffer(cx: &mut Test
         ),
         cx,
     );
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(600));
-    settle(cx);
+    advance(cx, std::time::Duration::from_millis(600));
     assert_eq!(
         stored(&data, "knot.buffer:message"),
         None,

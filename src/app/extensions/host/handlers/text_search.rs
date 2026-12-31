@@ -455,6 +455,7 @@ fn protocol_lines(lines: Vec<files::TextSearchLine>) -> Vec<knot_protocol::TextS
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::advance;
     use gpui::TestAppContext;
 
     fn file(path: &str) -> Event {
@@ -490,7 +491,7 @@ mod tests {
             let mut second = Box::pin(batches.next(&executor));
             assert!((&mut second).now_or_never().is_none());
             send(file("c"));
-            executor.advance_clock(BATCH_INTERVAL);
+            advance(cx, BATCH_INTERVAL);
             let second = second.await.unwrap();
             assert_eq!(summary(second), Some((vec!["b".into(), "c".into()], false)));
         }

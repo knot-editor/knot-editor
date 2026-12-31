@@ -1,6 +1,6 @@
 //! Keymap precedence and script keybindings across config, extensions, and native defaults.
 use super::*;
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 
 #[gpui::test]
 fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut TestAppContext) {
@@ -752,17 +752,14 @@ fn shift_shift_runs_its_command_unless_a_tap_is_late_or_clicked(cx: &mut TestApp
     assert_eq!(tabs(cx), 2);
 
     tap_shift(native_window, false, cx);
-    cx.executor()
-        .advance_clock(crate::app::commands::key_router::TAP_SEQUENCE_TIMEOUT);
+    advance(cx, crate::app::commands::key_router::TAP_SEQUENCE_TIMEOUT);
     tap_shift(native_window, false, cx);
-    cx.executor()
-        .advance_clock(crate::app::commands::key_router::TAP_SEQUENCE_TIMEOUT);
+    advance(cx, crate::app::commands::key_router::TAP_SEQUENCE_TIMEOUT);
     assert_eq!(tabs(cx), 2);
 
     tap_shift(native_window, true, cx);
     tap_shift(native_window, false, cx);
-    cx.executor()
-        .advance_clock(crate::app::commands::key_router::TAP_SEQUENCE_TIMEOUT);
+    advance(cx, crate::app::commands::key_router::TAP_SEQUENCE_TIMEOUT);
     assert_eq!(tabs(cx), 2);
 
     cx.simulate_keystrokes(native_window, "shift-a");
@@ -1346,9 +1343,7 @@ fn an_unfinished_sequence_delivers_its_keys(cx: &mut TestAppContext) {
     });
 
     press_keys(&window, "secondary-k", cx);
-    cx.executor()
-        .advance_clock(crate::app::commands::key_router::SEQUENCE_TIMEOUT);
-    settle(cx);
+    advance(cx, crate::app::commands::key_router::SEQUENCE_TIMEOUT);
     cx.read(|cx| assert!(!window.read(cx).has_pending_keys()));
     press_keys(&window, "z", cx);
     settle(cx);
