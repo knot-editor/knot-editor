@@ -282,19 +282,16 @@ impl ExtensionPool {
     }
 
     /// Whether a new lifecycle of `key`'s extension would be admitted.
-    #[cfg(any(test, feature = "test-support"))]
     pub fn is_released(&self, key: ExtensionKey) -> bool {
         self.engine.is_released(key)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn activity(&self) -> super::scheduler::Activity {
         self.engine.activity()
     }
 
     /// Block until more than `finished` turns have finished, or `timeout`
     /// passes; false on timeout.
-    #[cfg(any(test, feature = "test-support"))]
     pub fn wait_for_turn(&self, finished: u64, timeout: std::time::Duration) -> bool {
         self.engine.wait_for_turn(finished, timeout)
     }

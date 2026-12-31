@@ -58,7 +58,7 @@ on `v8`.
 All engine tests run in `knot-host`. The host tests one fixture error code; the
 real codes stay covered in `knot` by `declaration_codes_match_public_typescript`.
 
-### 4. `knot` stops using the host's test hooks
+### 4. 🚧 `knot` stops using the host's test hooks
 
 **Implementation context**
 - `crates/knot-host/src/scheduler.rs`, `engine/pool.rs`, `pool.rs`: compile

@@ -148,8 +148,7 @@ pub struct SchedulerDiagnostics {
 }
 
 /// Whether any extension has work in progress, and how many turns have
-/// finished, so a test can tell when the pool has gone quiet.
-#[cfg(any(test, feature = "test-support"))]
+/// finished, so a caller can tell when the pool has gone quiet.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Activity {
     /// Some extension is loading, queued, running, or awaiting host work.
@@ -290,7 +289,6 @@ pub struct StateMachine<W> {
     turn_count: u64,
     worker_movements: u64,
     max_enqueue_to_start_lag: Duration,
-    #[cfg(any(test, feature = "test-support"))]
     finished_turns: u64,
 }
 
@@ -306,7 +304,6 @@ impl<W> Default for StateMachine<W> {
             turn_count: 0,
             worker_movements: 0,
             max_enqueue_to_start_lag: Duration::ZERO,
-            #[cfg(any(test, feature = "test-support"))]
             finished_turns: 0,
         }
     }
@@ -495,10 +492,7 @@ impl<W> StateMachine<W> {
         turn: TurnId,
         outcome: TurnOutcome,
     ) -> Result<(), SchedulerError> {
-        #[cfg(any(test, feature = "test-support"))]
-        {
-            self.finished_turns += 1;
-        }
+        self.finished_turns += 1;
         let extension = self.extension_mut(key)?;
         let Some(running) = extension.running.take() else {
             return Err(SchedulerError::DuplicateOrStaleTurn(turn));
@@ -575,7 +569,6 @@ impl<W> StateMachine<W> {
 
     /// Whether `key`'s extension has no lifecycle that would reject admitting
     /// a new one: it is absent, or stopped with no turn running.
-    #[cfg(any(test, feature = "test-support"))]
     fn is_released(&self, key: ExtensionKey) -> bool {
         self.extensions.get(&key.extension).is_none_or(|existing| {
             matches!(
@@ -585,7 +578,6 @@ impl<W> StateMachine<W> {
         })
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     fn activity(&self) -> Activity {
         Activity {
             busy: self.extensions.values().any(|extension| {
@@ -723,8 +715,7 @@ struct Shared<W> {
     state: Mutex<StateMachine<W>>,
     ready: Condvar,
     /// Signalled after every finished turn, apart from `ready` so a waiting
-    /// test never takes a wakeup meant for a worker.
-    #[cfg(any(test, feature = "test-support"))]
+    /// caller never takes a wakeup meant for a worker.
     turn_finished: Condvar,
     #[cfg(any(test, feature = "test-support"))]
     worker_count: usize,
@@ -788,19 +779,16 @@ impl<W> SchedulerHandle<W> {
         self.shared.state.lock().state(key).cloned()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn is_released(&self, key: ExtensionKey) -> bool {
         self.shared.state.lock().is_released(key)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn activity(&self) -> Activity {
         self.shared.state.lock().activity()
     }
 
     /// Block until more than `finished` turns have finished, or `timeout`
     /// passes; false on timeout.
-    #[cfg(any(test, feature = "test-support"))]
     pub fn wait_for_turn(&self, finished: u64, timeout: Duration) -> bool {
         let mut state = self.shared.state.lock();
         let result = self.shared.turn_finished.wait_while_for(
@@ -837,7 +825,6 @@ impl<W: Send + 'static> SchedulerPool<W> {
         let shared = Arc::new(Shared {
             state: Mutex::new(StateMachine::default()),
             ready: Condvar::new(),
-            #[cfg(any(test, feature = "test-support"))]
             turn_finished: Condvar::new(),
             #[cfg(any(test, feature = "test-support"))]
             worker_count: config.workers().get(),
@@ -931,7 +918,6 @@ fn worker_loop<W: Send + 'static>(
         }
         drop(state);
         shared.ready.notify_all();
-        #[cfg(any(test, feature = "test-support"))]
         shared.turn_finished.notify_all();
     }
 }

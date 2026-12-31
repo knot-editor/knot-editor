@@ -177,15 +177,10 @@ impl ProductExtensionHost {
         }
     }
 
+    /// Load a package whose entry module is empty.
     #[cfg(test)]
-    pub(crate) fn load(
-        &mut self,
-        key: ExtensionKey,
-        config: ExtensionConfig,
-    ) -> Result<(), knot_host::pool::ExtensionPoolError> {
-        self.pool.load(key, config)?;
-        self.admit_lifecycle(key);
-        Ok(())
+    pub(crate) fn load(&mut self, key: ExtensionKey) -> Result<(), String> {
+        self.load_test_source(key, "").map(drop)
     }
 
     #[cfg(test)]
