@@ -71,19 +71,25 @@ a config file; the Node tests of `@knot/git` do the same. See
 No test moves the clock inside a wait, and polling sleeps are gone.
 
 **Implementation context**
-- `search.rs` (6 loops) and `compare.rs` (2): `type_input` and `run` already
-  settle, so try `advance(cx, delay)` followed by a plain wait. If the timer is
-  not scheduled by then, fix the driver's `settle`, not the test.
+- ✅ `search.rs` (6 loops) and `compare.rs` (2) call `advance(cx, delay)` once,
+  then wait. `TestCommand::finish` in the driver settles, so a package has armed
+  its timer for what a command changed.
 - Replace the other `advance_clock` calls in tests under `src/app` with
   `advance`. `outlast_key_hold` in the driver uses it too. If a test cannot
-  settle because it holds a package's turn, stop and ask.
-- Replace hand-rolled polls with `wait_until` or `wait_until_eq`:
+  settle because it holds a package's turn, stop and ask. Open:
+  `keys_after_enter_on_pending_rows_reach_the_opened_document` in
+  `product/tests/key_hold.rs`, whose package reads the clipboard in a loop.
+- ✅ Replace hand-rolled polls with `wait_until` or `wait_until_eq`:
   `terminal/{mouse_tests,session_tests,view/tests}.rs`, `editor/tests.rs`, and
-  `product/tests/{recovery,processes}.rs`.
-- Keep the fixed sleeps that check that nothing happens: `session_tests.rs`
+  `product/tests/processes.rs`. In `product/tests/recovery.rs` everything runs
+  on the test executor, so one settle replaces the poll.
+- ✅ Terminal tests that advance past the quiet delay first wait for the session
+  to have seen the output (`quiet_check_pending`), which a PTY thread signals.
+- ✅ Keep the fixed sleeps that check that nothing happens: `session_tests.rs`
   (restart), `product/tests/{terminal,files}.rs`, `editor/tests.rs` (missing
   location), and `knot-terminal`'s `pty.rs`.
-- `scripts/check-parks.sh`: also reject `advance_clock` outside the driver.
+- `scripts/check-parks.sh`: also reject `advance_clock` outside the driver. It
+  waits for the open test above.
 
 **Tests:** the changed tests pass 20 times in a row (`for i in {1..20}` around
 `cargo nextest run` with a filter that selects them, stopping at a failure).
