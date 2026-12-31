@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D322 — Cut test compile/link fan-out and fix test determinism and soundness. 🚧
 - D327 — Deduplicate SQLite setup, Picker DTOs, handler boilerplate, and shared TS utilities.
 - D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection.
 - B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure.
@@ -155,27 +154,6 @@ hold the analyses that support some items.
     `request()` to declared operations, and generate `native.ts` (and shared
     native tables) from Rust instead of hand-mirroring and string-splitting
     ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
-
-- **D322 — Cut test compile/link fan-out and fix test determinism and soundness** 🚧
-  - Depends on: none
-  - Description: `cargo nextest` compiles and links 7 empty test binaries (6
-    linking `knot` + `gpui` + `v8` in `knot-app` and `knot-ext-*`, plus
-    `knot-grammars`) and leaves `knot-app/tests/` (3 heavy binaries) and
-    `knot-terminal/tests/` (6 binaries) unconsolidated; `knot-ext-languages`
-    runs ~1,200 cases across 8 topics in one serial fail-fast test; 109
-    `add_window_view` calls still leak apps and PTYs; 10
-    `unsafe { std::env::set_var }` calls are UB under multi-threaded
-    `cargo test` (run by macOS/Windows CI); `compare.rs` and `search.rs`
-    advance the fake clock inside `wait_until` loops (plus 62 raw
-    `advance_clock` and 23 `thread::sleep` calls); `bundled_packages.rs`
-    hardcodes 37 of 44 packages; and `isolate_git()`/`FakeRepository` helpers
-    are duplicated across crates. Add `test = false` to empty targets,
-    consolidate `knot-app` and `knot-terminal` integration binaries, split
-    `knot-ext-languages` by topic, replace `env::set_var` with `Command::envs`,
-    replace `add_window_view` and clock-polling/`sleep` loops, auto-discover
-    bundled packages, and deduplicate test fixtures
-    ([report](reports/architecture-review.md#2-tests-architecture),
-    [plan](plans/d322-test-binaries-and-determinism.md)).
 
 - **D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection**
   - Depends on: none
