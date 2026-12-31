@@ -71,7 +71,7 @@ Completions are delivered on one oneshot channel, which tests wait on with
 `recv_bounded`. The host's tests still use the `test-support` feature of
 `knot-protocol`, which belongs to [D323](../roadmap.md).
 
-### 6. Private engine and startup check
+### 6. 🚧 Private engine and startup check
 
 **Implementation context**
 - `crates/knot-host/src/lib.rs`: make `engine` private. `pool.rs` already

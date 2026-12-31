@@ -14,9 +14,10 @@ use knot_protocol::{
 
 pub use super::engine::{
     HeapUsage as ExtensionHeapUsage, RuntimeCommandExecution as ExtensionCommandExecution,
-    RuntimeExecution as ExtensionExecution, RuntimePoolError as ExtensionPoolError,
+    RuntimeError, RuntimeExecution as ExtensionExecution, RuntimePoolError as ExtensionPoolError,
     RuntimeProviderExecution as ExtensionProviderExecution,
-    RuntimeResponseError as ExtensionResponseError,
+    RuntimeResponseError as ExtensionResponseError, validate_module_graph_entry,
+    validate_requested_operations,
 };
 
 /// Configuration for one persistent extension isolate.

@@ -13,6 +13,11 @@ fn linked_product_handlers_are_discovered_in_test_binaries() {
 }
 
 #[test]
+fn the_operations_the_host_requests_are_linked() {
+    assert_eq!(knot_host::pool::validate_requested_operations(), Ok(()));
+}
+
+#[test]
 fn declaration_codes_match_public_typescript() {
     let mut codes = registry().error_codes();
     codes.extend(TransportError::codes());

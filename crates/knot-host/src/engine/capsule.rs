@@ -2,6 +2,15 @@
 
 use super::*;
 
+/// The operation that carries a turn's key binding changes.
+const MUTATE_KEYBINDINGS: &str = "mutateKeybindings";
+
+/// Checks that the application links every operation the host itself requests.
+pub fn validate_requested_operations() -> Result<(), String> {
+    knot_protocol::declarations::registry()
+        .validate_operation::<knot_protocol::KeybindingArguments>(MUTATE_KEYBINDINGS)
+}
+
 /// One persistent, movable V8 isolate and context for an extension lifetime.
 ///
 /// All state attached to the shared isolate is `Send`; this is the safety
@@ -1381,8 +1390,8 @@ impl RuntimeCapsule {
             })?;
         let id = RequestId::new(request_value);
         let operation = knot_protocol::declarations::registry()
-            .get("mutateKeybindings")
-            .expect("native keymap handler")
+            .get(MUTATE_KEYBINDINGS)
+            .expect("validated at startup")
             .request(knot_protocol::KeybindingArguments { mutations });
         self.local_state.pending.lock().insert(
             id,

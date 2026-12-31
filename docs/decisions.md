@@ -171,7 +171,8 @@ touches.
   semantics in a host-owned table; a required driver sleeps and calls back.
 - [Handler declarations](decisions/extension-host.md#handler-declarations):
   annotated async handlers generate adapters; no registration tables; Rust
-  argument structs generate the decoders and the facade's types.
+  argument structs generate the decoders and the facade's types; the host tests
+  itself with fixture operations; the linked registry is global.
 - [Installed extension directories](decisions/extension-host.md#installed-extension-directories):
   inspectable built JavaScript with a JSONC manifest; isolates never share
   modules.

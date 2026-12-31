@@ -8,8 +8,10 @@ use std::sync::Arc;
 
 use directories::{BaseDirs, ProjectDirs};
 
-use knot_host::engine::RuntimeError;
-use knot_host::{engine::validate_module_graph_entry, module_graph::ModuleGraph};
+use knot_host::{
+    module_graph::ModuleGraph,
+    pool::{RuntimeError, validate_module_graph_entry},
+};
 
 const PRE_INIT: &str = "pre-init.js";
 const POST_INIT: &str = "post-init.js";

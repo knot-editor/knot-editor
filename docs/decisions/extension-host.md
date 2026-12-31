@@ -117,6 +117,16 @@ which packages define at run time, so no Rust struct can describe them. Command
 outcomes and listener events are built by the facade or by Rust rather than by
 authors, and keep one hand-written conversion per type.
 
+`knot-host` tests its engine against
+[fixture operations](../../crates/knot-host/src/engine/tests/operations.rs) with
+the real wire names. Moving the real declarations into `knot-protocol` was
+rejected because it would drag model types down with them. Fixtures can drift
+from the real handlers, so the generated types check the facade against the real
+arguments, and the product tests run the real handlers on V8.
+
+The linked registry is global. Injecting it would touch every pool constructor,
+and `inventory` would still fill it.
+
 References: [extension host](../architecture/extension-host.md#handler-declarations-and-transport)
 and [commands](../architecture/commands.md).
 

@@ -511,6 +511,18 @@ impl OperationRegistry {
         Ok(())
     }
 
+    /// Checks that `name` is declared and takes `A`, for a caller that requests
+    /// it natively.
+    pub fn validate_operation<A: HostArguments>(&self, name: &str) -> Result<(), String> {
+        let descriptor = self
+            .get(name)
+            .ok_or_else(|| format!("missing host operation: {name}"))?;
+        if (descriptor.argument_type)() != std::any::TypeId::of::<A>() {
+            return Err(format!("invalid arguments for host operation: {name}"));
+        }
+        Ok(())
+    }
+
     pub fn get(&self, name: &str) -> Option<&'static OperationDescriptor> {
         self.0.get(name).copied()
     }
@@ -647,6 +659,20 @@ mod tests {
                 "duplicate host operation: first"
             );
         }
+    }
+
+    #[test]
+    fn a_natively_requested_operation_must_exist_with_its_arguments() {
+        let registry = OperationRegistry::assemble([&FIRST]).unwrap();
+        assert_eq!(registry.validate_operation::<Arguments>("first"), Ok(()));
+        assert_eq!(
+            registry.validate_operation::<Arguments>("last"),
+            Err("missing host operation: last".into())
+        );
+        assert_eq!(
+            registry.validate_operation::<()>("first"),
+            Err("invalid arguments for host operation: first".into())
+        );
     }
 
     #[test]
