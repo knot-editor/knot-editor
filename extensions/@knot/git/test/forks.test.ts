@@ -8,6 +8,7 @@ import { processes } from "knot";
 import { vcs } from "@knot/vcs";
 import * as host from "knot/testing";
 import { git } from "../src/git.js";
+import "./isolateGit.js";
 
 beforeEach(() => host.reset());
 
