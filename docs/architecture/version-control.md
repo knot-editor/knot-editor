@@ -631,6 +631,6 @@ and that records what it is asked to change. `@knot/git` correctness
 (baselines, staging, commits, status, ref, branches, stash, remotes) runs over
 temporary repositories without the file watcher, since Git reports its own
 writes. `watch.rs` keeps the few tests of changes made outside Knot, which
-need the watcher. The tests' `repo.rs` runs git isolated from the machine's
-config, with `GIT_OPTIONAL_LOCKS=0`, so its reads never take the index lock
+need the watcher. `knot::test_support::git` runs git isolated from the
+machine's config, with `GIT_OPTIONAL_LOCKS=0`, so its reads never take the index lock
 the extension's writes need. A missing `git` is untested.

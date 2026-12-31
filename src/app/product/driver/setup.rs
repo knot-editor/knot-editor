@@ -16,7 +16,8 @@ use super::super::{
 };
 
 /// Install the globals a window needs, each test with its own
-/// in-memory recovery and state databases.
+/// in-memory recovery and state databases. The processes extensions start
+/// run git isolated from the machine's config.
 pub(crate) fn install_globals(cx: &mut TestAppContext) -> Entity<DocumentCollection> {
     let documents = cx.new(|_| DocumentCollection::new());
     cx.set_global(ApplicationDocuments(documents.clone()));
@@ -32,6 +33,12 @@ pub(crate) fn install_globals(cx: &mut TestAppContext) -> Entity<DocumentCollect
         TerminalSessions::default(),
     )));
     cx.update(|cx| crate::app::allow_thread_wakeups(cx));
+    cx.update(|cx| {
+        crate::app::extensions::process::install_test_environment(
+            crate::test_support::git::ENVIRONMENT,
+            cx,
+        )
+    });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems
         .register(

@@ -16,6 +16,7 @@
 //! run settles, and wait for events from real threads with [`wait_until`].
 
 pub mod cases;
+pub mod git;
 
 pub use crate::app::driver::application::{HeldReads, Retained};
 pub use crate::app::driver::editor::{TestEditor, Work};

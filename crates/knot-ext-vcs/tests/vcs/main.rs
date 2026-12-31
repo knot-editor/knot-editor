@@ -20,7 +20,6 @@ mod popup;
 mod probe;
 mod r#ref;
 mod remotes;
-mod repo;
 mod staging;
 mod stash;
 mod status;
