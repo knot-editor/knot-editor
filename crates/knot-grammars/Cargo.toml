@@ -12,6 +12,7 @@ workspace = true
 # `grammars/`. The crate does nothing else.
 [lib]
 bench = false
+test = false
 
 [dependencies]
 tree-sitter-language = { workspace = true }

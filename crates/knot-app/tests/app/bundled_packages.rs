@@ -8,45 +8,10 @@ use knot_app::packages;
 fn bundled_packages_load_with_product_discovery(cx: &mut TestAppContext) {
     let product = TestProduct::start(packages(), cx);
     let report = product.load_report(cx);
-    for name in [
-        "@knot/projects",
-        "@knot/find",
-        "@knot/word-highlight",
-        "@knot/words",
-        "@knot/search-everywhere",
-        "@knot/search",
-        "@knot/welcome",
-        "@knot/outline",
-        "@knot/keymaps",
-        "@knot/project-settings",
-        "@knot/tasks",
-        "@knot/language-c",
-        "@knot/language-cpp",
-        "@knot/language-css",
-        "@knot/language-dockerfile",
-        "@knot/language-go",
-        "@knot/language-html",
-        "@knot/language-ini",
-        "@knot/language-java",
-        "@knot/language-json",
-        "@knot/language-just",
-        "@knot/language-kotlin",
-        "@knot/language-lua",
-        "@knot/language-make",
-        "@knot/language-markdown",
-        "@knot/language-python",
-        "@knot/language-ruby",
-        "@knot/language-rust",
-        "@knot/language-shellscript",
-        "@knot/language-sql",
-        "@knot/language-swift",
-        "@knot/language-toml",
-        "@knot/language-typescript",
-        "@knot/language-xml",
-        "@knot/language-yaml",
-        "@knot/themes",
-        "@knot/vim",
-    ] {
+    for package in packages() {
+        let manifest: serde_json::Value =
+            jsonc_parser::parse_to_serde_value(package.manifest, &Default::default()).unwrap();
+        let name = manifest["name"].as_str().unwrap();
         let entry = report
             .iter()
             .find(|entry| entry.name.as_deref() == Some(name))

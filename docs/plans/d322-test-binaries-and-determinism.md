@@ -42,7 +42,7 @@ never moves the fake clock while polling. Nothing changes for the user.
 
 ## Checkpoints
 
-### 1. Empty targets and one `knot-app` binary
+### 1. Empty targets and one `knot-app` binary 🚧
 
 No empty test binary is built, `knot-app` links one integration binary, and the
 startup test covers every bundled package.

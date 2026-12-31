@@ -201,7 +201,7 @@ impl FakeRepository {
                 assets: &[],
                 sources: &[(
                     "dist/main.js",
-                    include_str!("../../knot-ext-vcs/tests/vcs/fake.js"),
+                    include_str!("../../../knot-ext-vcs/tests/vcs/fake.js"),
                 )],
             },
         ];
