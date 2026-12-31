@@ -1,3 +1,5 @@
+#[cfg(unix)]
+use crate::app::driver::window_view;
 use crate::app::keys::{Keystroke, Modifiers};
 #[cfg(unix)]
 use crate::test_support::{settle, wait_until};
@@ -49,7 +51,8 @@ fn measured_layout_drives_the_grid_and_frames_paint_cells(cx: &mut TestAppContex
     use super::*;
 
     let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let initial = cx.read(|cx| session.read(cx).size());
     cx.simulate_resize(size(px(403.5), px(257.25)));
@@ -146,7 +149,8 @@ fn terminal_font_size_resizes_the_grid(cx: &mut TestAppContext) {
 
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(600.), px(400.)));
     cx.refresh().unwrap();
     let grid = |cx: &mut VisualTestContext| {
@@ -194,7 +198,8 @@ fn terminal_line_height_resizes_the_rows(cx: &mut TestAppContext) {
 
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(600.), px(400.)));
     cx.refresh().unwrap();
     let grid = |cx: &mut VisualTestContext| {
@@ -242,7 +247,8 @@ fn terminal_font_family_follows_the_terminal_scope(cx: &mut TestAppContext) {
 
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(600.), px(400.)));
     cx.refresh().unwrap();
     let family = |cx: &mut VisualTestContext| cx.read(|cx| base_font(cx).family.to_string());
@@ -303,7 +309,8 @@ fn restart_chip_shown(
     session: gpui::Entity<crate::app::terminal::session::TerminalSession>,
 ) -> bool {
     use crate::app::terminal::session::TerminalStatus;
-    let (_view, cx) = cx.add_window_view(|_, cx| super::TerminalView::new(session.clone(), cx));
+    let (_view, mut cx) = window_view(|_, cx| super::TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     wait_until(cx, |cx| {
         cx.read(|cx| matches!(session.read(cx).status(), TerminalStatus::Exited(_)))
     });
@@ -357,7 +364,8 @@ fn zoom_scales_the_terminal_font_size(cx: &mut TestAppContext) {
 
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(600.), px(400.)));
     cx.refresh().unwrap();
     let columns = cx.read(|cx| session.read(cx).size().columns);
@@ -474,7 +482,8 @@ fn punctuation_runs_split_into_per_cell_pieces(cx: &mut TestAppContext) {
     use gpui::{SharedString, TextRun};
 
     let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
-    let (_view, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (_view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.update(|window, cx| {
         let font = base_font(cx);
         let run = |len: usize| TextRun {
@@ -527,7 +536,8 @@ fn dragging_the_scrollbar_thumb_scrolls_the_scrollback(cx: &mut TestAppContext) 
     use super::*;
 
     let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|_, cx| {
         session.read(cx).with_terminal(|terminal| {

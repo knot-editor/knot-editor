@@ -14,6 +14,7 @@ use gpui::{AppContext, Entity, TestAppContext};
 use knot_model::program_status::State;
 use knot_terminal::{Point, PtyOptions, Scroll, Shell, TerminalSize};
 
+use crate::app::driver::window_view;
 use crate::app::{
     keys::Keystroke,
     terminal::session::{CommandSpec, TerminalSession, TerminalSessionEvent, TerminalStatus, lock},
@@ -685,7 +686,8 @@ fn focus_reports_follow_gpui_focus_activation_and_detachment(cx: &mut TestAppCon
     );
     let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
     wait_for(cx, &session, |session| output(session).contains("ready"));
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|window, cx| {
         window.activate_window();
@@ -734,7 +736,8 @@ fn focus_handoff_reports_each_owner_once_and_detached_keys_are_ignored(cx: &mut 
     );
     let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
     wait_for(cx, &session, |session| output(session).contains("ready"));
-    let (source, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (source, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let source_window = cx.update(|window, cx| {
         window.activate_window();
@@ -743,7 +746,8 @@ fn focus_handoff_reports_each_owner_once_and_detached_keys_are_ignored(cx: &mut 
     });
     settle(cx);
     cx.update(|_, cx| source.update(cx, |view, cx| view.detach(cx)));
-    let (target, cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+    let (target, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|window, cx| {
         window.activate_window();
