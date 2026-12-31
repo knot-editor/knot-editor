@@ -6,7 +6,9 @@ use gpui::TestAppContext;
 
 use super::bundled::only;
 use super::projects::file_uri;
-use knot::test_support::{CommandOutcome, TestProduct, TestWindow, wait_until, wait_until_eq};
+use knot::test_support::{
+    CommandOutcome, TestProduct, TestWindow, advance, wait_until, wait_until_eq,
+};
 
 const KEY: &str = "secondary-shift-f";
 const CASE_KEY: &str = "secondary-alt-c";
@@ -31,10 +33,8 @@ fn find_in_files_lists_matching_lines_and_enter_selects_the_match(cx: &mut TestA
     window.press(KEY, cx);
     wait_until(cx, |cx| window.transient_open(cx));
     window.type_input("main", cx);
-    // The query reaches the package at some point while waiting, so each poll
-    // moves past the delay it may have started.
+    advance(cx, TYPING_DELAY);
     wait_until(cx, |cx| {
-        cx.executor().advance_clock(TYPING_DELAY);
         window.picker_labels(cx) == ["Run main.", "fn main() {", "let é = Main;"]
     });
     // Match Case asks again and leaves out "Main".
@@ -81,12 +81,10 @@ fn find_in_folder_from_the_explorer_opens_a_tab_that_searches_as_the_query_is_ty
     for letter in ["a", "n", "d", "r", "e", "a"] {
         window.type_input(letter, cx);
     }
+    advance(cx, TYPING_DELAY);
     wait_until_eq(
         cx,
-        |cx| {
-            cx.executor().advance_clock(TYPING_DELAY);
-            window.composite_titles(cx)
-        },
+        |cx| window.composite_titles(cx),
         vec!["Find: andrea".to_owned()],
     );
     // The files field keeps the search to the folder.
@@ -119,12 +117,10 @@ fn a_results_tab_survives_a_query_that_matches_more_lines_than_it_lists(cx: &mut
     for letter in ["a", " ", "+"] {
         window.type_input(letter, cx);
     }
+    advance(cx, TYPING_DELAY);
     wait_until_eq(
         cx,
-        |cx| {
-            cx.executor().advance_clock(TYPING_DELAY);
-            window.composite_titles(cx)
-        },
+        |cx| window.composite_titles(cx),
         vec!["Find: a +".to_owned()],
     );
 }
@@ -148,23 +144,18 @@ fn searched(cx: &mut TestAppContext) -> (tempfile::TempDir, TestProduct, TestWin
     window.press(KEY, cx);
     wait_until(cx, |cx| window.transient_open(cx));
     window.type_input("main", cx);
-    wait_until(cx, |cx| {
-        cx.executor().advance_clock(TYPING_DELAY);
-        window.picker_labels(cx).len() == 3
-    });
+    advance(cx, TYPING_DELAY);
+    wait_until_eq(cx, |cx| window.picker_labels(cx).len(), 3);
     (directory, product, window)
 }
 
 const LISTED: &str = "a.rs\n  1: fn main() {\n  2: main();\n\nb.md\n  1: Run main.\n";
 
-/// Wait for the results tab to list `text`, past any pause in the typing.
+/// Wait for the results tab to list `text`.
 fn wait_for_results(window: &TestWindow, text: &str, cx: &mut TestAppContext) {
     wait_until_eq(
         cx,
-        |cx| {
-            cx.executor().advance_clock(TYPING_DELAY);
-            window.composite_editors(cx).first().map(|e| e.text.clone())
-        },
+        |cx| window.composite_editors(cx).first().map(|e| e.text.clone()),
         Some(text.to_owned()),
     );
 }
@@ -222,9 +213,11 @@ fn the_bar_of_an_empty_tab_searches_as_the_query_and_toggles_change(cx: &mut Tes
         vec!["Find in Files".to_owned()],
     );
     window.type_input("Run", cx);
+    advance(cx, TYPING_DELAY);
     wait_for_results(&window, "b.md\n  1: Run main.\n", cx);
     window.press("secondary-a", cx);
     window.type_input("run", cx);
+    advance(cx, TYPING_DELAY);
     wait_for_results(&window, "b.md\n  1: Run main.\n", cx);
     window.press(CASE_KEY, cx);
     wait_for_results(&window, "", cx);
@@ -278,10 +271,8 @@ fn an_untitled_document_is_listed_and_its_match_opens_until_it_closes(cx: &mut T
     window.press(KEY, cx);
     wait_until(cx, |cx| window.transient_open(cx));
     window.type_input("andrea", cx);
-    wait_until(cx, |cx| {
-        cx.executor().advance_clock(TYPING_DELAY);
-        window.picker_labels(cx) == ["Andrea was here"]
-    });
+    advance(cx, TYPING_DELAY);
+    wait_until_eq(cx, |cx| window.picker_labels(cx), ["Andrea was here"]);
     window.press("secondary-enter", cx);
     wait_for_results(&window, "[Untitled]\n  2: Andrea was here\n", cx);
     window.press("enter", cx);
