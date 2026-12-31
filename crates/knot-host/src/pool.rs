@@ -30,7 +30,7 @@ impl ExtensionConfig {
         Self(engine::IsolateConfig::named(name, display_name))
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub const fn with_heap_limit(heap_limit_bytes: usize) -> Self {
         Self(engine::IsolateConfig::with_heap_limit(heap_limit_bytes))
     }
@@ -105,7 +105,7 @@ impl ExtensionPool {
         (Arc::new(Self { engine }), ExtensionEventInbox(inbox))
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn load(
         &self,
         key: ExtensionKey,
@@ -114,7 +114,7 @@ impl ExtensionPool {
         self.engine.load(key, config.0)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn execute_fixture_module(
         &self,
         key: ExtensionKey,
@@ -276,7 +276,7 @@ impl ExtensionPool {
         self.engine.heap_usage()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn diagnostics(&self) -> super::scheduler::SchedulerDiagnostics {
         self.engine.diagnostics()
     }
@@ -310,7 +310,7 @@ impl ExtensionPool {
         self.engine.unload(key)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn shutdown(self) {
         self.engine.shutdown();
     }

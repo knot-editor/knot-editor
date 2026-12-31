@@ -25,9 +25,6 @@ knot-protocol = { path = "../knot-protocol", features = ["test-support"] }
 pollster = { workspace = true }
 tracing-subscriber = { workspace = true }
 
-[features]
-test-support = []
-
 [build-dependencies]
 knot-bundled = { path = "../knot-bundled" }
 

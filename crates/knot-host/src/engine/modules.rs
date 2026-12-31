@@ -2,7 +2,7 @@
 
 use super::*;
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 pub(super) fn validate_root_module_specifier(specifier: &str) -> Result<String, RuntimeError> {
     let parsed = Url::parse(specifier).map_err(|_| RuntimeError {
         kind: RuntimeErrorKind::InvalidModuleSpecifier,

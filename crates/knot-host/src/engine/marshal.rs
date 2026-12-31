@@ -114,12 +114,6 @@ pub fn host_request_callback<'s, 'i>(
     arguments: v8::FunctionCallbackArguments<'s>,
     mut result: v8::ReturnValue,
 ) {
-    #[cfg(any(test, feature = "test-support"))]
-    let configured_error = scope
-        .get_slot::<Arc<RuntimeLocalState>>()
-        .and_then(|state| state.host_error.lock().take());
-    #[cfg(not(any(test, feature = "test-support")))]
-    let configured_error: Option<HostFailure> = None;
     let Some(resolver) = v8::PromiseResolver::new(scope) else {
         if !scope.is_execution_terminating() {
             scope.terminate_execution();
@@ -139,14 +133,6 @@ pub fn host_request_callback<'s, 'i>(
         }
         result.set(resolver.get_promise(scope).into());
     };
-    if let Some(error) = configured_error {
-        let active = scope
-            .get_slot::<Arc<RuntimeLocalState>>()
-            .is_none_or(|state| state.status.load(Ordering::Acquire) == ACTIVE);
-        let exception = host_failure_exception(scope, &error);
-        reject(scope, active, exception, result);
-        return;
-    }
     let Some(state) = scope.get_slot::<Arc<RuntimeLocalState>>().cloned() else {
         let exception = boundary_exception(
             scope,

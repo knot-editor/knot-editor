@@ -1,5 +1,5 @@
 use super::*;
-use std::time::Duration;
+use std::{sync::mpsc, time::Duration};
 
 fn key(extension: u64, lifecycle: u64) -> ExtensionKey {
     ExtensionKey::new(
@@ -27,7 +27,7 @@ fn admitted() -> (StateMachine<&'static str>, ExtensionKey) {
 fn transitions_through_root_and_host_continuation() {
     let (mut scheduler, key) = admitted();
     assert_eq!(scheduler.state(key), Ok(&ExtensionState::Idle));
-    let (root, completion) = scheduler.enqueue_root(key, "root").unwrap();
+    let (root, mut completion) = scheduler.enqueue_root(key, "root").unwrap();
     assert_eq!(scheduler.state(key), Ok(&ExtensionState::Queued));
 
     let turn = scheduler.next_turn().unwrap();
@@ -46,7 +46,7 @@ fn transitions_through_root_and_host_continuation() {
         .finish_turn(key, turn.id, settled(Some(root)))
         .unwrap();
     assert_eq!(
-        completion.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut completion).unwrap(),
         CompletionOutcome::Completed
     );
     assert_eq!(scheduler.state(key), Ok(&ExtensionState::Idle));
@@ -127,19 +127,19 @@ fn rejects_stale_lifecycle_and_duplicate_turns() {
 #[test]
 fn terminal_paths_settle_every_completion_once() {
     let (mut scheduler, key) = admitted();
-    let (_, active) = scheduler.enqueue_root(key, "active").unwrap();
-    let (_, queued) = scheduler.enqueue_root(key, "queued").unwrap();
+    let (_, mut active) = scheduler.enqueue_root(key, "active").unwrap();
+    let (_, mut queued) = scheduler.enqueue_root(key, "queued").unwrap();
     let turn = scheduler.next_turn().unwrap();
     let failure = Failure::new("boom");
     scheduler
         .finish_turn(key, turn.id, TurnOutcome::Fatal(failure.clone()))
         .unwrap();
     assert_eq!(
-        active.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut active).unwrap(),
         CompletionOutcome::Failed(failure.clone())
     );
     assert_eq!(
-        queued.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut queued).unwrap(),
         CompletionOutcome::Failed(failure)
     );
     assert!(active.try_recv().is_err());
@@ -152,9 +152,9 @@ fn stop_and_shutdown_cancel_all_work() {
     let second = key(2, 1);
     scheduler.admit(second).unwrap();
     scheduler.finish_loading(second, Ok(())).unwrap();
-    let (_, running) = scheduler.enqueue_root(first, "running").unwrap();
-    let (_, queued) = scheduler.enqueue_root(first, "queued").unwrap();
-    let (_, other) = scheduler.enqueue_root(second, "other").unwrap();
+    let (_, mut running) = scheduler.enqueue_root(first, "running").unwrap();
+    let (_, mut queued) = scheduler.enqueue_root(first, "queued").unwrap();
+    let (_, mut other) = scheduler.enqueue_root(second, "other").unwrap();
     let turn = scheduler.next_turn().unwrap();
     scheduler.stop(first).unwrap();
     assert!(running.try_recv().is_err());
@@ -162,16 +162,16 @@ fn stop_and_shutdown_cancel_all_work() {
     scheduler
         .finish_turn(first, turn.id, TurnOutcome::idle())
         .unwrap();
-    for completion in [running, queued] {
+    for mut completion in [running, queued] {
         assert_eq!(
-            completion.recv_timeout(TEST_WAIT).unwrap(),
+            recv_bounded(&mut completion).unwrap(),
             CompletionOutcome::Cancelled
         );
     }
 
     scheduler.shutdown();
     assert_eq!(
-        other.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut other).unwrap(),
         CompletionOutcome::Cancelled
     );
     assert!(matches!(
@@ -185,11 +185,11 @@ fn load_failure_settles_work_queued_during_loading() {
     let key = key(1, 1);
     let mut scheduler = StateMachine::default();
     scheduler.admit(key).unwrap();
-    let (_, completion) = scheduler.enqueue_root(key, "root").unwrap();
+    let (_, mut completion) = scheduler.enqueue_root(key, "root").unwrap();
     let failure = Failure::new("load failed");
     scheduler.finish_loading(key, Err(failure.clone())).unwrap();
     assert_eq!(
-        completion.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut completion).unwrap(),
         CompletionOutcome::Failed(failure.clone())
     );
     assert_eq!(scheduler.state(key), Ok(&ExtensionState::Failed(failure)));
@@ -252,7 +252,7 @@ fn multiple_task_wakes_enqueue_the_extension_once() {
 #[test]
 fn stopped_running_lifecycle_can_be_replaced_after_its_turn_returns() {
     let (mut scheduler, old) = admitted();
-    let (_, completion) = scheduler.enqueue_root(old, "root").unwrap();
+    let (_, mut completion) = scheduler.enqueue_root(old, "root").unwrap();
     let turn = scheduler.next_turn().unwrap();
     scheduler.stop(old).unwrap();
 
@@ -261,7 +261,7 @@ fn stopped_running_lifecycle_can_be_replaced_after_its_turn_returns() {
         .finish_turn(old, turn.id, TurnOutcome::idle())
         .unwrap();
     assert_eq!(
-        completion.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut completion).unwrap(),
         CompletionOutcome::Cancelled
     );
 
@@ -360,8 +360,8 @@ fn one_worker_serializes_independent_extensions() {
     let (started, starts) = mpsc::channel();
     let (first_work, release_first) = blocking_work("first", &started);
     let (second_work, release_second) = blocking_work("second", &started);
-    let (_, first_done) = handle.enqueue_root(first, first_work).unwrap();
-    let (_, second_done) = handle.enqueue_root(second, second_work).unwrap();
+    let (_, mut first_done) = handle.enqueue_root(first, first_work).unwrap();
+    let (_, mut second_done) = handle.enqueue_root(second, second_work).unwrap();
 
     assert_eq!(
         starts.recv_timeout(Duration::from_secs(2)).unwrap(),
@@ -375,11 +375,11 @@ fn one_worker_serializes_independent_extensions() {
     );
     release_second.send(()).unwrap();
     assert_eq!(
-        first_done.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut first_done).unwrap(),
         CompletionOutcome::Completed
     );
     assert_eq!(
-        second_done.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut second_done).unwrap(),
         CompletionOutcome::Completed
     );
     pool.shutdown();
@@ -400,8 +400,8 @@ fn two_workers_run_independent_extensions_concurrently() {
     let (started, starts) = mpsc::channel();
     let (first_work, release_first) = blocking_work("first", &started);
     let (second_work, release_second) = blocking_work("second", &started);
-    let (_, first_done) = handle.enqueue_root(first, first_work).unwrap();
-    let (_, second_done) = handle.enqueue_root(second, second_work).unwrap();
+    let (_, mut first_done) = handle.enqueue_root(first, first_work).unwrap();
+    let (_, mut second_done) = handle.enqueue_root(second, second_work).unwrap();
 
     let mut labels = [
         starts.recv_timeout(Duration::from_secs(2)).unwrap(),
@@ -412,11 +412,11 @@ fn two_workers_run_independent_extensions_concurrently() {
     release_first.send(()).unwrap();
     release_second.send(()).unwrap();
     assert_eq!(
-        first_done.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut first_done).unwrap(),
         CompletionOutcome::Completed
     );
     assert_eq!(
-        second_done.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut second_done).unwrap(),
         CompletionOutcome::Completed
     );
     pool.shutdown();
@@ -443,7 +443,7 @@ fn two_workers_never_run_one_extension_concurrently() {
     handle.finish_loading(key, Ok(())).unwrap();
     let (started, starts) = mpsc::channel();
     let (root_work, release_root) = blocking_work("root", &started);
-    let (root, completed) = handle.enqueue_root(key, root_work).unwrap();
+    let (root, mut completed) = handle.enqueue_root(key, root_work).unwrap();
     assert_eq!(starts.recv_timeout(Duration::from_secs(2)).unwrap(), "root");
     let (continuation_work, release_continuation) = blocking_work("continuation", &started);
     handle
@@ -458,7 +458,7 @@ fn two_workers_never_run_one_extension_concurrently() {
     );
     release_continuation.send(()).unwrap();
     assert_eq!(
-        completed.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut completed).unwrap(),
         CompletionOutcome::Completed
     );
     pool.shutdown();
@@ -541,13 +541,13 @@ fn many_lifecycles_preserve_queued_tasks_and_delayed_continuations() {
                 .unwrap();
         }
         assert!(scheduler.next_turn().is_none());
-        for (_, _, first, second) in pending {
+        for (_, _, mut first, mut second) in pending {
             assert_eq!(
-                first.recv_timeout(TEST_WAIT).unwrap(),
+                recv_bounded(&mut first).unwrap(),
                 CompletionOutcome::Completed
             );
             assert_eq!(
-                second.recv_timeout(TEST_WAIT).unwrap(),
+                recv_bounded(&mut second).unwrap(),
                 CompletionOutcome::Completed
             );
         }
@@ -630,7 +630,7 @@ fn yielding_turn_frees_a_worker_for_queued_extensions() {
     releases[3].send(()).unwrap();
     for (_, completed) in completions.iter_mut().skip(1) {
         assert_eq!(
-            completed.recv_timeout(TEST_WAIT).unwrap(),
+            recv_bounded(completed).unwrap(),
             CompletionOutcome::Completed
         );
     }
@@ -654,7 +654,7 @@ fn yielding_turn_frees_a_worker_for_queued_extensions() {
     );
     release_reply.send(()).unwrap();
     assert_eq!(
-        completions[0].1.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut completions[0].1).unwrap(),
         CompletionOutcome::Completed
     );
     assert_eq!(pool.diagnostics().turn_count, 5);
@@ -674,16 +674,16 @@ fn executor_panic_fails_only_its_extension() {
         handle.admit(key).unwrap();
         handle.finish_loading(key, Ok(())).unwrap();
     }
-    let (_, failed) = handle.enqueue_root(failed_key, "panic").unwrap();
-    let (_, completed) = handle.enqueue_root(neighbor, "complete").unwrap();
+    let (_, mut failed) = handle.enqueue_root(failed_key, "panic").unwrap();
+    let (_, mut completed) = handle.enqueue_root(neighbor, "complete").unwrap();
 
     assert!(matches!(
-        failed.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut failed).unwrap(),
         CompletionOutcome::Failed(failure)
             if failure.message() == "turn executor panicked"
     ));
     assert_eq!(
-        completed.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut completed).unwrap(),
         CompletionOutcome::Completed
     );
     let diagnostics = pool.diagnostics();

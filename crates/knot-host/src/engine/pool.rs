@@ -85,7 +85,7 @@ impl EngineEventInbox {
         self.receiver.recv().await
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn receive_timeout(&mut self, timeout: Duration) -> Option<EngineEvent> {
         let deadline = Instant::now() + timeout;
         loop {
@@ -134,7 +134,7 @@ impl RuntimePool {
             .map(|receiver| EngineEventInbox { receiver })
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn load(&self, key: ExtensionKey, config: IsolateConfig) -> Result<(), RuntimePoolError> {
         self.load_with_graph(key, config, None)
     }
@@ -293,7 +293,7 @@ impl RuntimePool {
         })
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn execute(
         &self,
         key: ExtensionKey,
@@ -324,7 +324,7 @@ impl RuntimePool {
         })
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn execute_fixture_module(
         &self,
         key: ExtensionKey,
@@ -355,7 +355,7 @@ impl RuntimePool {
         })
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn panic_worker_turn(
         &self,
         key: ExtensionKey,
@@ -559,7 +559,7 @@ impl RuntimePool {
     /// request: that always means the fixture never reached the expected call,
     /// and hiding the failure behind a generic missing-request panic makes the
     /// cause much harder to find.
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     fn lifecycle_failure_while_waiting(reason: &LifecycleEnd) {
         match reason {
             LifecycleEnd::Failed(failure) => panic!(
@@ -573,7 +573,7 @@ impl RuntimePool {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn receive_request(&self) -> Option<HostRequest> {
         match self.receive_request_timeout(crate::scheduler::TEST_WAIT) {
             Some(request) => Some(request),
@@ -581,7 +581,7 @@ impl RuntimePool {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn receive_request_timeout(&self, timeout: Duration) -> Option<HostRequest> {
         let deadline = Instant::now() + timeout;
         loop {
@@ -757,7 +757,7 @@ impl RuntimePool {
         Ok(())
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn buffer_change_queue_metrics(
         &self,
         key: ExtensionKey,
@@ -774,7 +774,7 @@ impl RuntimePool {
             .collect()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn diagnostics(&self) -> crate::scheduler::SchedulerDiagnostics {
         self.scheduler_handle.diagnostics()
     }
@@ -831,7 +831,7 @@ impl RuntimePool {
         Ok(())
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn shutdown(mut self) {
         self.shutdown_inner();
     }

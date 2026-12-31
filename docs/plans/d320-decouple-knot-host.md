@@ -65,7 +65,7 @@ No manifest enables `knot-host/test-support`. The pool's `activity`,
 load an empty package through `load_package`. An extension can be loaded again
 only once `is_released` holds, since its entry turn may still be running.
 
-### 5. The host loses its `test-support` feature
+### 5. 🚧 The host loses its `test-support` feature
 
 **Implementation context**
 - Delete the feature from `crates/knot-host/Cargo.toml`, and make each remaining
@@ -82,7 +82,8 @@ only once `is_released` holds, since its entry turn may still be running.
 **Tests:** the host suite passes, including the scheduler tests that used
 `recv_timeout` and `try_recv`.
 
-**Review gate:** `just check`; `rg test-support crates/knot-host` finds nothing.
+**Review gate:** `just check`; `rg test-support crates/knot-host` finds only the
+`knot-protocol` dev-dependency, which belongs to [D323](../roadmap.md).
 
 **Model:** Opus; completion delivery is concurrent code.
 

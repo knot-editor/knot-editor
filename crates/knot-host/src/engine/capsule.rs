@@ -17,7 +17,7 @@ pub struct RuntimeCapsule {
 }
 
 impl RuntimeCapsule {
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn new(key: ExtensionKey, config: IsolateConfig) -> Result<Self, RuntimeError> {
         Self::new_with_graph(key, config, None)
     }
@@ -132,7 +132,7 @@ impl RuntimeCapsule {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn execute(
         &self,
         source_name: &str,
@@ -229,7 +229,7 @@ impl RuntimeCapsule {
         })
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn execute_fixture_module(
         &self,
         specifier: &str,
@@ -263,7 +263,7 @@ impl RuntimeCapsule {
         })
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     fn start_script_turn(
         &self,
         root: RootId,
@@ -274,7 +274,7 @@ impl RuntimeCapsule {
         self.run_root_turn(root, source_name, result, RootEvaluation::Script { source })
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     fn start_module_turn(
         &self,
         root: RootId,
@@ -557,7 +557,7 @@ impl RuntimeCapsule {
             }
         };
         promise.mark_as_handled();
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         if let Some(gate) = self.local_state.command_start_gate.lock().take() {
             gate.wait();
             gate.wait();
@@ -892,7 +892,7 @@ impl RuntimeCapsule {
         self.local_state.run_task(Arc::clone(&label));
         enter_root_frame(try_catch, root, &label);
         let evaluated = match evaluation {
-            #[cfg(any(test, feature = "test-support"))]
+            #[cfg(test)]
             RootEvaluation::Script {
                 source: script_source,
             } => (|| {
@@ -1552,7 +1552,7 @@ impl RuntimeCapsule {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn hold_external_utf16(
         &self,
         global_name: &str,
@@ -1676,7 +1676,7 @@ impl RuntimeCapsule {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     fn script_input_error(
         &self,
         try_catch: &mut v8::PinnedRef<'_, v8::TryCatch<v8::HandleScope>>,
@@ -1707,7 +1707,7 @@ impl RuntimeCapsule {
         self.local_state.status_error()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn install_test_barrier(&self, barrier: Arc<TestGate>) {
         *self.local_state.barrier.lock() = Some(barrier);
         let data = self.data.lock();
@@ -1724,7 +1724,7 @@ impl RuntimeCapsule {
             .set(scope, name.into(), function.into());
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn install_test_entered_signal(&self, entered: mpsc::Sender<()>) {
         *self.local_state.entered.lock() = Some(entered);
         let data = self.data.lock();
@@ -1739,11 +1739,6 @@ impl RuntimeCapsule {
         context
             .global(scope)
             .set(scope, name.into(), function.into());
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn set_test_host_error(&self, error: HostFailure) {
-        *self.local_state.host_error.lock() = Some(error);
     }
 }
 
@@ -1797,13 +1792,13 @@ pub(super) fn execute_engine_turn(
     *capsule.local_state.running_task.lock() = None;
     let started = Instant::now();
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match work.work {
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         EngineWork::Script {
             source_name,
             source,
             result,
         } => capsule.start_script_turn(root(), source_name, source, result),
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         EngineWork::FixtureModule {
             specifier,
             source,
@@ -1883,7 +1878,7 @@ pub(super) fn execute_engine_turn(
         EngineWork::Provider(call) => capsule.start_provider_turn(root(), call),
         EngineWork::CancelProvider => capsule.cancel_provider_turn(root()),
         EngineWork::Termination => capsule.finish_termination_turn(),
-        #[cfg(any(test, feature = "test-support"))]
+        #[cfg(test)]
         EngineWork::Panic { result } => {
             let _result = result;
             panic!("injected extension worker panic")
@@ -2071,7 +2066,7 @@ pub(super) unsafe extern "C" fn drop_external_utf16(buffer: *mut u16, length: us
     drop(unsafe { Arc::<[u16]>::from_raw(slice) });
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 pub(super) fn test_barrier_callback(
     scope: &mut v8::PinnedRef<'_, v8::HandleScope>,
     _arguments: v8::FunctionCallbackArguments,
@@ -2087,7 +2082,7 @@ pub(super) fn test_barrier_callback(
     result.set(v8::undefined(scope).into());
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 pub(super) fn test_entered_callback(
     scope: &mut v8::PinnedRef<'_, v8::HandleScope>,
     _arguments: v8::FunctionCallbackArguments,
