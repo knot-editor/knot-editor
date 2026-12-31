@@ -58,34 +58,13 @@ The integration tests link one binary, `terminal`, and the environment test runs
 itself again as a child process. Its Windows branch is still to be confirmed by
 the `platforms` CI job.
 
-### 4. Isolated git environment and shared fixtures 🚧
+### 4. Isolated git environment and shared fixtures ✅
 
-No test calls `set_var`, and git helpers and the fake backend exist once.
-
-**Implementation context**
-- New `src/test_support/git.rs`: the variables of `isolate` and the helpers of
-  `crates/knot-ext-vcs/tests/vcs/repo.rs`, with `Command::envs`.
-  `cached_changes` stays in `knot-ext-vcs`.
-- `install_globals` (`src/app/product/driver/setup.rs`), which every driver
-  entry point and the library's own product tests call, installs
-  `ApplicationProcessEnvironment` with Knot's own environment plus those
-  variables. Terminals do not read this global.
-- Remove the copies in `vcs_integrations.rs` and `vim_integrations.rs`, and use
-  the helper in `the_checked_example_runs_git_and_follows_lines`
-  (`src/app/product/tests/processes.rs`).
-- The variables also override `core.excludesFile` and `core.attributesFile`,
-  since git reads the user's `~/.config/git/ignore` without a config file. The
-  Node tests of `@knot/git` get the same isolation from `test/isolateGit.ts`.
-- `knot-app`: `#[path = "../../../knot-ext-vcs/tests/vcs/fake.rs"] mod fake;`
-  replaces `FakeRepository`.
-
-**Tests:** a product test that a process an extension starts sees
-`GIT_CONFIG_NOSYSTEM`.
-
-**Review gate:** `just check`; `git grep set_var` finds only
-`crates/knot-app/src/main.rs`.
-
-**Model:** Opus; the environment crosses the driver, the host, and three crates.
+`knot::test_support::git` holds the environment and the helpers, and the
+driver's `install_globals` gives that environment to extension processes. It
+also overrides the user's ignore and attributes files, which git reads without
+a config file; the Node tests of `@knot/git` do the same. See
+[development](../development.md).
 
 ### 5. Clock and sleeps
 
