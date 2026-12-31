@@ -53,32 +53,10 @@ the fixtures in `engine/tests/operations.rs`. A fixture takes every argument the
 facade sends, because the host rejects an unknown one. `knot` no longer depends
 on `v8`.
 
-### 3. 🚧 The provider and command tests move
+### 3. ✅ The provider and command tests move
 
-Moves the rest, trees, completion providers, commands, cancellation, heap
-exhaustion, and logged failures, then deletes `engine_tests.rs` and its `mod`
-in `src/app/extensions/host.rs`.
-
-**Implementation context**
-- `engine/tests/operations.rs`: add the remaining fixtures. A contract's schema
-  is its JSON text and tree density is a string, replacing
-  `knot_model::contracts::ContractSchema` and `TreeDensity`.
-- `facade_maps_every_host_error_to_a_stable_javascript_name`: the facade treats
-  every code alike, so test one fixture code, sent as an ordinary failed
-  response rather than through `set_test_host_error`. The real codes stay
-  covered in `knot` by `declaration_codes_match_public_typescript`.
-- `failing_commands_tree_providers_and_provider_calls_are_logged_with_a_stack`:
-  build a `tracing-subscriber` formatter in place of `crate::app::logging`. It
-  installs a global subscriber, as another host test does; nextest runs each
-  test in its own process.
-- `heap_exhaustion_probe_runs_in_a_sacrificial_process` starts its child by test
-  path: update the path.
-
-**Tests:** as in checkpoint 2.
-
-**Review gate:** `just check`; no `engine_tests` left in `src`.
-
-**Model:** Opus; the same work as checkpoint 2, with subprocess and logging tests.
+All engine tests run in `knot-host`. The host tests one fixture error code; the
+real codes stay covered in `knot` by `declaration_codes_match_public_typescript`.
 
 ### 4. `knot` stops using the host's test hooks
 
