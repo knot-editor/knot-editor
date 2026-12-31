@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D320 — Decouple `knot-host` from downstream `knot` handlers and clean up root crate dependencies. 🚧
 - D322 — Cut test compile/link fan-out and fix test determinism and soundness.
 - D327 — Deduplicate SQLite setup, Picker DTOs, handler boilerplate, and shared TS utilities.
 - D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection.
@@ -157,16 +156,6 @@ hold the analyses that support some items.
     native tables) from Rust instead of hand-mirroring and string-splitting
     ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
 
-- **D320 — Decouple `knot-host` from downstream `knot` handlers and clean up root crate dependencies** 🚧
-  - Depends on: none
-  - Description: The engine's tests live in `knot` because they use its
-    handlers, which leaks `v8` into the root crate and `knot-host` internals
-    into `test-support`; the root crate also has unused and test-only
-    dependencies. Make `knot-host` test itself without a `test-support`
-    feature, and clean up the root dependencies
-    ([plan](plans/d320-decouple-knot-host.md),
-    [report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
-
 - **D322 — Cut test compile/link fan-out and fix test determinism and soundness**
   - Depends on: none
   - Description: `cargo nextest` compiles and links 7 empty test binaries (6
@@ -188,7 +177,7 @@ hold the analyses that support some items.
     ([report](reports/architecture-review.md#2-tests-architecture)).
 
 - **D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection**
-  - Depends on: D320
+  - Depends on: none
   - Description: 303 `#[cfg(...feature = "test-support"...)]` gates live in
     production code, and several silently alter real behavior:
     `src/app/extensions/host/storage.rs` swaps user SQLite for in-memory via
