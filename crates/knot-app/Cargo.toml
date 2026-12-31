@@ -11,10 +11,12 @@ workspace = true
 [lib]
 name = "knot_app"
 path = "src/lib.rs"
+test = false
 
 [[bin]]
 name = "knot"
 path = "src/main.rs"
+test = false
 
 [dependencies]
 knot = { path = "../.." }
@@ -31,6 +33,7 @@ gpui_platform = { workspace = true, features = ["wayland", "x11"] }
 [dev-dependencies]
 knot = { path = "../..", features = ["test-support"] }
 gpui = { workspace = true, features = ["test-support"] }
+jsonc-parser = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 url = { workspace = true }
