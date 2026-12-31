@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D328**, and for bugs **B011**; take it for a new item and bump this line.
+The next unused ID is **D331**, and for bugs **B011**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -840,6 +840,13 @@ and may move into a section above when daily use asks for them.
     its own view. Do it when a package first needs a web view in a tool
     window: the package registers a function once, and Knot calls it for each
     window's tool window to get that window's web view.
+
+- **D330 — Drop files on web views**
+  - Depends on: none
+  - Description: A file dragged from Finder or another app onto a web view,
+    such as the Markdown preview, shows no preview and does nothing when
+    dropped, because the native child view takes the drag before gpui sees it.
+    Make it open like a drop on any other pane.
 
 - **D283 — Web views on Linux X11**
   - Depends on: none
