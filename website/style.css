@@ -149,6 +149,18 @@ h1 {
 
 .status strong { color: var(--text); }
 
+/* Wider than the text column, centered on it. */
+.screenshot {
+  display: block;
+  width: min(1200px, 100vw - 40px);
+  height: auto;
+  margin-top: 48px;
+  margin-left: 50%;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
+}
+
 .features {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

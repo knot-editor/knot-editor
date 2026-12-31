@@ -1,6 +1,6 @@
 # Website: screenshots and documentation
 
-Status: 🚧 approved, not started. Roadmap item
+Status: 🚧 checkpoint 1 in progress. Roadmap item
 [D168](../roadmap.md). Extends the landing page in [`website/`](../../website/),
 deployed to <https://knot-editor.com> by
 [`pages.yml`](../../.github/workflows/pages.yml).
@@ -57,6 +57,9 @@ carry no `Release-note:` trailer.
 ## Checkpoints
 
 ### 1. Screenshots on the landing page
+
+- ✅ Dark hero and large social card.
+- Light hero and feature shots.
 
 Capture and commit the hero and feature images, add them to
 `website/index.html` and `style.css` (responsive, dark/light aware), and
