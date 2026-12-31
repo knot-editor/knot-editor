@@ -8,6 +8,7 @@ use crate::app::extensions::entitlements;
 use crate::app::extensions::host::ProductExtensionHost;
 use crate::test_support::TestProduct;
 use crate::test_support::git::git;
+use crate::test_support::wait_until;
 use knot_model::extensions::entitlements::Decision;
 use knot_model::extensions::package::Entitlement;
 
@@ -303,7 +304,7 @@ await workbench.writeClipboardText(JSON.stringify({ out, err }));
     assert_eq!(answer(cx), r#"{"out":"out","err":"err"}"#);
     // The pumps read both streams to their ends after the exit, so the host
     // releases the entry instead of holding it until unload.
-    crate::test_support::wait_until(cx, |cx| {
+    wait_until(cx, |cx| {
         cx.read(|cx| loaded.host.read(cx).live_process_count_for_test()) == 0
     });
 }
@@ -429,7 +430,7 @@ await processes.spawn({{ {} }});
 fn recorded_pids(pid_file: &Path, cx: &mut TestAppContext) -> Vec<i32> {
     let expected = if cfg!(unix) { 1 } else { 2 };
     let mut pids = Vec::new();
-    crate::test_support::wait_until(cx, |_| {
+    wait_until(cx, |_| {
         pids = std::fs::read_to_string(pid_file)
             .map(|text| text.lines().filter_map(|l| l.trim().parse().ok()).collect())
             .unwrap_or_default();
@@ -481,7 +482,7 @@ fn unloading_a_package_kills_its_processes_and_their_helpers(cx: &mut TestAppCon
 #[track_caller]
 pub(super) fn wait_for_group_to_end(pid_file: &Path, cx: &mut TestAppContext) {
     let pids = recorded_pids(pid_file, cx);
-    crate::test_support::wait_until(cx, |_| {
+    wait_until(cx, |_| {
         #[cfg(unix)]
         {
             // SAFETY: signal 0 only probes for the group.
@@ -508,19 +509,19 @@ fn restarting_a_package_kills_the_processes_of_the_old_lifecycle(cx: &mut TestAp
                 .detach();
         })
     });
-    crate::test_support::wait_until(cx, |_| outcome.lock().unwrap().is_some());
+    wait_until(cx, |_| outcome.lock().unwrap().is_some());
     assert_eq!(
         outcome.lock().unwrap().take().unwrap().result,
         crate::app::extensions::load::LoadResult::Loaded
     );
     let second = recorded_pid(&pid_file, cx);
     assert_ne!(first, second);
-    crate::test_support::wait_until(cx, |_| !is_alive(first));
+    wait_until(cx, |_| !is_alive(first));
     assert!(is_alive(second));
     loaded
         .host
         .update(cx, |host, cx| host.unload_package_for_test(PACKAGE, cx));
-    crate::test_support::wait_until(cx, |_| !is_alive(second));
+    wait_until(cx, |_| !is_alive(second));
 }
 
 #[gpui::test]
@@ -769,15 +770,9 @@ await commands.register("runner.go", async () => {
         ));
         assert_eq!(missing.read(cx).label(), "no-such-program-anywhere");
     });
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !cx.read(|cx| matches!(job.read(cx).status(), TerminalStatus::Exited(_))) {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the command did not exit"
-        );
-        settle(cx);
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    wait_for_api_condition(cx, |cx| {
+        matches!(job.read(cx).status(), TerminalStatus::Exited(_))
+    });
     cx.read(|cx| {
         let text = job
             .read(cx)
@@ -841,12 +836,7 @@ await commands.register("runner.other", async () => { await terminals.open({ com
     let wait = |session: &Entity<crate::app::terminal::session::TerminalSession>,
                 needle: &str,
                 cx: &mut TestAppContext| {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while !text(session, cx).contains(needle) {
-            assert!(std::time::Instant::now() < deadline, "no {needle:?}");
-            settle(cx);
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        wait_until(cx, |cx| text(session, cx).contains(needle));
     };
 
     go("runner.long", cx);
@@ -923,15 +913,9 @@ await commands.register("runner.go", async () => {
     let sessions = terminal_sessions(&loaded.window, cx);
     assert_eq!(sessions.len(), 1);
     let session = &sessions[0];
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !cx.read(|cx| matches!(session.read(cx).status(), TerminalStatus::Exited(_))) {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the command did not exit"
-        );
-        settle(cx);
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    wait_for_api_condition(cx, |cx| {
+        matches!(session.read(cx).status(), TerminalStatus::Exited(_))
+    });
     cx.read(|cx| {
         let text = session
             .read(cx)
