@@ -53,9 +53,11 @@ slowest tests and the totals per binary and module; compare runs on one
 machine, since parallel runs include contention.
 [Test speed](reports/test-speed.md) records what was measured and why. Write
 randomized tests as `proptest` properties, not hand-rolled seeded generators,
-so failures shrink. A test that builds a whole application opens its window
-with `add_window` and `VisualTestContext::from_window`, never `add_window_view`,
-which leaks the application.
+so failures shrink.
+
+Each extra test binary is a link of its own, so a crate's integration tests
+build one, `tests/<name>/main.rs`, and a target without unit tests sets
+`test = false`.
 
 The [CI workflow](../.github/workflows/ci.yml) runs on pull requests and pushes
 to `main`:
@@ -237,7 +239,9 @@ package's `comments.jsonc` lists comment toggling cases, which
 commands; `indents.jsonc`, `brackets.jsonc`, and `folds.jsonc` list
 indentation, bracket, and fold cases, which `indents.rs`,
 `brackets.rs`, and `folds.rs` beside it run through an
-editor without a window. `@knot/vim` keeps one file per topic, each its own
+editor without a window. `tests/languages/main.rs` runs all the language
+topics as one test, which reports every topic's failures together.
+`@knot/vim` keeps one file per topic, each its own
 parallel test in `crates/knot-ext-vim/tests/vim/vim.rs`. Instead of the language
 packages, the topics whose cases are syntax-aware register a minimal Rust
 fixture language (indent, fold, text object, highlight, and bracket configuration) from
@@ -285,8 +289,11 @@ Tests are deterministic, so one that passes locally passes on CI:
   wait for the event, not for a duration. Foreground logic reads time from the
   executor clock, not `Instant::now()`.
 - Driver actions settle before returning; tests never call `run_until_parked`
-  (`scripts/check-parks.sh` enforces it) and use `test_support::settle`, or
+  (`scripts/check-test-calls.sh` enforces it) and use `test_support::settle`, or
   `park` to hold a package's turn on purpose.
+- Tests never call gpui's `add_window_view`, which leaks the application with
+  the threads and processes it owns; the script rejects it too. Inside the
+  `knot` library, the driver's `window_view` opens a window of one view.
 - Tests press `secondary-` instead of `cmd-` or `super-`; the driver rejects
   the latter, since `cmd-` is super on Linux.
 - Tests run git and shells isolated from the machine: no global or system git

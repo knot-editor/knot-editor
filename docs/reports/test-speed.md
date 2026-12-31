@@ -69,7 +69,8 @@ Baseline distribution: 1530 tests under 50ms, 628 at 50–200ms, 174 at
   the process reached 1,400 threads and 1 GB, and terminal `fork`s stalled
   other tests on the malloc fork lock. Prefer `add_window` plus
   `VisualTestContext::from_window` wherever a test builds a whole application
-  (`product_window` does). The `knot` lib under `cargo test` went from 23s to 3s.
+  (`product_window` does, and `window_view` for a single view;
+  `scripts/check-test-calls.sh` rejects `add_window_view`). The `knot` lib under `cargo test` went from 23s to 3s.
 - Product-test races are usually a missing wait, not a product bug: asserting
   right after `run_until_parked` does not wait for a command the host runs, a
   gesture can run before the package registered its command or while an
