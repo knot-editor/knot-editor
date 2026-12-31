@@ -65,27 +65,11 @@ No manifest enables `knot-host/test-support`. The pool's `activity`,
 load an empty package through `load_package`. An extension can be loaded again
 only once `is_released` holds, since its entry turn may still be running.
 
-### 5. 🚧 The host loses its `test-support` feature
+### 5. ✅ The host loses its `test-support` feature
 
-**Implementation context**
-- Delete the feature from `crates/knot-host/Cargo.toml`, and make each remaining
-  `any(test, feature = "test-support")` gate `cfg(test)`. Delete wrappers of
-  `ExtensionPool` that nothing uses any more.
-- `scheduler.rs`: remove the `blocking` channel of `CompletionSlot` and
-  `CompletionReceiver`. Tests wait on the oneshot, sharing one bounded wait with
-  `recv_bounded` in `engine/execution.rs`.
-- `engine/marshal.rs` (`host_request_callback`) and `RuntimeLocalState`: remove
-  `host_error`, `configured_error`, and `set_test_host_error`.
-- `TestGate` and the entered signal stay under `cfg(test)`: a test installs them
-  explicitly and no production path checks them.
-
-**Tests:** the host suite passes, including the scheduler tests that used
-`recv_timeout` and `try_recv`.
-
-**Review gate:** `just check`; `rg test-support crates/knot-host` finds only the
-`knot-protocol` dev-dependency, which belongs to [D323](../roadmap.md).
-
-**Model:** Opus; completion delivery is concurrent code.
+Completions are delivered on one oneshot channel, which tests wait on with
+`recv_bounded`. The host's tests still use the `test-support` feature of
+`knot-protocol`, which belongs to [D323](../roadmap.md).
 
 ### 6. Private engine and startup check
 
