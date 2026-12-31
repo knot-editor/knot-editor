@@ -1,3 +1,4 @@
+use crate::app::driver::window_view;
 use crate::test_support::settle;
 use std::{cell::RefCell, rc::Rc};
 
@@ -46,7 +47,8 @@ fn gutter(cx: &mut VisualTestContext, editor: &Entity<EditorView>) -> GutterLayo
 fn line_numbers_follow_the_setting_for_the_view(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("a\nb\nc")));
-    let (editor_view, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor_view, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     settle(cx);
     let on = gutter(cx, &editor_view);
     assert_eq!(on.line_numbers, LineNumbers::On);
@@ -79,7 +81,8 @@ fn line_numbers_follow_the_setting_for_the_view(cx: &mut TestAppContext) {
 fn the_number_lane_widens_with_the_line_count(cx: &mut TestAppContext) {
     let text = "x\n".repeat(98);
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text.as_str())));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     settle(cx);
     let two_digits = gutter(cx, &editor);
     assert_eq!(cx.read(|cx| model.read(cx).line_count()), 99);
@@ -105,7 +108,8 @@ fn the_number_lane_widens_with_the_line_count(cx: &mut TestAppContext) {
 fn numbers_and_the_line_highlight_follow_the_cursor(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("a\nb\nc\nd\ne")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     settle(cx);
     cx.update(|_, cx| {
         editor
@@ -250,7 +254,8 @@ fn drag_to(
 #[gpui::test]
 fn line_numbers_select_whole_lines(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("one\ntwo\nthree")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let number =
         |cx: &mut VisualTestContext, line| lane_point(cx, &editor, GutterLane::Numbers, line);
@@ -304,7 +309,8 @@ fn the_marker_lane_runs_the_top_marker_command_and_selects_nothing(cx: &mut Test
             .unwrap();
         Buffer::new(model)
     });
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let commands = Rc::new(RefCell::new(Vec::new()));
     let seen = commands.clone();
@@ -348,7 +354,8 @@ const NESTED: &str = "a\n  b\n    c\n      d\n    e\n  f\ng";
 fn the_fold_lane_toggles_folds(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(NESTED)));
-    let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (view, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let folds = |cx: &mut VisualTestContext| cx.read(|cx| view.read(cx).editor().read(cx).folds());
     let chevron = |cx: &mut VisualTestContext, line| lane_point(cx, &view, GutterLane::Folds, line);
@@ -404,7 +411,8 @@ fn the_fold_lane_toggles_folds(cx: &mut TestAppContext) {
 #[gpui::test]
 fn fold_marks_list_visible_foldable_lines(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(NESTED)));
-    let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (view, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let marks = |cx: &mut VisualTestContext| {
         cx.read(|cx| view.read(cx).editor().read(cx).fold_marks(0..7, cx))
@@ -424,7 +432,8 @@ fn fold_marks_list_visible_foldable_lines(cx: &mut TestAppContext) {
 fn folding_settings_shape_the_fold_lane(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(NESTED)));
-    let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (view, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     assert_eq!(gutter(cx, &view).folding, Folding::Mouseover);
     let with_lane = gutter(cx, &view).width;
@@ -442,7 +451,8 @@ fn folding_settings_shape_the_fold_lane(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_pointer_over_the_gutter_is_tracked(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(NESTED)));
-    let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (view, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let hover = |cx: &mut VisualTestContext, position| {
         cx.update(|window, cx| {
@@ -534,7 +544,8 @@ fn bars_cover_wrapped_rows_and_wedges_land_on_boundaries(cx: &mut TestAppContext
             ],
         ))
     });
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(gpui::size(px(400.), px(300.)));
     settle(cx);
     let rows = cx.read(|cx| editor.read(cx).editor().read(cx).wrap().rows(0).len());
@@ -571,7 +582,8 @@ fn bars_skip_hidden_lines(cx: &mut TestAppContext) {
             &[bar(0, NESTED.len(), GutterStyle::Bar, None)],
         ))
     });
-    let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (view, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     assert_eq!(bar_spans(cx, &view, None).len(), 7);
     let at = lane_point(cx, &view, GutterLane::Folds, 0);
@@ -597,7 +609,8 @@ fn the_bar_lane_runs_a_mark_command_and_selects_nothing(cx: &mut TestAppContext)
             ],
         ))
     });
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let commands = Rc::new(RefCell::new(Vec::new()));
     let seen = commands.clone();
@@ -666,7 +679,8 @@ fn hover_areas_follow_the_messages_of_the_painted_marks(cx: &mut TestAppContext)
         with_hover(bar(14, 14, GutterStyle::Dot, None), "dot"),
     ];
     let model = cx.new(|_| Buffer::new(marked_model(text, &marks)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     // Line 0: bar; line 1: the later bar; line 2: the wedge shares a line
     // with no bar; line 3: a bar without a message.
@@ -693,7 +707,8 @@ fn hover_areas_skip_folded_lines_and_a_click_still_reaches_the_gutter(cx: &mut T
             )],
         ))
     });
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     assert_eq!(hover_cells(cx, &editor).len(), 7);
 
@@ -746,7 +761,8 @@ fn set_annotations(
 fn the_annotation_lane_exists_only_while_there_are_annotations(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("one\ntwo\nthree")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let before = gutter(cx, &editor);
     assert_eq!(before.annotations_end, before.markers_width);
@@ -764,7 +780,8 @@ fn the_annotation_lane_exists_only_while_there_are_annotations(cx: &mut TestAppC
 fn annotation_hovers_cover_every_row_of_a_run(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("one\ntwo\nthree\nfour\nfive")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     set_annotations(
         cx,
@@ -808,7 +825,8 @@ fn annotation_hovers_cover_every_row_of_a_run(cx: &mut TestAppContext) {
 fn annotation_runs_fill_every_row_of_wrapped_lines_and_skip_folded_ones(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(NESTED)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let lines = NESTED.lines().count();
     set_annotations(
@@ -841,7 +859,8 @@ fn annotation_runs_fill_every_row_of_wrapped_lines_and_skip_folded_ones(cx: &mut
 fn a_click_in_the_annotation_lane_selects_nothing(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("one\ntwo\nthree")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     set_annotations(cx, &editor, vec![annotation(0..3, "run", Some("hover"))]);
     let at = lane_point(cx, &editor, GutterLane::Annotations, 1);

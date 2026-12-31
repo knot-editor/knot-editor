@@ -1,3 +1,4 @@
+use crate::app::driver::window_view;
 use crate::test_support::settle;
 use gpui::{AppContext, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
 use knot_protocol::{ByteRange, EditorContribution, VirtualText, VirtualTextPlacement};
@@ -47,7 +48,8 @@ fn near(a: Pixels, b: Pixels) -> bool {
 #[gpui::test]
 fn inline_text_pushes_the_text_and_clicks_on_it_land_beside_it(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("abcd")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     contribute(
         &model,
@@ -90,7 +92,8 @@ fn inline_text_pushes_the_text_and_clicks_on_it_land_beside_it(cx: &mut TestAppC
 #[gpui::test]
 fn inline_text_after_a_range_follows_its_end(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("let x = 1;")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     contribute(
         &model,
@@ -128,7 +131,8 @@ fn wrapped_inline_text_shows_on_the_row_of_its_character(cx: &mut TestAppContext
         .collect::<Vec<_>>()
         .join(" ");
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(400.), px(300.)));
     settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());

@@ -1,3 +1,4 @@
+use crate::app::driver::window_view;
 use crate::test_support::settle;
 use gpui::{
     AppContext, EntityInputHandler, ScrollDelta, ScrollEvent, TestAppContext, point, px, size,
@@ -76,7 +77,8 @@ fn wrapped_rows_place_the_caret_clicks_ime_bounds_and_line_numbers(cx: &mut Test
             words(60)
         )))
     });
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(400.), px(300.)));
     settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
@@ -143,7 +145,8 @@ fn scrolling_counts_rows_and_keeps_the_top_row_across_resizes(cx: &mut TestAppCo
     wrap_everything(cx);
     let text = vec![words(60); 40].join("\n");
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(400.), px(300.)));
     settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
@@ -200,7 +203,8 @@ fn a_state_restored_before_the_first_layout_keeps_its_row(cx: &mut TestAppContex
     wrap_everything(cx);
     let text = vec![words(400); 30].join("\n");
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (measured, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (measured, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     settle(cx);
     let measured = cx.read(|cx| measured.read(cx).editor().clone());
     let state = measured.update(cx, |view, cx| {
@@ -213,13 +217,17 @@ fn a_state_restored_before_the_first_layout_keeps_its_row(cx: &mut TestAppContex
             ..view.view_state(cx)
         }
     });
-    let (restored, cx) = cx.add_window_view(|_, cx| {
-        let view = EditorView::new(model, cx);
-        view.editor().update(cx, |editor, cx| {
-            editor.restore_view_state(state.clone(), cx)
-        });
-        view
-    });
+    let (restored, mut cx) = window_view(
+        |_, cx| {
+            let view = EditorView::new(model, cx);
+            view.editor().update(cx, |editor, cx| {
+                editor.restore_view_state(state.clone(), cx)
+            });
+            view
+        },
+        cx,
+    );
+    let cx = &mut cx;
     settle(cx);
     cx.read(|cx| {
         let view = restored.read(cx).editor().read(cx);
@@ -336,7 +344,8 @@ fn visual_movement_follows_rows_and_logical_twins_follow_lines(cx: &mut TestAppC
     let long = words(60);
     let text = format!("{long}\nshort\n{}", [long.as_str(); 11].join("\n"));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(400.), px(300.)));
     settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
@@ -438,7 +447,8 @@ fn without_wrapping_each_movement_and_its_twin_agree(cx: &mut TestAppContext) {
         .collect::<Vec<_>>()
         .join("\n");
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(400.), px(300.)));
     settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());
@@ -472,7 +482,8 @@ fn row_queries_and_scrolling_follow_wrapped_rows(cx: &mut TestAppContext) {
     wrap_everything_scrolling(cx, false);
     let text = ["short", &words(60), "tail", &words(60), "end"].join("\n");
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(400.), px(300.)));
     settle(cx);
     let state = cx.read(|cx| editor.read(cx).editor().clone());

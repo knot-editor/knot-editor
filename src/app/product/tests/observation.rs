@@ -1,5 +1,6 @@
 //! Product commit-boundary regressions for application metadata observation.
 
+use crate::app::driver::window_view;
 use crate::test_support::{advance, settle};
 
 use super::*;
@@ -732,10 +733,14 @@ fn deactivation_publishes_null_targets_without_repaint_events(cx: &mut TestAppCo
     let host = cx.update(extensions::host::install);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
-    let (window, visual) = cx.add_window_view(|_, cx| {
-        let workbench = cx.new(|cx| Workbench::new_for_document(document, model, cx));
-        KnotWindow::new(workbench, cx)
-    });
+    let (window, mut visual) = window_view(
+        |_, cx| {
+            let workbench = cx.new(|cx| Workbench::new_for_document(document, model, cx));
+            KnotWindow::new(workbench, cx)
+        },
+        cx,
+    );
+    let visual = &mut visual;
     visual.update(|native_window, cx| {
         window.update(cx, |window, cx| {
             window.observe_extension_host(native_window, cx);
@@ -1259,8 +1264,10 @@ await commands.register("queries.terminal", async () => {
     });
     let (first, first_window) = product_window(document, model.clone(), cx);
     let (second, second_window) = product_window(document, model, cx);
-    let (_diagnostic, _) =
-        cx.add_window_view(|_, cx| crate::app::tree_view::TreeView::new("diagnostic", "1", cx));
+    let (_diagnostic, _) = window_view(
+        |_, cx| crate::app::tree_view::TreeView::new("diagnostic", "1", cx),
+        cx,
+    );
     for (window, native_window, command) in [
         (&first, first_window, "queries.catalog"),
         (&first, first_window, CLOSE_TAB_COMMAND),

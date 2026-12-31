@@ -1,5 +1,6 @@
 //! Protected closure of tabs, windows, and quit: native prompts and the public host.
 
+use crate::app::driver::window_view;
 use crate::test_support::settle;
 
 use super::operations::{empty_headless_window, empty_product_window, install_operation_fixture};
@@ -1191,10 +1192,14 @@ async fn native_window_close_is_vetoed_until_protected_closure_finishes(cx: &mut
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| model.replace(0..0, "unsaved").unwrap());
-    let (window, window_cx) = cx.add_window_view(|_, cx| {
-        let workbench = cx.new(|cx| Workbench::new_for_document(document, model, cx));
-        KnotWindow::new(workbench, cx)
-    });
+    let (window, mut window_cx) = window_view(
+        |_, cx| {
+            let workbench = cx.new(|cx| Workbench::new_for_document(document, model, cx));
+            KnotWindow::new(workbench, cx)
+        },
+        cx,
+    );
+    let window_cx = &mut window_cx;
     window_cx.update(|native_window, cx| {
         install_protected_window_close(&window, native_window, cx);
         window.update(cx, |window, cx| window.focus_active_editor(cx));

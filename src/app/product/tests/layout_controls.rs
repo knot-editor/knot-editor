@@ -1,5 +1,6 @@
 //! How a row of controls places its items.
 
+use crate::app::driver::window_view;
 use gpui::{Bounds, Pixels, VisualTestContext, px, size};
 
 use super::*;
@@ -20,32 +21,36 @@ fn place(text: &str, wrap: bool, width: f32, cx: &mut TestAppContext) -> [Bounds
         { "type": "button", "label": "Copy", "icon": "edit.copy", "command": "copy" },
     ]))
     .unwrap();
-    let (_, cx) = cx.add_window_view(|_, cx| {
-        let mut view = LayoutView::new("controls", "window", Sizing::Fill, cx);
-        let spec = GroupSpec {
-            arrangement: Arrangement::Column,
-            max_width: None,
-            continuous: false,
-            dividers: false,
-            tabs: Default::default(),
-            members: vec![MemberSpec {
-                key: None,
-                size: LayoutSize::Auto,
-                focused: false,
-                title: None,
-                close: None,
-                limit: None,
-                resize: None,
-                content: ContentSpec::Controls {
-                    items,
-                    align: Default::default(),
-                    wrap,
-                },
-            }],
-        };
-        view.update(Some(spec), None, cx);
-        view
-    });
+    let (_, mut cx) = window_view(
+        |_, cx| {
+            let mut view = LayoutView::new("controls", "window", Sizing::Fill, cx);
+            let spec = GroupSpec {
+                arrangement: Arrangement::Column,
+                max_width: None,
+                continuous: false,
+                dividers: false,
+                tabs: Default::default(),
+                members: vec![MemberSpec {
+                    key: None,
+                    size: LayoutSize::Auto,
+                    focused: false,
+                    title: None,
+                    close: None,
+                    limit: None,
+                    resize: None,
+                    content: ContentSpec::Controls {
+                        items,
+                        align: Default::default(),
+                        wrap,
+                    },
+                }],
+            };
+            view.update(Some(spec), None, cx);
+            view
+        },
+        cx,
+    );
+    let cx = &mut cx;
     cx.simulate_resize(size(px(width), px(400.)));
     settle(cx);
     let mut bounds = |name| VisualTestContext::debug_bounds(cx, name).unwrap();

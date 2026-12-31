@@ -1,3 +1,4 @@
+use crate::app::driver::window_view;
 use crate::test_support::settle;
 use gpui::{AppContext, TestAppContext, point, px, size};
 
@@ -11,7 +12,8 @@ use crate::app::syntax::{SyntaxLanguage, SyntaxState};
 #[gpui::test]
 fn block_rows_paint_apart_from_text_and_take_no_clicks(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("zero\none\ntwo")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(400.), px(300.)));
     settle(cx);
     let source = cx.new(|_| Buffer::new(BufferModel::from_text("removed one\nremoved two")));
@@ -78,7 +80,8 @@ fn block_texts(editor: &Editor) -> Vec<(usize, String, Option<String>, usize)> {
 fn source_rows_show_lines_of_another_buffer_with_its_highlighting(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("zero\none\ntwo")));
     let source = cx.new(|_| Buffer::new(BufferModel::from_text("fn a() {}\nfn b() {}\nplain\n")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(size(px(400.), px(300.)));
     let language = SyntaxLanguage::new("rust", "\"fn\" @keyword\n", "").unwrap();
     source.update(cx, |source, cx| {
@@ -161,7 +164,8 @@ fn source_rows_show_lines_of_another_buffer_with_its_highlighting(cx: &mut TestA
 fn source_rows_gain_highlights_when_the_sources_syntax_arrives(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("zero")));
     let source = cx.new(|_| Buffer::new(BufferModel::from_text("fn a() {}")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     state.update(cx, |state, cx| {
         let rows = BlockRows {
@@ -191,7 +195,8 @@ fn marks_map_to_block_lines_and_ignore_lines_not_shown(cx: &mut TestAppContext) 
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("zero")));
     // Lines: "abc" 0..3, "def" 4..7, "ghi" 8..11.
     let source = cx.new(|_| Buffer::new(BufferModel::from_text("abc\ndef\nghi")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     let red = "diff.removed.inline".to_owned();
     state.update(cx, |state, cx| {

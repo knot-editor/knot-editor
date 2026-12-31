@@ -1,5 +1,6 @@
 //! Tabs, splits, blank replacements, and view lifetime across windows.
 use super::*;
+use crate::app::driver::window_view;
 use crate::test_support::settle;
 
 #[gpui::test]
@@ -7,10 +8,14 @@ fn window_actions_render_tabs_and_both_split_directions(cx: &mut TestAppContext)
     let documents = install_globals(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
-    let (window, cx) = cx.add_window_view(|_, cx| {
-        let workbench = cx.new(|cx| Workbench::new_for_document(document, model, cx));
-        KnotWindow::new(workbench, cx)
-    });
+    let (window, mut cx) = window_view(
+        |_, cx| {
+            let workbench = cx.new(|cx| Workbench::new_for_document(document, model, cx));
+            KnotWindow::new(workbench, cx)
+        },
+        cx,
+    );
+    let cx = &mut cx;
 
     cx.update(|_, cx| {
         window.update(cx, |window, cx| window.new_tab(cx));
@@ -54,10 +59,14 @@ fn new_tab_targets_the_pane_whose_editor_has_focus(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
-    let (window, cx) = cx.add_window_view(|_, cx| {
-        let workbench = cx.new(|cx| Workbench::new_for_document(document, model, cx));
-        KnotWindow::new(workbench, cx)
-    });
+    let (window, mut cx) = window_view(
+        |_, cx| {
+            let workbench = cx.new(|cx| Workbench::new_for_document(document, model, cx));
+            KnotWindow::new(workbench, cx)
+        },
+        cx,
+    );
+    let cx = &mut cx;
 
     cx.update(|_, cx| {
         window.update(cx, |window, cx| {
@@ -120,10 +129,14 @@ fn closing_the_final_clean_tab_leaves_an_empty_center_that_takes_new_documents(
     let documents = install_globals(cx);
     let original = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(original).unwrap().model().clone());
-    let (window, cx) = cx.add_window_view(|_, cx| {
-        let workbench = cx.new(|cx| Workbench::new_for_document(original, model, cx));
-        KnotWindow::new(workbench, cx)
-    });
+    let (window, mut cx) = window_view(
+        |_, cx| {
+            let workbench = cx.new(|cx| Workbench::new_for_document(original, model, cx));
+            KnotWindow::new(workbench, cx)
+        },
+        cx,
+    );
+    let cx = &mut cx;
 
     cx.update(|native_window, cx| {
         window.update(cx, |window, cx| window.close_active_tab(native_window, cx));

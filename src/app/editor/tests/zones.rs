@@ -1,6 +1,7 @@
 //! Zone sizing and placement against an editor's scrolling, folding, and
 //! width.
 
+use crate::app::driver::window_view;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -74,10 +75,11 @@ fn open(
     gpui::Entity<EditorView>,
     gpui::Entity<Editor>,
     gpui::Entity<Buffer>,
-    &mut gpui::VisualTestContext,
+    gpui::VisualTestContext,
 ) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(lines(count, "line "))));
-    let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (view, mut visual) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut visual;
     cx.simulate_resize(size(px(400.), px(300.)));
     cx.update(|window, _| window.activate_window());
     crate::test_support::settle(cx);
@@ -87,7 +89,7 @@ fn open(
         state.open_zone(owner(), "z", "window", content(shown.clone(), line), cx);
     });
     draw(cx);
-    (view, state, shown, cx)
+    (view, state, shown, visual)
 }
 
 /// Draw twice: a frame measures the zones against the viewport the frame
@@ -121,7 +123,8 @@ fn row_count(state: &gpui::Entity<Editor>, cx: &gpui::VisualTestContext) -> usiz
 
 #[gpui::test]
 fn a_zone_takes_the_whole_rows_its_content_needs(cx: &mut TestAppContext) {
-    let (view, state, _, cx) = open(10, 2, 3, cx);
+    let (view, state, _, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     // Three lines and the border take just over three rows.
     assert_eq!(row_count(&state, cx), 10 + 4);
     let [(top, left, width, height)] = frames(&view, cx)[..] else {
@@ -138,7 +141,8 @@ fn a_zone_takes_the_whole_rows_its_content_needs(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_zone_below_the_last_line_takes_the_rows_after_the_text(cx: &mut TestAppContext) {
-    let (view, _, _, cx) = open(4, 4, 1, cx);
+    let (view, _, _, mut cx) = open(4, 4, 1, cx);
+    let cx = &mut cx;
     let [(top, _, _, height)] = frames(&view, cx)[..] else {
         panic!("one zone");
     };
@@ -148,7 +152,8 @@ fn a_zone_below_the_last_line_takes_the_rows_after_the_text(cx: &mut TestAppCont
 
 #[gpui::test]
 fn measuring_again_follows_a_new_layout_and_a_change_of_content(cx: &mut TestAppContext) {
-    let (view, state, shown, cx) = open(10, 2, 3, cx);
+    let (view, state, shown, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     assert_eq!(row_count(&state, cx), 14);
     // The same keyed content, replaced with a taller layout.
     let taller = cx.new(|_| Buffer::new(BufferModel::from_text(lines(6, "t"))));
@@ -175,7 +180,8 @@ fn measuring_again_follows_a_new_layout_and_a_change_of_content(cx: &mut TestApp
 
 #[gpui::test]
 fn a_zone_is_never_taller_than_the_viewport(cx: &mut TestAppContext) {
-    let (view, state, _, cx) = open(30, 2, 60, cx);
+    let (view, state, _, mut cx) = open(30, 2, 60, cx);
+    let cx = &mut cx;
     let viewport_rows = cx.read(|cx| state.read(cx).viewport_rows().floor() as usize);
     assert_eq!(viewport_rows, 13);
     assert_eq!(row_count(&state, cx), 30 + viewport_rows);
@@ -184,7 +190,8 @@ fn a_zone_is_never_taller_than_the_viewport(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_resize_of_the_viewport_clamps_and_releases_the_rows(cx: &mut TestAppContext) {
-    let (view, state, _, cx) = open(30, 2, 12, cx);
+    let (view, state, _, mut cx) = open(30, 2, 12, cx);
+    let cx = &mut cx;
     assert_eq!(row_count(&state, cx), 30 + 13);
     cx.simulate_resize(size(px(400.), px(110.)));
     draw(cx);
@@ -197,7 +204,8 @@ fn a_resize_of_the_viewport_clamps_and_releases_the_rows(cx: &mut TestAppContext
 
 #[gpui::test]
 fn a_zone_scrolls_with_the_text_and_stays_pinned_horizontally(cx: &mut TestAppContext) {
-    let (view, state, _, cx) = open(60, 4, 2, cx);
+    let (view, state, _, mut cx) = open(60, 4, 2, cx);
+    let cx = &mut cx;
     let lh = LINE_HEIGHT;
     let [(top, left, width, _)] = frames(&view, cx)[..] else {
         panic!("one zone");
@@ -223,7 +231,8 @@ fn a_zone_scrolls_with_the_text_and_stays_pinned_horizontally(cx: &mut TestAppCo
 
 #[gpui::test]
 fn a_zone_is_hidden_while_its_line_is_folded_away(cx: &mut TestAppContext) {
-    let (view, state, _, cx) = open(20, 4, 1, cx);
+    let (view, state, _, mut cx) = open(20, 4, 1, cx);
+    let cx = &mut cx;
     assert_eq!(frames(&view, cx).len(), 1);
     let rows = row_count(&state, cx);
     state.update(cx, |state, cx| assert!(state.fold(2..8, cx)));
@@ -238,7 +247,8 @@ fn a_zone_is_hidden_while_its_line_is_folded_away(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn closing_a_zone_frees_its_rows_and_drops_its_content(cx: &mut TestAppContext) {
-    let (view, state, _, cx) = open(10, 2, 3, cx);
+    let (view, state, _, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     assert_eq!(cx.read(|cx| state.read(cx).zone_contents().len()), 1);
     assert!(state.update(cx, |state, cx| state.close_zone(owner(), "z", cx)));
     draw(cx);
@@ -249,7 +259,8 @@ fn closing_a_zone_frees_its_rows_and_drops_its_content(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn measuring_settles_after_one_change(cx: &mut TestAppContext) {
-    let (_, state, _, cx) = open(10, 2, 3, cx);
+    let (_, state, _, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     let rows = row_count(&state, cx);
     for _ in 0..3 {
         draw(cx);
@@ -300,7 +311,8 @@ fn middle(
 
 #[gpui::test]
 fn a_zone_takes_focus_when_it_asks_and_edits_through_it(cx: &mut TestAppContext) {
-    let (_, state, shown, cx) = open(10, 2, 3, cx);
+    let (_, state, shown, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     assert!(!member_focused(&state, cx));
     reopen(&state, &shown, 2, true, 100, cx);
     assert!(member_focused(&state, cx));
@@ -312,7 +324,8 @@ fn a_zone_takes_focus_when_it_asks_and_edits_through_it(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn a_zone_that_does_not_ask_leaves_focus_alone(cx: &mut TestAppContext) {
-    let (view, state, _, cx) = open(10, 2, 3, cx);
+    let (view, state, _, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     cx.update(|window, cx| window.focus(&view.read(cx).focus.clone(), cx));
     draw(cx);
     assert!(!member_focused(&state, cx));
@@ -321,7 +334,8 @@ fn a_zone_that_does_not_ask_leaves_focus_alone(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn clicks_inside_a_zone_go_to_its_views_and_outside_to_the_text(cx: &mut TestAppContext) {
-    let (view, state, _, cx) = open(10, 2, 3, cx);
+    let (view, state, _, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     cx.update(|window, cx| window.focus(&view.read(cx).focus.clone(), cx));
     cx.simulate_click(middle(&view, cx), Modifiers::default());
     assert!(member_focused(&state, cx));
@@ -337,7 +351,8 @@ fn clicks_inside_a_zone_go_to_its_views_and_outside_to_the_text(cx: &mut TestApp
 
 #[gpui::test]
 fn escape_dismisses_the_focused_zone_and_returns_focus_to_the_text(cx: &mut TestAppContext) {
-    let (view, state, shown, cx) = open(10, 2, 3, cx);
+    let (view, state, shown, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     let closed = Rc::new(RefCell::new(Vec::new()));
     let seen = closed.clone();
     cx.update(|_, cx| {
@@ -364,7 +379,8 @@ fn escape_dismisses_the_focused_zone_and_returns_focus_to_the_text(cx: &mut Test
 
 #[gpui::test]
 fn an_explicit_close_returns_focus_without_reporting(cx: &mut TestAppContext) {
-    let (view, state, shown, cx) = open(10, 2, 3, cx);
+    let (view, state, shown, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     reopen(&state, &shown, 2, true, 100, cx);
     state.update(cx, |state, cx| state.close_zone(owner(), "z", cx));
     draw(cx);
@@ -374,7 +390,8 @@ fn an_explicit_close_returns_focus_without_reporting(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_wheel_scrolls_a_member_that_can_scroll_else_the_editor(cx: &mut TestAppContext) {
-    let (view, state, shown, cx) = open(60, 5, 20, cx);
+    let (view, state, shown, mut cx) = open(60, 5, 20, cx);
+    let cx = &mut cx;
     // The zone shows three of the member's twenty lines.
     reopen(&state, &shown, 5, false, 3, cx);
     state.update(cx, |state, cx| state.scroll_by_rows(3, cx));
@@ -410,7 +427,8 @@ fn the_wheel_scrolls_a_member_that_can_scroll_else_the_editor(cx: &mut TestAppCo
 #[gpui::test]
 fn a_zone_is_a_child_of_its_editor_in_the_view_tree(cx: &mut TestAppContext) {
     use crate::app::view_tree::{ViewKind, ViewTree as _};
-    let (view, state, shown, cx) = open(10, 2, 3, cx);
+    let (view, state, shown, mut cx) = open(10, 2, 3, cx);
+    let cx = &mut cx;
     let node = cx.read(|cx| view.view_node(cx));
     assert_eq!(node.children.len(), 1);
     assert_eq!(node.children[0].kind, ViewKind::Zone);
