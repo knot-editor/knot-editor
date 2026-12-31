@@ -17,7 +17,7 @@ lint: ext-deps
 
 # Run all Rust tests, each in its own process
 test: ext-deps
-    cargo nextest run --workspace --all-targets
+    cargo nextest run --workspace --tests --benches
 
 # Lint the GitHub Actions workflows and test the cask and release notes scripts
 check-ci-setup:
