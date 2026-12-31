@@ -7,6 +7,8 @@ pub(crate) mod editor;
 pub(crate) mod product;
 pub(in crate::app::product) mod setup;
 pub(crate) mod window;
+#[cfg(all(test, unix))]
+pub(crate) use setup::window_view;
 
 use std::time::{Duration, Instant};
 

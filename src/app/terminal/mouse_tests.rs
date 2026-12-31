@@ -1,4 +1,5 @@
 use super::{TerminalSession, TerminalStatus, TerminalView};
+use crate::app::driver::window_view;
 use crate::app::terminal::session::lock;
 use crate::test_support::{settle, wait_until};
 use gpui::{
@@ -121,7 +122,8 @@ fn finish(fixture: &Fixture, expected: &[u8], cx: &mut TestAppContext) {
 fn click_tracking_reports_buttons_and_wheels_without_selection_or_motion(cx: &mut TestAppContext) {
     let expected = b"\x1b[<0;3;2M\x1b[<0;4;2m\x1b[<1;3;2M\x1b[<1;3;2m\x1b[<26;3;2M\x1b[<26;3;2m\x1b[<64;3;2M\x1b[<65;3;2M\x1b[<66;3;2M\x1b[<67;3;2M";
     let fixture = fixture(cx, "\\033[?1000h\\033[?1006h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let start = cx.read(|cx| cell(&view, cx, 2, 1));
     let moved = cx.read(|cx| cell(&view, cx, 3, 1));
@@ -164,7 +166,8 @@ fn click_tracking_reports_buttons_and_wheels_without_selection_or_motion(cx: &mu
 #[gpui::test]
 fn the_cell_grid_starts_after_the_left_inset(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "\\033[?1000h\\033[?1006h", 18);
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let (bounds, first) = cx.read(|cx| (view.read(cx).interaction_bounds, cell(&view, cx, 0, 0)));
     assert_eq!(
@@ -180,7 +183,8 @@ fn the_cell_grid_starts_after_the_left_inset(cx: &mut TestAppContext) {
 #[gpui::test]
 fn drag_tracking_owns_release_outside_bounds_and_ignores_foreign_drags(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "\\033[?1002h\\033[?1006h", 200);
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let (start, moved, outside, grid) = cx.read(|cx| {
         let bounds = view.read(cx).interaction_bounds;
@@ -234,7 +238,8 @@ fn drag_tracking_owns_release_outside_bounds_and_ignores_foreign_drags(cx: &mut 
 fn all_motion_legacy_reports_use_viewport_cells_and_deduplicate(cx: &mut TestAppContext) {
     let expected = b"\x1b[MC#\"\x1b[M #\"\x1b[M@%\"\x1b[M#%\"";
     let fixture = fixture(cx, "\\033[?1003h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let start = cx.read(|cx| cell(&view, cx, 2, 1));
     let moved = cx.read(|cx| cell(&view, cx, 4, 1));
@@ -252,7 +257,8 @@ fn shift_selection_and_scrolling_stay_local_in_tracking_scrollback(cx: &mut Test
     use knot_protocol::CommandOutcome;
     let expected = b"\x1b[<0;2;1M\x1b[<0;2;1m\x1b[<65;2;1M";
     let fixture = fixture(cx, "\\033[?1002h\\033[?1006h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|_, cx| {
         parse(
@@ -312,7 +318,8 @@ fn shift_selection_and_scrolling_stay_local_in_tracking_scrollback(cx: &mut Test
 #[gpui::test]
 fn plain_drag_selects_and_scrolling_mid_drag_keeps_the_anchor(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "", 0);
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|_, cx| {
         let rows = usize::from(fixture.session.read(cx).size().rows);
@@ -358,7 +365,8 @@ fn plain_drag_selects_and_scrolling_mid_drag_keeps_the_anchor(cx: &mut TestAppCo
 fn wheel_accumulation_and_alternate_scroll_use_one_current_route(cx: &mut TestAppContext) {
     let expected = b"\x1b[<64;2;1M\x1bOA\x1bOA\x1bOD\x1b[A";
     let fixture = fixture(cx, "\\033[?1000h\\033[?1006h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let position = cx.read(|cx| cell(&view, cx, 1, 0));
     let height = cx.read(|cx| view.read(cx).layout.unwrap().cell_height);
@@ -406,7 +414,8 @@ fn wheel_accumulation_and_alternate_scroll_use_one_current_route(cx: &mut TestAp
 fn mode_changes_clear_old_drags(cx: &mut TestAppContext) {
     let expected = b"\x1b[<0;2;1M\x1b[<2;2;1M\x1b[<2;2;1m";
     let fixture = fixture(cx, "\\033[?1002h\\033[?1006h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let position = cx.read(|cx| cell(&view, cx, 1, 0));
     cx.simulate_mouse_down(position, MouseButton::Left, Modifiers::default());
@@ -428,7 +437,8 @@ fn detach_balances_reported_buttons_before_new_attachment_and_ignores_stale_even
 ) {
     let expected = b"\x1b[<0;2;1M\x1b[<0;2;1m\x1b[<2;2;1M\x1b[<2;2;1m";
     let fixture = fixture(cx, "\\033[?1002h\\033[?1006h", expected.len());
-    let (source, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (source, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let position = cx.read(|cx| cell(&source, cx, 1, 0));
     cx.simulate_mouse_down(position, MouseButton::Left, Modifiers::default());
@@ -439,7 +449,8 @@ fn detach_balances_reported_buttons_before_new_attachment_and_ignores_stale_even
         Modifiers::default(),
     );
     cx.simulate_mouse_up(position, MouseButton::Left, Modifiers::default());
-    let (target, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (target, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let position = cx.read(|cx| cell(&target, cx, 1, 0));
     cx.simulate_mouse_move(position, MouseButton::Left, Modifiers::default());
@@ -467,7 +478,8 @@ fn restart_cannot_deliver_old_mouse_release_to_the_new_pty(cx: &mut TestAppConte
         session,
     };
     wait(cx, |cx| text(&fixture.session, cx).contains("ready"));
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let position = cx.read(|cx| cell(&view, cx, 1, 0));
     cx.simulate_mouse_down(position, MouseButton::Left, Modifiers::default());
@@ -500,7 +512,8 @@ fn native_mouse_fixture_decodes_gpui_reports_and_restores_modes_on_quit(cx: &mut
         let session = cx.new(|cx| TerminalSession::new_with_options(sh(script), cx));
         let text = |cx: &App| text(&session, cx);
         wait(cx, |cx| text(cx).contains("Mouse fixture:"));
-        let (view, window_cx) = cx.add_window_view(|_, cx| TerminalView::new(session.clone(), cx));
+        let (view, mut window_cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+        let window_cx = &mut window_cx;
         window_cx.simulate_resize(gpui::size(px(4000.), px(300.)));
         window_cx.refresh().unwrap();
         let position = window_cx.read(|cx| cell(&view, cx, 100, 0));
@@ -537,7 +550,8 @@ fn wide_spacer_mouse_coordinates_stay_distinct_and_shift_selection_expands_the_g
 ) {
     let expected = b"\x1b[<0;3;1M\x1b[<0;3;1m";
     let fixture = fixture(cx, "\\033[?1000h\\033[?1006h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|_, cx| parse(&fixture, "\x1b[2J\x1b[3J\x1b[HA界e\u{301}Z".as_bytes(), cx));
     let spacer = cx.read(|cx| cell(&view, cx, 2, 0));
@@ -555,7 +569,8 @@ fn wide_spacer_mouse_coordinates_stay_distinct_and_shift_selection_expands_the_g
 fn utf8_reporting_encodes_large_coordinates_and_extended_button_codes(cx: &mut TestAppContext) {
     let expected = "\x1b[M \u{100}!\x1b[M#\u{100}!\x1b[M\u{a0}\u{100}!\x1b[M#\u{100}!".as_bytes();
     let fixture = fixture(cx, "\\033[?1000h\\033[?1005h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(gpui::size(px(4000.), px(300.)));
     cx.refresh().unwrap();
     let position = cx.read(|cx| cell(&view, cx, 223, 0));
@@ -573,7 +588,8 @@ fn utf8_reporting_encodes_large_coordinates_and_extended_button_codes(cx: &mut T
 fn geometry_and_focus_changes_cancel_owned_reports_and_reset_releases(cx: &mut TestAppContext) {
     let expected = b"\x1b[<0;2;1M\x1b[<0;2;1m\x1b[<2;2;1M\x1b[<2;2;1m";
     let fixture = fixture(cx, "\\033[?1002h\\033[?1006h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let position = cx.read(|cx| cell(&view, cx, 1, 0));
     cx.simulate_mouse_down(position, MouseButton::Left, Modifiers::default());
@@ -594,7 +610,8 @@ fn legacy_wire_limit_ignores_unrepresentable_presses_and_balances_owned_releases
 ) {
     let expected = &[27, 91, 77, 32, 255, 33, 27, 91, 77, 35, 255, 33];
     let fixture = fixture(cx, "\\033[?1002h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.simulate_resize(gpui::size(px(4000.), px(300.)));
     cx.refresh().unwrap();
     let valid = cx.read(|cx| cell(&view, cx, 222, 0));
@@ -616,7 +633,8 @@ fn mouse_reporting_toggle_balances_drag_then_supports_ordinary_selection_and_cop
     use knot_protocol::CommandOutcome;
     let expected = b"\x1b[<0;2;1M\x1b[<0;2;1m\x1b[<2;2;1M\x1b[<2;2;1m";
     let fixture = fixture(cx, "\\033[?1002h\\033[?1006h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let toggle = super::TerminalCommand::ToggleMouseReporting;
     let position = cx.read(|cx| cell(&view, cx, 1, 0));
@@ -707,7 +725,8 @@ fn record_opened(view: &Entity<TerminalView>, cx: &mut gpui::VisualTestContext) 
 fn modifier_link_click_owns_gesture_and_opens_fresh_explicit_destination(cx: &mut TestAppContext) {
     let expected = b"\x1b[<0;2;1M\x1b[<0;2;1m";
     let fixture = fixture(cx, "\\033[?1003h\\033[?1006h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let opened = record_opened(&view, cx);
     show(
@@ -730,7 +749,8 @@ fn modifier_link_click_owns_gesture_and_opens_fresh_explicit_destination(cx: &mu
 #[gpui::test]
 fn link_click_rejects_changed_grid_and_shift_uses_local_selection(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "\\033[?1002h\\033[?1006h", 0);
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let opened = record_opened(&view, cx);
     show(&fixture, b"\x1b[Hhttps://example.test/path", cx);
@@ -755,7 +775,8 @@ fn link_click_rejects_changed_grid_and_shift_uses_local_selection(cx: &mut TestA
 #[gpui::test]
 fn detected_link_activation_and_cancelled_lifecycle_gestures(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "", 0);
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let opened = record_opened(&view, cx);
     show(&fixture, b"\x1b[Hhttps://example.test/path", cx);
@@ -815,7 +836,8 @@ fn detected_link_activation_and_cancelled_lifecycle_gestures(cx: &mut TestAppCon
 #[gpui::test]
 fn hyperlink_state_cannot_cross_attachment_handoff_or_process_restart(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "", 0);
-    let (source, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (source, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     source.update(cx, |view, _| {
         view.open_link = std::rc::Rc::new(|_, _| panic!("stale source opened"))
@@ -830,7 +852,8 @@ fn hyperlink_state_cannot_cross_attachment_handoff_or_process_restart(cx: &mut T
         assert!(source.read(cx).hovered_link.is_none());
         assert!(source.read(cx).armed_link.is_none());
     });
-    let (target, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (target, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     target.update(cx, |view, _| {
         view.open_link = std::rc::Rc::new(|_, _| panic!("stale target opened"))
     });
@@ -851,7 +874,8 @@ fn hyperlink_state_cannot_cross_attachment_handoff_or_process_restart(cx: &mut T
 #[gpui::test]
 fn modifier_click_opens_current_scrollback_url(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "", 0);
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let opened = record_opened(&view, cx);
     cx.update(|_, cx| {
@@ -911,7 +935,8 @@ fn press(
 #[gpui::test]
 fn double_and_triple_clicks_select_words_and_lines_and_drags_extend_them(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "", 0);
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|_, cx| {
         parse(
@@ -961,7 +986,8 @@ fn repeated_clicks_belong_to_application_reporting_until_shift_forces_local(
 ) {
     let expected = b"\x1b[<0;8;1M\x1b[<0;8;1m\x1b[<0;8;1M\x1b[<0;8;1m";
     let fixture = fixture(cx, "\\033[?1000h\\033[?1006h", expected.len());
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|_, cx| parse(&fixture, b"\x1b[2J\x1b[3J\x1b[Halpha beta gamma", cx));
     let inside = cx.read(|cx| cell(&view, cx, 7, 0));
@@ -980,14 +1006,10 @@ type OpenedFiles = std::rc::Rc<std::cell::RefCell<Vec<(String, Option<u32>, Opti
 
 /// A view whose file links resolve through the local file system, recording
 /// the files it opens.
-fn file_link_view<'a>(
+fn file_link_view(
     fixture: &Fixture,
-    cx: &'a mut TestAppContext,
-) -> (
-    Entity<TerminalView>,
-    &'a mut gpui::VisualTestContext,
-    OpenedFiles,
-) {
+    cx: &mut TestAppContext,
+) -> (Entity<TerminalView>, gpui::VisualTestContext, OpenedFiles) {
     cx.update(|cx| {
         let mut filesystems = knot_model::filesystem::FileSystemProviderRegistry::default();
         filesystems
@@ -1002,10 +1024,10 @@ fn file_link_view<'a>(
             std::sync::Arc::new(filesystems),
         ));
     });
-    let (view, cx) = cx.add_window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx));
+    let (view, mut cx) = window_view(|_, cx| TerminalView::new(fixture.session.clone(), cx), cx);
     cx.refresh().unwrap();
     let opened = OpenedFiles::default();
-    view.update(cx, |view, _| {
+    view.update(&mut cx, |view, _| {
         let opened = opened.clone();
         view.open_file = std::rc::Rc::new(move |locations, _, _| {
             for location in locations {
@@ -1038,7 +1060,8 @@ fn held_modifier_resolves_file_locations_and_click_opens_them(cx: &mut TestAppCo
     let file = directory.path().join("main.rs");
     fs::write(&file, "fn main() {}\n").unwrap();
     let missing = directory.path().join("missing.rs");
-    let (view, cx, opened) = file_link_view(&fixture, cx);
+    let (view, mut cx, opened) = file_link_view(&fixture, cx);
+    let cx = &mut cx;
     let output = format!(
         "\x1b[H--> {}:3:5\r\n--> {}:7:1",
         file.display(),
@@ -1077,7 +1100,8 @@ fn held_modifier_resolves_file_locations_and_click_opens_them(cx: &mut TestAppCo
 #[gpui::test]
 fn stale_file_resolutions_are_ignored(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "", 0);
-    let (view, cx, _) = file_link_view(&fixture, cx);
+    let (view, mut cx, _) = file_link_view(&fixture, cx);
+    let cx = &mut cx;
     show(&fixture, b"\x1b[H--> /tmp/main.rs:3", cx);
     let uri = knot_model::resource::ResourceUri::parse("file:///tmp/main.rs").unwrap();
     let pending = |view: &mut TerminalView, cx: &App| {
@@ -1121,7 +1145,8 @@ fn stale_file_resolutions_are_ignored(cx: &mut TestAppContext) {
 #[gpui::test]
 fn click_on_ambiguous_file_location_offers_every_match(cx: &mut TestAppContext) {
     let fixture = fixture(cx, "", 0);
-    let (view, cx, opened) = file_link_view(&fixture, cx);
+    let (view, mut cx, opened) = file_link_view(&fixture, cx);
+    let cx = &mut cx;
     show(&fixture, b"\x1b[H--> Foo.java:42", cx);
     let at = cx.read(|cx| cell(&view, cx, 6, 0));
     hold(&view, link_modifiers(), cx);

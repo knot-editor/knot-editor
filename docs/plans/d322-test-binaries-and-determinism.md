@@ -74,7 +74,7 @@ has armed its timers by then. The fixed sleeps left check that nothing happens,
 each with a comment. The stress run also exposed a bug in `@knot/search`, now
 fixed: a search that was finishing could undo a Next or Previous Result.
 
-### 6. A window helper that does not leak, for terminal tests
+### 6. A window helper that does not leak, for terminal tests 🚧
 
 **Implementation context**
 - A test helper beside the driver's `product_window` (`driver/setup.rs`), built
@@ -94,7 +94,8 @@ is dropped.
 
 **Implementation context**
 - Use the helper for the other `add_window_view` calls: `editor/tests.rs` and
-  `editor/tests/`, `product/tests/`, `tooltip`, `text_input`, and `icons`.
+  `editor/tests/`, `product/tests/`, `tooltip`, `text_input`, and `icons`, and
+  export it on every platform, not only where the terminal tests run.
 - `scripts/check-parks.sh`: also reject `add_window_view`. Rename the script to
   match what it checks, in the `justfile`, `ci.yml`, and the docs.
 - Docs: update the test sections of `docs/development.md`, record the single
