@@ -155,8 +155,8 @@ pub(crate) fn lifecycle_label(
         .lifecycle_label(ExtensionKey::new(extension, lifecycle))
 }
 
-/// Extension timers wait on gpui's background executor, whose test clock
-/// `advance_clock` drives.
+/// Extension timers wait on gpui's background executor, whose clock
+/// `test_support::advance` moves in tests.
 struct ExecutorTimers(gpui::BackgroundExecutor);
 
 impl TimerDriver for ExecutorTimers {
