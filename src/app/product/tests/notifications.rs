@@ -11,7 +11,7 @@ use crate::app::{
     },
     status_bar::StatusCommand,
 };
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 use std::time::Duration;
 
 fn spec(message: &str, severity: Severity) -> NoticeSpec {
@@ -121,14 +121,13 @@ fn an_info_popup_times_out_and_leaves_its_notice_unread(cx: &mut TestAppContext)
     assert_eq!(shown(&window, cx), [sticky, info]);
     assert!(bounds(native_window, "notice-1", cx).is_some());
 
-    cx.executor().advance_clock(Duration::from_secs(4));
+    advance(cx, Duration::from_secs(4));
     assert_eq!(shown(&window, cx), [sticky, info]);
-    cx.executor().advance_clock(Duration::from_millis(1100));
+    advance(cx, Duration::from_millis(1100));
     assert_eq!(shown(&window, cx), [sticky]);
     // The card fades out before it leaves the stack.
     assert_eq!(cx.read(|cx| window.read(cx).notices.painted()), 2);
-    cx.executor().advance_clock(Duration::from_millis(300));
-    settle(cx);
+    advance(cx, Duration::from_millis(300));
     assert_eq!(cx.read(|cx| window.read(cx).notices.painted()), 1);
     assert!(!is_read(info, cx));
     assert!(!is_read(sticky, cx));
@@ -149,7 +148,7 @@ fn pointing_at_the_stack_pauses_its_timers(cx: &mut TestAppContext) {
         Modifiers::default(),
     );
     settle(cx);
-    cx.executor().advance_clock(Duration::from_secs(30));
+    advance(cx, Duration::from_secs(30));
     assert_eq!(shown(&window, cx), [id]);
 
     VisualTestContext::from_window(native_window, cx).simulate_mouse_move(
@@ -158,7 +157,7 @@ fn pointing_at_the_stack_pauses_its_timers(cx: &mut TestAppContext) {
         Modifiers::default(),
     );
     settle(cx);
-    cx.executor().advance_clock(Duration::from_secs(6));
+    advance(cx, Duration::from_secs(6));
     assert_eq!(shown(&window, cx), Vec::<u64>::new());
 }
 
@@ -195,18 +194,18 @@ fn the_countdown_ring_follows_the_timeout_and_stands_still_while_hovered(cx: &mu
     assert_eq!(remaining(&window, sticky, cx), None);
     assert_eq!(remaining(&window, info, cx), Some(1.));
 
-    cx.executor().advance_clock(Duration::from_secs(4));
+    advance(cx, Duration::from_secs(4));
     assert_eq!(remaining(&window, info, cx), Some(0.6));
 
     point_at(native_window, stack.center(), cx);
-    cx.executor().advance_clock(Duration::from_secs(30));
+    advance(cx, Duration::from_secs(30));
     assert_eq!(remaining(&window, info, cx), Some(0.6));
     assert_eq!(shown(&window, cx), [sticky, info]);
 
     point_at(native_window, point(px(1.), px(1.)), cx);
-    cx.executor().advance_clock(Duration::from_secs(3));
+    advance(cx, Duration::from_secs(3));
     assert_eq!(remaining(&window, info, cx), Some(0.3));
-    cx.executor().advance_clock(Duration::from_millis(3100));
+    advance(cx, Duration::from_millis(3100));
     assert_eq!(shown(&window, cx), [sticky]);
     assert_eq!(remaining(&window, info, cx), None);
 }

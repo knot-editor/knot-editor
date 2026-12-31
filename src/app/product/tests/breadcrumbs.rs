@@ -2,7 +2,7 @@
 use super::operations::empty_product_window;
 use super::*;
 use crate::app::settings::BREADCRUMBS_VISIBLE;
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 
 fn bounds(
     native_window: gpui::AnyWindowHandle,
@@ -664,9 +664,7 @@ fn symbol_fixture(
         });
     });
     // The strip reads symbols after a short delay.
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(300));
-    settle(cx);
+    advance(cx, std::time::Duration::from_millis(300));
     (window, native_window)
 }
 

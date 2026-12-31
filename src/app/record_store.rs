@@ -155,7 +155,7 @@ pub(crate) fn test_schema(table: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::settle;
+    use crate::test_support::advance;
 
     #[derive(Clone, Debug, PartialEq, Serialize, serde::Deserialize)]
     struct Value(u32);
@@ -176,8 +176,7 @@ mod tests {
         assert!(!path.exists());
 
         flushed.flush().await.unwrap();
-        cx.background_executor.advance_clock(DEBOUNCE);
-        settle(cx);
+        advance(cx, DEBOUNCE);
         assert_eq!(debounced.last_error(), None);
 
         let reopened = StateDatabase::open(path, cx.background_executor.clone());

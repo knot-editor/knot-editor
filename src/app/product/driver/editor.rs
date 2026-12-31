@@ -15,7 +15,7 @@ use knot_protocol::{Command, CommandArgumentValue, CommandOutcome};
 use serde_json::Value;
 
 use super::setup::{headless_window, product_window};
-use super::{settle, settle_window};
+use super::{advance, settle, settle_window};
 use crate::app::convert::keystroke_to_gpui;
 use crate::app::editor::{CaretShape, Editor, EditorView, Reveal};
 use crate::app::keys::Keystroke;
@@ -184,9 +184,7 @@ impl TestEditor {
     /// Let the key hold's timeout pass, so keys pressed next reach the
     /// window although the command that holds them is still running.
     pub fn outlast_key_hold(&self, cx: &mut TestAppContext) {
-        cx.executor()
-            .advance_clock(super::super::key_hold::KEY_HOLD_TIMEOUT);
-        settle(cx);
+        advance(cx, super::super::key_hold::KEY_HOLD_TIMEOUT);
         assert!(!cx.read(|cx| self.window.read(cx).holds_keys()));
     }
 

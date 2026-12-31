@@ -1,7 +1,7 @@
 //! Ordered key delivery around key-invoked extension commands.
 use super::*;
 use crate::app::editor::{EditorView, Reveal};
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 use gpui::EntityInputHandler;
 use knot_protocol::ExtensionKey;
 
@@ -323,9 +323,7 @@ fn the_timeout_releases_keys_held_after_accepting_an_input(cx: &mut TestAppConte
         fixture.host.read(cx).pending_view_request_count() == 1
     });
     assert!(fixture.holds_keys(cx));
-    cx.executor()
-        .advance_clock(super::super::key_hold::KEY_HOLD_TIMEOUT);
-    settle(cx);
+    advance(cx, super::super::key_hold::KEY_HOLD_TIMEOUT);
     assert!(!fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyzb");
     fixture
@@ -413,9 +411,7 @@ fn the_timeout_releases_keys_while_the_command_still_runs(cx: &mut TestAppContex
     });
     assert!(fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyz");
-    cx.executor()
-        .advance_clock(super::super::key_hold::KEY_HOLD_TIMEOUT);
-    settle(cx);
+    advance(cx, super::super::key_hold::KEY_HOLD_TIMEOUT);
     assert!(!fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyza");
     fixture

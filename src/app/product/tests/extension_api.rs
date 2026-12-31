@@ -1,6 +1,6 @@
 //! Public extension API capture, target authority, ownership, and unload.
 use super::*;
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 
 #[gpui::test]
 fn public_api_capture_survives_focus_and_nested_handlers_without_leaking_to_callbacks(
@@ -1602,8 +1602,7 @@ await commands.register("wait.timer-and-event", async () => {
             .as_deref()
             == Some("armed")
     });
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(10));
+    advance(cx, std::time::Duration::from_millis(10));
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     assert_eq!(
         cx.read_from_clipboard()
@@ -1654,19 +1653,15 @@ await commands.register("timers.arm", async () => {
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
         cx.read_from_clipboard().and_then(|item| item.text())
     };
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(74));
+    advance(cx, std::time::Duration::from_millis(74));
     assert_eq!(report(cx).as_deref(), Some("none"));
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(1));
+    advance(cx, std::time::Duration::from_millis(1));
     assert_eq!(report(cx).as_deref(), Some("timeout"));
 
     let execution = dispatch_product_command(&window, native_window, "timers.arm", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(10));
-    settle(cx);
+    advance(cx, std::time::Duration::from_millis(10));
     assert_eq!(
         cx.read_from_clipboard()
             .and_then(|item| item.text())

@@ -2,7 +2,7 @@
 //! `completion` contributes, and the latest one serving a language's paste
 //! contract answers a paste.
 
-use crate::test_support::settle;
+use crate::test_support::{advance, settle};
 
 use super::extension_restart::{Fixture, start_allowing_failures};
 use super::*;
@@ -288,7 +288,7 @@ fn an_incomplete_provider_is_asked_again_as_the_word_grows_and_its_stale_call_ab
     // The next keystroke asks again, which aborts the unanswered call; the
     // new call waits on a timer, so the abort reaches the provider first.
     type_text(&window, "x", cx);
-    crate::test_support::advance(cx, std::time::Duration::from_millis(250));
+    advance(cx, std::time::Duration::from_millis(250));
     crate::test_support::wait_until(cx, |cx| {
         cx.read(|cx| {
             editor
@@ -372,7 +372,7 @@ fn typing_a_word_opens_the_list_after_the_delay_and_more_typing_restarts_it(
     let open =
         |cx: &mut TestAppContext| cx.read(|cx| editor.read(cx).completion_surface().is_some());
     let wait = |millis, cx: &mut TestAppContext| {
-        crate::test_support::advance(cx, std::time::Duration::from_millis(millis));
+        advance(cx, std::time::Duration::from_millis(millis));
     };
 
     type_text(&window, "a", cx);
@@ -421,9 +421,7 @@ fn completion_auto_off_keeps_typing_from_opening_the_list(cx: &mut TestAppContex
         cx,
     );
     type_text(&window, "ab", cx);
-    cx.executor()
-        .advance_clock(std::time::Duration::from_millis(500));
-    settle(cx);
+    advance(cx, std::time::Duration::from_millis(500));
     cx.read(|cx| assert!(editor.read(cx).completion_surface().is_none()));
     // A trigger character still opens it.
     type_text(&window, ".", cx);
