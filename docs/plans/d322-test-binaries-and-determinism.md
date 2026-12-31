@@ -58,7 +58,7 @@ The integration tests link one binary, `terminal`, and the environment test runs
 itself again as a child process. Its Windows branch is still to be confirmed by
 the `platforms` CI job.
 
-### 4. Isolated git environment and shared fixtures
+### 4. Isolated git environment and shared fixtures 🚧
 
 No test calls `set_var`, and git helpers and the fake backend exist once.
 
@@ -66,13 +66,16 @@ No test calls `set_var`, and git helpers and the fake backend exist once.
 - New `src/test_support/git.rs`: the variables of `isolate` and the helpers of
   `crates/knot-ext-vcs/tests/vcs/repo.rs`, with `Command::envs`.
   `cached_changes` stays in `knot-ext-vcs`.
-- `src/app/product/driver/`: `start_with_config` (`product.rs`) and
-  `launch_windows` (`application.rs`) install `ApplicationProcessEnvironment`
-  with Knot's own environment plus those variables. Terminals do not read this
-  global.
+- `install_globals` (`src/app/product/driver/setup.rs`), which every driver
+  entry point and the library's own product tests call, installs
+  `ApplicationProcessEnvironment` with Knot's own environment plus those
+  variables. Terminals do not read this global.
 - Remove the copies in `vcs_integrations.rs` and `vim_integrations.rs`, and use
   the helper in `the_checked_example_runs_git_and_follows_lines`
-  (`src/app/product/tests/processes.rs`), which must install the global itself.
+  (`src/app/product/tests/processes.rs`).
+- The variables also override `core.excludesFile` and `core.attributesFile`,
+  since git reads the user's `~/.config/git/ignore` without a config file. The
+  Node tests of `@knot/git` get the same isolation from `test/isolateGit.ts`.
 - `knot-app`: `#[path = "../../../knot-ext-vcs/tests/vcs/fake.rs"] mod fake;`
   replaces `FakeRepository`.
 
