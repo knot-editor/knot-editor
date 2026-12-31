@@ -74,27 +74,29 @@ No test moves the clock inside a wait, and polling sleeps are gone.
 - ✅ `search.rs` (6 loops) and `compare.rs` (2) call `advance(cx, delay)` once,
   then wait. `TestCommand::finish` in the driver settles, so a package has armed
   its timer for what a command changed.
-- Replace the other `advance_clock` calls in tests under `src/app` with
-  `advance`. `outlast_key_hold` in the driver uses it too. If a test cannot
-  settle because it holds a package's turn, stop and ask. Open:
-  `keys_after_enter_on_pending_rows_reach_the_opened_document` in
-  `product/tests/key_hold.rs`, whose package reads the clipboard in a loop.
+- ✅ The other tests under `src/app`, and `outlast_key_hold` in the driver, use
+  `advance`. The picker of `product/tests/key_hold.rs` waits for its rows on a
+  held host request, so its package parks.
 - ✅ Replace hand-rolled polls with `wait_until` or `wait_until_eq`:
   `terminal/{mouse_tests,session_tests,view/tests}.rs`, `editor/tests.rs`, and
   `product/tests/processes.rs`. In `product/tests/recovery.rs` everything runs
   on the test executor, so one settle replaces the poll.
 - ✅ Terminal tests that advance past the quiet delay first wait for the session
   to have seen the output (`quiet_check_pending`), which a PTY thread signals.
+  The shell then waits on `read`, so no later prompt puts the check off.
 - ✅ Keep the fixed sleeps that check that nothing happens: `session_tests.rs`
   (restart), `product/tests/{terminal,files}.rs`, `editor/tests.rs` (missing
   location), and `knot-terminal`'s `pty.rs`.
-- `scripts/check-parks.sh`: also reject `advance_clock` outside the driver. It
-  waits for the open test above.
+- ✅ `scripts/check-parks.sh` also rejects `advance_clock` outside the driver.
 
 **Tests:** the changed tests pass 20 times in a row (`for i in {1..20}` around
 `cargo nextest run` with a filter that selects them, stopping at a failure).
 
 **Review gate:** `just check`, and the stress run.
+
+**Open:** the stress run sometimes fails in
+`search::the_result_keys_step_through_the_matches_until_the_tab_closes`: the
+second F4 leaves only the first opened match selected. The cause is unknown.
 
 **Model:** Opus; a wrong wait is a flaky test.
 
