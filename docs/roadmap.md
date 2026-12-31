@@ -28,7 +28,7 @@ point.
 
 ## Next up
 
-- D322 — Cut test compile/link fan-out and fix test determinism and soundness.
+- D322 — Cut test compile/link fan-out and fix test determinism and soundness. 🚧
 - D327 — Deduplicate SQLite setup, Picker DTOs, handler boilerplate, and shared TS utilities.
 - D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection.
 - B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure.
@@ -156,7 +156,7 @@ hold the analyses that support some items.
     native tables) from Rust instead of hand-mirroring and string-splitting
     ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
 
-- **D322 — Cut test compile/link fan-out and fix test determinism and soundness**
+- **D322 — Cut test compile/link fan-out and fix test determinism and soundness** 🚧
   - Depends on: none
   - Description: `cargo nextest` compiles and links 7 empty test binaries (6
     linking `knot` + `gpui` + `v8` in `knot-app` and `knot-ext-*`, plus
@@ -174,7 +174,8 @@ hold the analyses that support some items.
     `knot-ext-languages` by topic, replace `env::set_var` with `Command::envs`,
     replace `add_window_view` and clock-polling/`sleep` loops, auto-discover
     bundled packages, and deduplicate test fixtures
-    ([report](reports/architecture-review.md#2-tests-architecture)).
+    ([report](reports/architecture-review.md#2-tests-architecture),
+    [plan](plans/d322-test-binaries-and-determinism.md)).
 
 - **D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection**
   - Depends on: none
