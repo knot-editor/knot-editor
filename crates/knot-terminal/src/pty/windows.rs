@@ -4,7 +4,6 @@ use std::{
     ffi::{OsStr, OsString, c_void},
     fs::File,
     io::{self, Read, Write},
-    mem,
     os::windows::{
         ffi::OsStrExt as _,
         io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle},
@@ -128,7 +127,7 @@ impl AttributeList {
         if size == 0 {
             return Err(io::Error::last_os_error());
         }
-        let mut storage = vec![0usize; size.div_ceil(mem::size_of::<usize>())];
+        let mut storage = vec![0usize; size.div_ceil(size_of::<usize>())];
         let list = storage.as_mut_ptr().cast::<c_void>();
         // SAFETY: `storage` is pointer-aligned and holds at least `size` bytes.
         if unsafe { InitializeProcThreadAttributeList(list, 1, 0, &mut size) } == 0 {
@@ -143,7 +142,7 @@ impl AttributeList {
                 0,
                 PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE as usize,
                 hpc as *const c_void,
-                mem::size_of::<HPCON>(),
+                size_of::<HPCON>(),
                 ptr::null_mut(),
                 ptr::null(),
             )
@@ -211,7 +210,7 @@ pub(super) fn spawn(size: TerminalSize, options: &PtyOptions) -> io::Result<Spaw
     let attributes = AttributeList::for_pseudoconsole(console.0)?;
 
     let mut startup = STARTUPINFOEXW::default();
-    startup.StartupInfo.cb = mem::size_of::<STARTUPINFOEXW>() as u32;
+    startup.StartupInfo.cb = size_of::<STARTUPINFOEXW>() as u32;
     // Prevent the child from inheriting redirected stdio handles from our own
     // process (for example under a test runner) instead of attaching to ConPTY.
     startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
@@ -240,8 +239,9 @@ pub(super) fn spawn(size: TerminalSize, options: &PtyOptions) -> io::Result<Spaw
     if created == 0 {
         return Err(io::Error::last_os_error());
     }
-    // SAFETY: `CreateProcessW` returned newly owned process and thread handles.
+    // SAFETY: `CreateProcessW` returned a newly owned thread handle.
     let _thread = unsafe { OwnedHandle::from_raw_handle(process_info.hThread) };
+    // SAFETY: `CreateProcessW` returned a newly owned process handle.
     let process = Arc::new(unsafe { OwnedHandle::from_raw_handle(process_info.hProcess) });
     // SAFETY: `process` is a valid process handle.
     let pid = match unsafe { GetProcessId(process.as_raw_handle()) } {

@@ -923,7 +923,7 @@ await commands.register("runner.go", async () => {
             std::time::Instant::now() < deadline,
             "the command did not exit"
         );
-        crate::test_support::settle(cx);
+        settle(cx);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     cx.read(|cx| {
