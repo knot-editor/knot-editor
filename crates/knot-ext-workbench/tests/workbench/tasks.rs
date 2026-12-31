@@ -81,8 +81,12 @@ await commands.register("test.defined", () => {});
     let _running = window.start_command("tasks.run", cx);
     wait_until(cx, |cx| window.transient_open(cx));
     window.press("enter", cx);
-    let ran = || std::fs::read_to_string(root.join("ran")).unwrap_or_default();
-    wait_until_eq(cx, |_| ran(), "a.txt:2\n");
+    // `cmd.exe` echoes the space before the redirection and ends lines with CRLF.
+    let ran = || {
+        let text = std::fs::read_to_string(root.join("ran")).unwrap_or_default();
+        text.trim().to_owned()
+    };
+    wait_until_eq(cx, |_| ran(), "a.txt:2");
 }
 
 const TASKS: &str = "builtin.tasks";
