@@ -159,7 +159,6 @@ test-support = [
     "dep:tempfile",
     "gpui/test-support",
     "knot-core/test-support",
-    "knot-host/test-support",
     "knot-model/test-support",
     "knot-protocol/test-support",
 ]
@@ -168,7 +167,6 @@ test-support = [
 criterion = { workspace = true }
 rusqlite = { workspace = true }
 knot-core = { path = "crates/knot-core", features = ["test-support"] }
-knot-host = { path = "crates/knot-host", features = ["test-support"] }
 knot-model = { path = "crates/knot-model", features = ["test-support"] }
 knot-protocol = { path = "crates/knot-protocol", features = ["test-support"] }
 jsonc-parser = { workspace = true }

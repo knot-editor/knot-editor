@@ -44,10 +44,7 @@ fn harness(cx: &mut TestAppContext) -> Harness {
     cx.set_global(ApplicationFileSystems(Arc::new(providers)));
     let host = cx.update(crate::app::extensions::host::install);
     let key = ExtensionKey::new(ExtensionId::new(901), ExtensionLifecycleId::new(1));
-    host.update(cx, |host, _| {
-        host.load(key, knot_host::pool::ExtensionConfig::default())
-            .unwrap()
-    });
+    host.update(cx, |host, _| host.load(key).unwrap());
     Harness {
         documents,
         host,

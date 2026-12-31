@@ -270,7 +270,7 @@ mod tests {
             cx.set_global(ApplicationProductCommands(commands));
             let host = install(cx);
             let context = host.update(cx, |host, cx| {
-                host.load(key, ExtensionConfig::default()).unwrap();
+                host.load(key).unwrap();
                 HostContext::new(
                     knot_protocol::RequestContext {
                         extension: key.extension,
@@ -323,7 +323,7 @@ mod tests {
             cx.set_global(ApplicationProductCommands(commands));
             let host = install(cx);
             let context = host.update(cx, |host, cx| {
-                host.load(key, ExtensionConfig::default()).unwrap();
+                host.load(key).unwrap();
                 host.set_test_storage_root(root.to_owned(), cx);
                 host.storage_owners.insert(
                     key,

@@ -779,17 +779,14 @@ impl RuntimePool {
         self.scheduler_handle.diagnostics()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn is_released(&self, key: ExtensionKey) -> bool {
         self.scheduler_handle.is_released(key)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn activity(&self) -> crate::scheduler::Activity {
         self.scheduler_handle.activity()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn wait_for_turn(&self, finished: u64, timeout: Duration) -> bool {
         self.scheduler_handle.wait_for_turn(finished, timeout)
     }

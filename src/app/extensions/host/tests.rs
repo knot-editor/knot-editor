@@ -2,6 +2,15 @@ use super::*;
 use crate::test_support::settle;
 use gpui::TestAppContext;
 
+/// Timers that never expire.
+struct InertTimers;
+
+impl TimerDriver for InertTimers {
+    fn start(&self, _: std::time::Duration, _: Box<dyn FnOnce() + Send>) -> TimerGuard {
+        TimerGuard::new(())
+    }
+}
+
 #[gpui::test]
 fn application_context_failures_have_distinct_results(cx: &mut TestAppContext) {
     use knot_protocol::{RequestContext, RequestId};
@@ -11,7 +20,7 @@ fn application_context_failures_have_distinct_results(cx: &mut TestAppContext) {
         let host = install(cx);
         let key = ExtensionKey::new(ExtensionId::new(701), ExtensionLifecycleId::new(1));
         host.update(cx, |host, cx| {
-            host.load(key, ExtensionConfig::default()).unwrap();
+            host.load(key).unwrap();
             let request = RequestContext {
                 extension: key.extension,
                 lifecycle: key.lifecycle,
@@ -87,16 +96,14 @@ fn nested_view_result_rejects_a_detached_captured_target(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn product_owns_one_bounded_pool(cx: &mut TestAppContext) {
+fn removing_the_host_releases_its_pool(cx: &mut TestAppContext) {
     let pool = cx.update(|cx| {
         let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
         cx.set_global(ApplicationProductCommands(commands));
         install(cx);
 
         let host = cx.global::<ApplicationExtensionHost>()._host.clone();
-        let diagnostics = host.read(cx).pool.diagnostics();
-        assert!(diagnostics.worker_count > 0);
-        assert!(diagnostics.extensions.is_empty());
+        assert!(!host.read(cx).pool.activity().busy);
         let pool = Arc::downgrade(&host.read(cx).pool);
 
         drop(host);
@@ -111,36 +118,36 @@ fn product_owns_one_bounded_pool(cx: &mut TestAppContext) {
 fn product_host_owns_reload_identity_and_foreground_teardown(cx: &mut TestAppContext) {
     use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
-    cx.update(|cx| {
+    let host = cx.update(|cx| {
         let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
         cx.set_global(ApplicationProductCommands(commands));
-        install(cx);
-
-        let host = cx.global::<ApplicationExtensionHost>()._host.clone();
-        let first = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1));
-        let neighbor = ExtensionKey::new(ExtensionId::new(8), ExtensionLifecycleId::new(1));
-        host.update(cx, |host, _| {
-            host.load(first, ExtensionConfig::default()).unwrap();
-            host.load(neighbor, ExtensionConfig::default()).unwrap();
-            assert_eq!(host.lifecycles.len(), 2);
-            assert_eq!(
-                host.pool.diagnostics().worker_count,
-                PoolConfig::default_workers().get()
-            );
-        });
-
-        host.update(cx, |host, cx| {
-            host.unload(first, cx).unwrap();
-            let replacement = ExtensionKey::new(first.extension, ExtensionLifecycleId::new(2));
-            host.load(replacement, ExtensionConfig::default()).unwrap();
-            assert!(!host.lifecycles.contains(&first));
-            assert!(host.lifecycles.contains(&replacement));
-            assert!(host.lifecycles.contains(&neighbor));
-        });
-
-        drop(host);
-        drop(cx.remove_global::<ApplicationExtensionHost>());
+        install(cx)
     });
+    let first = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1));
+    let replacement = ExtensionKey::new(first.extension, ExtensionLifecycleId::new(2));
+    let neighbor = ExtensionKey::new(ExtensionId::new(8), ExtensionLifecycleId::new(1));
+    let pool = host.update(cx, |host, cx| {
+        host.load(first).unwrap();
+        host.load(neighbor).unwrap();
+        assert_eq!(host.lifecycles.len(), 2);
+
+        host.unload(first, cx).unwrap();
+        assert!(!host.lifecycles.contains(&first));
+        host.pool.clone()
+    });
+    crate::test_support::wait_until(cx, |_| pool.is_released(first));
+    drop(pool);
+
+    host.update(cx, |host, _| host.load(replacement).unwrap());
+    settle(cx);
+    host.update(cx, |host, _| {
+        assert!(!host.lifecycles.contains(&first));
+        assert!(host.lifecycles.contains(&replacement));
+        assert!(host.lifecycles.contains(&neighbor));
+    });
+
+    drop(host);
+    cx.update(|cx| drop(cx.remove_global::<ApplicationExtensionHost>()));
 }
 
 #[gpui::test]
@@ -199,12 +206,11 @@ fn diagnostic_client_loads_multiple_extensions_through_product_transport(cx: &mu
 #[test]
 fn failed_entry_rolls_back_the_existing_host_lifecycle() {
     use crate::app::extensions::package::{Manifest, PackageOrigin};
-    use knot_host::{
-        lifecycle::ExtensionState,
-        pool::{ExtensionExit, ExtensionPool},
-    };
 
-    let (pool, mut inbox) = ExtensionPool::new(PoolConfig::single_worker());
+    let (pool, mut inbox) = ExtensionPool::new(PoolConfig::new(
+        std::num::NonZeroUsize::MIN,
+        Arc::new(InertTimers),
+    ));
     let key = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
     let plan = DependencyPlan::new(crate::app::extensions::package::DiscoveryReport {
         packages: vec![InstalledPackage {
@@ -269,9 +275,6 @@ fn failed_entry_rolls_back_the_existing_host_lifecycle() {
         reason: ExtensionExit::Unloaded,
     }) if ended == key)
     );
-    assert_eq!(
-        pool.diagnostics().extensions[0].state,
-        ExtensionState::Stopping
-    );
+    assert!(!pool.activity().busy);
     assert!(pool.unload(key).is_err());
 }
