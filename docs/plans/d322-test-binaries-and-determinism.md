@@ -42,25 +42,10 @@ never moves the fake clock while polling. Nothing changes for the user.
 
 ## Checkpoints
 
-### 1. Empty targets and one `knot-app` binary 🚧
+### 1. Empty targets and one `knot-app` binary ✅
 
-No empty test binary is built, `knot-app` links one integration binary, and the
-startup test covers every bundled package.
-
-**Implementation context**
-- `test = false` on the lib of `crates/knot-ext-{languages,vcs,vim,workbench}`
-  and `crates/knot-grammars`, and on the lib and bin of `crates/knot-app`.
-- Move the three files of `crates/knot-app/tests/` to `tests/app/` as modules
-  of a new `main.rs`. Fix the relative `include_str!` of `fake.js`.
-- `bundled_packages_load_with_product_discovery`: take the names from the
-  manifests of `packages()` instead of the list.
-
-**Tests:** the same tests run as before; compare `cargo nextest list` counts.
-
-**Review gate:** `just check`; `cargo nextest list --workspace` shows no
-`knot-app` binary but `app`.
-
-**Model:** Sonnet; mechanical.
+Crates without unit tests build no empty test binary, `knot-app` links only
+`app`, and the startup test takes the package names from their manifests.
 
 ### 2. Language cases report every topic
 
