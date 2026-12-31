@@ -1,6 +1,13 @@
 //! Fixtures of the host operations the engine tests request. They have the wire
 //! names of the application's handlers, and take every argument the facade sends,
 //! because an unknown one is an error.
+//!
+//! `mutates` must match the real handler: the host does not cancel a dropped
+//! provider call that is awaiting a mutation of its own provider.
+//!
+//! Some arguments are looser than the real ones: a plain string or any JSON in
+//! place of an application type, and no `check` rules. Only the tests in `knot`
+//! cover those.
 
 use knot_protocol::declarations::{
     DeclaredRequest, DeclaredResponse, DecodeError, EncodedValue, Handler, HostArguments,
