@@ -640,3 +640,74 @@ fn shutdown_and_forced_termination_settle_pending_executions() {
     );
     pool.shutdown();
 }
+
+#[test]
+fn host_error_response_rejects_the_request_and_propagates_from_the_root() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(1);
+    pool.load(runtime, IsolateConfig::default()).unwrap();
+    let execution = pool
+        .execute_fixture_module(
+            runtime,
+            "file:///fixtures/request-error.js",
+            "import * as knot from 'knot'; const { workbench } = knot; await workbench.writeClipboardText('wait');",
+        )
+        .unwrap();
+    let request = pool.receive_request().unwrap();
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: request.id,
+        result: Err(test_failure("RevisionConflict")),
+    })
+    .unwrap();
+    let error = execution.wait().unwrap_err();
+    assert_eq!(error.kind(), RuntimeErrorKind::Rejection);
+    assert!(error.message().contains("RevisionConflict"));
+    assert_eq!(error.source(), Some("file:///fixtures/request-error.js"));
+    assert_eq!(
+        &*pool
+            .execute(runtime, "recover-after-host-error.js", "6 * 7")
+            .unwrap()
+            .wait()
+            .unwrap()
+            .value,
+        "42"
+    );
+    pool.shutdown();
+}
+
+#[test]
+fn a_host_error_reaches_javascript_with_a_stable_name_and_its_code() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(2);
+    pool.load(runtime, IsolateConfig::default()).unwrap();
+    let execution = pool
+        .execute_fixture_module(
+            runtime,
+            "file:///fixtures/host-error.js",
+            r#"
+                import { workbench } from "knot";
+                try {
+                    await workbench.readClipboardText();
+                } catch (error) {
+                    globalThis.hostError = `${error.name}:${error.code}`;
+                }
+            "#,
+        )
+        .unwrap();
+    let request = pool.receive_request().unwrap();
+    pool.respond(HostResponse {
+        extension: runtime.extension,
+        lifecycle: runtime.lifecycle,
+        id: request.id,
+        result: Err(test_failure("ProbeFailed")),
+    })
+    .unwrap();
+    execution.wait().unwrap();
+    assert_eq!(
+        run(&pool, runtime, "hostError"),
+        "KnotHostError:ProbeFailed"
+    );
+    pool.shutdown();
+}

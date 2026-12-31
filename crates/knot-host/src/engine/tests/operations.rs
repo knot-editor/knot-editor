@@ -15,9 +15,10 @@ use knot_protocol::declarations::{
 };
 use knot_protocol::{
     BufferHandle, BufferSubscriptionId, ByteRange, Command, CommandInvocationId,
-    CommandInvokeDispatch, CommandName, CommandRegistrationId, DocumentInfo, EditorContribution,
-    KeybindingArguments, ProviderRegistrationId, TextEdit, TextSnapshot, TreeAction,
-    TreeProviderRegistrationId, ViewNodeTarget, WorkbenchObservation, WorkbenchSubscriptionId,
+    CommandInvokeDispatch, CommandName, CommandOutcome, CommandRegistrationId, DocumentInfo,
+    EditorContribution, KeybindingArguments, ProviderRegistrationId, TextEdit, TextSnapshot,
+    TreeAction, TreeProviderRegistrationId, ViewNodeTarget, WorkbenchObservation,
+    WorkbenchSubscriptionId,
 };
 use std::collections::BTreeMap;
 
@@ -137,6 +138,20 @@ pub(super) async fn invoke_command(
     _: Command,
 ) -> Result<CommandInvokeDispatch, TransportError> {
     Err(TransportError::UnsupportedOperation)
+}
+
+#[derive(Clone, Debug, PartialEq, HostArguments)]
+pub(super) struct InlineArguments {
+    pub invocation: CommandInvocationId,
+    pub outcome: CommandOutcome,
+}
+
+#[host_operation("completeInlineCommand")]
+pub(super) async fn complete_inline_command(
+    _: (),
+    _: InlineArguments,
+) -> Result<(), TransportError> {
+    Ok(())
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]
@@ -299,7 +314,8 @@ pub(super) async fn unregister_tree_provider(
 pub(super) struct ServeArguments {
     pub owner: String,
     pub name: String,
-    pub schema: serde_json::Value,
+    /// The schema as JSON text.
+    pub schema: String,
     pub options: Option<serde_json::Value>,
 }
 
