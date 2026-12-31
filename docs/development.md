@@ -356,7 +356,7 @@ query or editing-data changes the new grammar needs.
 ## Website
 
 `website/` holds the static site served at <https://knot-editor.com>. It has no
-build step: open `website/index.html` in a browser to preview it. The
+build step: preview it with `python3 -m http.server -d website 8000`. The
 [website workflow](../.github/workflows/pages.yml) publishes the folder to
 GitHub Pages when a push to `main` changes it. The custom domain is configured
 in the repository's Pages settings, with DNS records managed in Cloudflare.

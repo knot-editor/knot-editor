@@ -130,8 +130,7 @@ h1 {
   border-radius: 10px;
   font-family: var(--mono);
   font-size: 0.8rem;
-  white-space: pre-wrap;
-  word-break: break-all;
+  overflow-x: auto;
   text-align: left;
 }
 
@@ -160,6 +159,31 @@ h1 {
   border-radius: 12px;
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
 }
+
+.example {
+  max-width: 720px;
+  margin-inline: auto;
+  padding-bottom: 56px;
+}
+
+.example h2 { margin: 0 0 4px; }
+
+.example p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.example pre {
+  margin: 16px 0 0;
+  padding: 18px 20px;
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font: 0.85rem/1.6 var(--mono);
+}
+
+.example code { font-family: var(--mono); }
 
 .features {
   display: grid;

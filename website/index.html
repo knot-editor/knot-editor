@@ -37,16 +37,33 @@
       <p class="lede">
         Knot is an editing environment inspired by Emacs: everything is
         scriptable, but with a native interface, asynchronous execution, and
-        language tooling built in. It aims to feel lightweight, fast,
-        inspectable, and extensible.
+        syntax highlighting for more than twenty languages.
       </p>
       <p class="actions">
         <a class="button primary" href="https://github.com/knot-editor/knot-editor">View on GitHub</a>
       </p>
-      <pre class="install"><code>brew tap knot-editor/knot &amp;&amp; brew trust knot-editor/knot &amp;&amp; brew install --cask knot@nightly</code></pre>
-      <p class="status"><strong>Early development.</strong> Nightly builds for Apple Silicon Macs — no stable releases yet.</p>
+      <pre class="install"><code>brew tap knot-editor/knot
+brew trust knot-editor/knot
+brew install --cask knot@nightly</code></pre>
+      <p class="status"><strong>Early development.</strong> Nightly builds for Apple Silicon Macs, and for
+        <a href="https://github.com/knot-editor/knot-editor/releases">Windows as a zip</a>. No stable releases yet.</p>
       <img class="screenshot" src="/screenshot.webp" width="2400" height="1430"
         alt="Knot editing a Rust file, with the file explorer on the left, the symbol outline on the right, and the Git log below">
+    </section>
+
+    <section class="example">
+      <h2>Your config is code</h2>
+      <p>A few lines in <code>post-init.js</code> put lazygit one key away.</p>
+      <pre><code>import { commands, keymaps, terminals, workspaces } from "knot";
+
+// Open lazygit in a maximized terminal.
+await commands.register("me.lazygit", async ({ target }) =&gt; {
+  const workspace = await workspaces.get(target.windowTarget);
+  await terminals.open({ command: "lazygit", cwd: workspace?.roots[0]?.uri });
+  await commands.invoke("workbench.toggle-maximize-pane");
+});
+
+keymaps.bind("cmd-shift-g", "me.lazygit");</code></pre>
     </section>
 
     <section class="features" aria-label="Features">
@@ -54,7 +71,7 @@
         <h2>Programmable to the core</h2>
         <p>Configuration, keybindings, extensions, and workflows are ordinary
         JavaScript or TypeScript. Built-in features use the same public APIs
-        your extensions do — bundled code gets no special privileges.</p>
+        your extensions do, so you can disable or replace them.</p>
       </article>
       <article>
         <h2>Native and fast</h2>
@@ -62,16 +79,15 @@
         rendering stay native, so scripting never costs you responsiveness.</p>
       </article>
       <article>
-        <h2>Never blocks</h2>
-        <p>Language servers, search, Git, and external commands run
-        asynchronously. Extensions progress independently of each other and
-        of your typing.</p>
+        <h2>Git client</h2>
+        <p>Stage hunks, commit, switch branches, stash, and push. Browse the
+        log, compare changes side by side, and see who last touched the
+        current line.</p>
       </article>
       <article>
-        <h2>Workflows you can replace</h2>
-        <p>Higher-level workflows such as projects ship as ordinary bundled
-        extensions built on public primitives. Disable them, replace them, or
-        write your own.</p>
+        <h2>Vim mode</h2>
+        <p>Modal editing with motions, operators, text objects, and an Ex
+        command line. It is a bundled extension, one setting away.</p>
       </article>
       <article>
         <h2>A real terminal</h2>

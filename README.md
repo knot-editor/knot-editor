@@ -3,9 +3,9 @@
 **A modern programmable editor.**
 
 Knot is a text editor inspired by Emacs: everything is scriptable, but with a
-native GPU-rendered interface, asynchronous execution, and language tooling
-built in. It is written in Rust on [gpui](https://www.gpui.rs), and you extend
-it in TypeScript or JavaScript.
+native GPU-rendered interface, asynchronous execution, and syntax
+highlighting for more than twenty languages. It is written in Rust on
+[gpui](https://www.gpui.rs), and you extend it in TypeScript or JavaScript.
 
 Website: <https://knot-editor.com>
 
@@ -34,19 +34,24 @@ Website: <https://knot-editor.com>
   TypeScript, Python, Go, and Markdown
 - Themes: Knot Islands, One Dark, One Light, Catppuccin, Tokyo Night, and Solarized, with a
   light/dark/system mode
+- Vim mode: motions, operators, text objects, visual modes, and an Ex command line
+- A Git client: stage hunks, commit, branch, stash, and push, with a log, blame,
+  and side-by-side diffs
+- Find and replace, line numbers, folding, and a status bar
 - Multiple windows, split panes, and tabs you can drag between them
-- Multi-root workspaces with a file explorer
+- Multi-root workspaces with a file explorer, a symbol outline, and bookmarks
 - An integrated terminal (backed by libghostty) that opens in your
   project's folder and survives moving between panes and windows
+- Tasks defined in JavaScript, each run in its own terminal
 - A command palette, plus settings and keybindings you can override from your
   config
 - Named projects that switch with their layouts and unsaved text
 - Extensions that contribute commands, dockable tree and text views, pickers,
   prompts, decorations, themes, languages, and completion
 
-Not there yet: Find, line numbers, a status bar, and language servers. Work
-toward a daily-driver editor is under way; the [roadmap](docs/roadmap.md) has
-the details.
+Not there yet: language servers and multi-cursor editing. The
+[roadmap](docs/roadmap.md) has the details.
+
 ## Nightly builds
 
 On an Apple Silicon Mac, the latest nightly installs through Homebrew:
@@ -57,7 +62,12 @@ brew trust knot-editor/knot
 brew install --cask knot@nightly
 ```
 
-`brew upgrade` follows later nightlies. There are no stable releases yet.
+`brew upgrade` follows later nightlies.
+
+On Windows, download the latest `windows-nightly` zip from the
+[releases](https://github.com/knot-editor/knot-editor/releases) and unpack it.
+
+There are no stable releases yet.
 
 ## Build and run
 
