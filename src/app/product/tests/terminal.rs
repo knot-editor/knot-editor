@@ -4,7 +4,7 @@ use crate::app::documents::DocumentDirty;
 #[cfg(unix)]
 use crate::app::product::TerminalTabIcon;
 use crate::app::product::relocate::TabRelocationSource;
-use crate::test_support::{settle, wait_until, wait_until_eq};
+use crate::test_support::{advance, settle, wait_until, wait_until_eq};
 
 fn capture_active_tab(window: &Entity<KnotWindow>, cx: &TestAppContext) -> TabRelocationSource {
     cx.read(|cx| {
@@ -1286,9 +1286,7 @@ fn a_terminal_changing_directory_records_the_window_layout(cx: &mut TestAppConte
     })
     .unwrap();
     let published = |cx: &mut TestAppContext| {
-        cx.executor()
-            .advance_clock(super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
-        settle(cx);
+        advance(cx, super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
         cx.read(|cx| {
             let (_, layout) = window.read(cx).view_state.published.clone().unwrap();
             serde_json::to_string(&layout).unwrap()
@@ -1315,13 +1313,18 @@ fn a_terminal_changing_directory_records_the_window_layout(cx: &mut TestAppConte
             .clone()
     });
     session.update(cx, |session, _| session.send(b"cd nested\r".to_vec()));
+    // Nothing but the shell's output tells the window about the change, so
+    // the session must also have seen some.
     wait_until(cx, |cx| {
-        session
-            .read_with(cx, |session, _| session.current_directory())
-            .is_some_and(|directory| directory.ends_with("nested"))
+        session.read_with(cx, |session, _| {
+            session.quiet_check_pending()
+                && session
+                    .current_directory()
+                    .is_some_and(|directory| directory.ends_with("nested"))
+        })
     });
-    // Nothing but the shell's output tells the window about the change.
-    wait_until(cx, |cx| published(cx).contains("nested"));
+    let layout = published(cx);
+    assert!(layout.contains("nested"), "{layout}");
 }
 
 #[gpui::test]

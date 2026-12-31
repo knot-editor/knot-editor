@@ -436,6 +436,13 @@ impl TerminalSession {
         cx.notify();
     }
 
+    /// Whether output waits to go quiet before the session checks its
+    /// directory and program.
+    #[cfg(test)]
+    pub(crate) fn quiet_check_pending(&self) -> bool {
+        self.last_output.is_some()
+    }
+
     /// Check the current directory and the program's status once output has
     /// been quiet for a while. Output during the wait only moves its end: one
     /// task serves it.

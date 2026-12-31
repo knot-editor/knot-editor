@@ -302,7 +302,9 @@ fn dropping_ends_a_running_program_without_hanging() {
         assert!(Instant::now() < deadline, "the child is still running");
         std::thread::sleep(Duration::from_millis(10));
     }
-    // Nothing is reported after shutdown, the exit included.
+    // Nothing is reported after shutdown, the exit included. A negative check:
+    // no event says that the PTY's threads will send nothing more, so give a
+    // wrong one time to arrive.
     std::thread::sleep(Duration::from_millis(300));
     assert!(
         events

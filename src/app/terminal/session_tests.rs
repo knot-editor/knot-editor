@@ -1,6 +1,6 @@
 #![cfg(unix)]
 
-use crate::test_support::settle;
+use crate::test_support::{advance, settle, wait_until};
 
 use std::{
     fs,
@@ -37,24 +37,24 @@ fn output(session: &TerminalSession) -> String {
         .unwrap_or_default()
 }
 
+#[track_caller]
 fn wait_for(
     cx: &mut TestAppContext,
     session: &Entity<TerminalSession>,
     condition: impl Fn(&TerminalSession) -> bool,
 ) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < deadline {
-        settle(cx);
-        if session.read_with(cx, |session, _| condition(session)) {
-            return;
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    panic!(
-        "timed out waiting for terminal; status: {:?}, output: {:?}",
-        session.read_with(cx, |session, _| session.status()),
-        session.read_with(cx, |session, _| output(session)),
-    );
+    wait_until(cx, |cx| {
+        session.read_with(cx, |session, _| condition(session))
+    });
+}
+
+/// Output goes quiet for long enough that the session checks its directory and
+/// program. The check starts once the output reaches the session from the PTY's
+/// thread, which can be after the terminal shows it.
+#[track_caller]
+fn fall_quiet(cx: &mut TestAppContext, session: &Entity<TerminalSession>) {
+    wait_for(cx, session, TerminalSession::quiet_check_pending);
+    advance(cx, Duration::from_secs(1));
 }
 
 fn process_exists(pid: u32) -> bool {
@@ -64,17 +64,15 @@ fn process_exists(pid: u32) -> bool {
         .is_ok_and(|output| output.status.success())
 }
 
-fn wait_for_pid(path: &Path) -> u32 {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < deadline {
-        if let Ok(contents) = fs::read_to_string(path)
-            && let Ok(pid) = contents.parse()
-        {
-            return pid;
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    panic!("timed out waiting for child PID at {}", path.display());
+fn wait_for_pid(path: &Path, cx: &mut TestAppContext) -> u32 {
+    let mut pid = None;
+    wait_until(cx, |_| {
+        pid = fs::read_to_string(path)
+            .ok()
+            .and_then(|contents| contents.parse().ok());
+        pid.is_some()
+    });
+    pid.unwrap()
 }
 
 #[gpui::test]
@@ -233,16 +231,14 @@ fn a_new_directory_is_announced_once_output_is_quiet(cx: &mut TestAppContext) {
 
     session.update(cx, |session, _| session.send(b".\r".to_vec()));
     wait_for(cx, &session, |session| output(session).contains("at:."));
-    cx.executor().advance_clock(Duration::from_secs(1));
-    settle(cx);
+    fall_quiet(cx, &session);
     assert_eq!(changes.get(), 0, "output alone announces nothing");
 
     session.update(cx, |session, _| session.send(b"nested\r".to_vec()));
     wait_for(cx, &session, |session| {
         output(session).contains("at:nested")
     });
-    cx.executor().advance_clock(Duration::from_secs(1));
-    settle(cx);
+    fall_quiet(cx, &session);
     assert_eq!(changes.get(), 1);
     session.update(cx, |session, cx| session.close(cx));
 }
@@ -417,7 +413,7 @@ fn repeated_close_reaps_child_without_blocking_foreground(cx: &mut TestAppContex
         pid_file.to_string_lossy().into_owned(),
     ));
     let session = cx.new(|cx| TerminalSession::new_with_options(options, cx));
-    let pid = wait_for_pid(&pid_file);
+    let pid = wait_for_pid(&pid_file, cx);
     assert!(process_exists(pid));
 
     let started = Instant::now();
@@ -429,14 +425,7 @@ fn repeated_close_reaps_child_without_blocking_foreground(cx: &mut TestAppContex
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Closed)
     });
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while process_exists(pid) && Instant::now() < deadline {
-        thread::sleep(Duration::from_millis(10));
-    }
-    assert!(
-        !process_exists(pid),
-        "closed terminal child {pid} remains alive"
-    );
+    wait_until(cx, |_| !process_exists(pid));
 }
 
 #[gpui::test]
@@ -470,8 +459,7 @@ fn an_ended_shell_keeps_its_directory_and_restarts_there(cx: &mut TestAppContext
     wait_for(cx, &session, |session| {
         output(session).contains("at:nested")
     });
-    cx.executor().advance_clock(Duration::from_secs(1));
-    settle(cx);
+    fall_quiet(cx, &session);
     // End of input ends the loop and the shell.
     session.update(cx, |session, _| session.send(vec![4]));
     wait_for(cx, &session, |session| {
@@ -1196,13 +1184,6 @@ fn reported(session: &TerminalSession) -> Option<(State, Option<u8>)> {
         .map(|record| (record.state, record.percent))
 }
 
-/// Output goes quiet for long enough that the session checks its program.
-fn fall_quiet(cx: &mut TestAppContext) {
-    settle(cx);
-    cx.executor().advance_clock(Duration::from_secs(1));
-    settle(cx);
-}
-
 #[gpui::test]
 fn a_prompt_or_the_end_of_the_process_leaves_only_results(cx: &mut TestAppContext) {
     let script = r"
@@ -1264,14 +1245,14 @@ fn a_killed_program_stops_working_once_its_shell_is_quiet(cx: &mut TestAppContex
     let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
     let working = Some((State::Working, None));
     wait_for(cx, &session, |session| reported(session) == working);
-    fall_quiet(cx);
+    fall_quiet(cx, &session);
     session.read_with(cx, |session, _| {
         assert_eq!(reported(session), working, "a quiet program still works");
     });
 
     session.update(cx, |session, _| session.send(b"\r".to_vec()));
     wait_for(cx, &session, |session| output(session).contains("back"));
-    fall_quiet(cx);
+    fall_quiet(cx, &session);
     session.read_with(cx, |session, _| assert_eq!(reported(session), None));
     session.update(cx, |session, cx| session.close(cx));
 }

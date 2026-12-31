@@ -1,15 +1,12 @@
 use super::{TerminalSession, TerminalStatus, TerminalView};
 use crate::app::terminal::session::lock;
-use crate::test_support::settle;
+use crate::test_support::{settle, wait_until};
 use gpui::{
     App, AppContext, Entity, Modifiers, MouseButton, MouseDownEvent, Pixels, Point, ScrollDelta,
     ScrollEvent, TestAppContext, point, px,
 };
 use knot_terminal::{PtyOptions, Scroll, Shell};
-use std::{
-    fs, thread,
-    time::{Duration, Instant},
-};
+use std::fs;
 
 struct Fixture {
     _directory: tempfile::TempDir,
@@ -17,16 +14,9 @@ struct Fixture {
     session: Entity<TerminalSession>,
 }
 
+#[track_caller]
 fn wait(cx: &mut TestAppContext, condition: impl Fn(&App) -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < deadline {
-        settle(cx);
-        if cx.read(&condition) {
-            return;
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    panic!("mouse fixture timed out");
+    wait_until(cx, |cx| cx.read(&condition));
 }
 
 fn sh(script: String) -> PtyOptions {
