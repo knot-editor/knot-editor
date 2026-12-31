@@ -338,6 +338,15 @@ hold the analyses that support some items.
     socket-handoff integration test for `knot-cli`
     ([report](reports/architecture-review.md#crate-and-dependency-hygiene)).
 
+- **D329 — Keep the Cargo target folder from filling the disk**
+  - Depends on: none
+  - Description: The shared `target/debug` reaches over 100 GB within days,
+    which rules out working in two worktrees. Cargo never deletes old output:
+    after four days it held 145 builds of `knot`, 183 of `knot-app`, and 182 of
+    `knot-model`, plus 27 GB of incremental caches, and each test binary that
+    uses the application statically links V8 and gpui (about 200 MB). Find an
+    approach that keeps two worktrees affordable without slowing down edits.
+
 ## Features
 
 ### Workspace, projects, and files
