@@ -5,8 +5,8 @@ use std::path::Path;
 use gpui::TestAppContext;
 
 use super::probe;
-use super::repo::{git, repository, run};
 use knot::test_support::TestWindow;
+use knot::test_support::git::{git, repository, run};
 use serde_json::Value;
 
 fn write(directory: &Path, name: &str, content: &str) {

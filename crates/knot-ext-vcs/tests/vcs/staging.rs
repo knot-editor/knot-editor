@@ -6,7 +6,7 @@ use std::path::Path;
 
 use gpui::TestAppContext;
 
-use super::repo::{cached_changes, git, repository};
+use knot::test_support::git::{git, repository};
 use knot::test_support::{
     CommandOutcome, TestProduct, TestTree, TestWindow, advance, resolved_tempdir, wait_until,
     wait_until_eq,
@@ -22,6 +22,20 @@ fn write(directory: &Path, name: &str, content: &str) {
 
 fn uri(path: &Path) -> String {
     url::Url::from_file_path(path).unwrap().to_string()
+}
+
+/// What `git diff --cached` shows for `file`: the added and removed lines.
+#[track_caller]
+pub(crate) fn cached_changes(directory: &Path, file: &str) -> Vec<String> {
+    git(directory, &["diff", "--cached", "--unified=0", "--", file])
+        .lines()
+        .filter(|line| {
+            (line.starts_with('+') || line.starts_with('-'))
+                && !line.starts_with("+++")
+                && !line.starts_with("---")
+        })
+        .map(str::to_owned)
+        .collect()
 }
 
 const TREE: [&str; 8] = [

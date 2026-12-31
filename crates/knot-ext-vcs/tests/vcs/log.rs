@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::git::uri;
 use super::probe;
-use super::repo::{git, git_trimmed, repository};
+use knot::test_support::git::{command, git, git_trimmed, repository};
 
 /// Commits everything in `directory` as `author`, `minute` minutes after a
 /// fixed time, and returns the commit's ID.
@@ -32,18 +32,17 @@ fn commit(directory: &Path, author: &str, minute: u32, message: &str) -> String 
     );
     // The log is in the order of the committer dates, which only the
     // environment sets.
-    let output = std::process::Command::new("git")
-        .args([
-            "commit",
-            "-q",
-            "--amend",
-            "--no-edit",
-            "--allow-empty",
-            "--date",
-            &date,
-        ])
+    let amend = [
+        "commit",
+        "-q",
+        "--amend",
+        "--no-edit",
+        "--allow-empty",
+        "--date",
+        &date,
+    ];
+    let output = command(directory, &amend)
         .env("GIT_COMMITTER_DATE", &date)
-        .current_dir(directory)
         .output()
         .unwrap();
     assert!(output.status.success());

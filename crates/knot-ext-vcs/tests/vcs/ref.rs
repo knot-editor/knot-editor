@@ -6,7 +6,7 @@ use std::path::Path;
 use gpui::TestAppContext;
 
 use super::probe;
-use super::repo::{git_trimmed as git, repository};
+use knot::test_support::git::{git_trimmed as git, repository};
 use knot::test_support::{TestWindow, resolved_tempdir, wait_until};
 
 fn uri(path: &Path) -> String {

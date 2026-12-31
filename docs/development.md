@@ -290,8 +290,10 @@ Tests are deterministic, so one that passes locally passes on CI:
 - Tests press `secondary-` instead of `cmd-` or `super-`; the driver rejects
   the latter, since `cmd-` is super on Linux.
 - Tests run git and shells isolated from the machine: no global or system git
-  config, a fixed identity, and `GIT_OPTIONAL_LOCKS=0`; every git helper
-  asserts the exit status. Terminal tests that need a shell run `/bin/sh -c`,
+  config, a fixed identity, and `GIT_OPTIONAL_LOCKS=0`. `test_support::git`
+  holds that environment and the helpers, which assert the exit status, and
+  the driver gives it to the processes extensions start. Rust tests
+  never change their own process environment. Terminal tests that need a shell run `/bin/sh -c`,
   never `$SHELL`.
 - Value waits use `test_support::wait_until_eq`, which reports the expected
   and last observed value. A test whose program is missing fails, never

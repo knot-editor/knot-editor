@@ -5,7 +5,7 @@ use std::path::Path;
 
 use gpui::TestAppContext;
 
-use super::repo::{git, git_trimmed, repository};
+use knot::test_support::git::{git, git_trimmed, repository};
 use knot::test_support::{
     TestProduct, TestTree, TestWindow, resolved_tempdir, settle, wait_until, wait_until_eq,
 };
@@ -306,7 +306,7 @@ fn staging_with_git_while_knot_stages_refreshes(cx: &mut TestAppContext) {
     tree.invoke(&id, "git.stage", cx);
     // As soon as Knot's write lands, before the watcher reports it.
     wait_until(cx, |_| {
-        !super::repo::cached_changes(root, "a.txt").is_empty()
+        !super::staging::cached_changes(root, "a.txt").is_empty()
     });
     git(root, &["add", "b.txt"]);
     wait_until_eq(

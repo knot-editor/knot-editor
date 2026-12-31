@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::git::uri;
 use super::probe;
-use super::repo::{git, repository};
+use knot::test_support::git::{git, repository};
 
 fn blame(
     window: &TestWindow,

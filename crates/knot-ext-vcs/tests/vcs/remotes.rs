@@ -4,7 +4,7 @@ use std::path::Path;
 
 use gpui::TestAppContext;
 
-use super::repo::git_trimmed as git;
+use knot::test_support::git::git_trimmed as git;
 use knot::test_support::{
     CommandOutcome, TestProduct, TestWindow, resolved_tempdir, wait_until, wait_until_eq,
 };

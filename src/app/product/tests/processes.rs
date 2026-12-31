@@ -6,6 +6,8 @@ use super::operations::empty_product_window;
 use super::*;
 use crate::app::extensions::entitlements;
 use crate::app::extensions::host::ProductExtensionHost;
+use crate::test_support::TestProduct;
+use crate::test_support::git::git;
 use knot_model::extensions::entitlements::Decision;
 use knot_model::extensions::package::Entitlement;
 
@@ -549,24 +551,28 @@ await workbench.writeClipboardText(result.stdout);
     assert_eq!(answer(cx), "config");
 }
 
-#[gpui::test]
-fn a_bundled_package_that_declares_the_entitlement_may_run_programs(cx: &mut TestAppContext) {
-    let extensions = tempfile::tempdir().unwrap();
+/// A bundled package that runs the program `command` describes and copies its
+/// output to the clipboard.
+fn bundled_runner(command: &str) -> &'static [knot_bundled::BundledSource] {
     let main = r#"import { processes, workbench } from "knot";
 const result = await processes.run({ COMMAND });
 await workbench.writeClipboardText(result.stdout);"#
-        .replace("COMMAND", &say("bundled"));
-    // Bundled sources are static, so this test's are leaked.
+        .replace("COMMAND", command);
+    // Bundled sources are static, so a test's are leaked.
     let main: &'static str = Box::leak(main.into_boxed_str());
     let sources: &'static [(&str, &str)] = Box::leak(Box::new([("dist/main.js", main)]));
-    let bundled: &'static [knot_bundled::BundledSource] = Box::leak(Box::new([
-        knot_bundled::BundledSource {
-            manifest: r#"{ "name": "@knot/runner", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js", "entitlements": ["process"] }"#,
-            data: &[],
-            assets: &[],
-            sources,
-        },
-    ]));
+    Box::leak(Box::new([knot_bundled::BundledSource {
+        manifest: r#"{ "name": "@knot/runner", "apiVersion": 1, "version": "1.0.0", "main": "dist/main.js", "entitlements": ["process"] }"#,
+        data: &[],
+        assets: &[],
+        sources,
+    }]))
+}
+
+#[gpui::test]
+fn a_bundled_package_that_declares_the_entitlement_may_run_programs(cx: &mut TestAppContext) {
+    let extensions = tempfile::tempdir().unwrap();
+    let bundled = bundled_runner(&say("bundled"));
     install_globals(cx);
     let host = cx.update(crate::app::extensions::host::install);
     let storage = tempfile::tempdir().unwrap();
@@ -578,6 +584,26 @@ await workbench.writeClipboardText(result.stdout);"#
     });
     wait_for_extension_report(&host, cx);
     assert_eq!(answer(cx), "bundled");
+}
+
+/// The options of a program that writes its `GIT_CONFIG_NOSYSTEM` to stdout.
+fn say_git_isolation() -> String {
+    script(
+        "printf \"$GIT_CONFIG_NOSYSTEM\"",
+        "[Console]::Out.Write($env:GIT_CONFIG_NOSYSTEM)",
+    )
+}
+
+#[gpui::test]
+fn a_process_of_a_launched_product_runs_git_isolated(cx: &mut TestAppContext) {
+    let _product = TestProduct::launch(bundled_runner(&say_git_isolation()), cx);
+    assert_eq!(answer(cx), "1");
+}
+
+#[gpui::test]
+fn a_process_of_a_started_product_runs_git_isolated(cx: &mut TestAppContext) {
+    let _product = TestProduct::start(bundled_runner(&say_git_isolation()), cx);
+    assert_eq!(answer(cx), "1");
 }
 
 #[gpui::test]
@@ -636,28 +662,8 @@ await answer({ out, handled, stderrBefore, err });
 #[gpui::test]
 fn the_checked_example_runs_git_and_follows_lines(cx: &mut TestAppContext) {
     let repository = tempfile::tempdir().unwrap();
-    // No global or system config, for this git and the extension's, which
-    // inherits the environment.
-    for (name, value) in [
-        ("GIT_CONFIG_GLOBAL", "/dev/null"),
-        ("GIT_CONFIG_NOSYSTEM", "1"),
-        ("GIT_OPTIONAL_LOCKS", "0"),
-    ] {
-        // SAFETY: tests of this module only read these variables through git.
-        unsafe { std::env::set_var(name, value) };
-    }
-    for arguments in [&["init", "-q"][..], &["config", "core.fsmonitor", "false"]] {
-        let output = std::process::Command::new("git")
-            .args(arguments)
-            .current_dir(repository.path())
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "git {arguments:?}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
+    git(repository.path(), &["init", "-q"]);
+    git(repository.path(), &["config", "core.fsmonitor", "false"]);
     std::fs::write(repository.path().join("new.txt"), "").unwrap();
     let uri = url::Url::from_directory_path(repository.path()).unwrap();
     // The program and arguments of `followLines`.

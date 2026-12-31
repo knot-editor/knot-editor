@@ -4,7 +4,7 @@ use std::path::Path;
 
 use gpui::TestAppContext;
 
-use super::repo::{git, repository};
+use knot::test_support::git::{git, repository};
 use knot::test_support::{TestProduct, TestWindow, wait_until, wait_until_eq};
 
 const BASE: &str = "a\nb\nc\nd\n";
