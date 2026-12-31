@@ -52,24 +52,11 @@ Crates without unit tests build no empty test binary, `knot-app` links only
 Topics return their failures and the test reports them together. A malformed
 case file or fixture still stops the test.
 
-### 3. One `knot-terminal` binary 🚧
+### 3. One `knot-terminal` binary ✅
 
-**Implementation context**
-- Move the six files of `crates/knot-terminal/tests/` to `tests/terminal/` as
-  modules of a new `main.rs`.
-- `environment.rs`: the test starts `current_exe()` with `--exact`, its own
-  path, and a marker variable, passing the variables with `Command::envs`; the
-  child runs the assertions. Mirror `linux_environment_contract` in
-  `src/app/personal_config/tests.rs`, including its check that the child ran
-  one test.
-
-**Tests:** the existing ones. The Windows branch of `environment.rs` is only
-checked by the `platforms` CI job.
-
-**Review gate:** `just check`, then `cargo test -p knot-terminal`, which runs
-all tests in one process.
-
-**Model:** Sonnet; the pattern exists.
+The integration tests link one binary, `terminal`, and the environment test runs
+itself again as a child process. Its Windows branch is still to be confirmed by
+the `platforms` CI job.
 
 ### 4. Isolated git environment and shared fixtures
 
