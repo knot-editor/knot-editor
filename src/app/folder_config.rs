@@ -9,8 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use knot_host::engine::RuntimeError;
-use knot_host::module_graph::ModuleGraph;
+use knot_host::{module_graph::ModuleGraph, pool::RuntimeError};
 use knot_model::folder_config::{DIRECTORY, ENTRY};
 
 use crate::app::personal_config::{ConfigDiagnostic, collect};

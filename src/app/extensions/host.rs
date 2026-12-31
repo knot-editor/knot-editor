@@ -41,7 +41,7 @@ use knot_host::{
     module_graph::{ConfigPhase as HostConfigPhase, ModuleGraph},
     pool::{
         ExtensionConfig, ExtensionEvent, ExtensionEventInbox, ExtensionExecution, ExtensionExit,
-        ExtensionPool,
+        ExtensionPool, validate_requested_operations,
     },
     scheduler::PoolConfig,
     timers::{TimerDriver, TimerGuard},
@@ -173,6 +173,7 @@ pub(crate) fn install(cx: &mut App) -> Entity<ProductExtensionHost> {
     knot_protocol::declarations::registry()
         .validate_context::<handlers::HostContext>()
         .expect("valid application handler contexts");
+    validate_requested_operations().expect("operations requested by the extension host");
     crate::app::allow_thread_wakeups(cx);
     let timers = Arc::new(ExecutorTimers(cx.background_executor().clone()));
     let (pool, inbox) = ExtensionPool::new(PoolConfig::new(PoolConfig::default_workers(), timers));

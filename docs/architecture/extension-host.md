@@ -10,10 +10,10 @@ records rationale; public API contracts live in [knot.d.ts](../../crates/knot-ho
 | `knot-protocol` | Knot-owned identities, semantic payloads, and failures; no gpui or concrete core models |
 | `knot-protocol::declarations` | Typed async handler contracts, linked discovery, and response transport |
 | `knot-host::scheduler` | V8-independent lifecycle state and bounded worker scheduling |
-| `knot-host::engine` | V8 initialization, persistent isolates, contexts, bindings, and exact-once runtime teardown |
+| `knot-host::engine` | Private: V8 initialization, persistent isolates, contexts, bindings, and exact-once runtime teardown |
 | `knot-host::timers` | V8-free timer IDs, armed waits, and the embedder's timer driver |
 | `knot-host::lifecycle` | Extension identity, scheduler-visible state, and failure data |
-| `knot-host::pool` | V8-free application control, awaitable event inbox, diagnostics, and shutdown |
+| `knot-host::pool` | V8-free application control over the engine, awaitable event inbox, diagnostics, and shutdown |
 | `knot-host::module_graph` | Validation of immutable captured sources without V8 or filesystem access |
 | `knot-model::extensions::{package, load}`, `app::personal_config` | Background source discovery, admission, startup ordering, and outcomes |
 | `app::extensions::host` | Foreground routing, resource ownership, observation, and lifecycle cleanup |
@@ -331,7 +331,8 @@ authority, inline children, ancestry limits, and contextual access belong to
 
 JS-to-native capabilities are annotated async application handlers. Linked
 descriptors pair typed arguments, results, and errors; assembly rejects duplicate
-operations and invalid context types before startup. Foreground resource owners
+operations, and startup rejects invalid context types and a missing or mistyped
+operation that the host itself requests. Foreground resource owners
 expose semantic methods independently of request envelopes. Generated adapters
 own decoding and response transport rather than per-operation routing tables.
 Native commands share this async contract with command-specific adapters.
