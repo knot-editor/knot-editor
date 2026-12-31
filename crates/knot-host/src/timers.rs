@@ -111,13 +111,13 @@ impl TimerTable {
 }
 
 /// A driver advanced by hand, so tests never wait on the wall clock.
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 #[derive(Clone, Default)]
 pub struct ManualTimers {
     state: Arc<parking_lot::Mutex<ManualState>>,
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 #[derive(Default)]
 struct ManualState {
     now: Duration,
@@ -125,7 +125,7 @@ struct ManualState {
     waits: std::collections::BTreeMap<(Duration, u64), Box<dyn FnOnce() + Send>>,
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 impl ManualTimers {
     pub fn new() -> Self {
         Self::default()
@@ -154,13 +154,13 @@ impl ManualTimers {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 struct ManualWait {
     state: std::sync::Weak<parking_lot::Mutex<ManualState>>,
     key: (Duration, u64),
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 impl Drop for ManualWait {
     fn drop(&mut self) {
         if let Some(state) = self.state.upgrade() {
@@ -170,7 +170,7 @@ impl Drop for ManualWait {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 impl TimerDriver for ManualTimers {
     fn start(&self, delay: Duration, expire: Box<dyn FnOnce() + Send>) -> TimerGuard {
         let mut state = self.state.lock();

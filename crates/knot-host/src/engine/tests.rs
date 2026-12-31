@@ -17,7 +17,7 @@ mod timers;
 mod trees;
 
 use super::*;
-use crate::scheduler::TEST_WAIT;
+use crate::scheduler::{TEST_WAIT, recv_bounded};
 use crate::{
     lifecycle::ExtensionState,
     module_graph::{ConfigPhase, ModuleGraph},

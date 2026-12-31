@@ -2,8 +2,8 @@
 //! calls, cancellation, and termination.
 
 use super::*;
-#[cfg(any(test, feature = "test-support"))]
-use crate::scheduler::TEST_WAIT;
+#[cfg(test)]
+use crate::scheduler::recv_bounded;
 
 /// Thread-safe, V8-free control surface for forced termination.
 pub struct TerminationHandle {
@@ -85,13 +85,13 @@ pub(super) enum EngineWork {
         event: EditorEvent,
     },
     Timer(TimerExpiry),
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     Script {
         source_name: Arc<str>,
         source: Arc<str>,
         result: ResultSender<ExecutionReport>,
     },
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     FixtureModule {
         specifier: Arc<str>,
         source: Arc<str>,
@@ -116,7 +116,7 @@ pub(super) enum EngineWork {
     Provider(ProviderCall),
     CancelProvider,
     Termination,
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     Panic {
         result: ResultSender<ExecutionReport>,
     },
@@ -130,15 +130,15 @@ pub struct RuntimeExecution {
 }
 
 impl RuntimeExecution {
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn wait(mut self) -> Result<ExecutionReport, RuntimeError> {
         let mut result = self.result.take().expect("execution owns its result");
         match recv_bounded(&mut result) {
             Ok(result) => {
-                let _ = self.completion.recv_timeout(TEST_WAIT);
+                let _ = recv_bounded(&mut self.completion);
                 result
             }
-            Err(_) => match self.completion.recv_timeout(TEST_WAIT) {
+            Err(_) => match recv_bounded(&mut self.completion) {
                 Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
                     RuntimeErrorKind::Cancelled,
                     "extension JavaScript execution was cancelled",
@@ -200,15 +200,15 @@ pub struct RuntimeCommandExecution {
 }
 
 impl RuntimeCommandExecution {
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn wait(mut self) -> Result<CommandOutcome, RuntimeError> {
         let mut result = self.result.take().expect("execution owns its result");
         match recv_bounded(&mut result) {
             Ok(result) => {
-                let _ = self.completion.recv_timeout(TEST_WAIT);
+                let _ = recv_bounded(&mut self.completion);
                 result
             }
-            Err(_) => match self.completion.recv_timeout(TEST_WAIT) {
+            Err(_) => match recv_bounded(&mut self.completion) {
                 Ok(CompletionOutcome::Cancelled) => Ok(CommandOutcome::Cancelled),
                 Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
                     RuntimeErrorKind::LifecycleFailed,
@@ -278,7 +278,7 @@ pub(super) struct ProviderCancellation {
 }
 
 impl<T> RuntimeProviderExecution<T> {
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn wait(mut self) -> Result<T, RuntimeError> {
         let result = match self
             .result
@@ -287,10 +287,10 @@ impl<T> RuntimeProviderExecution<T> {
             .expect("provider execution owns its result")
         {
             Ok(result) => {
-                let _ = self.completion.recv_timeout(TEST_WAIT);
+                let _ = recv_bounded(&mut self.completion);
                 result
             }
-            Err(_) => match self.completion.recv_timeout(TEST_WAIT) {
+            Err(_) => match recv_bounded(&mut self.completion) {
                 Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
                     RuntimeErrorKind::Cancelled,
                     "semantic provider request was cancelled",
@@ -380,22 +380,5 @@ impl<T> Drop for RuntimeProviderExecution<T> {
                 work: EngineWork::CancelProvider,
             },
         );
-    }
-}
-
-/// Receives a oneshot result, failing the test instead of blocking forever.
-#[cfg(any(test, feature = "test-support"))]
-fn recv_bounded<T>(receiver: &mut tokio::sync::oneshot::Receiver<T>) -> Result<T, ()> {
-    use tokio::sync::oneshot::error::TryRecvError;
-    let deadline = Instant::now() + TEST_WAIT;
-    loop {
-        match receiver.try_recv() {
-            Ok(value) => return Ok(value),
-            Err(TryRecvError::Closed) => return Err(()),
-            Err(TryRecvError::Empty) if Instant::now() >= deadline => {
-                panic!("timed out waiting for an execution result")
-            }
-            Err(TryRecvError::Empty) => std::thread::sleep(Duration::from_millis(1)),
-        }
     }
 }

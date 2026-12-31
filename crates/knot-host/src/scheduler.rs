@@ -3,17 +3,13 @@
 use std::{
     collections::{HashMap, VecDeque},
     num::NonZeroUsize,
-    pin::Pin,
     sync::Arc,
-    task::{Context, Poll},
     thread::JoinHandle,
     time::{Duration, Instant},
 };
 
 use parking_lot::{Condvar, Mutex};
-
-#[cfg(any(test, feature = "test-support"))]
-use std::sync::mpsc;
+use tokio::sync::oneshot;
 
 use super::lifecycle::{ExtensionState, Failure};
 use super::timers::TimerDriver;
@@ -33,13 +29,13 @@ impl PoolConfig {
     }
 
     /// One worker and a fresh manual timer driver.
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn single_worker() -> Self {
         Self::with_manual_timers(NonZeroUsize::MIN)
     }
 
     /// A fresh manual timer driver that nothing advances.
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn with_manual_timers(workers: NonZeroUsize) -> Self {
         Self::new(workers, Arc::new(crate::timers::ManualTimers::new()))
     }
@@ -119,7 +115,7 @@ pub enum CompletionOutcome {
     Failed(Failure),
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 /// Point-in-time scheduler diagnostics for one extension lifetime.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExtensionDiagnostics {
@@ -132,7 +128,7 @@ pub struct ExtensionDiagnostics {
     pub max_enqueue_to_start_lag: Duration,
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 /// Point-in-time diagnostics for one bounded scheduler pool.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SchedulerDiagnostics {
@@ -183,72 +179,28 @@ impl std::fmt::Display for SchedulerError {
 
 impl std::error::Error for SchedulerError {}
 
-struct CompletionSlot {
-    #[cfg(any(test, feature = "test-support"))]
-    blocking: Option<mpsc::Sender<CompletionOutcome>>,
-    asynchronous: Option<tokio::sync::oneshot::Sender<CompletionOutcome>>,
-}
+/// Awaitable view of one root's terminal disposition.
+pub type CompletionReceiver = oneshot::Receiver<CompletionOutcome>;
 
-/// Awaitable view of one root's terminal disposition. Tests may also block on it.
 /// Upper bound for every blocking wait in tests, so a lost message fails the
 /// test instead of hanging it.
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 pub const TEST_WAIT: Duration = Duration::from_secs(30);
 
-pub struct CompletionReceiver {
-    #[cfg(any(test, feature = "test-support"))]
-    blocking: mpsc::Receiver<CompletionOutcome>,
-    asynchronous: tokio::sync::oneshot::Receiver<CompletionOutcome>,
-}
-
-impl CompletionReceiver {
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn recv_timeout(
-        &self,
-        timeout: Duration,
-    ) -> Result<CompletionOutcome, mpsc::RecvTimeoutError> {
-        self.blocking.recv_timeout(timeout)
-    }
-
-    #[cfg(test)]
-    fn try_recv(&self) -> Result<CompletionOutcome, mpsc::TryRecvError> {
-        self.blocking.try_recv()
-    }
-}
-
-/// An unsettled completion and the sender that settles it.
+/// Blocks on a oneshot for at most [`TEST_WAIT`]; an error means its sender
+/// was dropped.
 #[cfg(test)]
-pub(crate) fn completion_channel() -> (
-    tokio::sync::oneshot::Sender<CompletionOutcome>,
-    CompletionReceiver,
-) {
-    let (_, blocking) = mpsc::channel();
-    let (sender, asynchronous) = tokio::sync::oneshot::channel();
-    (
-        sender,
-        CompletionReceiver {
-            blocking,
-            asynchronous,
-        },
-    )
-}
-
-impl Future for CompletionReceiver {
-    type Output = Result<CompletionOutcome, tokio::sync::oneshot::error::RecvError>;
-
-    fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        Pin::new(&mut self.asynchronous).poll(context)
-    }
-}
-
-impl CompletionSlot {
-    fn settle(&mut self, outcome: CompletionOutcome) {
-        #[cfg(any(test, feature = "test-support"))]
-        if let Some(blocking) = self.blocking.take() {
-            let _ = blocking.send(outcome.clone());
-        }
-        if let Some(asynchronous) = self.asynchronous.take() {
-            let _ = asynchronous.send(outcome);
+pub(crate) fn recv_bounded<T>(receiver: &mut oneshot::Receiver<T>) -> Result<T, ()> {
+    use oneshot::error::TryRecvError;
+    let deadline = Instant::now() + TEST_WAIT;
+    loop {
+        match receiver.try_recv() {
+            Ok(value) => return Ok(value),
+            Err(TryRecvError::Closed) => return Err(()),
+            Err(TryRecvError::Empty) if Instant::now() >= deadline => {
+                panic!("timed out waiting for a result")
+            }
+            Err(TryRecvError::Empty) => std::thread::sleep(Duration::from_millis(1)),
         }
     }
 }
@@ -266,7 +218,7 @@ struct Extension<W> {
     /// The isolate's FIFO: every entry into a package is one task.
     tasks: VecDeque<Task<W>>,
     /// Completion of each unsettled invocation.
-    invocations: HashMap<RootId, CompletionSlot>,
+    invocations: HashMap<RootId, oneshot::Sender<CompletionOutcome>>,
     running: Option<TurnId>,
     max_queue_depth: usize,
     turn_count: u64,
@@ -371,9 +323,7 @@ impl<W> StateMachine<W> {
             return Err(SchedulerError::ShuttingDown);
         }
         let id = RootId::new(self.next_root);
-        #[cfg(any(test, feature = "test-support"))]
-        let (sender, receiver) = mpsc::channel();
-        let (async_sender, async_receiver) = tokio::sync::oneshot::channel();
+        let (sender, receiver) = oneshot::channel();
         {
             let extension = self.extension_mut(key)?;
             match &extension.state {
@@ -383,25 +333,11 @@ impl<W> StateMachine<W> {
                 }
                 _ => {}
             }
-            extension.invocations.insert(
-                id,
-                CompletionSlot {
-                    #[cfg(any(test, feature = "test-support"))]
-                    blocking: Some(sender),
-                    asynchronous: Some(async_sender),
-                },
-            );
+            extension.invocations.insert(id, sender);
         }
         self.next_root += 1;
         self.push_task(key, Some(id), work);
-        Ok((
-            id,
-            CompletionReceiver {
-                #[cfg(any(test, feature = "test-support"))]
-                blocking: receiver,
-                asynchronous: async_receiver,
-            },
-        ))
+        Ok((id, receiver))
     }
 
     /// Adds a task that continues `root` (a host response, a cancellation)
@@ -446,7 +382,7 @@ impl<W> StateMachine<W> {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn next_turn(&mut self) -> Option<Turn<W>> {
         self.next_turn_on_worker(0)
     }
@@ -512,8 +448,8 @@ impl<W> StateMachine<W> {
         match outcome {
             TurnOutcome::Completed { settled } => {
                 for root in settled {
-                    if let Some(mut slot) = extension.invocations.remove(&root) {
-                        slot.settle(CompletionOutcome::Completed);
+                    if let Some(sender) = extension.invocations.remove(&root) {
+                        let _ = sender.send(CompletionOutcome::Completed);
                     }
                 }
                 if !extension.tasks.is_empty() {
@@ -558,7 +494,7 @@ impl<W> StateMachine<W> {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn state(&self, key: ExtensionKey) -> Result<&ExtensionState, SchedulerError> {
         Ok(&self.extension(key)?.state)
     }
@@ -599,7 +535,7 @@ impl<W> StateMachine<W> {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     fn diagnostics(&self, worker_count: usize) -> SchedulerDiagnostics {
         let mut extensions = self
             .extensions
@@ -706,8 +642,8 @@ impl<W> Extension<W> {
 }
 
 fn settle_invocations<W>(extension: &mut Extension<W>, outcome: CompletionOutcome) {
-    for (_, mut slot) in extension.invocations.drain() {
-        slot.settle(outcome.clone());
+    for (_, sender) in extension.invocations.drain() {
+        let _ = sender.send(outcome.clone());
     }
 }
 
@@ -717,7 +653,7 @@ struct Shared<W> {
     /// Signalled after every finished turn, apart from `ready` so a waiting
     /// caller never takes a wakeup meant for a worker.
     turn_finished: Condvar,
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     worker_count: usize,
 }
 
@@ -774,7 +710,7 @@ impl<W> SchedulerHandle<W> {
         self.shared.state.lock().stop(key)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn state(&self, key: ExtensionKey) -> Result<ExtensionState, SchedulerError> {
         self.shared.state.lock().state(key).cloned()
     }
@@ -799,7 +735,7 @@ impl<W> SchedulerHandle<W> {
         !result.timed_out()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn diagnostics(&self) -> SchedulerDiagnostics {
         self.shared
             .state
@@ -826,7 +762,7 @@ impl<W: Send + 'static> SchedulerPool<W> {
             state: Mutex::new(StateMachine::default()),
             ready: Condvar::new(),
             turn_finished: Condvar::new(),
-            #[cfg(any(test, feature = "test-support"))]
+            #[cfg(test)]
             worker_count: config.workers().get(),
         });
         let executor = Arc::new(executor);
@@ -851,12 +787,12 @@ impl<W: Send + 'static> SchedulerPool<W> {
         self.handle.clone()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn worker_count(&self) -> usize {
         self.handle.shared.worker_count
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn diagnostics(&self) -> SchedulerDiagnostics {
         self.handle.diagnostics()
     }

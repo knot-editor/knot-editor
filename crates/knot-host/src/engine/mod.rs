@@ -19,13 +19,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 use parking_lot::Condvar;
 use parking_lot::Mutex;
 
 use url::Url;
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 use std::sync::mpsc;
 
 use super::{
@@ -162,7 +162,7 @@ pub struct RuntimeError {
 }
 
 impl RuntimeError {
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub fn kind(&self) -> RuntimeErrorKind {
         self.kind
     }
@@ -321,18 +321,16 @@ pub struct RuntimeLocalState {
     /// The label of the task the current turn serves, which a whole-package
     /// failure during the turn names.
     running_task: Mutex<Option<Arc<str>>>,
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub command_start_gate: Mutex<Option<Arc<std::sync::Barrier>>>,
     keybinding_mutations: Mutex<Vec<KeybindingMutation>>,
     keybinding_batch_pending: Mutex<Option<RequestId>>,
     deferred_responses: Mutex<Vec<HostResponse>>,
     /// Set once the capsule joins a pool, and dropped at teardown.
     timers: Mutex<Option<TimerTable>>,
-    #[cfg(any(test, feature = "test-support"))]
-    host_error: Mutex<Option<HostFailure>>,
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     barrier: Mutex<Option<Arc<TestGate>>>,
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     pub entered: Mutex<Option<mpsc::Sender<()>>>,
 }
 
@@ -368,17 +366,15 @@ impl RuntimeLocalState {
             buffer_changes: Mutex::new(BufferChangeQueueState::default()),
             cancelled_commands: Mutex::new(HashSet::new()),
             running_task: Mutex::new(None),
-            #[cfg(any(test, feature = "test-support"))]
+            #[cfg(test)]
             command_start_gate: Mutex::new(None),
             keybinding_mutations: Mutex::new(Vec::new()),
             keybinding_batch_pending: Mutex::new(None),
             deferred_responses: Mutex::new(Vec::new()),
             timers: Mutex::new(None),
-            #[cfg(any(test, feature = "test-support"))]
-            host_error: Mutex::new(None),
-            #[cfg(any(test, feature = "test-support"))]
+            #[cfg(test)]
             barrier: Mutex::new(None),
-            #[cfg(any(test, feature = "test-support"))]
+            #[cfg(test)]
             entered: Mutex::new(None),
         }
     }
@@ -439,7 +435,7 @@ impl RuntimeLocalState {
             .max(enqueued_at.elapsed());
     }
 
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     fn buffer_change_queue_metrics(&self) -> BufferChangeQueueMetrics {
         self.buffer_changes.lock().metrics
     }
@@ -517,7 +513,7 @@ struct BufferChangeQueueState {
 }
 
 enum RootEvaluation {
-    #[cfg(any(test, feature = "test-support"))]
+    #[cfg(test)]
     Script {
         source: Arc<str>,
     },
@@ -753,7 +749,7 @@ impl ModuleCompileFailure {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 #[derive(Default)]
 pub struct TestGate {
     pub entered: Mutex<usize>,
@@ -761,7 +757,7 @@ pub struct TestGate {
     pub timed_out: AtomicBool,
 }
 
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 impl TestGate {
     pub fn wait(&self) {
         let mut entered = self.entered.lock();
@@ -804,7 +800,7 @@ mod pool;
 pub use capsule::*;
 pub use execution::*;
 use marshal::*;
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(test)]
 pub use marshal::{
     BoundaryError, MAX_JS_INTEGER, host_request_callback, string_property, value_u64,
 };

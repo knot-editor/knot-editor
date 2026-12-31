@@ -311,7 +311,7 @@ fn pooled_capsule_moves_between_workers_and_retains_state() {
     }
 
     let (first_sender, first_result) = mpsc::channel();
-    let (_, first_completion) = handle
+    let (_, mut first_completion) = handle
         .enqueue_root(
             key(1),
             Work::Execute {
@@ -323,11 +323,11 @@ fn pooled_capsule_moves_between_workers_and_retains_state() {
         .unwrap();
     let first_worker = first_result.recv_timeout(TEST_WAIT).unwrap().worker;
     assert_eq!(
-        first_completion.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut first_completion).unwrap(),
         CompletionOutcome::Completed
     );
 
-    let blockers: Vec<_> = [key(2), key(3)]
+    let mut blockers: Vec<_> = [key(2), key(3)]
         .into_iter()
         .map(|key| {
             let (started_sender, started) = mpsc::channel();
@@ -362,12 +362,12 @@ fn pooled_capsule_moves_between_workers_and_retains_state() {
         .unwrap();
     blockers[free_index].1.send(()).unwrap();
     assert_eq!(
-        blockers[free_index].2.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut blockers[free_index].2).unwrap(),
         CompletionOutcome::Completed
     );
 
     let (second_sender, second_result) = mpsc::channel();
-    let (_, second_completion) = handle
+    let (_, mut second_completion) = handle
         .enqueue_root(
             key(1),
             Work::Execute {
@@ -381,13 +381,13 @@ fn pooled_capsule_moves_between_workers_and_retains_state() {
     assert_ne!(second.worker, first_worker);
     assert_eq!(&*second.value, "2");
     assert_eq!(
-        second_completion.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut second_completion).unwrap(),
         CompletionOutcome::Completed
     );
 
     blockers[1 - free_index].1.send(()).unwrap();
     assert_eq!(
-        blockers[1 - free_index].2.recv_timeout(TEST_WAIT).unwrap(),
+        recv_bounded(&mut blockers[1 - free_index].2).unwrap(),
         CompletionOutcome::Completed
     );
     pool.shutdown();
@@ -705,7 +705,7 @@ fn poll_once<F: Future + Unpin>(future: &mut F) -> std::task::Poll<F::Output> {
 
 #[test]
 fn executions_keep_waiting_for_completion_after_their_result_closes() {
-    let (completion_sender, completion) = crate::scheduler::completion_channel();
+    let (completion_sender, completion) = tokio::sync::oneshot::channel();
     let (_, result) = tokio::sync::oneshot::channel();
     let mut execution = RuntimeExecution {
         result: Some(result),
@@ -721,7 +721,7 @@ fn executions_keep_waiting_for_completion_after_their_result_closes() {
     };
     assert_eq!(error.kind, RuntimeErrorKind::Cancelled);
 
-    let (completion_sender, completion) = crate::scheduler::completion_channel();
+    let (completion_sender, completion) = tokio::sync::oneshot::channel();
     let (_, result) = tokio::sync::oneshot::channel();
     let mut command = RuntimeCommandExecution {
         result: Some(result),
@@ -737,7 +737,7 @@ fn executions_keep_waiting_for_completion_after_their_result_closes() {
         std::task::Poll::Ready(Ok(CommandOutcome::Cancelled))
     ));
 
-    let (completion_sender, completion) = crate::scheduler::completion_channel();
+    let (completion_sender, completion) = tokio::sync::oneshot::channel();
     let (_, result) = tokio::sync::oneshot::channel::<Result<(), RuntimeError>>();
     let mut provider = RuntimeProviderExecution {
         result: Some(result),
