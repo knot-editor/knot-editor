@@ -3760,7 +3760,6 @@ dependencies = [
  "unicode-segmentation",
  "url",
  "uuid",
- "v8",
  "windows-sys 0.101.0",
  "winreg 0.56.0",
 ]

@@ -136,7 +136,6 @@ tracing = { workspace = true }
 tracing-appender = { workspace = true }
 tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
-v8 = { workspace = true }
 jsonc-parser = { workspace = true, optional = true }
 pollster = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
