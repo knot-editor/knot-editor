@@ -8,7 +8,8 @@
 use std::io::{BufReader, Read, Write};
 
 use crate::entry::{LaunchBatch, OpenRequest};
-use interprocess::local_socket::{Listener, ListenerOptions, Name, Stream, prelude::*};
+pub use interprocess::local_socket::Listener;
+use interprocess::local_socket::{ListenerOptions, Name, Stream, prelude::*};
 
 /// The most bytes one batch may carry.
 const MAX_MESSAGE_BYTES: u64 = 4 * 1024 * 1024;

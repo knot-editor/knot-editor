@@ -579,7 +579,7 @@ pub(super) fn open_report_after_failed_startup(focus: Option<Entity<KnotWindow>>
 pub(crate) fn run(
     application: Application,
     initial_batch: LaunchBatch,
-    listener: Option<interprocess::local_socket::Listener>,
+    listener: Option<knot_model::launch_socket::Listener>,
     packages: &'static [knot_bundled::BundledSource],
 ) {
     let (open_requests, mut incoming_requests) = tokio::sync::mpsc::unbounded_channel();
