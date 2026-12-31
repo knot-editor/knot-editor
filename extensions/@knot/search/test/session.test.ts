@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { SEARCHING, TYPING_DELAY_MS } from "../src/options.js";
 import { render } from "../src/results.js";
-import { changeSearch, refresh, show, type Tab, typed } from "../src/session.js";
+import { changeSearch, refresh, show, step, type Tab, typed } from "../src/session.js";
 import { file, ROOT, searches, settle } from "./searches.js";
 
 /** A tab whose editor, buffer, and bar only hold what is written to them. */
@@ -239,4 +239,35 @@ test("a tab searches in its own group, with the files field as globs", async () 
   await running;
   const { group, include, exclude, wholeWord } = search.calls[0]!.options;
   assert.deepEqual([group, include, exclude, wholeWord], ["results:0", ["*.rs"], ["tests"], true]);
+});
+
+test("stepping while the last results arrive keeps the caret on the match stepped to", async () => {
+  for (const during of ["contributions", "placing"]) {
+    const { tab, view, search } = open("hit");
+    const running = refresh(tab);
+    await settle();
+    await search.push(FILES[0]!);
+    await search.push(FILES[1]!);
+    assert.equal(view.caret, CARET);
+    tab.buffer.lineAt = async () => 1;
+    const { selection } = tab.editor;
+    let stepped = false;
+    const stepOnce = async () => {
+      if (stepped) return;
+      stepped = true;
+      await step(tab, true);
+    };
+    tab.buffer.contributions.replace = async () => {
+      if (during === "contributions") return stepOnce();
+      // The next read of the caret is the one that places it.
+      tab.editor.selection = (async () => {
+        await stepOnce();
+        return selection();
+      }) as typeof selection;
+    };
+    await search.end();
+    await running;
+    assert.ok(stepped);
+    assert.equal(view.caret, `${HITS[0]}\nb\n  1: `.length, during);
+  }
 });

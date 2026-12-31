@@ -8,8 +8,8 @@ import type {
   TextSearchFile,
 } from "knot";
 import { sameToggles, SEARCHING, searchFailure, searchOptions, TYPING_DELAY_MS } from "./options.js";
-import { globs, render, summary, utf8Length } from "./results.js";
-import type { RenderedResults } from "./results.js";
+import { globs, render, stepIndex, summary, utf8Length } from "./results.js";
+import type { RenderedResults, ResultMatch } from "./results.js";
 import type { Match } from "./rows.js";
 
 /** The most lines a results tab lists. */
@@ -143,11 +143,24 @@ export async function show(tab: Tab, search: Search, rendered: RenderedResults, 
 }
 
 /** Puts the caret on the result line at `index` of the tab's matches. */
-export async function placeCaret(tab: Tab, index: number) {
+async function placeCaret(tab: Tab, index: number) {
   const match = tab.rendered?.matches[index];
   if (match === undefined) return;
   const at = match.range.startByteOffset;
   await tab.editor.setSelection({ anchor: at, caret: at }, { reveal: "center" });
+}
+
+/** Moves the caret to the next or previous match, wrapping, and returns that
+ * match, or null when the tab lists none. */
+export async function step(tab: Tab, forward: boolean): Promise<ResultMatch | null> {
+  const matches = tab.rendered?.matches ?? [];
+  if (matches.length === 0) return null;
+  // The reader moves the caret now, so results still arriving leave it alone.
+  tab.arriving = null;
+  const line = await tab.buffer.lineAt((await tab.editor.selection()).caret);
+  const index = stepIndex(matches, line, forward);
+  await placeCaret(tab, index);
+  return matches[index]!.match;
 }
 
 /** Takes what was typed in the bar, and searches once the typing pauses. */
@@ -167,7 +180,9 @@ async function placeArriving(tab: Tab, arriving: Arriving) {
       match.uri === highlighted?.uri && match.document === highlighted?.document && match.line === highlighted.line,
   );
   const at = matches[Math.max(index, 0)]?.range.startByteOffset;
-  if (at !== undefined && (await tab.editor.selection()).caret !== at) await placeCaret(tab, Math.max(index, 0));
+  const { caret } = await tab.editor.selection();
+  if (tab.arriving !== arriving) return;
+  if (at !== undefined && caret !== at) await placeCaret(tab, Math.max(index, 0));
   arriving.caret = at ?? arriving.caret;
 }
 
