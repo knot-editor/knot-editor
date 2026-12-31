@@ -46,31 +46,12 @@ The root crate depends only on what it uses: `tempfile` and `jsonc-parser` come
 with `test-support`, and `libc` is limited to Unix. Not compiled for Windows
 locally.
 
-### 2. 🚧 Fixture operations, and the runtime tests move
+### 2. ✅ Fixture operations, and the runtime tests move
 
-Moves the tests of `src/app/extensions/host/engine_tests.rs` up to
-`unload_settles_waiting_execution_and_rejects_stale_responses` and the shutdown
-test after it, except the tree and completion provider ones: key bindings,
-personal config, disposers, buffers, observation, requests, and responses.
-
-**Implementation context**
-- Turn `crates/knot-host/src/engine/tests.rs` into a parent of topic files under
-  `engine/tests/`. It already has `key`, `package_graph`, and `config_graph`, so
-  drop the copies.
-- `engine/tests/operations.rs`: the fixtures these tests need, with context `()`
-  and `knot-protocol` types, plus the helpers `operation`, `success`, and
-  `keybindings_applied`. Reuse the name of each handler function so the test
-  bodies change little. The existing `readClipboardText` fixture moves here.
-- The only `v8` use in `knot` is
-  `private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_requests`:
-  once it moves, remove `v8` from the root `Cargo.toml`.
-
-**Tests:** the moved ones pass with unchanged assertions. The number of tests
-removed from `knot` equals the number added to `knot-host`.
-
-**Review gate:** `just check`; `cargo nextest run -p knot-host`.
-
-**Model:** Opus; the fixtures must keep what each test proves.
+The runtime tests run in `knot-host`, by topic under `engine/tests/`, against
+the fixtures in `engine/tests/operations.rs`. A fixture takes every argument the
+facade sends, because the host rejects an unknown one. `knot` no longer depends
+on `v8`.
 
 ### 3. The provider and command tests move
 
