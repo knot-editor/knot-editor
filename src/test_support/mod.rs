@@ -11,7 +11,7 @@
 //! their sources, and [`editing`] runs one editing action in a bare editor.
 //!
 //! Tests wait with [`settle`] (never gpui's own parking call, which does not
-//! wait for packages; `scripts/check-parks.sh` rejects it), move the fake
+//! wait for packages; `scripts/check-test-calls.sh` rejects it), move the fake
 //! clock with [`advance`], the only place that may, so timers fire and the
 //! run settles, and wait for events from real threads with [`wait_until`].
 

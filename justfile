@@ -13,7 +13,7 @@ ext-deps:
 # Lint all Rust targets
 lint: ext-deps
     cargo clippy --locked --workspace --all-targets -- -D warnings
-    scripts/check-parks.sh
+    scripts/check-test-calls.sh
 
 # Run all Rust tests, each in its own process
 test: ext-deps
