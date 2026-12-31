@@ -40,27 +40,11 @@ changes for the user.
 
 ## Checkpoints
 
-### 1. 🚧 Root dependencies
+### 1. ✅ Root dependencies
 
-**Implementation context**
-- Root `Cargo.toml`: remove `unicode-width` and `interprocess`; make `tempfile`
-  and `jsonc-parser` optional, enabled by `test-support`, and add both to
-  `[dev-dependencies]`, as `pollster` does; move `libc` under
-  `[target.'cfg(unix)'.dependencies]`. Drop `unicode-width` from the workspace
-  too if no crate uses it.
-- `crates/knot-model/src/launch_socket.rs`: `pub use` the `Listener` that `bind`
-  returns; `src/app/product/launch.rs` (`run`) names it from there.
-- `src/app/terminal/process.rs`, `src/app/extensions/process.rs`, and
-  `src/app/product/tests/processes.rs` use `libc`: check that each use is
-  gated to Unix.
-
-**Tests:** none new. `cargo tree -p knot -e normal --depth 1` lists none of the
-removed or optional crates.
-
-**Review gate:** `just check`, and `cargo check -p knot-app` for a build without
-`test-support`.
-
-**Model:** Sonnet; mechanical manifest edits.
+The root crate depends only on what it uses: `tempfile` and `jsonc-parser` come
+with `test-support`, and `libc` is limited to Unix. Not compiled for Windows
+locally.
 
 ### 2. Fixture operations, and the runtime tests move
 
