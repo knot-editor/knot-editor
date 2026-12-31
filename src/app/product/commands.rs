@@ -1736,12 +1736,18 @@ pub(crate) async fn reset_layout(context: CommandContext, (): ()) -> Result<(), 
         .await
 }
 
-/// Change the application zoom level by `delta` steps, or reset it.
+/// Change the application zoom level by `delta` steps, or reset it, and show
+/// the new percentage in the target's window.
 async fn zoom(context: &CommandContext, delta: Option<i32>) -> Result<(), CommandOutcome> {
     context
-        .foreground(move |_, cx| {
+        .foreground(move |target, cx| {
             let level = delta.map_or(0, |delta| crate::app::zoom::level(cx) + delta);
-            crate::app::zoom::set_level(level, cx);
+            if crate::app::zoom::set_level(level, cx)
+                && let Some(window) = target.window(cx)
+            {
+                let text = format!("Zoom: {}%", crate::app::zoom::percentage(cx));
+                window.update(cx, |window, cx| window.show_message(text, cx));
+            }
             Ok(())
         })
         .await

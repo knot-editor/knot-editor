@@ -92,3 +92,33 @@ async fn zoom_commands_step_clamp_and_scale_every_window(cx: &mut TestAppContext
     }
     assert_eq!(cx.read(zoom::level), zoom::MIN_LEVEL);
 }
+
+#[gpui::test]
+async fn a_zoom_change_shows_its_percentage_in_the_commands_window(cx: &mut TestAppContext) {
+    let documents = install_globals(cx);
+    let mut open = || {
+        let document = cx.update(|cx| create_untitled_document(&documents, cx));
+        let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+        product_window(document, model, cx)
+    };
+    let (first, first_window) = open();
+    let (second, _) = open();
+    let message = |window: &Entity<KnotWindow>, cx: &mut TestAppContext| {
+        cx.read(|cx| window.read(cx).message.current().map(str::to_owned))
+    };
+
+    // Resetting an unchanged zoom shows nothing.
+    for (command, expected) in [
+        (RESET_ZOOM_COMMAND, None),
+        (ZOOM_IN_COMMAND, Some("Zoom: 120%")),
+        (ZOOM_IN_COMMAND, Some("Zoom: 144%")),
+        (RESET_ZOOM_COMMAND, Some("Zoom: 100%")),
+        (ZOOM_OUT_COMMAND, Some("Zoom: 83%")),
+    ] {
+        let execution = dispatch_product_command(&first, first_window, command, cx);
+        settle(cx);
+        execution.completion.await.unwrap();
+        assert_eq!(message(&first, cx).as_deref(), expected);
+        assert_eq!(message(&second, cx), None);
+    }
+}

@@ -63,6 +63,11 @@ pub(crate) fn factor(cx: &App) -> f32 {
     STEP.powi(level(cx))
 }
 
+/// The current scale as a whole percentage.
+pub(crate) fn percentage(cx: &App) -> u32 {
+    (factor(cx) * 100.).round() as u32
+}
+
 /// A length given in pixels at 100% zoom, at the current zoom.
 pub(crate) fn scaled(pixels: f32, cx: &App) -> Pixels {
     px(pixels * factor(cx))
@@ -117,6 +122,7 @@ mod tests {
     fn levels_clamp_and_scale_by_steps(cx: &mut gpui::TestAppContext) {
         cx.update(|cx| {
             assert_eq!(factor(cx), 1.);
+            assert_eq!(percentage(cx), 100);
             assert!(set_level(1, cx));
             assert!((factor(cx) - 1.2).abs() < 1e-6);
             assert_eq!(scaled(10., cx), px(12.));
@@ -125,6 +131,7 @@ mod tests {
             assert!(!set_level(MAX_LEVEL + 1, cx));
             assert!(set_level(MIN_LEVEL - 1, cx));
             assert_eq!(level(cx), MIN_LEVEL);
+            assert_eq!(percentage(cx), 48);
         });
     }
 }

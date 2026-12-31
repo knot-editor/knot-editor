@@ -130,7 +130,8 @@ while no native window is active, which only tests do.
 
 The application owns one zoom level in `src/app/zoom.rs`, from −4 to +6 steps
 of 1.2, which Zoom In, Zoom Out, and Reset Zoom change for every window at once
-and which persists as the `zoom` record of the state database. Each product
+and which persists as the `zoom` record of the state database. A change shows
+the new percentage as a [message](#messages) in the command's window. Each product
 window sets its rem size from it, so chrome styled in rems scales, and surfaces
 that measure in pixels multiply by the same factor: editors and terminals size
 their text as `font.size` times the factor, and pixel chrome such as tabs, the
