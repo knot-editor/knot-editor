@@ -98,13 +98,15 @@ pub struct TestZone {
 pub struct TestCommand(CommandExecution);
 
 impl TestCommand {
-    /// Wait until the command completes, failing after ten seconds.
+    /// Wait until the command completes, failing after ten seconds, then
+    /// settle, so the packages have seen what it changed.
     pub fn finish(mut self, cx: &mut TestAppContext) -> CommandOutcome {
         let mut outcome = None;
         wait_until(cx, |_| {
             outcome = self.0.completion.try_recv().ok();
             outcome.is_some()
         });
+        settle(cx);
         outcome.unwrap()
     }
 }
