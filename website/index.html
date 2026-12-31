@@ -20,41 +20,48 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="/">
-      <img src="/knot-icon.svg" alt="" width="32" height="32">
-      <span>Knot</span>
-    </a>
-    <nav>
-      <a href="https://github.com/knot-editor/knot-editor">GitHub</a>
-    </nav>
-  </header>
+  <div class="masthead">
+    <header class="site-header wrap">
+      <a class="brand" href="/">
+        <img src="/knot-icon.svg" alt="Knot" width="40" height="40">
+      </a>
+      <nav>
+        <a href="https://github.com/knot-editor/knot-editor/releases">Releases</a>
+        <a href="https://github.com/knot-editor/knot-editor">GitHub</a>
+      </nav>
+    </header>
 
-  <main>
-    <section class="hero">
-      <img class="hero-icon" src="/knot-icon.svg" alt="Knot icon" width="128" height="128">
-      <h1>A modern programmable editor</h1>
-      <p class="lede">
-        Knot is an editing environment inspired by Emacs: everything is
-        scriptable, but with a native interface, asynchronous execution, and
-        syntax highlighting for more than twenty languages.
-      </p>
-      <p class="actions">
-        <a class="button primary" href="https://github.com/knot-editor/knot-editor">View on GitHub</a>
-      </p>
-      <pre class="install"><code>brew tap knot-editor/knot
+    <section class="hero wrap">
+      <div>
+        <h1>Knot <span>A modern programmable editor</span></h1>
+        <p class="lede">
+          A native Rust core, driven by TypeScript extensions. Built-in
+          features are extensions too, so you can customize or replace them.
+        </p>
+      </div>
+      <div class="install">
+        <h2>Install the nightly</h2>
+        <pre tabindex="0"><code>brew tap knot-editor/knot
 brew trust knot-editor/knot
 brew install --cask knot@nightly</code></pre>
-      <p class="status"><strong>Early development.</strong> Nightly builds for Apple Silicon Macs, and for
-        <a href="https://github.com/knot-editor/knot-editor/releases">Windows as a zip</a>. No stable releases yet.</p>
-      <img class="screenshot" src="/screenshot.webp" width="2400" height="1430"
-        alt="Knot editing a Rust file, with the file explorer on the left, the symbol outline on the right, and the Git log below">
+        <p>For Apple Silicon Macs, or
+          <a href="https://github.com/knot-editor/knot-editor/releases">Windows as a zip</a>.
+          Knot is in early development, with no stable releases yet.</p>
+      </div>
     </section>
+  </div>
+
+  <main class="wrap">
+    <img class="screenshot" src="/screenshot.webp" width="2400" height="1430"
+      alt="Knot editing a Rust file, with the file explorer on the left, the symbol outline on the right, and the Git log below">
 
     <section class="example">
-      <h2>Your config is code</h2>
-      <p>A few lines in <code>post-init.js</code> put lazygit one key away.</p>
-      <pre><code><span class="k">import</span> { commands, keymaps, terminals, workspaces } <span class="k">from</span> <span class="s">"knot"</span>;
+      <div>
+        <h2>Your config is code</h2>
+        <p>Configure Knot in JavaScript. Want to add a keybinding to open
+        lazygit in a terminal? There you go <span class="arrow" aria-hidden="true">→</span></p>
+      </div>
+      <pre tabindex="0"><code><span class="k">import</span> { commands, keymaps, terminals, workspaces } <span class="k">from</span> <span class="s">"knot"</span>;
 
 <span class="c">// Open lazygit in a maximized terminal.</span>
 <span class="k">await</span> commands.<span class="f">register</span>(<span class="s">"me.lazygit"</span>, <span class="k">async</span> ({ target }) <span class="k">=&gt;</span> {
@@ -68,50 +75,51 @@ keymaps.<span class="f">bind</span>(<span class="s">"cmd-shift-g"</span>, <span 
 
     <section class="features" aria-label="Features">
       <article>
-        <h2>Programmable to the core</h2>
-        <p>Configuration, keybindings, extensions, and workflows are ordinary
-        JavaScript or TypeScript. Built-in features use the same public APIs
-        your extensions do, so you can disable or replace them.</p>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg>
+        <h2>Programmable</h2>
+        <p>Keybindings, commands, panels, and themes are all plain JavaScript or TypeScript.</p>
       </article>
       <article>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
         <h2>Native and fast</h2>
-        <p>A GPU-rendered interface written in Rust. Text shaping, input, and
-        rendering stay native, so scripting never costs you responsiveness.</p>
+        <p>A GPU-rendered interface written in Rust, from text shaping to scrolling.</p>
       </article>
       <article>
-        <h2>Git client</h2>
-        <p>Stage hunks, commit, switch branches, stash, and push. Browse the
-        log, compare changes side by side, and see who last touched the
-        current line.</p>
-      </article>
-      <article>
-        <h2>Vim mode</h2>
-        <p>Modal editing with motions, operators, text objects, and an Ex
-        command line. It is a bundled extension, one setting away.</p>
-      </article>
-      <article>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>
         <h2>A real terminal</h2>
-        <p>An integrated terminal backed by a mature emulator, with sessions
-        that survive moving between windows and layouts.</p>
+        <p>Powered by libghostty, with sessions that survive moving between windows.</p>
       </article>
       <article>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 7.5v9M18 10.5c0 4-12 2-12 6"/></svg>
+        <h2>Git client</h2>
+        <p>Stage hunks, commit, stash, and push. Browse the log and compare side by side.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M6.5 9.5h.01M10.2 9.5h.01M13.8 9.5h.01M17.5 9.5h.01M8 14.5h8"/></svg>
+        <h2>Vim mode</h2>
+        <p>Motions, operators, text objects, and an Ex command line, one setting away.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
         <h2>Your work is safe</h2>
-        <p>Unsaved changes are preserved natively and windows restore at
-        startup, even if an extension misbehaves.</p>
+        <p>Unsaved changes are kept, and your windows come back when you restart.</p>
       </article>
-      <article class="wide">
-        <h2>Solid foundations</h2>
-        <p>Built on <a href="https://www.gpui.rs">gpui</a> for the interface,
-        <a href="https://v8.dev">V8</a> for extensions,
-        <a href="https://tree-sitter.github.io">Tree-sitter</a> for syntax,
-        <a href="https://github.com/ghostty-org/ghostty">libghostty</a> for the terminal,
-        <a href="https://github.com/BurntSushi/ripgrep">ripgrep</a>’s engine for search, and
-        <a href="https://sqlite.org">SQLite</a> for state and recovery.</p>
-      </article>
+    </section>
+
+    <section class="foundations">
+      <h2>Solid foundations</h2>
+      <dl>
+        <div><dt>Interface</dt><dd><a href="https://www.gpui.rs">gpui</a></dd></div>
+        <div><dt>Extensions</dt><dd><a href="https://v8.dev">V8</a></dd></div>
+        <div><dt>Syntax</dt><dd><a href="https://tree-sitter.github.io">Tree-sitter</a></dd></div>
+        <div><dt>Terminal</dt><dd><a href="https://github.com/ghostty-org/ghostty">libghostty</a></dd></div>
+        <div><dt>Search</dt><dd><a href="https://github.com/BurntSushi/ripgrep">ripgrep’s engine</a></dd></div>
+        <div><dt>State and recovery</dt><dd><a href="https://sqlite.org">SQLite</a></dd></div>
+      </dl>
     </section>
   </main>
 
-  <footer class="site-footer">
+  <footer class="site-footer wrap">
     <p>Knot is free software, licensed under the
       <a href="https://github.com/knot-editor/knot-editor/blob/main/LICENSE">GPL-3.0</a>.
       Developed primarily on macOS, with Linux and Windows support in progress.</p>
