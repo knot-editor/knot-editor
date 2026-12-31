@@ -133,6 +133,23 @@ pub(crate) fn product_window(
     (window, native_window)
 }
 
+/// A window showing the view `build` returns, and the context that drives it.
+///
+/// It stands in for gpui's `add_window_view`, which leaks its context, and so
+/// the whole application with the threads and processes it owns, for the rest
+/// of the test run.
+#[cfg(test)]
+pub(crate) fn window_view<V: gpui::Render + 'static>(
+    build: impl FnOnce(&mut gpui::Window, &mut gpui::Context<V>) -> V,
+    cx: &mut TestAppContext,
+) -> (Entity<V>, gpui::VisualTestContext) {
+    let handle = cx.add_window(build);
+    let view = handle.root(cx).unwrap();
+    let visual = gpui::VisualTestContext::from_window(handle.into(), cx);
+    settle(cx);
+    (view, visual)
+}
+
 /// A window over `document`, whose text `model` holds, without a native
 /// window, as the application opens one under [`HeadlessWindows`].
 ///
@@ -151,4 +168,21 @@ pub(crate) fn headless_window(
         window.activate(cx);
     });
     window
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use super::*;
+
+    #[gpui::test]
+    fn a_window_view_does_not_keep_the_application_alive(cx: &mut TestAppContext) {
+        // An application of its own, which the test can drop.
+        let mut own = cx.new_app();
+        let application = Rc::downgrade(&own.app);
+        let window = window_view(|_, _| gpui::Empty, &mut own);
+        drop((window, own));
+        assert!(application.upgrade().is_none());
+    }
 }
