@@ -1,6 +1,6 @@
 # Decouple `knot-host` from `knot`
 
-Status: 🚧 not started. Roadmap item [D320](../roadmap.md).
+Status: 🚧 in progress. Roadmap item [D320](../roadmap.md).
 
 ## Goal
 
@@ -40,7 +40,7 @@ changes for the user.
 
 ## Checkpoints
 
-### 1. Root dependencies
+### 1. 🚧 Root dependencies
 
 **Implementation context**
 - Root `Cargo.toml`: remove `unicode-width` and `interprocess`; make `tempfile`
