@@ -68,7 +68,7 @@ a config file; the Node tests of `@knot/git` do the same. See
 
 ### 5. Clock and sleeps ✅
 
-Tests move the clock only with `advance`, which `scripts/check-parks.sh`
+Tests move the clock only with `advance`, which `scripts/check-test-calls.sh`
 enforces, and wait with `wait_until`. `TestCommand::finish` settles, so a package
 has armed its timers by then. The fixed sleeps left check that nothing happens,
 each with a comment. The stress run also exposed a bug in `@knot/search`, now
