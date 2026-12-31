@@ -49,32 +49,13 @@ needs no platform code.
 
 ## Checkpoints
 
-### 1. Files open in the editor area 🚧
+### 1. Files open in the editor area ✅
 
-Dropped files preview and open at the pane, tab bar, split, or empty center
-under the pointer. The preview clears when the drag leaves the window.
-
-**Implementation context**
-- `src/app/product/tab_drag.rs`: generalize `resource_drag_moved` and
-  `drop_resource` from `TreeDrag` to a list of URIs. `resource_target_at`
-  offers no target on the body of a terminal pane for external files.
-- `src/app/product/render.rs`: add `ExternalPaths` hooks beside the `TreeDrag`
-  ones. `drag_listener` clears `resource_preview` on `FileDropEvent::Exited`,
-  since `on_file_drop_exit` misses exits over an element that covers the root.
-- `src/app/product/launch.rs`: reuse `resolve_batch` to normalize paths and
-  tell folders apart. Resolve before splitting, then revalidate the target.
-  Await each open before the next, as `place_batch` does, because a later open
-  supersedes one still loading. Folders are ignored until checkpoint 2.
-
-**Tests:** extend `src/app/product/tests/resource_drop.rs` by dispatching
-`FileDropEvent`: one file, several files, an edge drop splitting once, empty
-center, a file inside another window's root, exit clearing the preview, and no
-target while the palette is open.
-
-**Review gate:** `just check`, then `cargo run`: drop one and several files from
-Finder on a pane, an edge, a tab bar, and the empty center.
-
-**Model:** Opus; async opens against a target that can disappear.
+`drop_resources` in `src/app/product/tab_drag.rs` opens dropped files and
+explorer rows through one path; dropped folders are ignored until checkpoint 2.
+`FileDropEvent::Exited` clears the preview in `drag_listener`, since
+`on_file_drop_exit` misses exits over an element that covers the root. See
+[semantic UI](../architecture/semantic-ui.md).
 
 ### 2. Folders open through launch placement
 
