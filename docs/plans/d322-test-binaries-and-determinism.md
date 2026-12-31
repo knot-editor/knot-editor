@@ -47,7 +47,7 @@ never moves the fake clock while polling. Nothing changes for the user.
 Crates without unit tests build no empty test binary, `knot-app` links only
 `app`, and the startup test takes the package names from their manifests.
 
-### 2. Language cases report every topic
+### 2. Language cases report every topic 🚧
 
 A failing topic no longer hides the ones after it.
 

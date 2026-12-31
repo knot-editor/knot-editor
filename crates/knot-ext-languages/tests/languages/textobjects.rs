@@ -45,7 +45,7 @@ fn marked(text: &str, found: &TextObjectMatch) -> String {
 }
 
 /// Run every case of this topic on the started `product`.
-pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
+pub fn check(product: &TestProduct, cx: &mut TestAppContext) -> Failures {
     let mut tested = Vec::new();
     let mut failures = Failures::default();
     for path in topic_files(&language_packages(), "textobjects") {
@@ -80,6 +80,8 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
         .filter(|language| language.textobjects && !tested.contains(&language.id))
         .map(|language| language.id)
         .collect();
-    failures.assert_none();
-    assert!(untested.is_empty(), "no text object cases for {untested:?}");
+    if !untested.is_empty() {
+        failures.record(format!("no text object cases for {untested:?}"));
+    }
+    failures
 }

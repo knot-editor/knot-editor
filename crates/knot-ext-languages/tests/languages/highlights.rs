@@ -20,6 +20,7 @@ use gpui::TestAppContext;
 
 use super::bundled::language_packages;
 use knot::test_support::TestProduct;
+use knot::test_support::cases::Failures;
 
 const COMMENTS: &[&str] = &["//", "#", "--", "<!--", ";", "/*"];
 
@@ -96,15 +97,15 @@ fn fixtures() -> Vec<PathBuf> {
 }
 
 /// Run every case of this topic on the started `product`.
-pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
-    let mut failures = Vec::new();
-    let mut checked = 0;
+pub fn check(product: &TestProduct, cx: &mut TestAppContext) -> Failures {
+    let mut failures = Failures::default();
     for path in fixtures() {
         let name = path.file_name().unwrap().to_str().unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
-        let spans = product
-            .highlights(name, &text, cx)
-            .unwrap_or_else(|| panic!("{name}: no language detected"));
+        let Some(spans) = product.highlights(name, &text, cx) else {
+            failures.record(format!("{name}: no language detected"));
+            continue;
+        };
         let fixture_assertions = assertions(&text);
         assert!(!fixture_assertions.is_empty(), "{name}: no assertions");
         for assertion in fixture_assertions {
@@ -114,20 +115,14 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
                 .map_or("none", |(_, highlight)| highlight.as_str());
             if actual != assertion.expected {
                 let target = text[assertion.offset..].chars().next().unwrap();
-                failures.push(format!(
+                failures.record(format!(
                     "{name}:{}:{}: expected {} at {target:?}, painted {actual}",
                     assertion.line, assertion.column, assertion.expected
                 ));
             }
-            checked += 1;
         }
     }
-    assert!(
-        failures.is_empty(),
-        "{} of {checked} highlight assertions failed:\n{}",
-        failures.len(),
-        failures.join("\n")
-    );
+    failures
 }
 
 #[test]

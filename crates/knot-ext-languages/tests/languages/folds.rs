@@ -14,15 +14,20 @@ use knot::test_support::editing::{Action, Outcome, run};
 use knot::test_support::{TestProduct, large_documents};
 
 /// The fold marks the gutter asks for over a few lines at a time start where
-/// the regions of the whole text do.
-fn assert_starts_match(outcome: &Outcome, what: &str) {
+/// the regions of the whole text do. Describes how they differ, if they do.
+fn starts_mismatch(outcome: &Outcome) -> Option<String> {
     let mut starts: Vec<usize> = outcome.regions.iter().map(|lines| lines.start).collect();
     starts.dedup();
-    assert_eq!(outcome.fold_starts, starts, "fold starts of {what}");
+    (outcome.fold_starts != starts).then(|| {
+        format!(
+            "fold starts expected {starts:?}, actual {:?}",
+            outcome.fold_starts
+        )
+    })
 }
 
 /// Run every case of this topic on the started `product`.
-pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
+pub fn check(product: &TestProduct, cx: &mut TestAppContext) -> Failures {
     let mut tested = Vec::new();
     let mut failures = Failures::default();
     for path in topic_files(&language_packages(), "folds") {
@@ -39,7 +44,9 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
                         .collect::<Vec<_>>()
                         .join("\n");
                     failures.check(&case, &id, &case.value.after.join("\n"), &actual);
-                    assert_starts_match(&outcome, &format!("{id} case {}", case.name));
+                    if let Some(mismatch) = starts_mismatch(&outcome) {
+                        failures.fail(&case, &id, mismatch);
+                    }
                 }
             }
         }
@@ -58,9 +65,13 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
         if let Some(language) = document.language {
             let text: String = document.text.split_inclusive('\n').take(300).collect();
             let outcome = run(cx, language, &text, None, Action::Inspect);
-            assert_starts_match(&outcome, language);
+            if let Some(mismatch) = starts_mismatch(&outcome) {
+                failures.record(format!("large {language} document: {mismatch}"));
+            }
         }
     }
-    failures.assert_none();
-    assert!(untested.is_empty(), "no fold cases for {untested:?}");
+    if !untested.is_empty() {
+        failures.record(format!("no fold cases for {untested:?}"));
+    }
+    failures
 }

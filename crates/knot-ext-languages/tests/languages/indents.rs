@@ -34,7 +34,7 @@ pub(super) struct TypeCase {
 }
 
 /// Run every case of this topic on the started `product`.
-pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
+pub fn check(product: &TestProduct, cx: &mut TestAppContext) -> Failures {
     let mut tested = Vec::new();
     let mut failures = Failures::default();
     for path in topic_files(&language_packages(), "indents") {
@@ -84,6 +84,8 @@ pub fn check(product: &TestProduct, cx: &mut TestAppContext) {
         .filter(|language| language.indents && !tested.contains(&language.id))
         .map(|language| language.id)
         .collect();
-    failures.assert_none();
-    assert!(untested.is_empty(), "no indent cases for {untested:?}");
+    if !untested.is_empty() {
+        failures.record(format!("no indent cases for {untested:?}"));
+    }
+    failures
 }
