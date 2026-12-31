@@ -1,3 +1,4 @@
+use crate::app::driver::window_view;
 use crate::test_support::{advance, settle, wait_until, wait_until_eq};
 use gpui::{
     AppContext, EntityInputHandler, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
@@ -34,7 +35,8 @@ fn font_size_sets_line_height_visible_lines_hit_testing_and_gutter(cx: &mut Test
         .map(|line| format!("line {line}\n"))
         .collect::<String>();
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let measure = |cx: &mut gpui::VisualTestContext| {
         cx.update(|window, cx| {
@@ -172,7 +174,8 @@ fn font_settings_reach_the_editor_font(cx: &mut TestAppContext) {
 #[gpui::test]
 fn tabs_hit_testing_and_horizontal_reveal_share_geometry(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(format!("\tx{}", "z".repeat(300)))));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let state = cx.read(|cx| editor.read(cx).editor().clone());
     state.update(cx, |state, cx| state.place_for_test((0, 1), (0, 1), cx));
@@ -242,7 +245,8 @@ fn tab_stops_follow_the_settings_for_each_open_view(cx: &mut TestAppContext) {
     cx.update(|cx| languages::set_language(&rust_model, "rust".into(), cx));
     let plain_model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
     let plain = cx.new(|cx| EditorView::new(plain_model, cx));
-    let (rust, cx) = cx.add_window_view(|_, cx| EditorView::new(rust_model, cx));
+    let (rust, mut cx) = window_view(|_, cx| EditorView::new(rust_model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
 
     // The caret after the leading tab, in widths of one column, and the
@@ -313,7 +317,8 @@ fn mouse_selection_keeps_press_anchor_across_reversal_and_ignores_foreign_drags(
     cx: &mut TestAppContext,
 ) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("alpha beta\nnext")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|window, cx| {
         editor.update(cx, |view, cx| {
@@ -394,8 +399,10 @@ fn editing_a_large_buffer_never_reads_the_whole_text(cx: &mut TestAppContext) {
         .collect::<Vec<_>>()
         .join("\n");
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
-    let (other, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
+    let (other, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|window, cx| {
         editor.update(cx, |view, cx| {
@@ -457,7 +464,8 @@ fn editing_a_large_buffer_never_reads_the_whole_text(cx: &mut TestAppContext) {
 fn horizontal_scroll_is_bounded_by_the_widest_shaped_line(cx: &mut TestAppContext) {
     let text = format!("{}\nshort", "x".repeat(400));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.simulate_event(ScrollEvent {
         position: cx.read(|cx| editor.read(cx).interaction_bounds().center()),
@@ -514,7 +522,8 @@ fn virtual_text_paints_after_the_content_and_at_the_right_edge(cx: &mut TestAppC
             .unwrap();
         Buffer::new(model)
     });
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.read(|cx| {
         let view = editor.read(cx);
@@ -570,7 +579,8 @@ fn virtual_text_shows_its_hover_and_a_click_runs_its_command(cx: &mut TestAppCon
             .unwrap();
         Buffer::new(model)
     });
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let commands = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
     let seen = commands.clone();
@@ -651,7 +661,8 @@ fn action_click_pointer_jitter_does_not_start_text_selection(cx: &mut TestAppCon
             .unwrap();
         Buffer::new(model)
     });
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let click = cx.read(|cx| {
         let editor = editor.read(cx);
@@ -693,7 +704,8 @@ fn read_only_text_keeps_normal_selection_copy_and_scroll_behavior(cx: &mut TestA
         .collect::<Vec<_>>()
         .join("\n");
     let model = cx.new(|_| Buffer::new(BufferModel::from_read_only_text(text.clone())));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
 
     cx.update(|window, cx| {
@@ -968,7 +980,8 @@ fn layered_runs_merge_equal_styles_and_clip_to_the_line() {
 #[gpui::test]
 fn layered_runs_keep_tab_and_rtl_geometry(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("")));
-    let (_, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (_, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     let theme = test_theme();
     cx.update(|window, _| {
         for text in ["\tfoo\tbar(baz)\t", "مرحبا بالعالم", "\tשלום world"] {
@@ -1182,13 +1195,17 @@ fn the_gutter_reserves_its_lanes_beside_the_text(cx: &mut TestAppContext) {
     hide_gutter_in("embedded", cx);
     for show_gutter in [true, false] {
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("abc")));
-        let (editor, cx) = cx.add_window_view(|_, cx| {
-            let mut view = EditorView::new(model, cx);
-            if !show_gutter {
-                view.set_settings_view(Some("embedded".into()), cx);
-            }
-            view
-        });
+        let (editor, mut cx) = window_view(
+            |_, cx| {
+                let mut view = EditorView::new(model, cx);
+                if !show_gutter {
+                    view.set_settings_view(Some("embedded".into()), cx);
+                }
+                view
+            },
+            cx,
+        );
+        let cx = &mut cx;
         cx.refresh().unwrap();
         cx.update(|window, cx| {
             editor.update(cx, |view, cx| {
@@ -1300,7 +1317,8 @@ fn syntax_highlights_paint_beneath_decorations(cx: &mut TestAppContext) {
 #[gpui::test]
 fn caret_geometry_and_painting_share_one_syntax_query(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("fn f() {}\n".repeat(200))));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     model.update(cx, |model, cx| {
         // A reparse that overruns the foreground budget on a slow machine
         // finishes in the background and queries again.
@@ -1343,7 +1361,8 @@ fn caret_geometry_and_painting_share_one_syntax_query(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_caret_blinks_while_focused_and_shows_again_after_typing(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     let visible =
         |cx: &mut gpui::VisualTestContext| cx.read(|cx| editor.read(cx).caret_blink.visible);
     let blinking =
@@ -1438,7 +1457,8 @@ fn dragging_after_a_double_or_triple_click_extends_by_words_or_lines(cx: &mut Te
             "alpha beta gamma\nsecond line\nthird",
         ))
     });
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|window, cx| {
         editor.update(cx, |view, cx| {
@@ -1484,7 +1504,8 @@ fn dragging_after_a_double_or_triple_click_extends_by_words_or_lines(cx: &mut Te
 #[gpui::test]
 fn double_click_and_word_movement_stop_at_separators(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("a.some_thing(x)  end")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.update(|window, cx| {
         editor.update(cx, |view, cx| {
@@ -1570,7 +1591,8 @@ fn link_modifiers() -> Modifiers {
 #[gpui::test]
 fn link_modifier_click_opens_a_url_and_a_plain_click_places_the_caret(cx: &mut TestAppContext) {
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("see https://example.test/a now")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     cx.update(|window, cx| {
@@ -1643,12 +1665,12 @@ type OpenedFiles = std::rc::Rc<std::cell::RefCell<Vec<(String, Option<u32>, Opti
 
 /// A view of `text` whose file links resolve through the local file system,
 /// recording the files it opens.
-fn file_link_editor<'a>(
+fn file_link_editor(
     text: &str,
-    cx: &'a mut TestAppContext,
+    cx: &mut TestAppContext,
 ) -> (
     gpui::Entity<EditorView>,
-    &'a mut gpui::VisualTestContext,
+    gpui::VisualTestContext,
     OpenedFiles,
 ) {
     cx.update(|cx| {
@@ -1665,7 +1687,8 @@ fn file_link_editor<'a>(
         )));
     });
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut visual) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut visual;
     cx.refresh().unwrap();
     let opened = OpenedFiles::default();
     editor.update(cx, |view, _| {
@@ -1677,7 +1700,7 @@ fn file_link_editor<'a>(
             }
         });
     });
-    (editor, cx, opened)
+    (editor, visual, opened)
 }
 
 /// Where the pointer is over column `col` of the first line.
@@ -1737,7 +1760,8 @@ fn link_modifier_hover_underlines_existing_files_and_click_opens_them(cx: &mut T
     let missing = directory.path().join("missing.rs");
     let found = format!("{}:3:5", file.display());
     let text = format!("{found} and {}:7", missing.display());
-    let (editor, cx, opened) = file_link_editor(&text, cx);
+    let (editor, mut cx, opened) = file_link_editor(&text, cx);
+    let cx = &mut cx;
     let on_file = first_line_point(&editor, 2, cx);
     let on_missing = first_line_point(&editor, found.len() + 7, cx);
 
@@ -1786,7 +1810,8 @@ fn an_edit_drops_the_file_link_resolved_for_the_old_text(cx: &mut TestAppContext
     let file = directory.path().join("main.rs");
     std::fs::write(&file, "").unwrap();
     let text = format!("{}:3", file.display());
-    let (editor, cx, _) = file_link_editor(&text, cx);
+    let (editor, mut cx, _) = file_link_editor(&text, cx);
+    let cx = &mut cx;
     let model = cx.read(|cx| editor.read(cx).model.clone());
     let on_file = first_line_point(&editor, 2, cx);
     hover(&editor, on_file, cx);
@@ -1866,7 +1891,8 @@ fn caret_commands_follow_the_url_or_file_under_the_caret(cx: &mut TestAppContext
     let missing = directory.path().join("missing.rs");
     let found = format!("{}:3:5", file.display());
     let text = format!("https://example.test/a {found} {}:7", missing.display());
-    let (editor, cx, opened) = file_link_editor(&text, cx);
+    let (editor, mut cx, opened) = file_link_editor(&text, cx);
+    let cx = &mut cx;
     let urls = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     let external = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
     cx.update(|_, cx| {
@@ -1920,7 +1946,8 @@ fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
         .collect::<Vec<_>>()
         .join("\n");
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     cx.refresh().unwrap();
     cx.update(|window, cx| {
@@ -2028,7 +2055,8 @@ fn typing_traces_the_key_then_a_paint_of_the_new_revision(cx: &mut TestAppContex
     crate::app::logging::keep_callsites_visible_to_scoped_subscribers();
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("abc")));
-    let (editor, cx) = cx.add_window_view(|_, cx| EditorView::new(model.clone(), cx));
+    let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
+    let cx = &mut cx;
     cx.refresh().unwrap();
     let captured = Captured::default();
     let subscriber = tracing_subscriber::fmt()

@@ -1,3 +1,4 @@
+use crate::app::driver::window_view;
 use std::time::Duration;
 
 use gpui::{
@@ -25,7 +26,8 @@ impl Render for Trigger {
 
 #[gpui::test]
 fn a_hovered_element_shows_its_tooltip_text(cx: &mut TestAppContext) {
-    let (_, cx) = cx.add_window_view(|_, _| Trigger);
+    let (_, mut cx) = window_view(|_, _| Trigger, cx);
+    let cx = &mut cx;
     settle(cx);
     assert!(cx.debug_bounds("tooltip: Close the tab").is_none());
     cx.simulate_mouse_move(point(px(20.), px(10.)), None, Modifiers::default());

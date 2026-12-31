@@ -696,6 +696,7 @@ fn input_font(cx: &App) -> Font {
 
 #[cfg(test)]
 mod tests {
+    use crate::app::driver::window_view;
     use crate::app::keys::Keystroke;
     use gpui::{AppContext as _, EntityInputHandler, TestAppContext};
 
@@ -770,7 +771,8 @@ mod tests {
 
     #[gpui::test]
     fn newlines_are_dropped_and_ime_marking_is_tracked(cx: &mut TestAppContext) {
-        let (input, cx) = cx.add_window_view(|_, cx| TextInput::new("", cx));
+        let (input, mut cx) = window_view(|_, cx| TextInput::new("", cx), cx);
+        let cx = &mut cx;
         cx.update(|window, cx| {
             input.update(cx, |input, cx| {
                 input.insert_text(None, "a\nb\r", cx);

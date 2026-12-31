@@ -1,5 +1,6 @@
 //! Dragging the width of a member of a row.
 
+use crate::app::driver::window_view;
 use gpui::{Bounds, Modifiers, MouseButton, Pixels, VisualTestContext, point, px, size};
 
 use super::*;
@@ -37,27 +38,31 @@ fn editor(key: &str, size: LayoutSize, resize: Option<&str>, cx: &mut gpui::App)
 }
 
 /// A row 1000 pixels wide: a list, and details 200 pixels wide that resize.
-fn row(sizing: Sizing, cx: &mut TestAppContext) -> &mut VisualTestContext {
+fn row(sizing: Sizing, cx: &mut TestAppContext) -> VisualTestContext {
     install_globals(cx);
-    let (_, cx) = cx.add_window_view(|_, cx| {
-        let mut view = LayoutView::new("row", "window", sizing, cx);
-        let members = vec![
-            editor("list", LayoutSize::Weight(1.), None, cx),
-            editor("details", LayoutSize::Pixels(200.), Some("details"), cx),
-        ];
-        let spec = GroupSpec {
-            arrangement: Arrangement::Row,
-            max_width: None,
-            continuous: false,
-            dividers: true,
-            tabs: Default::default(),
-            members,
-        };
-        view.update(Some(spec), None, cx);
-        view
-    });
+    let (_, mut visual) = window_view(
+        |_, cx| {
+            let mut view = LayoutView::new("row", "window", sizing, cx);
+            let members = vec![
+                editor("list", LayoutSize::Weight(1.), None, cx),
+                editor("details", LayoutSize::Pixels(200.), Some("details"), cx),
+            ];
+            let spec = GroupSpec {
+                arrangement: Arrangement::Row,
+                max_width: None,
+                continuous: false,
+                dividers: true,
+                tabs: Default::default(),
+                members,
+            };
+            view.update(Some(spec), None, cx);
+            view
+        },
+        cx,
+    );
+    let cx = &mut visual;
     resize(1000., cx);
-    cx
+    visual
 }
 
 fn resize(width: f32, cx: &mut VisualTestContext) {
@@ -95,7 +100,8 @@ fn assert_near(actual: f32, expected: f32) {
 
 #[gpui::test]
 fn dragging_the_left_edge_of_a_member_sets_and_remembers_its_width(cx: &mut TestAppContext) {
-    let cx = row(Sizing::Fill, cx);
+    let mut cx = row(Sizing::Fill, cx);
+    let cx = &mut cx;
     assert_eq!(width(DETAILS, cx), 200.);
     drag(400., cx);
     assert_near(width(DETAILS, cx), 600.);
@@ -107,7 +113,8 @@ fn dragging_the_left_edge_of_a_member_sets_and_remembers_its_width(cx: &mut Test
 
 #[gpui::test]
 fn a_dragged_width_stays_within_its_limits(cx: &mut TestAppContext) {
-    let cx = row(Sizing::Fill, cx);
+    let mut cx = row(Sizing::Fill, cx);
+    let cx = &mut cx;
     resize(3000., cx);
     drag(2500., cx);
     assert_eq!(width(DETAILS, cx), MAX_WIDTH);
@@ -119,7 +126,8 @@ fn a_dragged_width_stays_within_its_limits(cx: &mut TestAppContext) {
 fn a_wide_member_leaves_room_for_the_others_and_drags_from_its_painted_width(
     cx: &mut TestAppContext,
 ) {
-    let cx = row(Sizing::Fill, cx);
+    let mut cx = row(Sizing::Fill, cx);
+    let cx = &mut cx;
     cx.update(|_, cx| remember("details", 1500., MAX_WIDTH, cx));
     resize(900., cx);
     assert_eq!(width(LIST, cx), MIN_SIZE);
@@ -130,7 +138,8 @@ fn a_wide_member_leaves_room_for_the_others_and_drags_from_its_painted_width(
 
 #[gpui::test]
 fn a_width_that_scales_with_zoom_follows_the_pointer(cx: &mut TestAppContext) {
-    let cx = row(Sizing::Natural, cx);
+    let mut cx = row(Sizing::Natural, cx);
+    let cx = &mut cx;
     cx.update(|_, cx| zoom::set_level(1, cx));
     settle(cx);
     assert_near(width(DETAILS, cx), 240.);
@@ -142,7 +151,8 @@ fn a_width_that_scales_with_zoom_follows_the_pointer(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_width_in_window_pixels_ignores_zoom(cx: &mut TestAppContext) {
-    let cx = row(Sizing::Fill, cx);
+    let mut cx = row(Sizing::Fill, cx);
+    let cx = &mut cx;
     cx.update(|_, cx| zoom::set_level(1, cx));
     settle(cx);
     assert_eq!(width(DETAILS, cx), 200.);

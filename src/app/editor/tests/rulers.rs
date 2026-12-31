@@ -1,3 +1,4 @@
+use crate::app::driver::window_view;
 use crate::test_support::settle;
 use gpui::{AppContext, TestAppContext, px, size};
 
@@ -41,7 +42,8 @@ fn a_view_draws_the_rulers_of_its_own_view_scope(cx: &mut TestAppContext) {
         cx.set_global(settings);
     });
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("text".to_owned())));
-    let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (view, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.read(|cx| assert_eq!(view.read(cx).ruler_columns(cx), [50, 80]));
     view.update(cx, |view, cx| {
         view.set_settings_view(Some("embedded".into()), cx)
@@ -55,7 +57,8 @@ fn a_view_draws_the_rulers_of_its_own_view_scope(cx: &mut TestAppContext) {
 fn no_rulers_are_drawn_by_default(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("text".to_owned())));
-    let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+    let (view, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+    let cx = &mut cx;
     cx.read(|cx| assert!(view.read(cx).ruler_columns(cx).is_empty()));
 }
 
@@ -64,7 +67,8 @@ fn a_ruler_follows_the_character_width_under_zoom_scroll_and_wrapping(cx: &mut T
     for wrap in [false, true] {
         set_setting(EDITOR_SOFT_WRAP, wrap.into(), cx);
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("text ".repeat(60))));
-        let (view, cx) = cx.add_window_view(|_, cx| EditorView::new(model, cx));
+        let (view, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
+        let cx = &mut cx;
         cx.simulate_resize(size(px(600.), px(300.)));
         settle(cx);
         let (cell, x) = cx.read(|cx| {

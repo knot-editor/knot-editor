@@ -1,3 +1,4 @@
+use crate::app::driver::window_view;
 use crate::test_support::settle;
 use gpui::{Context, TestAppContext, px};
 
@@ -62,7 +63,8 @@ fn tinted_and_full_color_icons_paint_at_the_text_size(cx: &mut TestAppContext) {
         },
         IconDefinition::lucide("no-such-glyph"),
     ];
-    let (_, cx) = cx.add_window_view(|_, _| Icons(definitions));
+    let (_, mut cx) = window_view(|_, _| Icons(definitions), cx);
+    let cx = &mut cx;
     settle(cx);
     for (index, id) in IDS.into_iter().enumerate() {
         let bounds = cx

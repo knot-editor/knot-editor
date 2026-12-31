@@ -1,5 +1,6 @@
 //! The scroll position of a column whose members all keep their size.
 
+use crate::app::driver::window_view;
 use gpui::{ScrollDelta, ScrollEvent, VisualTestContext, point, px, size};
 
 use super::*;
@@ -66,12 +67,16 @@ fn an_update_keeps_the_scroll_of_a_keyed_column_and_another_key_starts_at_the_to
     cx: &mut TestAppContext,
 ) {
     install_globals(cx);
-    let (view, cx) = cx.add_window_view(|_, cx| {
-        let mut view = LayoutView::new("scroll", "window", Sizing::Fill, cx);
-        let spec = layout("one", cx);
-        view.update(Some(spec), None, cx);
-        view
-    });
+    let (view, mut cx) = window_view(
+        |_, cx| {
+            let mut view = LayoutView::new("scroll", "window", Sizing::Fill, cx);
+            let spec = layout("one", cx);
+            view.update(Some(spec), None, cx);
+            view
+        },
+        cx,
+    );
+    let cx = &mut cx;
     cx.simulate_resize(size(px(400.), px(200.)));
     assert_eq!(top(cx), 0.);
     cx.simulate_event(ScrollEvent {

@@ -79,7 +79,7 @@ fixed: a search that was finishing could undo a Next or Previous Result.
 The driver's `window_view` replaces gpui's `add_window_view`, which leaks its
 context and with it the application. The terminal tests use it.
 
-### 7. The remaining windows, and the ban
+### 7. The remaining windows, and the ban 🚧
 
 **Implementation context**
 - Use the helper for the other `add_window_view` calls: `editor/tests.rs` and
