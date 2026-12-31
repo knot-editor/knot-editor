@@ -199,6 +199,8 @@ h1 {
   padding: 22px 24px;
 }
 
+.features .wide { grid-column: 1 / -1; }
+
 .features h2 {
   font-size: 1.05rem;
   margin: 0 0 8px;
