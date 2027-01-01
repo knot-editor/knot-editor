@@ -63,24 +63,10 @@ explorer rows through one path.
 files, so the folder's window ends up focused. See
 [launch placement](../architecture/workbench-and-lifecycle.md#product-application-launch).
 
-### 3. Paths paste into terminals 🚧
+### 3. Paths paste into terminals ✅
 
-**Implementation context**
-- `crates/knot-terminal`: a pure function that quotes paths: plain when safe,
-  else single quotes on Unix and double quotes on Windows.
-- `src/app/terminal/view.rs`: extract the bracketed-paste code of
-  `TerminalCommand::Paste` into a helper, and call it from an `ExternalPaths`
-  drop on the view's root element. Highlight the body with
-  `dropTarget.background` during the drag. A stopped terminal takes no drop.
-
-**Tests:** unit tests for quoting (spaces, quotes, `$`, control characters);
-`session_tests.rs` beside the paste test for plain and bracketed bytes, and a
-stopped terminal; a product test that a drop on a terminal opens no tab.
-
-**Review gate:** `just check`, then `cargo run`: drop files with spaces and
-quotes in their names on a center and a tool-window terminal.
-
-**Model:** Sonnet; small and local.
+Dropped paths are quoted by `quote_paths` in `knot-terminal` and pasted by the
+terminal view. See [terminal](../architecture/terminal.md).
 
 ### 4. Trees accept dropped files
 
