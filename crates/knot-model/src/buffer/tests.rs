@@ -56,7 +56,7 @@ fn replacement_is_one_public_commit() {
     assert!(model.replace(1..2, "XYZ").unwrap());
     assert_eq!(model.text(), "aXYZc");
     assert_eq!(model.revision(), 1);
-    assert_eq!(model.edit_seq(), 2);
+    assert_eq!(model.buffer.edit_seq(), 2);
     assert_eq!(
         model.buffer.retained_edits(),
         0,

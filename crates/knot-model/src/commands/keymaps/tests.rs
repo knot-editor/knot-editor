@@ -49,7 +49,9 @@ fn extension_global_beats_editor_default_and_editor_unbind_leaves_terminal_bindi
         resolved(&registry, "cmd-c", Some("editor")).as_deref(),
         Some("personal.copy")
     );
-    registry.remove(personal, "cmd-c", None).unwrap();
+    registry
+        .remove_in_context(personal, "cmd-c", None, None)
+        .unwrap();
     registry
         .set(personal, "cmd-c", Some("editor"), None)
         .unwrap();

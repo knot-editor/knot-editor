@@ -57,22 +57,6 @@ impl LocalFileSystemProvider {
         }
     }
 
-    /// Make watches listen to the operating system.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn with_os_events(self) -> Self {
-        Self {
-            os_events: true,
-            ..self
-        }
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn root(&self) -> &ResourceUri {
-        self.root
-            .as_ref()
-            .expect("an unrestricted local provider has no root")
-    }
-
     fn normalize_scoped(&self, uri: ResourceUri) -> Result<ResourceUri, ResourceError> {
         let uri = normalize_file_uri(uri)?;
         if self.root.as_ref().is_some_and(|root| !uri.is_within(root)) {
@@ -97,11 +81,6 @@ impl LocalFileSystemProvider {
         let uri = self.normalize_scoped(uri)?;
         let path = self.uri_to_path(&uri)?;
         Ok((uri, path))
-    }
-
-    #[cfg(test)]
-    fn path_to_uri(&self, path: &Path) -> Result<ResourceUri, ResourceError> {
-        self.normalize_scoped(path_to_unrestricted_uri(path)?)
     }
 
     fn spawn<T: Send + 'static>(
@@ -793,6 +772,12 @@ mod tests {
     use std::fs;
 
     use super::*;
+
+    impl LocalFileSystemProvider {
+        fn path_to_uri(&self, path: &Path) -> Result<ResourceUri, ResourceError> {
+            self.normalize_scoped(path_to_unrestricted_uri(path)?)
+        }
+    }
 
     fn run<T>(future: impl Future<Output = T>) -> T {
         pollster::block_on(future)

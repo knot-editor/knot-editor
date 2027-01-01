@@ -503,15 +503,6 @@ impl SyntaxState {
         self.current = false;
     }
 
-    /// How many nodes the root layer's tree holds, for a test of its memory.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn root_tree_nodes(&self) -> usize {
-        self.root
-            .tree
-            .as_ref()
-            .map_or(0, |tree| tree.root_node().descendant_count())
-    }
-
     /// Whether the root layer parses only a window of the text.
     pub fn is_windowed(&self) -> bool {
         self.window.is_some()
@@ -1405,5 +1396,7 @@ fn input_edit(edit: &BufferEdit) -> InputEdit {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests;

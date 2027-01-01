@@ -106,13 +106,6 @@ impl ExtensionStorage {
         Self::with_root(Some(root))
     }
 
-    /// Storage whose databases live only as long as it does, for tests that
-    /// need no files.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn in_memory() -> Self {
-        Self::with_root(None)
-    }
-
     fn with_root(root: Option<PathBuf>) -> Self {
         Self {
             root,
@@ -240,31 +233,6 @@ impl OwnerStorage {
         }
     }
 
-    /// Whether the owner's connection is open.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn is_open(&self) -> bool {
-        self.database.connection.lock().is_some()
-    }
-
-    /// A write that holds its transaction open until `resume` fires.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn write_with_gate(
-        &self,
-        started: std::sync::mpsc::Sender<()>,
-        resume: std::sync::mpsc::Receiver<()>,
-    ) -> impl Future<Output = Result<(), StorageError>> + Send + 'static + use<> {
-        self.run(move |connection| {
-            let transaction = connection.transaction()?;
-            transaction.execute("INSERT INTO records VALUES ('key', '42')", [])?;
-            started.send(()).unwrap();
-            resume
-                .recv_timeout(std::time::Duration::from_secs(5))
-                .unwrap();
-            transaction.commit()?;
-            Ok(())
-        })
-    }
-
     pub fn read(
         &self,
         key: String,
@@ -343,6 +311,9 @@ impl Database {
         Ok(connection)
     }
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 
 #[cfg(test)]
 mod tests {

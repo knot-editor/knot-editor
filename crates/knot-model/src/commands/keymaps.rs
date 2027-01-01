@@ -240,16 +240,6 @@ impl BindingRegistry {
         Ok(before != self.active.get(&key).cloned())
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn remove(
-        &mut self,
-        owner: BindingOwner,
-        key: &str,
-        view: Option<&str>,
-    ) -> Result<bool, BindingError> {
-        self.remove_in_context(owner, key, view, None)
-    }
-
     pub fn remove_in_context(
         &mut self,
         owner: BindingOwner,
@@ -480,23 +470,6 @@ impl BindingRegistry {
         Ok(changed)
     }
 
-    /// Reads a canonical key sequence from the merged map.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn resolve(&self, key: &str, view: Option<&str>) -> Option<BindingResolution> {
-        self.resolve_in(key, view, &[])
-    }
-
-    /// Reads a canonical key sequence for a focused view holding `contexts`.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn resolve_in(
-        &self,
-        key: &str,
-        view: Option<&str>,
-        contexts: &[&str],
-    ) -> Option<BindingResolution> {
-        self.active.get(key)?.resolve(view, contexts).cloned()
-    }
-
     /// The key sequence to show for each argument-less command in a view:
     /// the binding with the fewest keystrokes, then the shortest text, with
     /// remaining ties going to the latest write.
@@ -534,13 +507,6 @@ impl BindingRegistry {
             .into_iter()
             .map(|(name, (_, _, _, key))| (name, key.to_owned()))
             .collect()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn keys(&self) -> Vec<String> {
-        let mut keys = self.active.keys().cloned().collect::<Vec<_>>();
-        keys.sort();
-        keys
     }
 
     /// How `typed` matches the bindings that resolve to a command in
@@ -993,6 +959,8 @@ pub fn menu_shortcuts(registry: &BindingRegistry) -> Vec<(CommandName, String)> 
 }
 
 mod presets;
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests;
 

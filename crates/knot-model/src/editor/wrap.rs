@@ -1056,16 +1056,17 @@ impl WrapMap {
         );
         self.rebuild_rows(change.first);
     }
-
-    #[cfg(test)]
-    pub fn lines(&self) -> &[LineWrap] {
-        &self.lines
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl WrapMap {
+        pub fn lines(&self) -> &[LineWrap] {
+            &self.lines
+        }
+    }
     use crate::buffer::BufferModel;
 
     fn rows(text: &str, columns: usize) -> Vec<&str> {

@@ -611,35 +611,6 @@ impl EditorState {
         self.viewport_rows
     }
 
-    /// Select from `anchor` to `caret` without what a selection command also
-    /// does, such as revealing the caret, for a test.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn place_for_test(
-        &mut self,
-        anchor: (usize, usize),
-        caret: (usize, usize),
-        buffer: &mut BufferModel,
-    ) {
-        (self.anchor_line, self.anchor_col) = anchor;
-        (self.cursor_line, self.cursor_col) = caret;
-        self.has_selection = anchor != caret;
-        self.preferred_column = None;
-        self.sync_view_position(buffer);
-    }
-
-    /// Scroll to `rows` within the text, for a test.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn scroll_to_for_test(&mut self, rows: f32) {
-        self.scroll_top = rows;
-        self.clamp_scroll();
-    }
-
-    /// Lay out a viewport `rows` rows tall without a view, for a test.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn set_viewport_rows_for_test(&mut self, rows: f32) {
-        self.viewport_rows = rows;
-    }
-
     /// The vertical scroll in rows, fractional between rows.
     pub fn scroll_top(&self) -> f32 {
         self.scroll_top
@@ -738,20 +709,6 @@ impl EditorState {
     /// The IME preedit range as document-wide UTF-16 offsets.
     pub fn marked_range_utf16(&self) -> Option<Range<usize>> {
         self.marked_range_utf16.clone()
-    }
-
-    /// The open completion's item, pending, and failure counts and its
-    /// generation.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn completion_state(&self) -> Option<(usize, usize, usize, u64)> {
-        let controller = self.completion.as_ref()?;
-        let snapshot = controller.snapshot();
-        Some((
-            snapshot.items.len(),
-            snapshot.pending_provider_count,
-            snapshot.failures.len(),
-            controller.generation(),
-        ))
     }
 
     pub fn selected_byte_range(&self, model: &BufferModel) -> Option<Range<usize>> {
@@ -868,15 +825,6 @@ impl EditorState {
     /// Whether an IME composition is in progress.
     pub fn is_composing(&self) -> bool {
         self.marked_range_utf16.is_some()
-    }
-
-    /// Take the key contexts and caret shapes lifecycles set on `previous`,
-    /// which hold no buffer positions, for a state that replaces it over the
-    /// same buffer.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn keep_presentation_from(&mut self, previous: &mut EditorState) {
-        self.key_contexts = std::mem::take(&mut previous.key_contexts);
-        self.caret_shapes = std::mem::take(&mut previous.caret_shapes);
     }
 
     /// Clear every key context, caret shape, bar, decoration, and annotation
@@ -1734,5 +1682,7 @@ fn project_contributions(
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests;

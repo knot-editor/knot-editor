@@ -537,30 +537,9 @@ impl TreeState {
             .get_or_insert_with(|| Rc::new(Rows::flatten(self)))
             .clone()
     }
-
-    /// The generation of the latest request for the children of `parent_id`.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn generation(&self, parent_id: Option<&str>) -> u64 {
-        self.children[&parent_id.map(str::to_owned)].generation
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn is_loading(&self) -> bool {
-        self.children.values().any(|state| state.loading)
-    }
-
-    /// How many parents were asked for children, and how many of them failed
-    /// to load.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn parent_counts(&self) -> (usize, usize) {
-        let failed = self
-            .children
-            .values()
-            .filter(|state| state.error.is_some())
-            .count();
-        (self.children.len(), failed)
-    }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests;

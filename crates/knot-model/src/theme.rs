@@ -137,21 +137,6 @@ impl Highlight {
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
         })
     }
-
-    /// The capture name `name`, which must exist exactly.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn named(name: &str) -> Self {
-        CAPTURE_NAMES
-            .iter()
-            .position(|known| *known == name)
-            .map(|index| Self(index as u16))
-            .unwrap_or_else(|| panic!("{name} is not a highlight name"))
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn name(self) -> &'static str {
-        CAPTURE_NAMES[self.0 as usize]
-    }
 }
 
 /// `name`, then each shorter prefix ending before a `.`.
@@ -683,6 +668,9 @@ fn resolve_colors(
         .filter_map(|key| Some(((*key).to_owned(), resolve(key)?)))
         .collect()
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 
 #[cfg(test)]
 mod tests {

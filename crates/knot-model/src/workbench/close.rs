@@ -21,12 +21,7 @@ pub struct PendingClose {
     document_id: super::DocumentId,
 }
 
-impl PendingClose {
-    #[cfg(test)]
-    pub fn document_id(&self) -> super::DocumentId {
-        self.document_id
-    }
-}
+impl PendingClose {}
 
 #[derive(Debug, Eq, PartialEq)]
 pub enum CloseRequestOutcome {
@@ -149,6 +144,12 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl PendingClose {
+        pub fn document_id(&self) -> DocumentId {
+            self.document_id
+        }
+    }
     use crate::workbench::{DocumentId, SplitDirection, SplitPlacement};
 
     #[test]

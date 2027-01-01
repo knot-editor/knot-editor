@@ -269,13 +269,6 @@ impl RecoveryStore {
         }
     }
 
-    /// A store that lives only as long as this value, for tests that need
-    /// no file.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn in_memory() -> Self {
-        Self::open(crate::state_database::IN_MEMORY.into())
-    }
-
     pub fn last_error(&self) -> Option<String> {
         self.inner.state.lock().last_error.clone()
     }
@@ -693,5 +686,7 @@ fn read_rows(
         .collect()
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests;

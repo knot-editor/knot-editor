@@ -17,11 +17,6 @@ pub struct WorkspaceSnapshot {
 }
 
 impl WorkspaceSnapshot {
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn first_root(&self) -> Option<&ResourceUri> {
-        self.roots().first().map(|root| &root.uri)
-    }
-
     pub fn roots(&self) -> &[WorkspaceRoot] {
         &self.roots
     }
@@ -67,13 +62,6 @@ pub struct WorkspaceState {
 }
 
 impl WorkspaceState {
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn new(root: ResourceUri) -> Self {
-        let mut state = Self::default();
-        state.replace_roots(vec![root]);
-        state
-    }
-
     pub fn snapshot(&self) -> WorkspaceSnapshot {
         WorkspaceSnapshot {
             roots: self.roots.clone(),
@@ -117,9 +105,20 @@ impl WorkspaceState {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl WorkspaceState {
+        pub fn new(root: ResourceUri) -> Self {
+            let mut state = Self::default();
+            state.replace_roots(vec![root]);
+            state
+        }
+    }
 
     fn uri(value: &str) -> ResourceUri {
         ResourceUri::parse(value).unwrap()

@@ -80,7 +80,6 @@ impl MemoryFileSystemProvider {
 
     /// Hold new watches before they start, as a platform watch that takes
     /// time to run, until [`start_watches`](Self::start_watches).
-    #[cfg(any(test, feature = "test-support"))]
     pub fn defer_watch_starts(&self) {
         *self
             .unstarted
@@ -89,7 +88,6 @@ impl MemoryFileSystemProvider {
     }
 
     /// Start the held watches, and every later one at once.
-    #[cfg(any(test, feature = "test-support"))]
     pub fn start_watches(&self) {
         let held = self
             .unstarted
@@ -102,7 +100,6 @@ impl MemoryFileSystemProvider {
     }
 
     /// Reports dropped events to every watcher, as a platform would.
-    #[cfg(any(test, feature = "test-support"))]
     pub fn report_rescan(&self) {
         for sink in self.sinks(|_| true) {
             sink(WatchEvent::Rescan);
@@ -110,7 +107,6 @@ impl MemoryFileSystemProvider {
     }
 
     /// How many watches are live.
-    #[cfg(any(test, feature = "test-support"))]
     pub fn watch_count(&self) -> usize {
         self.watchers
             .lock()
@@ -157,7 +153,6 @@ impl MemoryFileSystemProvider {
         ensure_directory(&mut hierarchy, &path, &uri)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn remove(&self, uri: ResourceUri) -> Result<(), ResourceError> {
         let uri = self.normalize_scoped(uri)?;
         let mut path = relative_segments(&self.root, &uri);

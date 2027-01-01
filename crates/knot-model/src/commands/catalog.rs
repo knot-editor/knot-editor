@@ -321,14 +321,6 @@ impl CommandCatalog {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn resolve_extension(&self, name: &str) -> Result<CommandTarget, CommandCatalogError> {
-        match self.resolve(name)? {
-            CommandTargetKind::Native => Err(CommandCatalogError::NotFound),
-            CommandTargetKind::Extension(target) => Ok(target),
-        }
-    }
-
     pub fn unregister(
         &mut self,
         id: CommandRegistrationId,
@@ -413,6 +405,9 @@ impl Default for CommandCatalog {
         Self::new()
     }
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 
 #[cfg(test)]
 mod tests {

@@ -131,18 +131,6 @@ impl EditorState {
         }
     }
 
-    /// Lay out as a view `rows` rows tall and `columns` cells wide would,
-    /// wrapping when `editor.softWrap` is on, for a test without a window.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn lay_out_for_test(&mut self, rows: f32, columns: usize, buffer: &BufferModel) {
-        let wrap = self.settings.soft_wrap.then_some(WrapWidth {
-            columns,
-            tab_size: self.settings.tab_size,
-        });
-        self.set_wrap(wrap, buffer);
-        self.lay_out(rows, true);
-    }
-
     /// Visual row `index`, clamped to the last row.
     pub fn row(&self, model: &BufferModel, index: usize) -> Row {
         let (line, sub) = self.wrap.position(index);

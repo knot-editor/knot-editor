@@ -294,13 +294,6 @@ impl LanguageRegistry {
         self.all().resolve(id)
     }
 
-    /// The editing configuration of the registration that defines `id`.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn editing(&self, id: &str) -> Option<Arc<crate::editing::EditingConfiguration>> {
-        self.resolve(id)
-            .map(|language| Arc::clone(language.editing()))
-    }
-
     /// Resolves injected language names against the registrations as they
     /// are now.
     pub fn resolver(&self) -> LanguageResolver {
@@ -428,5 +421,7 @@ pub fn shebang_line(model: &BufferModel) -> String {
     model.read(0..end)
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests;

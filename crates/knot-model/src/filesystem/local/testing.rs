@@ -46,6 +46,20 @@ impl Trash for ScratchTrash {
 }
 
 impl LocalFileSystemProvider {
+    /// Make watches listen to the operating system.
+    pub fn with_os_events(self) -> Self {
+        Self {
+            os_events: true,
+            ..self
+        }
+    }
+
+    pub fn root(&self) -> &ResourceUri {
+        self.root
+            .as_ref()
+            .expect("an unrestricted local provider has no root")
+    }
+
     pub fn new(root_path: impl AsRef<Path>) -> Result<Self, ResourceError> {
         let root_path = root_path.as_ref().to_path_buf();
         if !root_path.is_absolute() {

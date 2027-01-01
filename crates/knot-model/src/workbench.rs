@@ -1070,17 +1070,6 @@ impl Workbench {
         true
     }
 
-    #[cfg(test)]
-    /// Split the focused pane and show its active document in a fresh tab.
-    pub fn split_focused(
-        &mut self,
-        direction: SplitDirection,
-        placement: SplitPlacement,
-    ) -> Option<PaneId> {
-        let focused_id = self.focused_pane?;
-        self.split_pane(focused_id, direction, placement)
-    }
-
     /// Split one captured pane and show its active document in a fresh tab.
     pub fn split_pane(
         &mut self,
@@ -1427,6 +1416,9 @@ pub use relocate::{
 pub use close::{
     CloseConfirmation, CloseRequestOutcome, CloseTransition, DocumentCloseDisposition, PendingClose,
 };
+
+#[cfg(test)]
+mod testing;
 
 #[cfg(test)]
 mod tests {

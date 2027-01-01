@@ -131,16 +131,6 @@ impl DependencyPlan {
         self
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub async fn execute<Start, F, C>(self, start: Start) -> LoadReport
-    where
-        Start: FnMut(&InstalledPackage) -> StartupAttempt<F, C>,
-        F: Future<Output = Result<(), String>>,
-        C: FnOnce(),
-    {
-        self.execute_with_progress(start, |_| {}).await
-    }
-
     pub async fn execute_with_progress<Start, F, C, Progress>(
         self,
         mut start: Start,
@@ -305,6 +295,9 @@ fn cyclic_components(packages: &BTreeMap<String, InstalledPackage>) -> Vec<Vec<S
     cycles.sort();
     cycles
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 
 #[cfg(test)]
 mod tests {

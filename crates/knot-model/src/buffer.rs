@@ -32,15 +32,6 @@ use crate::{
     theme::{Highlight, color},
 };
 
-/// An extension to own contributions in tests.
-#[cfg(any(test, feature = "test-support"))]
-pub fn fixture_owner() -> ExtensionKey {
-    ExtensionKey::new(
-        knot_protocol::ExtensionId::new(1),
-        knot_protocol::ExtensionLifecycleId::new(1),
-    )
-}
-
 /// Where a decoration naming color `key` paints among overlapping ones:
 /// status colors above every other key, the most severe on top.
 pub fn decoration_precedence(key: &str) -> u8 {
@@ -370,17 +361,6 @@ impl BufferModel {
     /// Identifies this buffer's text among all buffers, in `knot::perf` events.
     pub fn instance_id(&self) -> u64 {
         self.buffer.instance_id()
-    }
-
-    /// The syntax state, for a test.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn syntax_for_test(&self) -> Option<&SyntaxState> {
-        self.syntax.as_ref()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn set_syntax_budget(&mut self, budget: Duration) {
-        self.syntax_budget = budget;
     }
 
     pub fn len(&self) -> usize {
@@ -979,12 +959,6 @@ impl BufferModel {
         )
     }
 
-    /// How many anchored ranges the buffer tracks, for a test.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn anchored_range_count(&self) -> usize {
-        self.anchored_ranges.len()
-    }
-
     /// Anchor a range a view paints, which a deletion consuming its text
     /// removes, as it removes a contribution; resolve and remove it as a view
     /// position. The range must lie within the text.
@@ -1292,33 +1266,6 @@ impl BufferModel {
         Ok(self.commit_replacement(range, text, grouping, view))
     }
 
-    /// Replace the complete text as a fresh buffer would hold it: no undo
-    /// history, anchored ranges, contributions, marks, or pending changes
-    /// survive. Language, document identity, and access policy are kept; the
-    /// syntax tree is rebuilt from scratch. The revision advances, so the
-    /// caller re-baselines any clean state recorded against the old one. For
-    /// reusing a buffer in tests; production loads build a new model.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn reset_to_text(&mut self, text: &str) {
-        assert!(self.open, "cannot reset a closed buffer");
-        self.anchored_ranges.clear();
-        self.contributions = ContributionRegistry::new();
-        self.marks.clear();
-        let syntax = self.syntax.take();
-        let seq = self.buffer.edit_seq();
-        self.buffer.replace(0..self.buffer.len(), text);
-        self.observe_committed_edits(seq);
-        self.set_syntax(syntax.as_ref().map(SyntaxState::restarted));
-        self.history = EditHistory::default();
-        self.history_view_restore = None;
-        self.pending_changes.clear();
-        self.line_changes.clear();
-        self.committing_lines = None;
-        self.snapshot_cache.get_mut().take();
-        self.content_state = self.allocate_content_state();
-        self.advance_revision();
-    }
-
     /// Replace the complete text of a read-only generated buffer. Generated
     /// content is not an editable document, so this bypasses the access policy
     /// while still committing one public revision.
@@ -1402,16 +1349,6 @@ impl BufferModel {
             edits: vec![edit],
         });
         true
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn replace_grouped(
-        &mut self,
-        range: Range<usize>,
-        text: &str,
-        grouping: EditGrouping,
-    ) -> Result<bool, BufferAccessError> {
-        self.replace_recorded(range, text, Some(grouping), None)
     }
 
     pub fn replace_grouped_from_view(
@@ -1574,11 +1511,6 @@ impl BufferModel {
             text: self.read(start..end),
         }
     }
-
-    #[cfg(test)]
-    fn edit_seq(&self) -> usize {
-        self.buffer.edit_seq()
-    }
 }
 
 /// Recoverable failures while accessing a foreground-owned buffer.
@@ -1674,6 +1606,10 @@ impl Default for BufferSubscriptionRegistry {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+#[cfg(any(test, feature = "test-support"))]
+pub use testing::fixture_owner;
 #[cfg(test)]
 mod tests;
 

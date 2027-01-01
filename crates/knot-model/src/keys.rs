@@ -23,14 +23,6 @@ impl Modifiers {
         Self::default()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn shift() -> Self {
-        Self {
-            shift: true,
-            ..Self::default()
-        }
-    }
-
     pub fn control() -> Self {
         Self {
             control: true,
@@ -268,6 +260,9 @@ fn is_printable(key: &str) -> bool {
                 | "escape"
         )
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 
 #[cfg(test)]
 mod tests {
