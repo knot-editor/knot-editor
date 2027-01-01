@@ -77,22 +77,10 @@ See [windows](../architecture/workbench-and-lifecycle.md). A test that calls
 `headless_window` opens its later windows headless too. Not checked in the
 running app.
 
-### 4. Explicit test windows and tools 🚧
+### 4. Explicit test windows and tools ✅
 
-**Implementation context**
-- `TEST_WINDOW_IDS` and `test_window_id` in `product.rs`: the driver and tests
-  keep the window's ID from when they opened it. Some ask after the window
-  closed, so a lookup in `ApplicationWindows` is not enough.
-- `TestToolInEveryWindow` in `product/tools.rs`, read in
-  `observe_application`: replace it with a test `WindowHost` that wraps the
-  current one and registers the tool before showing a window. Windows that its
-  users (`window_restore.rs`, `sessions.rs`) open through `product_window`
-  register the tool themselves.
-- Move `ensure_test_tool` and its companions from `tools.rs` to the driver.
-
-**Validation:** the window restore, session, and observation tests.
-
-**Model:** Sonnet.
+Tests derive window IDs from the window. `install_test_tool_windows` wraps the
+`WindowHost` to register the test tool before a restored layout applies.
 
 ### 5. Open test terminals without commands
 
