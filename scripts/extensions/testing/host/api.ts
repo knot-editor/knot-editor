@@ -1,4 +1,8 @@
 // The "knot" module extension code sees under test, composed of its domains.
+// The pure helpers are the real host's own.
+import { errorCode, isGone } from "../../../../crates/knot-host/src/js/bootstrap/errors.js";
+import { utf8Length } from "../../../../crates/knot-host/src/js/bootstrap/text.js";
+import { uris } from "../../../../crates/knot-host/src/js/bootstrap/uris.js";
 import { iconsApi, themesApi } from "./appearance.js";
 import { buffersApi, diffApi, editorApi } from "./buffers.js";
 import { chromeWorkbench, decorationsApi, menusApi } from "./chrome.js";
@@ -39,6 +43,10 @@ export const api: KnotApi = {
   editor: editorApi,
   keymaps: keymapsApi,
   diff: diffApi,
+  errorCode,
+  isGone,
+  uris,
+  utf8Length,
   workbench: {
     ...viewsWorkbench,
     ...transientWorkbench,

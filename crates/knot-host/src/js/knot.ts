@@ -50,12 +50,17 @@ import {
   defineIcon, overrideIcon, associateIcons, registerIconPack, listIconPacks,
   homeUri,
   diff,
+  errorCode, isGone, utf8Length, uris,
 } from "knot:bootstrap";
 
-export { platform, homeUri, diff };
+export { platform, homeUri, diff, errorCode, isGone, utf8Length, uris };
 diff satisfies typeof Declared.diff;
 platform satisfies typeof Declared.platform;
 homeUri satisfies typeof Declared.homeUri;
+errorCode satisfies typeof Declared.errorCode;
+isGone satisfies typeof Declared.isGone;
+utf8Length satisfies typeof Declared.utf8Length;
+uris satisfies typeof Declared.uris;
 
 export const keymaps = Object.freeze({
   bind: keybinding,

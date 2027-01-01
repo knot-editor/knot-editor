@@ -9,6 +9,11 @@ declare module "knot" {
     readonly startByteOffset: number;
     readonly endByteOffset: number;
   }
+  /**
+   * The length of `text` in UTF-8 bytes, the unit of buffer offsets, as the
+   * host encodes it: an unpaired surrogate counts as U+FFFD.
+   */
+  export function utf8Length(text: string): number;
   /** Replacement in the precommit buffer coordinates of one edit batch. */
   export interface TextEdit { readonly range: ByteRange; readonly text: string; }
   /** Optimistic concurrency: the current buffer revision must match exactly. */

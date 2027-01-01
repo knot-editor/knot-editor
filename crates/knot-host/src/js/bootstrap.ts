@@ -29,6 +29,7 @@ export {
   saveDocument, listDocuments, getDocument, openTerminal, lastFocusedDocument,
 } from "./bootstrap/documents.js";
 export { openEditor } from "./bootstrap/editor.js";
+export { errorCode, isGone } from "./bootstrap/errors.js";
 export {
   folderConfigRoot, isFolderTrusted, requestFolderTrust, readFileText, listFiles, searchFiles, searchText,
   isFileIgnored, statFile, writeFileText, createFile, createDirectory, renameFile, copyFile, revealFile, deleteFile,
@@ -47,7 +48,9 @@ export {
   storageRead, storageWrite, storageDelete, storageList, historyRecent, historyRecord, historyForget, historyOrder,
   recoveryList, recoveryRetain, recoveryRelease, recoveryRestore,
 } from "./bootstrap/storage.js";
+export { utf8Length } from "./bootstrap/text.js";
 export { pickFolder, showPicker, showInput, showConfirmation, matchCandidates } from "./bootstrap/transient.js";
+export { uris } from "./bootstrap/uris.js";
 export { safeInteger, validateJsonValue } from "./bootstrap/values.js";
 export { registerView } from "./bootstrap/views.js";
 export { createWebView } from "./bootstrap/web.js";

@@ -202,7 +202,7 @@ native default reads back through its typed key.
 
 **Model:** Sonnet; follows checkpoint 7.
 
-### 9. Public extension helpers
+### ✅ 9. Public extension helpers
 
 **Implementation context**
 - New pure modules `uris.ts` and `text.ts` in

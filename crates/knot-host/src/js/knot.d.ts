@@ -26,6 +26,7 @@
 /// <reference path="./knot/settings.d.ts" />
 /// <reference path="./knot/storage.d.ts" />
 /// <reference path="./knot/transient.d.ts" />
+/// <reference path="./knot/uris.d.ts" />
 /// <reference path="./knot/views.d.ts" />
 /// <reference path="./knot/web.d.ts" />
 /// <reference path="./knot/windows.d.ts" />

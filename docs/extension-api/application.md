@@ -248,6 +248,22 @@ await client.setText({ id, side: "original", text: newBaseline }); // a snapshot
 await client.close(id);
 ```
 
+## Work with URIs
+
+Documents, roots, and files are named by normalized URIs, which compare as plain
+text. `uris` does the arithmetic on them, filesystem and drive roots included:
+
+```js
+const folder = uris.parent(document.resourceUri); // null for a root
+const config = uris.join(folder, "my config.json"); // encodes each name
+uris.name(config); // "my config.json"
+uris.path(config); // "/work/my config.json", for display
+uris.contains(root, config);
+uris.relative(root, config); // the decoded path below `root`, or null
+```
+
+Before comparing a URI that may end with a slash, pass it through `uris.trim`.
+
 ## Read files
 
 `files` reads stored resources through the registered resource providers, for
@@ -388,6 +404,16 @@ Handle `KnotHostError` by stable `code`, as in the
 message text. Narrow optional diagnostic `details` before reading fields. On
 `RevisionConflict`, choose whether to abandon work or deliberately read a new
 snapshot. Cancellation does not roll back a commit that already succeeded.
+`errorCode(error)` reads the code of any caught value, and `isGone(error)` tells
+the failures that only mean the window, view, or buffer went away:
+
+```js
+try {
+  await refresh(editor);
+} catch (error) {
+  if (!isGone(error)) throw error;
+}
+```
 
 If a package stops responding, the palette's Developer: Restart Extension…
 stops and reloads it, re-reading an installed package from disk.

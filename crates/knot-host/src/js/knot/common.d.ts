@@ -42,6 +42,17 @@ declare module "knot" {
      * before inspecting them. Use code for categories; message is diagnostic. */
     readonly details?: JsonValue;
   }
+  /** The `code` of a caught error, or undefined when it has none or the value
+   * is not an error. */
+  export function errorCode(error: unknown): HostErrorCode | (string & {}) | undefined;
+  /**
+   * Whether an error says that what a call acted on went away meanwhile: its
+   * window, view, or buffer closed, its package unloaded, or the call was
+   * cancelled. Background work that follows a view can end quietly on one.
+   * The codes are InvalidTarget, ViewNotFound, BufferClosed, OwnershipDisposed,
+   * and Cancelled.
+   */
+  export function isGone(error: unknown): boolean;
   /**
    * A lifecycle-owned registration, subscription or contribution set; native IDs
    * are hidden and must not be persisted. Unload/failed activation/shutdown release

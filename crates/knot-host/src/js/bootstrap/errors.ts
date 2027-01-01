@@ -1,8 +1,16 @@
 type CodedError = Error & { code?: unknown };
 
-/** The `code` a host error carries, if `error` has one. */
-export function errorCode(error: unknown): unknown {
-  return typeof error === "object" && error !== null ? (error as CodedError).code : undefined;
+export function errorCode(error: unknown): string | undefined {
+  const code = typeof error === "object" && error !== null ? (error as CodedError).code : undefined;
+  return typeof code === "string" ? code : undefined;
+}
+
+const GONE_CODES: readonly (string | undefined)[] = [
+  "InvalidTarget", "ViewNotFound", "BufferClosed", "OwnershipDisposed", "Cancelled",
+];
+
+export function isGone(error: unknown): boolean {
+  return GONE_CODES.includes(errorCode(error));
 }
 
 /** The text of a thrown value, stack included when it has one. */

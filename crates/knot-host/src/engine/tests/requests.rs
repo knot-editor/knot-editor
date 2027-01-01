@@ -137,6 +137,37 @@ fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_reque
 }
 
 #[test]
+fn extensions_import_the_pure_helpers() {
+    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let runtime = key(1);
+    pool.load(runtime, IsolateConfig::default()).unwrap();
+    pool.execute_fixture_module(
+        runtime,
+        "file:///fixtures/helpers.js",
+        r#"
+            import { errorCode, isGone, uris, utf8Length } from "knot";
+            const gone = Object.assign(new Error("closed"), { code: "BufferClosed" });
+            globalThis.helpers = [
+              errorCode(gone), isGone(gone), utf8Length("é"),
+              uris.parent("file:///a%20b"), uris.name("file:///a%20b"),
+            ].join(" ");
+        "#,
+    )
+    .unwrap()
+    .wait()
+    .unwrap();
+    assert_eq!(
+        &*pool
+            .execute(runtime, "verify-helpers.js", "helpers")
+            .unwrap()
+            .wait()
+            .unwrap()
+            .value,
+        "BufferClosed true 2 file:/// a b"
+    );
+}
+
+#[test]
 fn host_response_resumes_a_pending_root_and_drains_microtasks() {
     let pool = RuntimePool::new(PoolConfig::single_worker());
     let runtime = key(1);
