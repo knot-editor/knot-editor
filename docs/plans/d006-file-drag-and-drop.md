@@ -68,25 +68,11 @@ files, so the folder's window ends up focused. See
 Dropped paths are quoted by `quote_paths` in `knot-terminal` and pasted by the
 terminal view. See [terminal](../architecture/terminal.md).
 
-### 4. Trees accept dropped files 🚧
+### 4. Trees accept dropped files ✅
 
-**Implementation context**
-- `dropFiles` follows `drop` through `crates/knot-host/src/js/knot/views.d.ts`
-  (with the `TreeFileDrop` type), `js/bootstrap/views.ts`,
-  `src/app/extensions/host/handlers/views.rs`, and `extensions/semantics.rs`;
-  `operations.d.ts` is generated.
-- `src/app/tree_view/drag.rs`: `ExternalPaths` hooks in `row_hooks`, sharing
-  `drag_hover` and edge scrolling. An external drag has no `TreeDragLabel` to
-  release, so call `end_drag` on drop and on `on_file_drop_exit`.
-- Update `scripts/extensions/contract.test.ts` and `examples/coverage.js`.
-
-**Tests:** `src/app/tree_view/tests.rs` for target rows, hover expansion, exit,
-and a tree without `dropFiles`; `src/app/product/tests/tree_drag.rs` for the
-command's arguments.
-
-**Review gate:** `just check`, and review the API in `views.d.ts`.
-
-**Model:** Opus; public API and drag lifecycle.
+A view's `dropFiles` command receives a `TreeFileDrop`. See
+[semantic UI](../architecture/semantic-ui.md) and
+[dragging rows](../extension-api/ui.md#dragging-rows).
 
 ### 5. Explorer copies dropped files
 
