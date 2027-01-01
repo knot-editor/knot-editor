@@ -36,11 +36,6 @@ impl ExtensionConfig {
     pub fn named(name: &str, display_name: &str) -> Self {
         Self(engine::IsolateConfig::named(name, display_name))
     }
-
-    #[cfg(test)]
-    pub const fn with_heap_limit(heap_limit_bytes: usize) -> Self {
-        Self(engine::IsolateConfig::with_heap_limit(heap_limit_bytes))
-    }
 }
 
 /// Why one admitted extension lifetime ended.
@@ -68,22 +63,6 @@ pub struct ExtensionEventInbox(engine::EngineEventInbox);
 impl ExtensionEventInbox {
     pub async fn receive(&mut self) -> Option<ExtensionEvent> {
         self.0.receive().await.map(|event| match event {
-            EngineEvent::Request(request) => ExtensionEvent::Request(request),
-            EngineEvent::LifecycleEnded { key, reason } => ExtensionEvent::LifecycleEnded {
-                key,
-                reason: match reason {
-                    LifecycleEnd::StartupFailed => ExtensionExit::StartupFailed,
-                    LifecycleEnd::Unloaded => ExtensionExit::Unloaded,
-                    LifecycleEnd::Failed(failure) => ExtensionExit::Failed(failure),
-                    LifecycleEnd::Shutdown => ExtensionExit::Shutdown,
-                },
-            },
-        })
-    }
-
-    #[cfg(test)]
-    fn receive_timeout(&mut self, timeout: std::time::Duration) -> Option<ExtensionEvent> {
-        self.0.receive_timeout(timeout).map(|event| match event {
             EngineEvent::Request(request) => ExtensionEvent::Request(request),
             EngineEvent::LifecycleEnded { key, reason } => ExtensionEvent::LifecycleEnded {
                 key,
@@ -260,11 +239,6 @@ impl ExtensionPool {
         self.engine.heap_usage()
     }
 
-    #[cfg(test)]
-    pub fn diagnostics(&self) -> super::scheduler::SchedulerDiagnostics {
-        self.engine.diagnostics()
-    }
-
     /// Whether a new lifecycle of `key`'s extension would be admitted.
     pub fn is_released(&self, key: ExtensionKey) -> bool {
         self.engine.is_released(key)
@@ -292,11 +266,6 @@ impl ExtensionPool {
 
     pub fn unload(&self, key: ExtensionKey) -> Result<(), ExtensionPoolError> {
         self.engine.unload(key)
-    }
-
-    #[cfg(test)]
-    pub fn shutdown(self) {
-        self.engine.shutdown();
     }
 }
 
@@ -354,6 +323,9 @@ impl ExtensionWatchdog {
         self.handle.terminate()
     }
 }
+
+#[cfg(test)]
+mod testing;
 
 #[cfg(test)]
 mod tests {

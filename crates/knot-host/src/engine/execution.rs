@@ -2,8 +2,6 @@
 //! calls, cancellation, and termination.
 
 use super::*;
-#[cfg(test)]
-use crate::scheduler::recv_bounded;
 
 /// Thread-safe, V8-free control surface for forced termination.
 pub struct TerminationHandle {
@@ -113,32 +111,7 @@ pub struct RuntimeExecution {
     pub(super) completion: CompletionReceiver,
 }
 
-impl RuntimeExecution {
-    #[cfg(test)]
-    pub fn wait(mut self) -> Result<ExecutionReport, RuntimeError> {
-        let mut result = self.result.take().expect("execution owns its result");
-        match recv_bounded(&mut result) {
-            Ok(result) => {
-                let _ = recv_bounded(&mut self.completion);
-                result
-            }
-            Err(_) => match recv_bounded(&mut self.completion) {
-                Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
-                    RuntimeErrorKind::Cancelled,
-                    "extension JavaScript execution was cancelled",
-                )),
-                Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
-                    RuntimeErrorKind::LifecycleFailed,
-                    failure.message().to_owned(),
-                )),
-                Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
-                    RuntimeErrorKind::Engine,
-                    "extension worker closed without an execution result",
-                )),
-            },
-        }
-    }
-}
+impl RuntimeExecution {}
 
 impl Future for RuntimeExecution {
     type Output = Result<ExecutionReport, RuntimeError>;
@@ -183,29 +156,7 @@ pub struct RuntimeCommandExecution {
     pub(super) completion: CompletionReceiver,
 }
 
-impl RuntimeCommandExecution {
-    #[cfg(test)]
-    pub fn wait(mut self) -> Result<CommandOutcome, RuntimeError> {
-        let mut result = self.result.take().expect("execution owns its result");
-        match recv_bounded(&mut result) {
-            Ok(result) => {
-                let _ = recv_bounded(&mut self.completion);
-                result
-            }
-            Err(_) => match recv_bounded(&mut self.completion) {
-                Ok(CompletionOutcome::Cancelled) => Ok(CommandOutcome::Cancelled),
-                Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
-                    RuntimeErrorKind::LifecycleFailed,
-                    failure.message().to_owned(),
-                )),
-                Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
-                    RuntimeErrorKind::Engine,
-                    "extension worker closed without a command outcome",
-                )),
-            },
-        }
-    }
-}
+impl RuntimeCommandExecution {}
 
 impl Future for RuntimeCommandExecution {
     type Output = Result<CommandOutcome, RuntimeError>;
@@ -261,38 +212,7 @@ pub(super) struct ProviderCancellation {
     pub(super) completed: Arc<AtomicBool>,
 }
 
-impl<T> RuntimeProviderExecution<T> {
-    #[cfg(test)]
-    pub fn wait(mut self) -> Result<T, RuntimeError> {
-        let result = match self
-            .result
-            .take()
-            .map(|mut result| recv_bounded(&mut result))
-            .expect("provider execution owns its result")
-        {
-            Ok(result) => {
-                let _ = recv_bounded(&mut self.completion);
-                result
-            }
-            Err(_) => match recv_bounded(&mut self.completion) {
-                Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
-                    RuntimeErrorKind::Cancelled,
-                    "semantic provider request was cancelled",
-                )),
-                Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
-                    RuntimeErrorKind::LifecycleFailed,
-                    failure.message().to_owned(),
-                )),
-                Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
-                    RuntimeErrorKind::Engine,
-                    "extension worker closed without a provider response",
-                )),
-            },
-        };
-        self.cancellation = None;
-        result
-    }
-}
+impl<T> RuntimeProviderExecution<T> {}
 
 impl<T> Future for RuntimeProviderExecution<T> {
     type Output = Result<T, RuntimeError>;

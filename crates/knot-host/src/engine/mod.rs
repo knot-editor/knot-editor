@@ -155,11 +155,6 @@ pub struct RuntimeError {
 }
 
 impl RuntimeError {
-    #[cfg(test)]
-    pub fn kind(&self) -> RuntimeErrorKind {
-        self.kind
-    }
-
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -414,11 +409,6 @@ impl RuntimeLocalState {
             .metrics
             .max_enqueue_to_start_lag
             .max(enqueued_at.elapsed());
-    }
-
-    #[cfg(test)]
-    fn buffer_change_queue_metrics(&self) -> BufferChangeQueueMetrics {
-        self.buffer_changes.lock().metrics
     }
 }
 

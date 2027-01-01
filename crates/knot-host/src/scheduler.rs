@@ -28,18 +28,6 @@ impl PoolConfig {
         Self { workers, timers }
     }
 
-    /// One worker and a fresh manual timer driver.
-    #[cfg(test)]
-    pub fn single_worker() -> Self {
-        Self::with_manual_timers(NonZeroUsize::MIN)
-    }
-
-    /// A fresh manual timer driver that nothing advances.
-    #[cfg(test)]
-    pub fn with_manual_timers(workers: NonZeroUsize) -> Self {
-        Self::new(workers, Arc::new(crate::timers::ManualTimers::new()))
-    }
-
     /// The worker count for this machine.
     pub fn default_workers() -> NonZeroUsize {
         let workers = std::thread::available_parallelism()
@@ -115,34 +103,6 @@ pub enum CompletionOutcome {
     Failed(Failure),
 }
 
-#[cfg(test)]
-/// Point-in-time scheduler diagnostics for one extension lifetime.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ExtensionDiagnostics {
-    pub key: ExtensionKey,
-    pub state: ExtensionState,
-    pub queue_depth: usize,
-    pub max_queue_depth: usize,
-    pub turn_count: u64,
-    pub worker_movements: u64,
-    pub max_enqueue_to_start_lag: Duration,
-}
-
-#[cfg(test)]
-/// Point-in-time diagnostics for one bounded scheduler pool.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SchedulerDiagnostics {
-    pub worker_count: usize,
-    pub ready_queue_depth: usize,
-    pub queue_depth: usize,
-    pub max_queue_depth: usize,
-    pub turn_count: u64,
-    pub worker_movements: u64,
-    pub max_enqueue_to_start_lag: Duration,
-    pub shutting_down: bool,
-    pub extensions: Vec<ExtensionDiagnostics>,
-}
-
 /// Whether any extension has work in progress, and how many turns have
 /// finished, so a caller can tell when the pool has gone quiet.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -181,29 +141,6 @@ impl std::error::Error for SchedulerError {}
 
 /// Awaitable view of one root's terminal disposition.
 pub type CompletionReceiver = oneshot::Receiver<CompletionOutcome>;
-
-/// Upper bound for every blocking wait in tests, so a lost message fails the
-/// test instead of hanging it.
-#[cfg(test)]
-pub const TEST_WAIT: Duration = Duration::from_secs(30);
-
-/// Blocks on a oneshot for at most [`TEST_WAIT`]; an error means its sender
-/// was dropped.
-#[cfg(test)]
-pub(crate) fn recv_bounded<T>(receiver: &mut oneshot::Receiver<T>) -> Result<T, ()> {
-    use oneshot::error::TryRecvError;
-    let deadline = Instant::now() + TEST_WAIT;
-    loop {
-        match receiver.try_recv() {
-            Ok(value) => return Ok(value),
-            Err(TryRecvError::Closed) => return Err(()),
-            Err(TryRecvError::Empty) if Instant::now() >= deadline => {
-                panic!("timed out waiting for a result")
-            }
-            Err(TryRecvError::Empty) => std::thread::sleep(Duration::from_millis(1)),
-        }
-    }
-}
 
 /// One entry of an isolate's task queue.
 struct Task<W> {
@@ -382,11 +319,6 @@ impl<W> StateMachine<W> {
         }
     }
 
-    #[cfg(test)]
-    pub fn next_turn(&mut self) -> Option<Turn<W>> {
-        self.next_turn_on_worker(0)
-    }
-
     fn next_turn_on_worker(&mut self, worker: usize) -> Option<Turn<W>> {
         while let Some(key) = self.ready.pop_front() {
             let extension = self.extensions.get_mut(&key.extension)?;
@@ -494,11 +426,6 @@ impl<W> StateMachine<W> {
         }
     }
 
-    #[cfg(test)]
-    pub fn state(&self, key: ExtensionKey) -> Result<&ExtensionState, SchedulerError> {
-        Ok(&self.extension(key)?.state)
-    }
-
     pub fn is_shutting_down(&self) -> bool {
         self.shutting_down
     }
@@ -532,35 +459,6 @@ impl<W> StateMachine<W> {
                 )
             }),
             finished_turns: self.finished_turns,
-        }
-    }
-
-    #[cfg(test)]
-    fn diagnostics(&self, worker_count: usize) -> SchedulerDiagnostics {
-        let mut extensions = self
-            .extensions
-            .values()
-            .map(|extension| ExtensionDiagnostics {
-                key: extension.key,
-                state: extension.state.clone(),
-                queue_depth: extension.queue_depth(),
-                max_queue_depth: extension.max_queue_depth,
-                turn_count: extension.turn_count,
-                worker_movements: extension.worker_movements,
-                max_enqueue_to_start_lag: extension.max_enqueue_to_start_lag,
-            })
-            .collect::<Vec<_>>();
-        extensions.sort_by_key(|extension| extension.key.extension.value());
-        SchedulerDiagnostics {
-            worker_count,
-            ready_queue_depth: self.ready.len(),
-            queue_depth: self.queue_depth(),
-            max_queue_depth: self.max_queue_depth,
-            turn_count: self.turn_count,
-            worker_movements: self.worker_movements,
-            max_enqueue_to_start_lag: self.max_enqueue_to_start_lag,
-            shutting_down: self.shutting_down,
-            extensions,
         }
     }
 
@@ -708,11 +606,6 @@ impl<W> SchedulerHandle<W> {
         self.shared.state.lock().stop(key)
     }
 
-    #[cfg(test)]
-    pub fn state(&self, key: ExtensionKey) -> Result<ExtensionState, SchedulerError> {
-        self.shared.state.lock().state(key).cloned()
-    }
-
     pub fn is_released(&self, key: ExtensionKey) -> bool {
         self.shared.state.lock().is_released(key)
     }
@@ -773,17 +666,6 @@ impl<W: Send + 'static> SchedulerPool<W> {
 
     pub fn handle(&self) -> SchedulerHandle<W> {
         self.handle.clone()
-    }
-
-    #[cfg(test)]
-    pub fn worker_count(&self) -> usize {
-        self.workers.lock().len()
-    }
-
-    #[cfg(test)]
-    pub fn diagnostics(&self) -> SchedulerDiagnostics {
-        let worker_count = self.worker_count();
-        self.handle.shared.state.lock().diagnostics(worker_count)
     }
 
     pub fn shutdown(self) {
@@ -848,4 +730,11 @@ fn worker_loop<W: Send + 'static>(
 }
 
 #[cfg(test)]
+mod testing;
+#[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) use testing::recv_bounded;
+#[cfg(test)]
+pub use testing::{SchedulerDiagnostics, TEST_WAIT};

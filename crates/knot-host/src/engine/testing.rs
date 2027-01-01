@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, sync::mpsc};
 use parking_lot::Condvar;
 
 use super::*;
+use crate::scheduler::recv_bounded;
 
 /// Where a turn and the test holding it meet: the turn stays at [`Self::wait`]
 /// until the test calls it too.
@@ -88,6 +89,93 @@ impl RuntimePool {
     }
 }
 
+impl RuntimeError {
+    pub fn kind(&self) -> RuntimeErrorKind {
+        self.kind
+    }
+}
+
+impl RuntimeExecution {
+    pub fn wait(mut self) -> Result<ExecutionReport, RuntimeError> {
+        let mut result = self.result.take().expect("execution owns its result");
+        match recv_bounded(&mut result) {
+            Ok(result) => {
+                let _ = recv_bounded(&mut self.completion);
+                result
+            }
+            Err(_) => match recv_bounded(&mut self.completion) {
+                Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::Cancelled,
+                    "extension JavaScript execution was cancelled",
+                )),
+                Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::LifecycleFailed,
+                    failure.message().to_owned(),
+                )),
+                Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::Engine,
+                    "extension worker closed without an execution result",
+                )),
+            },
+        }
+    }
+}
+
+impl RuntimeCommandExecution {
+    pub fn wait(mut self) -> Result<CommandOutcome, RuntimeError> {
+        let mut result = self.result.take().expect("execution owns its result");
+        match recv_bounded(&mut result) {
+            Ok(result) => {
+                let _ = recv_bounded(&mut self.completion);
+                result
+            }
+            Err(_) => match recv_bounded(&mut self.completion) {
+                Ok(CompletionOutcome::Cancelled) => Ok(CommandOutcome::Cancelled),
+                Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::LifecycleFailed,
+                    failure.message().to_owned(),
+                )),
+                Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::Engine,
+                    "extension worker closed without a command outcome",
+                )),
+            },
+        }
+    }
+}
+
+impl<T> RuntimeProviderExecution<T> {
+    pub fn wait(mut self) -> Result<T, RuntimeError> {
+        let result = match self
+            .result
+            .take()
+            .map(|mut result| recv_bounded(&mut result))
+            .expect("provider execution owns its result")
+        {
+            Ok(result) => {
+                let _ = recv_bounded(&mut self.completion);
+                result
+            }
+            Err(_) => match recv_bounded(&mut self.completion) {
+                Ok(CompletionOutcome::Cancelled) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::Cancelled,
+                    "semantic provider request was cancelled",
+                )),
+                Ok(CompletionOutcome::Failed(failure)) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::LifecycleFailed,
+                    failure.message().to_owned(),
+                )),
+                Ok(CompletionOutcome::Completed) | Err(_) => Err(RuntimeError::fatal(
+                    RuntimeErrorKind::Engine,
+                    "extension worker closed without a provider response",
+                )),
+            },
+        };
+        self.cancellation = None;
+        result
+    }
+}
+
 type TestFunction = Box<dyn Fn() + Send + Sync>;
 
 impl RuntimeCapsule {
@@ -121,6 +209,45 @@ impl RuntimeCapsule {
             value: value.to_rust_string_lossy(try_catch).into(),
             worker: std::thread::current().id(),
         })
+    }
+
+    pub fn hold_external_utf16(
+        &self,
+        global_name: &str,
+        text: Arc<[u16]>,
+    ) -> Result<(), RuntimeError> {
+        if self.status.load(Ordering::Acquire) != ACTIVE {
+            return Err(self.status_error());
+        }
+        let data = self.data.lock();
+        let data = data.as_ref().ok_or_else(RuntimeError::disposed)?;
+        let mut locker = data.isolate.lock();
+        let scope = pin!(v8::HandleScope::new(&mut *locker));
+        let mut scope = scope.init();
+        let context = v8::Local::new(&scope, &data.context);
+        let scope = &mut v8::ContextScope::new(&mut scope, context);
+        let name = v8::String::new(scope, global_name).ok_or_else(|| self.status_error())?;
+        let length = text.len();
+        let buffer = Arc::into_raw(text).cast::<u16>() as *mut u16;
+        // SAFETY: one Arc strong reference was converted into `buffer`; the
+        // destructor rebuilds the same slice pointer using V8's retained length.
+        let Some(value) = (unsafe {
+            v8::String::new_external_twobyte_raw(scope, buffer, length, drop_external_utf16)
+        }) else {
+            // SAFETY: V8 rejected externalization, so `buffer` still holds the
+            // transferred Arc reference.
+            drop(unsafe {
+                Arc::<[u16]>::from_raw(ptr::slice_from_raw_parts(buffer.cast_const(), length))
+            });
+            return Err(self.status_error());
+        };
+        if context.global(scope).set(scope, name.into(), value.into()) != Some(true) {
+            return Err(RuntimeError::fatal(
+                RuntimeErrorKind::Exception,
+                "could not retain external UTF-16 text in the extension context",
+            ));
+        }
+        Ok(())
     }
 
     /// Defines `__knotTestBarrier()`, which holds the calling turn at `gate`.

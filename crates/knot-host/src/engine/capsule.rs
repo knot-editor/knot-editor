@@ -1311,46 +1311,6 @@ impl RuntimeCapsule {
         }
     }
 
-    #[cfg(test)]
-    pub fn hold_external_utf16(
-        &self,
-        global_name: &str,
-        text: Arc<[u16]>,
-    ) -> Result<(), RuntimeError> {
-        if self.status.load(Ordering::Acquire) != ACTIVE {
-            return Err(self.status_error());
-        }
-        let data = self.data.lock();
-        let data = data.as_ref().ok_or_else(RuntimeError::disposed)?;
-        let mut locker = data.isolate.lock();
-        let scope = pin!(v8::HandleScope::new(&mut *locker));
-        let mut scope = scope.init();
-        let context = v8::Local::new(&scope, &data.context);
-        let scope = &mut v8::ContextScope::new(&mut scope, context);
-        let name = v8::String::new(scope, global_name).ok_or_else(|| self.status_error())?;
-        let length = text.len();
-        let buffer = Arc::into_raw(text).cast::<u16>() as *mut u16;
-        // SAFETY: one Arc strong reference was converted into `buffer`; the
-        // destructor rebuilds the same slice pointer using V8's retained length.
-        let Some(value) = (unsafe {
-            v8::String::new_external_twobyte_raw(scope, buffer, length, drop_external_utf16)
-        }) else {
-            // SAFETY: V8 rejected externalization, so `buffer` still holds the
-            // transferred Arc reference.
-            drop(unsafe {
-                Arc::<[u16]>::from_raw(ptr::slice_from_raw_parts(buffer.cast_const(), length))
-            });
-            return Err(self.status_error());
-        };
-        if context.global(scope).set(scope, name.into(), value.into()) != Some(true) {
-            return Err(RuntimeError::fatal(
-                RuntimeErrorKind::Exception,
-                "could not retain external UTF-16 text in the extension context",
-            ));
-        }
-        Ok(())
-    }
-
     pub fn dispose(&self) {
         self.dispose_with_error(RuntimeError::fatal(
             RuntimeErrorKind::Cancelled,
