@@ -12,7 +12,6 @@ use knot_protocol::{Command, CommandArgumentValue, CommandOutcome, DecorationSty
 use serde_json::Value;
 
 use crate::app::CommandExecution;
-
 use crate::app::editor::EditorViewState;
 use crate::app::keys::Keystroke;
 use crate::app::product::{
