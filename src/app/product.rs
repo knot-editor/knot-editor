@@ -538,17 +538,6 @@ pub(crate) fn active_window(cx: &App) -> Option<Entity<KnotWindow>> {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
-thread_local! {
-    static TEST_WINDOW_IDS: RefCell<HashMap<u64, String>> = RefCell::default();
-}
-
-/// The public ID of the window last shown in `native_window`.
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) fn test_window_id(native_window: AnyWindowHandle) -> String {
-    TEST_WINDOW_IDS.with_borrow(|ids| ids[&native_window.window_id().as_u64()].clone())
-}
-
 /// Run the command a click on an editor contribution names, in the window the
 /// click happened in.
 pub(crate) fn run_contribution_action(
@@ -1226,10 +1215,6 @@ impl KnotWindow {
         self.native_window = Some(handle);
         cx.global::<ApplicationWindows>()
             .attach(cx.entity_id(), handle);
-        #[cfg(any(test, feature = "test-support"))]
-        TEST_WINDOW_IDS.with_borrow_mut(|ids| {
-            ids.insert(handle.window_id().as_u64(), window_id(cx.entity_id()))
-        });
         let window = cx.weak_entity();
         self._window_closed = Some(cx.on_window_closed(move |cx, _| {
             let window = window.clone();

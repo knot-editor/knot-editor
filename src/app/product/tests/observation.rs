@@ -494,14 +494,14 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
 ) {
     use crate::app::workbench::{TabMoveDestination, TabMovePlacement};
     use knot_protocol::WindowInfo;
-    fn window_state(events: &[ApplicationEvent], handle: gpui::AnyWindowHandle) -> &WindowInfo {
+    fn window_state<'a>(events: &'a [ApplicationEvent], id: &str) -> &'a WindowInfo {
         events
             .iter()
             .rev()
             .find_map(|event| match &event.change {
                 ApplicationChange::WindowOpened { window }
                 | ApplicationChange::PresentationsChanged { window }
-                    if window.target.window == crate::app::product::test_window_id(handle) =>
+                    if window.target.window == id =>
                 {
                     Some(window)
                 }
@@ -522,7 +522,10 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
         CommandOutcome::Completed
     );
     let initial_events = take_events(&host, cx);
-    let initial = window_state(&initial_events, native_window);
+    let initial = window_state(
+        &initial_events,
+        &super::super::window_id(window.entity_id()),
+    );
     let original = initial.panes[0].tabs[0].clone();
     let window_ref = window.downgrade();
     let (source, destination) = cx.read(|cx| {
@@ -553,7 +556,10 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
         CommandOutcome::Completed
     );
     let reordered_events = take_events(&host, cx);
-    let reordered = window_state(&reordered_events, native_window);
+    let reordered = window_state(
+        &reordered_events,
+        &super::super::window_id(window.entity_id()),
+    );
     assert_eq!(reordered.panes[0].tabs[1].target, original.target);
     assert_eq!(reordered.panes[0].tabs[1].buffer, original.buffer);
     assert!(changed_documents(&reordered_events).is_empty());
@@ -572,7 +578,13 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
         cx.notify();
     });
     let replaced_events = take_events(&host, cx);
-    let replacement = window_state(&replaced_events, native_window).panes[0].tabs[1].clone();
+    let replacement = window_state(
+        &replaced_events,
+        &super::super::window_id(window.entity_id()),
+    )
+    .panes[0]
+        .tabs[1]
+        .clone();
     assert_ne!(replacement.target, original.target);
     assert_eq!(replacement.document, original.document);
     assert_eq!(replacement.buffer, original.buffer);
@@ -638,12 +650,15 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
         CommandOutcome::Completed
     );
     let transferred_events = take_events(&host, cx);
-    let (pane, moved) = window_state(&transferred_events, native_window)
-        .panes
-        .iter()
-        .flat_map(|pane| pane.tabs.iter().map(move |tab| (pane, tab)))
-        .find(|(_, tab)| tab.target == replacement.target)
-        .unwrap();
+    let (pane, moved) = window_state(
+        &transferred_events,
+        &super::super::window_id(window.entity_id()),
+    )
+    .panes
+    .iter()
+    .flat_map(|pane| pane.tabs.iter().map(move |tab| (pane, tab)))
+    .find(|(_, tab)| tab.target == replacement.target)
+    .unwrap();
     assert_eq!(moved.buffer, original.buffer);
     assert_ne!(
         pane.target.pane,
@@ -1296,7 +1311,7 @@ fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAp
     model.update(cx, |model, _| {
         model.replace(0..0, &"line\n".repeat(50)).unwrap()
     });
-    let (window, native_window) = product_window(document, model, cx);
+    let (window, _) = product_window(document, model, cx);
     let (_, other) = product_window(
         document,
         cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone()),
@@ -1344,7 +1359,7 @@ fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAp
     advance(cx, super::super::view_state::VIEW_STATE_DEBOUNCE);
     assert_eq!(
         settled(cx),
-        [crate::app::product::test_window_id(native_window)]
+        [crate::app::product::window_id(window.entity_id())]
     );
     // An unchanged layout reports nothing, and other windows stay quiet.
     window.update(cx, |_, cx| cx.notify());
@@ -1363,7 +1378,7 @@ fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAp
     advance(cx, super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
     assert_eq!(
         settled(cx),
-        [crate::app::product::test_window_id(native_window)]
+        [crate::app::product::window_id(window.entity_id())]
     );
     let _ = other;
 }

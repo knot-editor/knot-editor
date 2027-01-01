@@ -723,7 +723,7 @@ fn open_listing_empty(
     assert_eq!(notice.message, "No unsaved documents to recover");
     assert_eq!(
         notice.target,
-        Some(super::super::test_window_id(native_window))
+        Some(super::super::window_id(window.entity_id()))
     );
     assert!(notice.actions.is_empty());
 }

@@ -277,8 +277,12 @@ fn settle(
     result.unwrap()
 }
 
-fn window_id(native_window: gpui::AnyWindowHandle) -> String {
-    crate::app::product::test_window_id(native_window)
+/// The ID of the open window in `native_window`.
+fn window_id(native_window: gpui::AnyWindowHandle, cx: &TestAppContext) -> String {
+    cx.read(|cx| {
+        let window = crate::app::product::window_in(native_window, cx).unwrap();
+        crate::app::product::window_id(window.entity_id())
+    })
 }
 
 /// The window of a window the replacement created.
@@ -292,7 +296,10 @@ fn created(
         let window = cx
             .windows()
             .into_iter()
-            .find(|window| window_id(*window) == *id)
+            .find(|handle| {
+                crate::app::product::window_in(*handle, cx)
+                    .is_some_and(|window| crate::app::product::window_id(window.entity_id()) == *id)
+            })
             .expect("created window is open");
         (
             window.downcast::<KnotWindow>().unwrap().entity(cx).unwrap(),
@@ -358,7 +365,7 @@ fn round_trip_suspends_and_restores_dirty_destination_and_untitled_documents(
                     .collect::<Vec<_>>(),
                 "windows": [{ "roots": ["mem://product/b/"],
                               "entries": [{ "uri": "mem://product/b/two.txt" }] }],
-                "release": [window_id(native_window)],
+                "release": [window_id(native_window, cx)],
                 "focus": 0,
             }),
             cx,
@@ -395,7 +402,7 @@ fn round_trip_suspends_and_restores_dirty_destination_and_untitled_documents(
                                   { "uri": "mem://product/a/new.txt", "document": ids[1], "capture": captures[1] },
                                   { "document": ids[2], "capture": captures[2] },
                               ] }],
-                "release": [window_id(native_window)],
+                "release": [window_id(native_window, cx)],
             }),
             cx,
         )
@@ -450,7 +457,7 @@ fn live_documents_are_presented_instead_of_their_captures(cx: &mut TestAppContex
             json!({
                 "suspend": [{ "document": id, "capture": null }],
                 "windows": [{ "roots": ["mem://product/b/"], "entries": [] }],
-                "release": [window_id(window)],
+                "release": [window_id(window, cx)],
             }),
             cx,
         )
@@ -468,7 +475,7 @@ fn live_documents_are_presented_instead_of_their_captures(cx: &mut TestAppContex
                 "suspend": placeholder.iter().map(|document| json!({ "document": document, "capture": null })).collect::<Vec<_>>(),
                 "windows": [{ "roots": ["mem://product/a/"],
                               "entries": [{ "uri": "mem://product/a/one.txt", "document": id, "capture": stale }] }],
-                "release": [window_id(native_window)],
+                "release": [window_id(native_window, cx)],
             }),
             cx,
         )
@@ -491,7 +498,7 @@ fn live_documents_are_presented_instead_of_their_captures(cx: &mut TestAppContex
                               "entries": [{ "uri": "mem://product/a/one.txt",
                                             "document": uuid::Uuid::new_v4().to_string(),
                                             "capture": stale }] }],
-                "release": [window_id(native_window)],
+                "release": [window_id(native_window, cx)],
             }),
             cx,
         )
@@ -535,7 +542,7 @@ fn multi_window_replacement_closes_every_source_and_creates_every_destination(
                 "suspend": suspend,
                 "windows": [{ "roots": ["mem://product/b/"],
                               "entries": [{ "uri": "mem://product/b/two.txt" }] }],
-                "release": [window_id(first), window_id(second)],
+                "release": [window_id(first, cx), window_id(second, cx)],
             }),
             cx,
         )
@@ -557,7 +564,7 @@ fn multi_window_replacement_closes_every_source_and_creates_every_destination(
                     { "roots": ["mem://product/a/", "mem://product/b/", "mem://product/./a/"],
                       "entries": [{ "document": uuid::Uuid::new_v4().to_string() }] },
                 ],
-                "release": [window_id(native_window)],
+                "release": [window_id(native_window, cx)],
                 "focus": 1,
             }),
             cx,
@@ -616,7 +623,7 @@ fn released_windows_close_and_stop_their_terminals(cx: &mut TestAppContext) {
         json!({
             "suspend": [{ "document": h.identity(one, cx), "capture": null }],
             "windows": [{ "roots": ["mem://product/b/"], "entries": [] }],
-            "release": [window_id(native_window)],
+            "release": [window_id(native_window, cx)],
         }),
         cx,
     )
@@ -632,10 +639,11 @@ fn stale_sources_reject_and_leave_everything_untouched(cx: &mut TestAppContext) 
     h.edit(one, " dirty", cx);
     let id = h.identity(one, cx);
     let capture = h.retain(one, cx);
+    let source = window_id(native_window, cx);
     let request = |capture: &str| {
         json!({
             "suspend": [{ "document": id, "capture": capture }],
-            "release": [window_id(native_window)], "windows": [{ "roots": ["mem://product/b/"],
+            "release": [source], "windows": [{ "roots": ["mem://product/b/"],
                           "entries": [{ "uri": "mem://product/b/two.txt" }] }],
         })
     };
@@ -647,7 +655,7 @@ fn stale_sources_reject_and_leave_everything_untouched(cx: &mut TestAppContext) 
     assert!(conflict(h.replace(
         json!({
             "suspend": [{ "document": id, "capture": null }],
-            "release": [window_id(native_window)], "windows": [{ "roots": [], "entries": [] }],
+            "release": [source], "windows": [{ "roots": [], "entries": [] }],
         }),
         cx
     )));
@@ -661,12 +669,13 @@ fn stale_sources_reject_and_leave_everything_untouched(cx: &mut TestAppContext) 
 
     // A closed target.
     let (_, _, closed) = h.file_window("b/two.txt", cx);
+    let closed_id = window_id(closed, cx);
     cx.update_window(closed, |_, native_window, _| native_window.remove_window())
         .unwrap();
     crate::test_support::settle(cx);
     assert!(matches!(
         h.replace(
-            json!({ "suspend": [], "release": [window_id(closed)], "windows": [{ "roots": [], "entries": [] }] }),
+            json!({ "suspend": [], "release": [closed_id], "windows": [{ "roots": [], "entries": [] }] }),
             cx
         ),
         Err(ReplaceError::Resource(OpenError::Access(
@@ -684,7 +693,7 @@ fn concurrent_operations_and_caller_unload_during_staging_leave_the_source(
     let (one, window, native_window) = h.file_window("a/one.txt", cx);
     let request = json!({
         "suspend": [{ "document": h.identity(one, cx), "capture": null }],
-        "release": [window_id(native_window)], "windows": [{ "roots": ["mem://product/b/"],
+        "release": [window_id(native_window, cx)], "windows": [{ "roots": ["mem://product/b/"],
                       "entries": [{ "uri": "mem://product/b/two.txt" }] }],
     });
     let (release, gate) = tokio::sync::oneshot::channel();
@@ -753,7 +762,7 @@ fn committed_replacement_publishes_one_set_of_events(cx: &mut TestAppContext) {
     h.replace(
         json!({
             "suspend": [{ "document": h.identity(one, cx), "capture": null }],
-            "release": [window_id(window)], "windows": [{ "roots": ["mem://product/b/"],
+            "release": [window_id(window, cx)], "windows": [{ "roots": ["mem://product/b/"],
                           "entries": [{ "uri": "mem://product/b/two.txt" }] }],
         }),
         cx,
@@ -806,7 +815,7 @@ fn missing_changed_and_failed_entries_report_while_the_rest_commits(cx: &mut Tes
         .replace(
             json!({
                 "suspend": [{ "document": id, "capture": capture }],
-                "release": [window_id(window)], "windows": [{ "roots": ["mem://product/b/"],
+                "release": [window_id(window, cx)], "windows": [{ "roots": ["mem://product/b/"],
                               "entries": [{ "uri": "mem://product/b/two.txt" }] }],
             }),
             cx,
@@ -822,7 +831,7 @@ fn missing_changed_and_failed_entries_report_while_the_rest_commits(cx: &mut Tes
         .replace(
             json!({
                 "suspend": [{ "document": two[0], "capture": null }],
-                "release": [window_id(native_window)], "windows": [{ "roots": ["mem://product/a/"],
+                "release": [window_id(native_window, cx)], "windows": [{ "roots": ["mem://product/a/"],
                               "entries": [
                                   { "uri": "mem://product/a/one.txt", "document": id, "capture": capture },
                                   { "uri": "mem://product/a/gone.txt" },
@@ -868,7 +877,7 @@ fn missing_changed_and_failed_entries_report_while_the_rest_commits(cx: &mut Tes
         h.replace(
             json!({
                 "suspend": [{ "document": restored[0], "capture": restored_capture }],
-                "release": [window_id(native_window)], "windows": [{ "roots": ["mem://product/missing/"], "entries": [] }],
+                "release": [window_id(native_window, cx)], "windows": [{ "roots": ["mem://product/missing/"], "entries": [] }],
             }),
             cx,
         ),
@@ -891,7 +900,7 @@ fn unavailable_recovery_during_retain_removes_nothing(cx: &mut TestAppContext) {
     assert!(conflict(h.replace(
         json!({
             "suspend": [{ "document": identity.to_string(), "capture": null }],
-            "release": [window_id(native_window)], "windows": [{ "roots": ["mem://product/b/"], "entries": [] }],
+            "release": [window_id(native_window, cx)], "windows": [{ "roots": ["mem://product/b/"], "entries": [] }],
         }),
         cx
     )));
@@ -940,7 +949,7 @@ fn interrupted_switch_restores_every_text_exactly_once(cx: &mut TestAppContext) 
         .replace(
             json!({
                 "suspend": [{ "document": placeholder, "capture": null }],
-                "release": [window_id(native_window)], "windows": [{ "roots": ["mem://product/a/"],
+                "release": [window_id(native_window, cx)], "windows": [{ "roots": ["mem://product/a/"],
                               "entries": [
                                   { "uri": "mem://product/a/one.txt", "document": ids[0], "capture": captures[0] },
                                   { "document": ids[1], "capture": captures[1] },
@@ -973,7 +982,7 @@ fn capture_layout(
     cx: &mut TestAppContext,
 ) -> serde_json::Value {
     let target = knot_protocol::WindowTarget {
-        window: window_id(native_window),
+        window: window_id(native_window, cx),
     };
     let layout = cx
         .update(|cx| super::super::sessions::capture_layout(&target, cx))
@@ -1087,7 +1096,7 @@ fn layouts_restore_splits_shared_views_docks_and_fresh_terminals(cx: &mut TestAp
                 "suspend": [{ "document": h.identity(long, cx), "capture": null }],
                 "windows": [{ "roots": ["mem://product/a/"], "layout": layout,
                               "entries": [{ "uri": "mem://product/a/long.txt" }] }],
-                "release": [window_id(native_window)],
+                "release": [window_id(native_window, cx)],
             }),
             cx,
         )
@@ -1147,7 +1156,7 @@ fn layouts_restore_splits_shared_views_docks_and_fresh_terminals(cx: &mut TestAp
                 "suspend": [{ "document": h.identity(long, cx), "capture": null }],
                 "windows": [{ "roots": ["mem://product/a/"], "layout": shared,
                               "entries": [{ "uri": "mem://product/a/long.txt" }] }],
-                "release": [window_id(restored_window)],
+                "release": [window_id(restored_window, cx)],
             }),
             cx,
         )
@@ -1214,7 +1223,7 @@ fn restored_terminals_start_in_their_recorded_directory(cx: &mut TestAppContext)
                     "suspend": [{ "document": h.identity(one, cx), "capture": null }],
                     "windows": [{ "roots": ["mem://product/a/"], "layout": layout,
                                   "entries": [{ "uri": "mem://product/a/one.txt" }] }],
-                    "release": [window_id(release)],
+                    "release": [window_id(release, cx)],
                 }),
                 cx,
             )
@@ -1279,7 +1288,7 @@ fn layouts_prune_unknown_tabs_hide_unnamed_tools_and_ignore_unsupported_versions
                     { "roots": [], "layout": { "version": 99 },
                       "entries": [{ "uri": "mem://product/b/two.txt" }] },
                 ],
-                "release": [window_id(window)],
+                "release": [window_id(window, cx)],
             }),
             cx,
         )

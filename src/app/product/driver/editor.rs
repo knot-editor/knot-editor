@@ -319,10 +319,7 @@ impl TestEditor {
     /// The window's status bar texts, left side then right side.
     pub fn status(&self, cx: &mut TestAppContext) -> (Vec<String>, Vec<String>) {
         cx.read(|cx| {
-            let key = match &self.native_window {
-                Some((native_window, _)) => crate::app::product::test_window_id(*native_window),
-                None => crate::app::product::window_id(self.window.entity_id()),
-            };
+            let key = crate::app::product::window_id(self.window.entity_id());
             let roots = self.window.read(cx).workspace_roots();
             let owners = crate::app::folder_config::owner_scope(cx);
             let view = knot_model::folder_config::WindowView {

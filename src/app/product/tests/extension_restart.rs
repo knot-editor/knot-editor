@@ -222,7 +222,7 @@ impl Fixture {
         let notice = latest_notice(cx).unwrap();
         assert_eq!(
             notice.target,
-            Some(super::super::test_window_id(self.native_window))
+            Some(super::super::window_id(self.window.entity_id()))
         );
         let expected = if notice.title.is_some() {
             crate::app::notifications::Severity::Error

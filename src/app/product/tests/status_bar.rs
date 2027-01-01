@@ -46,11 +46,8 @@ fn bounds(
     VisualTestContext::from_window(native_window, cx).debug_bounds(selector)
 }
 
-fn texts(
-    native_window: gpui::AnyWindowHandle,
-    cx: &mut TestAppContext,
-) -> (Vec<String>, Vec<String>) {
-    let key = crate::app::product::test_window_id(native_window);
+fn texts(window: &Entity<KnotWindow>, cx: &mut TestAppContext) -> (Vec<String>, Vec<String>) {
+    let key = crate::app::product::window_id(window.entity_id());
     cx.read(|cx| {
         let hidden = crate::app::settings::value(STATUS_BAR_HIDDEN_ITEMS, cx);
         let view = knot_model::folder_config::WindowView {
@@ -138,11 +135,11 @@ fn registered_items_paint_in_order_follow_settings_and_run_their_command(cx: &mu
 
     // A window's own value shadows the shared one, which still changes beneath.
     run(&window, native_window, "status.override", cx);
-    assert_eq!(texts(native_window, cx).1, ["Ln 9", "Rust"]);
+    assert_eq!(texts(&window, cx).1, ["Ln 9", "Rust"]);
     run(&window, native_window, "status.update", cx);
-    assert_eq!(texts(native_window, cx).1, ["Ln 9", "Rust"]);
+    assert_eq!(texts(&window, cx).1, ["Ln 9", "Rust"]);
     run(&window, native_window, "status.clearOverride", cx);
-    assert_eq!(texts(native_window, cx).1, ["Ln 2", "Rust"]);
+    assert_eq!(texts(&window, cx).1, ["Ln 2", "Rust"]);
 
     // Hidden IDs leave the bar while their registrations live on: the item
     // beside the hidden one takes its place at the edge. (Debug bounds of a
@@ -164,7 +161,7 @@ fn registered_items_paint_in_order_follow_settings_and_run_their_command(cx: &mu
             .unwrap();
     });
     assert!(edge(cx) > before);
-    assert_eq!(texts(native_window, cx).1, ["Ln 2"]);
+    assert_eq!(texts(&window, cx).1, ["Ln 2"]);
     cx.update(|cx| {
         cx.default_global::<ApplicationSettings>()
             .0
@@ -184,12 +181,12 @@ fn registered_items_paint_in_order_follow_settings_and_run_their_command(cx: &mu
     // Disposing an item removes it; unloading removes the rest.
     run(&window, native_window, "status.drop", cx);
     assert_eq!(
-        texts(native_window, cx),
+        texts(&window, cx),
         (vec!["main".into()], vec!["Rust".into()])
     );
     host.update(cx, |host, cx| host.unload(key, cx)).unwrap();
     settle(cx);
-    assert_eq!(texts(native_window, cx), (vec![], vec![]));
+    assert_eq!(texts(&window, cx), (vec![], vec![]));
 }
 
 #[gpui::test]
@@ -321,7 +318,7 @@ fn toolbar_items_paint_in_the_toolbar_and_run_their_command(cx: &mut TestAppCont
     let pane = bounds(native_window, "pane-1", cx).unwrap();
     assert!(toolbar.bottom() <= pane.top());
     assert!(project.right() <= search.left() && search.right() <= toolbar.right());
-    assert_eq!(texts(native_window, cx), (vec![], vec!["Ln 1".into()]));
+    assert_eq!(texts(&window, cx), (vec![], vec!["Ln 1".into()]));
 
     // Clicking one runs its command in the window.
     cx.update_window(native_window, |_, _, cx| {

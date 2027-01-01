@@ -84,9 +84,9 @@ fn new_window(
 #[gpui::test]
 fn a_notice_pops_up_in_the_windows_it_targets(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let (first, first_native) = new_window(&documents, cx);
+    let (first, _) = new_window(&documents, cx);
     let (second, _) = new_window(&documents, cx);
-    let first_key = super::super::test_window_id(first_native);
+    let first_key = super::super::window_id(first.entity_id());
 
     let everywhere = raise(spec("everywhere", Severity::Warning), cx);
     let only_first = raise(
@@ -524,10 +524,10 @@ fn open_personal_configuration_opens_post_init(cx: &mut TestAppContext) {
 
 /// A notice for `window` that asks for the system and hides the status bar
 /// when clicked.
-fn system_spec(window: Option<gpui::AnyWindowHandle>) -> NoticeSpec {
+fn system_spec(window: Option<&Entity<KnotWindow>>) -> NoticeSpec {
     NoticeSpec {
         title: Some("Build".into()),
-        target: window.map(super::super::test_window_id),
+        target: window.map(|window| super::super::window_id(window.entity_id())),
         system: Some(SystemDelivery {
             command: Some(StatusCommand {
                 name: "workbench.toggle-status-bar".into(),
@@ -596,12 +596,12 @@ fn only_an_inactive_knot_posts_the_notices_that_ask_for_it(cx: &mut TestAppConte
 fn activating_any_window_withdraws_the_system_notifications(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     cx.update(super::super::notifications::install_system);
-    let (_, first) = new_window(&documents, cx);
+    let (first_window, first) = new_window(&documents, cx);
     let (_, second) = new_window(&documents, cx);
     activate(first, cx);
     deactivate(cx);
     let ids = [
-        raise(system_spec(Some(first)), cx),
+        raise(system_spec(Some(&first_window)), cx),
         raise(system_spec(None), cx),
     ];
     assert_eq!(delivered(cx).len(), 2);
@@ -614,7 +614,7 @@ fn activating_any_window_withdraws_the_system_notifications(cx: &mut TestAppCont
 fn a_system_click_opens_the_notices_window_even_after_withdrawal(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     cx.update(super::super::notifications::install_system);
-    let (_, first) = new_window(&documents, cx);
+    let (first_window, first) = new_window(&documents, cx);
     let (_, second) = new_window(&documents, cx);
     activate(first, cx);
     activate(second, cx);
@@ -622,7 +622,7 @@ fn a_system_click_opens_the_notices_window_even_after_withdrawal(cx: &mut TestAp
     for returns_first in [false, true] {
         deactivate(cx);
         let bar = status_bar(cx);
-        let id = raise(system_spec(Some(first)), cx);
+        let id = raise(system_spec(Some(&first_window)), cx);
         let tag = cx.delivered_system_notifications()[0].tag.clone();
         if returns_first {
             activate(second, cx);
@@ -644,7 +644,7 @@ fn a_system_click_without_its_window_or_notice_only_shows_the_last_window(cx: &m
     let (closing, closing_native) = new_window(&documents, cx);
     activate(last, cx);
     deactivate(cx);
-    let id = raise(system_spec(Some(closing_native)), cx);
+    let id = raise(system_spec(Some(&closing)), cx);
     let tag = cx.delivered_system_notifications()[0].tag.clone();
     cx.update_window(closing_native, |_, window, _| window.remove_window())
         .unwrap();

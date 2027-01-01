@@ -16,7 +16,7 @@ use crate::app::editor::EditorViewState;
 use crate::app::keys::Keystroke;
 use crate::app::product::{
     ApplicationDocuments, ApplicationProductCommands, KnotWindow, OpenRequest, OpenTarget,
-    native_window, test_window_id, window_id, windows,
+    native_window, window_id, windows,
 };
 use crate::app::resource::ResourceUri;
 use crate::app::status_bar::{ApplicationStatusBar, BarItem};
@@ -843,10 +843,7 @@ impl TestWindow {
     /// The window's status bar items, left side then right side.
     fn status_items(&self, cx: &TestAppContext) -> (Vec<BarItem>, Vec<BarItem>) {
         cx.read(|cx| {
-            let key = match &self.native_window {
-                Some(native_window) => test_window_id(*native_window),
-                None => window_id(self.window.entity_id()),
-            };
+            let key = window_id(self.window.entity_id());
             let roots = self.window.read(cx).workspace_roots();
             let owners = crate::app::folder_config::owner_scope(cx);
             let view = knot_model::folder_config::WindowView {
