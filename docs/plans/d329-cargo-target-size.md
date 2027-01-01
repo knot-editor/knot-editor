@@ -90,7 +90,7 @@ cycles, affecting CI, or imposing local Cargo settings on other contributors.
 
 ## Checkpoints
 
-### 1. Profile diet and test binary trim
+### 1. 🚧 Profile diet and test binary trim
 
 **Deliverables**
 - Drop debuginfo on third-party crates and `knot-grammars` in `dev`.

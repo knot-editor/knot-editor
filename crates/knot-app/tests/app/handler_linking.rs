@@ -4,10 +4,7 @@
 fn product_library_links_every_facade_capability() {
     use std::collections::BTreeSet;
     let registry = knot::declarations::registry();
-    let directory = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/crates/knot-host/src/js/bootstrap"
-    );
+    let directory = concat!(env!("CARGO_MANIFEST_DIR"), "/../knot-host/src/js/bootstrap");
     let bootstrap = std::fs::read_dir(directory)
         .unwrap()
         .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap())

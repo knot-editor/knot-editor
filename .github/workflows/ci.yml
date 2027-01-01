@@ -121,7 +121,7 @@ jobs:
           cargo test --locked -p knot-terminal
           cargo test --locked --lib extensions::host::declaration_tests
           cargo test --locked --lib app::command_declarations
-          cargo test --locked --test handler_linking
+          cargo test --locked -p knot-app --test app product_library_links_every_facade_capability
           cargo test --locked -p knot --lib app::shell_command::tests
           cargo test --locked -p knot --lib app::launcher::tests
           cargo test --locked -p knot-webview
