@@ -161,7 +161,9 @@ declare module "knot" {
     readonly dropTarget?: boolean;
     /** The resource the row stands for: commands invoked on the row get it
      * as `CommandContext.resource`, and a `draggable` row with one can be
-     * dropped onto the editor area, which opens it as a tab. */
+     * dropped onto the editor area, which opens it as a tab. Where the
+     * system supports it, a `draggable` row with a `file:` one can also be
+     * dropped onto another application, which receives the file. */
     readonly resource?: TreeResource;
     /** Painted as the decoration of a resource is, in place of the one of
      * the row's `resource`: for a row that shows something else than the

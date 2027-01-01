@@ -111,7 +111,8 @@ touches.
   one frame registration; general
   gesture, reveal, speed search, and inline editing rather than explorer-only;
   long trees page after a row, not by offset; drops run a command on rows only,
-  a separate one for files from other apps.
+  a separate one for files from other apps; rows with a file leave the window as
+  copies, without an opt-in.
 - [Resource decorations](decisions/semantic-ui.md#resource-decorations): push
   sources instead of a pull provider; native painting on any row or tab with a
   resource; icon or text badges, none on tabs; selection keeps its foreground.

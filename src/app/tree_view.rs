@@ -1943,14 +1943,14 @@ impl Render for TreeView {
                 },
             ))
             .when(takes_drops.files, |container| {
-                container
-                    .on_drag_move::<ExternalPaths>(cx.listener(
-                        |tree, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                            tree.drag_moved(event.bounds, event.event.position, cx);
-                        },
-                    ))
-                    .on_file_drop_exit(cx.listener(|tree, _, _, cx| tree.end_drag(cx)))
+                container.on_drag_move::<ExternalPaths>(cx.listener(
+                    |tree, event: &DragMoveEvent<ExternalPaths>, _, cx| {
+                        tree.drag_moved(event.bounds, event.event.position, cx);
+                    },
+                ))
             })
+            // Also how a row's drag leaves again after it came back.
+            .on_file_drop_exit(cx.listener(|tree, _, _, cx| tree.end_drag(cx)))
             .size_full()
             .flex()
             .flex_col()

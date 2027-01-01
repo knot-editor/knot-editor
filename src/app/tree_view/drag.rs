@@ -1,8 +1,10 @@
-//! Dragging a row, or files of another application, onto a row of a tree.
+//! Dragging a row, or files of another application, onto a row of a tree, and
+//! a row out of the window as a file.
 //!
 //! A `draggable` row starts a drag; a `dropTarget` row accepts it, along with
 //! files. Dropping runs the tree's `drop` or `dropFiles` command, which decides
-//! what the drop means.
+//! what the drop means. A dragged row that stands for a file on disk becomes a
+//! native file drag when the pointer leaves the window.
 
 use std::path::Path;
 use std::time::Duration;
@@ -16,6 +18,8 @@ use super::{
 use crate::app::convert::ThemePaint as _;
 use crate::app::zoom;
 use knot_model::entry::OpenRequest;
+use knot_model::resource::ResourceUri;
+use knot_protocol::{TreeResource, TreeResourceKind};
 
 /// How long a drag rests on a collapsed target before it expands.
 pub(super) const EXPAND_DELAY: Duration = Duration::from_millis(700);
@@ -30,7 +34,7 @@ pub(super) const EDGE_TICK: Duration = Duration::from_millis(40);
 pub(crate) struct TreeDrag {
     view: ViewId,
     id: String,
-    resource: Option<String>,
+    resource: Option<TreeResource>,
     arguments: CommandArgumentValue,
     label: SharedString,
 }
@@ -38,8 +42,23 @@ pub(crate) struct TreeDrag {
 impl TreeDrag {
     /// The resource URI the dragged row stands for.
     pub(crate) fn resource(&self) -> Option<&str> {
-        self.resource.as_deref()
+        self.resource.as_ref().map(|resource| resource.uri.as_str())
     }
+}
+
+/// What other applications receive from the drag of a row for `resource`: its
+/// file or folder on disk, if it has one.
+pub(super) fn external_payload(resource: &TreeResource) -> Option<ExternalDragPayload> {
+    let uri = ResourceUri::parse(&resource.uri).ok()?;
+    // `to_file_path` takes any scheme.
+    if uri.scheme() != "file" {
+        return None;
+    }
+    let path = uri.as_url().to_file_path().ok()?;
+    let folder = resource.kind == TreeResourceKind::Folder;
+    Some(ExternalDragPayload::Files(FileDragPaths::new([(
+        path, folder,
+    )])))
 }
 
 /// What follows the pointer during a drag.
@@ -101,7 +120,7 @@ pub(super) fn row_hooks(
         let drag = TreeDrag {
             view,
             id: id.clone(),
-            resource: item.resource.as_ref().map(|resource| resource.uri.clone()),
+            resource: item.resource.clone(),
             arguments: item.arguments.clone(),
             label: item.label.text.clone().into(),
         };
@@ -116,6 +135,9 @@ pub(super) fn row_hooks(
                 .detach();
                 TreeDragLabel(drag.clone())
             })
+        })
+        .external_drag_payload(|drag: &TreeDrag, _, _| {
+            drag.resource.as_ref().and_then(external_payload)
         })
     });
     if !item.drop_target {

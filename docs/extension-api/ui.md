@@ -211,8 +211,10 @@ runs the view's `drop` command with a `TreeDrop`:
 is true when Option was held. The command decides what the drop means and
 throws to reject one it cannot do. A draggable row with a `resource` can
 also be dropped onto the editor area, which opens it as a tab in the pane or
-new split under the pointer. The explorer moves files by dropping them on
-folders and copies them with Option.
+new split under the pointer. One with a `file:` resource can also be dropped
+onto another application, or another Knot window, which receives the file; this
+needs no command. It works on macOS and Wayland. The explorer moves files by
+dropping them on folders and copies them with Option.
 
 Files and folders dragged from another application land on the same
 `dropTarget` rows when the view has a `dropFiles` command, which receives a

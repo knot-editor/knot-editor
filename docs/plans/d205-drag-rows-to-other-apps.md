@@ -38,7 +38,7 @@ pointer left.
 - Dropping rows on a terminal of the same window.
 - Dragging several rows, which waits for multi-select (D177).
 
-## Checkpoint 1: Rows leave the window as files
+## 🚧 Checkpoint 1: Rows leave the window as files
 
 - A dragged row with a `file:` resource offers its path and whether it is a
   folder; rows without one offer nothing.
@@ -64,17 +64,15 @@ pointer left.
 
 **Validation**
 
-Extend `DragFixture` in `src/app/tree_view/tests.rs`. gpui's test window has
-`set_start_external_drag_result` and `external_drag_files`, and
-`FileDropEvent` simulates re-entry and the end of the session:
+Tests in `src/app/tree_view/tests.rs`. gpui keeps its test window private, so
+they cannot start a native drag; gpui's own tests cover suspending and restoring
+the drag, and the review gate covers the real hand-over:
 
-- a file row and a folder row that leave the window offer the right path and
-  folder flag;
-- a row without a resource, or with one that is not `file:`, offers nothing and
-  its drag continues;
-- leaving and re-entering, then dropping on a folder row, runs `drop`, not
-  `dropFiles`;
-- ending the session outside leaves no active drag, hover, or edge scrolling.
+- a file and a folder resource give the right path and folder flag, and one that
+  is not `file:` gives nothing;
+- a row's drag that `FileDropEvent`s move and drop on a folder row runs `drop`,
+  not `dropFiles`;
+- one that leaves again forgets its hover, also in a tree without `dropFiles`.
 
 Run `just check`.
 

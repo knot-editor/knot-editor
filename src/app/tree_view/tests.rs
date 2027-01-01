@@ -9,7 +9,7 @@ use knot_model::tree::{EditTarget, TreeProviderIdentity};
 use knot_protocol::{
     CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeChildrenPage,
     TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderError,
-    TreeProviderRegistrationId,
+    TreeProviderRegistrationId, TreeResource, TreeResourceKind,
 };
 
 type CommandLog = Rc<RefCell<Vec<(String, CommandArgumentValue)>>>;
@@ -897,6 +897,17 @@ impl DragFixture {
             .unwrap()
     }
 
+    /// Start dragging row `row`.
+    fn pick_up(&self, cx: &mut TestAppContext, row: usize) {
+        let start = self.press(cx, row);
+        self.move_to(
+            cx,
+            start + gpui::point(gpui::px(12.), gpui::px(0.)),
+            gpui::Modifiers::default(),
+        );
+        assert!(self.dragging(cx));
+    }
+
     fn dragging(&self, cx: &mut TestAppContext) -> bool {
         cx.update(|cx| cx.has_active_drag())
     }
@@ -1204,6 +1215,71 @@ fn files_near_the_bottom_edge_scroll_the_list_until_the_drag_ends(cx: &mut TestA
         advance(cx, super::drag::EDGE_TICK * 5);
         assert_eq!(drag.top(cx), settled);
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_row_offers_other_applications_its_file_on_disk() {
+    let payload = |uri: &str, kind| {
+        super::drag::external_payload(&TreeResource {
+            uri: uri.into(),
+            kind,
+        })
+    };
+    for (kind, folder) in [
+        (TreeResourceKind::File, false),
+        (TreeResourceKind::Folder, true),
+    ] {
+        assert_eq!(
+            payload("file:///tmp/a%20b", kind),
+            Some(gpui::ExternalDragPayload::Files(gpui::FileDragPaths::new(
+                [("/tmp/a b".into(), folder)]
+            )))
+        );
+    }
+    assert_eq!(payload("memory:///a", TreeResourceKind::File), None);
+}
+
+/// gpui reports the pointer of a row's drag that came back into the window as
+/// it does for files.
+#[gpui::test]
+fn a_row_that_comes_back_into_the_window_drops_as_a_row(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    drag.pick_up(cx, 1);
+    let target = drag.center(cx, 0);
+    drag.enter_files(cx, target);
+    drag.file_event(cx, gpui::FileDropEvent::Submit { position: target });
+    assert_eq!(
+        *drag.commands.borrow(),
+        [(
+            "example.drop".to_owned(),
+            drop_arguments("f-a", "dir", false)
+        )]
+    );
+    assert!(!drag.dragging(cx));
+}
+
+#[gpui::test]
+fn a_row_that_leaves_again_forgets_the_hover(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    // A tree that takes no files still takes back its rows.
+    drag.fixture
+        .window
+        .update(cx, |tree, _, cx| {
+            tree.set_drop_commands(DropCommands {
+                rows: Some("example.drop".into()),
+                files: None,
+            });
+            cx.notify();
+        })
+        .unwrap();
+    draw(cx, drag.fixture.window);
+    drag.pick_up(cx, 1);
+    let target = drag.center(cx, 0);
+    drag.enter_files(cx, target);
+    drag.file_event(cx, gpui::FileDropEvent::Exited);
+    advance(cx, super::drag::EXPAND_DELAY * 2);
+    assert!(!drag.expanded(cx, "dir"));
 }
 
 impl EditFixture {

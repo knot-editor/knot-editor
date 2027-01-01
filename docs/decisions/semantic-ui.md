@@ -223,6 +223,12 @@ has to tell them apart. gpui reports no modifiers for these drags, so the
 command cannot offer a choice between copy and move, and the explorer copies
 because that leaves the source intact.
 
+A `draggable` row with a `file:` resource leaves the window as a file without a
+field to opt in, because its resource already says what it stands for. Other
+applications are offered a copy, for the same reason the explorer copies incoming
+files; offering a move on macOS would need a patched gpui. On Wayland gpui
+offers both and the receiving application chooses.
+
 Reference: [semantic UI](../architecture/semantic-ui.md#extension-trees).
 
 ## Icons

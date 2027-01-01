@@ -517,6 +517,13 @@ through the ordinary open path, in that pane even when another one shows it. A
 split edge splits the pane and replaces the
 duplicated tab with the opened document.
 
+When the pointer of a row with a `file:` resource leaves the window, gpui turns
+the drag into a native file drag, on macOS and Wayland only. Another Knot window
+gets it as files of another application. gpui suspends the row's drag meanwhile
+and restores it when the pointer comes back to its window, where its position
+then arrives as `FileDropEvent`s. These carry no modifiers, so a drop after
+coming back uses Option as it was when the pointer left.
+
 `editLabel` turns a row's label into the shared `TextInput`, and `editNewItem`
 shows a temporary row at the top of a parent's children. `TreeState` decides
 how the edit ends. Enter or focus loss
