@@ -4,7 +4,7 @@ use super::gap::{GapPaint, gap_buttons, gap_icon_size, gap_label, gap_padding};
 use super::*;
 use crate::app::convert::ThemePaint as _;
 use crate::app::design_system;
-use crate::app::scrollbar::{Axis, Scroll, hovered, paint_track};
+use crate::app::scrollbar::{Axis, Bar, Scroll};
 use crate::app::zoom;
 
 impl Render for EditorView {
@@ -698,7 +698,6 @@ impl Element for EditorElement {
                     fold_placeholder: theme.paint_color(color::EDITOR_FOLD_PLACEHOLDER),
                     virtual_text_background: theme
                         .paint_color(color::EDITOR_VIRTUAL_TEXT_BACKGROUND),
-                    scrollbar: theme.paint_color(color::SCROLLBAR_THUMB),
                 },
                 view.focus.clone(),
                 self.entity.clone(),
@@ -1464,8 +1463,8 @@ impl Element for EditorElement {
                 (editor.scroll_x(), editor.wrap().width().is_some())
             };
             let text = view.text_bounds();
-            view.scrollbars = vec![
-                (
+            let bars = [
+                Bar::new(
                     Axis::Vertical,
                     bounds,
                     Scroll {
@@ -1473,8 +1472,9 @@ impl Element for EditorElement {
                         total: scroll_max + viewport_h,
                         visible: viewport_h,
                     },
+                    cx,
                 ),
-                (
+                Bar::new(
                     Axis::Horizontal,
                     text,
                     Scroll {
@@ -1486,16 +1486,10 @@ impl Element for EditorElement {
                         },
                         visible: f32::from(text.size.width),
                     },
+                    cx,
                 ),
             ];
-            for &(axis, bounds, scroll) in &view.scrollbars {
-                let active = view.scrollbar_drag.map(|drag| drag.axis) == Some(axis)
-                    || view.scrollbar_hover == Some(axis);
-                paint_track(window, cx, axis, bounds, scroll, active, colors.scrollbar);
-                if active || hovered(axis, bounds, scroll, window.mouse_position(), cx) {
-                    window.set_cursor_style(CursorStyle::Arrow, &hitboxes.text);
-                }
-            }
+            view.scrollbars.paint(bars, &hitboxes.text, window, cx);
         });
     }
 }
@@ -1597,5 +1591,4 @@ pub(super) struct PaintColors {
     trailing: Hsla,
     fold_placeholder: Hsla,
     virtual_text_background: Hsla,
-    scrollbar: Hsla,
 }

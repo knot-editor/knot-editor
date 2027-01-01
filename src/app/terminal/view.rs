@@ -14,6 +14,7 @@ use crate::app::{
     TERMINAL_KEY_CONTEXT,
     link_open::{LinkOpener, browser_opener, link_modifier},
     product::KnotWindow,
+    scrollbar::{self, Axis, Bar, Moved, Scrollbars},
     settings::{self, ApplicationSettings, SettingsScope},
     terminal::colors::{TerminalPalette, dim},
     terminal::input::{InputModes, MouseTracking, terminal_key_bytes},
@@ -65,12 +66,7 @@ pub(crate) struct TerminalView {
     /// pixels.
     reported_position: Option<(f32, f32)>,
     interaction_bounds: Bounds<Pixels>,
-    /// The scrollbar as of the last paint, while the scrollback overflows.
-    scrollbar: Option<(Bounds<Pixels>, crate::app::scrollbar::Scroll)>,
-    /// Whether the pointer is over the scrollbar, which shows stronger.
-    scrollbar_hover: bool,
-    /// The thumb being dragged, from mouse-down to mouse-up.
-    scrollbar_drag: Option<crate::app::scrollbar::Drag>,
+    scrollbars: Scrollbars,
     layout: Option<TerminalLayout>,
     focus_subscriptions: Vec<Subscription>,
     render_state: RenderState,
@@ -225,9 +221,7 @@ impl TerminalView {
             pointer_modifiers: Modifiers::default(),
             reported_position: None,
             interaction_bounds: Bounds::default(),
-            scrollbar: None,
-            scrollbar_hover: false,
-            scrollbar_drag: None,
+            scrollbars: Scrollbars::default(),
             layout: None,
             focus_subscriptions: Vec::new(),
             render_state: RenderState::new(),
@@ -708,16 +702,8 @@ impl TerminalView {
         cx: &mut Context<Self>,
     ) -> bool {
         if event.button == MouseButton::Left
-            && let Some((bounds, scroll)) = self.scrollbar
-            && let Some((drag, offset)) = crate::app::scrollbar::press(
-                crate::app::scrollbar::Axis::Vertical,
-                bounds,
-                scroll,
-                event.position,
-                cx,
-            )
+            && let Some((_, offset)) = self.scrollbars.press(event.position)
         {
-            self.scrollbar_drag = Some(drag);
             self.focus.focus(window, cx);
             self.scroll_to_row(offset, cx);
             return true;
@@ -775,28 +761,13 @@ impl TerminalView {
         hovered: bool,
         cx: &mut Context<Self>,
     ) -> bool {
-        if let Some(drag) = self.scrollbar_drag {
-            if event.pressed_button == Some(MouseButton::Left) {
-                if let Some((bounds, scroll)) = self.scrollbar {
-                    let offset = drag.offset(bounds, scroll, event.position, cx);
-                    self.scroll_to_row(offset, cx);
-                }
+        match self.scrollbars.moved(event.position, event.pressed_button) {
+            Moved::Dragged(_, offset) => {
+                self.scroll_to_row(offset, cx);
                 return true;
             }
-            self.scrollbar_drag = None;
-        }
-        let over = self.scrollbar.is_some_and(|(bounds, scroll)| {
-            crate::app::scrollbar::hovered(
-                crate::app::scrollbar::Axis::Vertical,
-                bounds,
-                scroll,
-                event.position,
-                cx,
-            )
-        });
-        if over != self.scrollbar_hover {
-            self.scrollbar_hover = over;
-            cx.notify();
+            Moved::Free { repaint: true } => cx.notify(),
+            Moved::Free { repaint: false } => {}
         }
         let Some(mode) = self.sync_pointer(cx) else {
             return false;
@@ -869,7 +840,7 @@ impl TerminalView {
     }
 
     fn mouse_up(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) -> bool {
-        if self.scrollbar_drag.take().is_some() {
+        if self.scrollbars.release() {
             cx.notify();
             return true;
         }
@@ -1348,7 +1319,6 @@ impl Element for TerminalElement {
             });
             (snapshot, hovered)
         });
-        let scrollbar_color = theme(cx).paint_color(color::SCROLLBAR_THUMB);
         if hovered.is_some() && link_modifier(window.modifiers()) {
             window.set_cursor_style(CursorStyle::PointingHand, hitbox);
         }
@@ -1535,38 +1505,15 @@ impl Element for TerminalElement {
             }
         });
         self.entity.update(cx, |view, cx| {
-            view.scrollbar = snapshot.scrollbar.map(|scrollbar| {
-                (
-                    bounds,
-                    crate::app::scrollbar::Scroll {
-                        offset: scrollbar.offset as f32,
-                        total: scrollbar.total as f32,
-                        visible: scrollbar.len as f32,
-                    },
-                )
+            let bar = snapshot.scrollbar.map(|scrollbar| {
+                let scroll = scrollbar::Scroll {
+                    offset: scrollbar.offset as f32,
+                    total: scrollbar.total as f32,
+                    visible: scrollbar.len as f32,
+                };
+                Bar::new(Axis::Vertical, bounds, scroll, cx)
             });
-            if let Some((bounds, scroll)) = view.scrollbar {
-                crate::app::scrollbar::paint_track(
-                    window,
-                    cx,
-                    crate::app::scrollbar::Axis::Vertical,
-                    bounds,
-                    scroll,
-                    view.scrollbar_hover || view.scrollbar_drag.is_some(),
-                    scrollbar_color,
-                );
-                if view.scrollbar_drag.is_some()
-                    || crate::app::scrollbar::hovered(
-                        crate::app::scrollbar::Axis::Vertical,
-                        bounds,
-                        scroll,
-                        window.mouse_position(),
-                        cx,
-                    )
-                {
-                    window.set_cursor_style(CursorStyle::Arrow, hitbox);
-                }
-            }
+            view.scrollbars.paint(bar, hitbox, window, cx);
         });
     }
 }

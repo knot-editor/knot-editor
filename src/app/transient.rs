@@ -7,7 +7,7 @@
 //! the native platform prompt instead of an overlay.
 
 use crate::app::convert::ThemePaint as _;
-use std::{cell::Cell, path::PathBuf, rc::Rc};
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use gpui::{prelude::*, *};
 
@@ -22,7 +22,11 @@ use knot_model::input_history::matching_entries;
 use knot_model::matching::{byte_ranges, utf16_ranges};
 
 use super::design_system::list::PANEL_WIDTH;
-use super::{design_system, scrollbar, zoom};
+use super::{
+    design_system,
+    scrollbar::{self, Scrollbars},
+    zoom,
+};
 
 /// Completion rows visible at once; the highlight scrolls into view.
 const MAX_VISIBLE_ROWS: usize = 8;
@@ -146,7 +150,7 @@ pub(crate) struct InputView {
     history_rows: usize,
     selected: usize,
     scroll: UniformListScrollHandle,
-    scrollbar_drag: Rc<Cell<Option<scrollbar::Drag>>>,
+    scrollbars: Rc<RefCell<Scrollbars>>,
     /// The field text the caller's feedback last applied to.
     answered: Option<String>,
     _changes: Option<Subscription>,
@@ -205,7 +209,7 @@ impl InputView {
             history_rows: 0,
             selected: 0,
             scroll: UniformListScrollHandle::new(),
-            scrollbar_drag: Rc::default(),
+            scrollbars: Rc::default(),
             answered: None,
             _changes: subscription,
             _history: history_subscription,
@@ -432,7 +436,7 @@ impl Render for InputView {
             })
             .track_scroll(&self.scroll)
             .h(px(rows.min(MAX_VISIBLE_ROWS) as f32 * row_height));
-            scrollbar::over_list(list, self.scroll_handle(), self.scrollbar_drag.clone())
+            scrollbar::over_list(list, self.scroll_handle(), self.scrollbars.clone())
         });
         div()
             .id("extension-input")

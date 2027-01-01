@@ -3,12 +3,12 @@
 //! whenever the content overflows. The pointer takes them: dragging the thumb
 //! scrolls, and pressing the track moves the thumb there.
 
-use std::{cell::Cell, rc::Rc};
+use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    App, Bounds, CursorStyle, DispatchPhase, Div, HitboxBehavior, Hsla, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, ScrollHandle,
-    Styled as _, Window, canvas, div, fill, point, px, size,
+    App, Bounds, CursorStyle, DispatchPhase, Div, Hitbox, HitboxBehavior, Hsla, IntoElement,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point,
+    ScrollHandle, Styled as _, Window, canvas, div, fill, point, px, size,
 };
 
 use super::{
@@ -66,145 +66,300 @@ impl Metrics {
     }
 }
 
+/// One scrollbar: the bounds it runs along and the place it shows.
+#[derive(Clone, Copy)]
+pub(crate) struct Bar {
+    axis: Axis,
+    pub(crate) bounds: Bounds<Pixels>,
+    pub(crate) scroll: Scroll,
+    metrics: Metrics,
+}
+
 /// A thumb being dragged: the bar it belongs to and where along the thumb
 /// the pointer holds it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Drag {
-    pub(crate) axis: Axis,
+struct Drag {
+    axis: Axis,
     grab: f32,
 }
 
-impl Drag {
-    /// The scroll offset that puts the thumb where the pointer at `p` holds
-    /// it, within the content.
-    pub(crate) fn offset(
-        self,
-        bounds: Bounds<Pixels>,
-        scroll: Scroll,
-        p: Point<Pixels>,
-        cx: &App,
-    ) -> f32 {
-        self.offset_with(Metrics::new(cx), bounds, scroll, p)
+/// The scrollbars of one view, as of its last paint, with the one under the
+/// pointer and the thumb being dragged. The pointer methods say which offset
+/// to scroll to, in the unit of the bar's [`Scroll`].
+#[derive(Default)]
+pub(crate) struct Scrollbars {
+    bars: Vec<Bar>,
+    hovered: Option<Axis>,
+    drag: Option<Drag>,
+}
+
+/// What a pointer move did to the scrollbars.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Moved {
+    /// It dragged a thumb: scroll this axis to this offset.
+    Dragged(Axis, f32),
+    /// No thumb is held, so the move is the view's too. `repaint` says
+    /// whether the bars look different.
+    Free { repaint: bool },
+}
+
+impl Scrollbars {
+    /// Take the bars that overflow. A drag ends with its bar.
+    fn show(&mut self, bars: impl IntoIterator<Item = Bar>) {
+        self.bars = bars.into_iter().filter(Bar::overflows).collect();
+        if let Some(drag) = self.drag
+            && !self.bars.iter().any(|bar| bar.axis == drag.axis)
+        {
+            self.drag = None;
+        }
     }
 
-    fn offset_with(
-        self,
-        metrics: Metrics,
-        bounds: Bounds<Pixels>,
-        scroll: Scroll,
-        p: Point<Pixels>,
-    ) -> f32 {
-        let track = track_length(self.axis, bounds);
-        let free = track - thumb_length(track, scroll, metrics.min_length);
+    /// Show and paint `bars`, with an arrow cursor over them in `hitbox`.
+    pub(crate) fn paint(
+        &mut self,
+        bars: impl IntoIterator<Item = Bar>,
+        hitbox: &Hitbox,
+        window: &mut Window,
+        cx: &App,
+    ) {
+        self.show(bars);
+        let color = theme(cx).paint_color(color::SCROLLBAR_THUMB);
+        for bar in &self.bars {
+            let active = self.hovered == Some(bar.axis)
+                || self.drag.is_some_and(|drag| drag.axis == bar.axis);
+            bar.paint(active, color, window);
+            if active || bar.contains(window.mouse_position()) {
+                window.set_cursor_style(CursorStyle::Arrow, hitbox);
+            }
+        }
+    }
+
+    /// Start dragging when the pointer at `p` is on a bar, with the axis and
+    /// the offset to scroll to: the thumb stays where it is when grabbed, and
+    /// a press on the track beside it centers the thumb on the pointer.
+    pub(crate) fn press(&mut self, p: Point<Pixels>) -> Option<(Axis, f32)> {
+        let (bar, drag) = (self.bars.iter()).find_map(|bar| Some((bar, bar.press(p)?)))?;
+        self.drag = Some(drag);
+        Some((bar.axis, bar.offset(drag, p)))
+    }
+
+    /// Drag the held thumb to the pointer at `p`, or follow which bar is
+    /// under it. A move without the left button ends a drag whose release
+    /// the view did not see.
+    pub(crate) fn moved(&mut self, p: Point<Pixels>, pressed: Option<MouseButton>) -> Moved {
+        if let Some(drag) = self.drag
+            && pressed == Some(MouseButton::Left)
+            && let Some(bar) = self.bars.iter().find(|bar| bar.axis == drag.axis)
+        {
+            return Moved::Dragged(bar.axis, bar.offset(drag, p));
+        }
+        let over = (self.bars.iter())
+            .find(|bar| bar.contains(p))
+            .map(|bar| bar.axis);
+        let released = self.release();
+        let repaint = released || over != self.hovered;
+        self.hovered = over;
+        Moved::Free { repaint }
+    }
+
+    /// End a drag. Returns whether there was one, which needs a repaint.
+    pub(crate) fn release(&mut self) -> bool {
+        self.drag.take().is_some()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bar(&self, axis: Axis) -> Bar {
+        *self.bars.iter().find(|bar| bar.axis == axis).unwrap()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hovered(&self) -> Option<Axis> {
+        self.hovered
+    }
+
+    #[cfg(test)]
+    pub(crate) fn dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+}
+
+impl Bar {
+    pub(crate) fn new(axis: Axis, bounds: Bounds<Pixels>, scroll: Scroll, cx: &App) -> Self {
+        Self {
+            axis,
+            bounds,
+            scroll,
+            metrics: Metrics::new(cx),
+        }
+    }
+
+    fn overflows(&self) -> bool {
+        self.scroll.total > self.scroll.visible && self.scroll.visible > 0.
+    }
+
+    /// The scroll offset that puts the thumb where the pointer at `p` holds
+    /// it, within the content.
+    fn offset(&self, drag: Drag, p: Point<Pixels>) -> f32 {
+        let free = self.length() - self.thumb_length();
         if free <= 0. {
             return 0.;
         }
-        let start =
-            (along(self.axis, p) - along(self.axis, bounds.origin) - self.grab).clamp(0., free);
-        start / free * (scroll.total - scroll.visible)
+        let start = (self.along(p) - self.along(self.bounds.origin) - drag.grab).clamp(0., free);
+        start / free * (self.scroll.total - self.scroll.visible)
+    }
+
+    fn press(&self, p: Point<Pixels>) -> Option<Drag> {
+        if !self.contains(p) {
+            return None;
+        }
+        let thumb = self.thumb();
+        let grab = if thumb.contains(&p) {
+            self.along(p) - self.along(thumb.origin)
+        } else {
+            self.thumb_length() / 2.
+        };
+        Some(Drag {
+            axis: self.axis,
+            grab,
+        })
+    }
+
+    fn contains(&self, p: Point<Pixels>) -> bool {
+        self.hit_bounds().contains(&p)
+    }
+
+    /// Paint a faint track with the thumb on it. The track is stronger while
+    /// `active`: under the pointer or being dragged.
+    fn paint(&self, active: bool, color: Hsla, window: &mut Window) {
+        let opacity = if active {
+            ACTIVE_TRACK_OPACITY
+        } else {
+            TRACK_OPACITY
+        };
+        let radius = self.metrics.thickness / 2.;
+        window
+            .paint_quad(fill(self.track(), color.opacity(color.a * opacity)).corner_radii(radius));
+        window.paint_quad(fill(self.thumb(), color).corner_radii(radius));
+    }
+
+    /// The length of the track.
+    fn length(&self) -> f32 {
+        match self.axis {
+            Axis::Vertical => f32::from(self.bounds.size.height),
+            Axis::Horizontal => f32::from(self.bounds.size.width),
+        }
+    }
+
+    fn thumb_length(&self) -> f32 {
+        let length = self.length();
+        (length * self.scroll.visible / self.scroll.total)
+            .max(self.metrics.min_length)
+            .min(length)
+    }
+
+    /// The position of `p` along the axis.
+    fn along(&self, p: Point<Pixels>) -> f32 {
+        match self.axis {
+            Axis::Vertical => f32::from(p.y),
+            Axis::Horizontal => f32::from(p.x),
+        }
+    }
+
+    /// The track, inset by the gap from its edge.
+    fn track(&self) -> Bounds<Pixels> {
+        let Metrics { thickness, gap, .. } = self.metrics;
+        let Bounds { origin, size: area } = self.bounds;
+        match self.axis {
+            Axis::Vertical => Bounds {
+                origin: point(origin.x + area.width - thickness - gap, origin.y),
+                size: size(thickness, area.height),
+            },
+            Axis::Horizontal => Bounds {
+                origin: point(origin.x, origin.y + area.height - thickness - gap),
+                size: size(area.width, thickness),
+            },
+        }
+    }
+
+    /// Where the pointer takes the bar: its track out to the edge.
+    fn hit_bounds(&self) -> Bounds<Pixels> {
+        let mut hit = self.track();
+        match self.axis {
+            Axis::Vertical => hit.size.width += self.metrics.gap,
+            Axis::Horizontal => hit.size.height += self.metrics.gap,
+        }
+        hit
+    }
+
+    fn thumb(&self) -> Bounds<Pixels> {
+        let Scroll {
+            offset,
+            total,
+            visible,
+        } = self.scroll;
+        let length = self.thumb_length();
+        let start = (offset / (total - visible)).clamp(0., 1.) * (self.length() - length);
+        let mut thumb = self.track();
+        match self.axis {
+            Axis::Vertical => {
+                thumb.origin.y += px(start);
+                thumb.size.height = px(length);
+            }
+            Axis::Horizontal => {
+                thumb.origin.x += px(start);
+                thumb.size.width = px(length);
+            }
+        }
+        thumb
     }
 }
 
-/// Start dragging when the pointer at `p` is on the bar along `axis` of
-/// `bounds`, with the offset the press scrolls to: the thumb stays where it
-/// is when grabbed, and a press on the track beside it centers the thumb on
-/// the pointer.
-pub(crate) fn press(
-    axis: Axis,
-    bounds: Bounds<Pixels>,
-    scroll: Scroll,
-    p: Point<Pixels>,
-    cx: &App,
-) -> Option<(Drag, f32)> {
-    let metrics = Metrics::new(cx);
-    let grab = press_with(metrics, axis, bounds, scroll, p)?;
-    Some((grab, grab.offset_with(metrics, bounds, scroll, p)))
-}
-
-fn press_with(
-    metrics: Metrics,
-    axis: Axis,
-    bounds: Bounds<Pixels>,
-    scroll: Scroll,
-    p: Point<Pixels>,
-) -> Option<Drag> {
-    let thumb = thumb_bounds(axis, bounds, scroll, metrics)?;
-    if !hit_bounds(axis, bounds, metrics).contains(&p) {
-        return None;
-    }
-    let grab = if thumb.contains(&p) {
-        along(axis, p) - along(axis, thumb.origin)
-    } else {
-        track_length(axis, thumb) / 2.
-    };
-    Some(Drag { axis, grab })
-}
-
-/// Whether the pointer at `p` is over the bar along `axis` of `bounds`.
-pub(crate) fn hovered(
-    axis: Axis,
-    bounds: Bounds<Pixels>,
-    scroll: Scroll,
-    p: Point<Pixels>,
-    cx: &App,
-) -> bool {
-    press_with(Metrics::new(cx), axis, bounds, scroll, p).is_some()
-}
-
-/// `list`, which tracks `handle`, with a vertical scrollbar over it. `drag`
-/// holds the thumb's drag between frames.
+/// `list`, which tracks `handle`, with a vertical scrollbar over it.
+/// `scrollbars` holds its state between frames.
 pub(crate) fn over_list(
     list: impl IntoElement,
     handle: ScrollHandle,
-    drag: Rc<Cell<Option<Drag>>>,
+    scrollbars: Rc<RefCell<Scrollbars>>,
 ) -> Div {
-    div().relative().child(list).child(overlay(handle, drag))
+    div()
+        .relative()
+        .child(list)
+        .child(overlay(handle, scrollbars))
 }
 
-fn overlay(handle: ScrollHandle, drag: Rc<Cell<Option<Drag>>>) -> impl IntoElement {
-    const AXIS: Axis = Axis::Vertical;
-    let scroll = |handle: &ScrollHandle, bounds: Bounds<Pixels>| {
-        let visible = f32::from(bounds.size.height);
-        Scroll {
-            offset: -f32::from(handle.offset().y),
-            total: visible + f32::from(handle.max_offset().y),
-            visible,
-        }
-    };
+fn overlay(handle: ScrollHandle, scrollbars: Rc<RefCell<Scrollbars>>) -> impl IntoElement {
     let laid_out = handle.clone();
     canvas(
         move |bounds, window, cx| {
-            let metrics = Metrics::new(cx);
-            thumb_bounds(AXIS, bounds, scroll(&laid_out, bounds), metrics).map(|_| {
-                window.insert_hitbox(
-                    hit_bounds(AXIS, bounds, metrics),
-                    HitboxBehavior::BlockMouseExceptScroll,
-                )
+            let visible = f32::from(bounds.size.height);
+            let scroll = Scroll {
+                offset: -f32::from(laid_out.offset().y),
+                total: visible + f32::from(laid_out.max_offset().y),
+                visible,
+            };
+            let bar = Bar::new(Axis::Vertical, bounds, scroll, cx);
+            bar.overflows().then(|| {
+                let hitbox =
+                    window.insert_hitbox(bar.hit_bounds(), HitboxBehavior::BlockMouseExceptScroll);
+                (bar, hitbox)
             })
         },
-        move |bounds, hitbox, window, cx| {
-            let Some(hitbox) = hitbox else {
-                drag.set(None);
+        move |_, shown, window, cx| {
+            let Some((bar, hitbox)) = shown else {
+                scrollbars.borrow_mut().show([]);
                 return;
             };
-            let hover = hitbox.is_hovered(window);
-            let color = theme(cx).paint_color(color::SCROLLBAR_THUMB);
-            paint_track(
-                window,
-                cx,
-                AXIS,
-                bounds,
-                scroll(&handle, bounds),
-                hover || drag.get().is_some(),
-                color,
-            );
-            window.set_cursor_style(CursorStyle::Arrow, &hitbox);
+            {
+                let mut scrollbars = scrollbars.borrow_mut();
+                scrollbars.hovered = hitbox.is_hovered(window).then_some(bar.axis);
+                scrollbars.paint([bar], &hitbox, window, cx);
+            }
 
             let scroll_to = |handle: &ScrollHandle, offset: f32| {
                 handle.set_offset(point(handle.offset().x, px(-offset)));
             };
             window.on_mouse_event({
-                let (handle, drag, hitbox) = (handle.clone(), drag.clone(), hitbox.clone());
+                let (handle, scrollbars) = (handle.clone(), scrollbars.clone());
                 move |event: &MouseDownEvent, phase, window, cx| {
                     if phase != DispatchPhase::Capture
                         || event.button != MouseButton::Left
@@ -212,10 +367,7 @@ fn overlay(handle: ScrollHandle, drag: Rc<Cell<Option<Drag>>>) -> impl IntoEleme
                     {
                         return;
                     }
-                    if let Some((held, offset)) =
-                        press(AXIS, bounds, scroll(&handle, bounds), event.position, cx)
-                    {
-                        drag.set(Some(held));
+                    if let Some((_, offset)) = scrollbars.borrow_mut().press(event.position) {
                         scroll_to(&handle, offset);
                         window.refresh();
                         cx.stop_propagation();
@@ -223,30 +375,28 @@ fn overlay(handle: ScrollHandle, drag: Rc<Cell<Option<Drag>>>) -> impl IntoEleme
                 }
             });
             window.on_mouse_event({
-                let drag = drag.clone();
+                let scrollbars = scrollbars.clone();
                 move |event: &MouseMoveEvent, phase, window, cx| {
                     if phase != DispatchPhase::Capture {
                         return;
                     }
-                    if let Some(held) = drag.get() {
-                        if event.pressed_button == Some(MouseButton::Left) {
-                            let offset =
-                                held.offset(bounds, scroll(&handle, bounds), event.position, cx);
+                    let moved =
+                        (scrollbars.borrow_mut()).moved(event.position, event.pressed_button);
+                    match moved {
+                        Moved::Dragged(_, offset) => {
                             scroll_to(&handle, offset);
+                            window.refresh();
                             cx.stop_propagation();
-                        } else {
-                            drag.set(None);
                         }
-                        window.refresh();
-                    } else if hitbox.is_hovered(window) != hover {
-                        window.refresh();
+                        Moved::Free { repaint: true } => window.refresh(),
+                        Moved::Free { repaint: false } => {}
                     }
                 }
             });
             window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                 if phase == DispatchPhase::Capture
                     && event.button == MouseButton::Left
-                    && drag.take().is_some()
+                    && scrollbars.borrow_mut().release()
                 {
                     window.refresh();
                     cx.stop_propagation();
@@ -258,136 +408,6 @@ fn overlay(handle: ScrollHandle, drag: Rc<Cell<Option<Drag>>>) -> impl IntoEleme
     .top_0()
     .left_0()
     .size_full()
-}
-
-/// Paint a faint track with the thumb on it along `axis` of `bounds`, for as
-/// long as `scroll` overflows. The track is stronger while `active`: under
-/// the pointer or being dragged.
-pub(crate) fn paint_track(
-    window: &mut Window,
-    cx: &App,
-    axis: Axis,
-    bounds: Bounds<Pixels>,
-    scroll: Scroll,
-    active: bool,
-    color: Hsla,
-) {
-    let metrics = Metrics::new(cx);
-    if thumb_bounds(axis, bounds, scroll, metrics).is_none() {
-        return;
-    }
-    let opacity = if active {
-        ACTIVE_TRACK_OPACITY
-    } else {
-        TRACK_OPACITY
-    };
-    window.paint_quad(
-        fill(
-            track_bounds(axis, bounds, metrics),
-            color.opacity(color.a * opacity),
-        )
-        .corner_radii(metrics.thickness / 2.),
-    );
-    paint_thumb(window, cx, axis, bounds, scroll, color);
-}
-
-fn paint_thumb(
-    window: &mut Window,
-    cx: &App,
-    axis: Axis,
-    bounds: Bounds<Pixels>,
-    scroll: Scroll,
-    color: Hsla,
-) {
-    let metrics = Metrics::new(cx);
-    if let Some(thumb) = thumb_bounds(axis, bounds, scroll, metrics) {
-        window.paint_quad(fill(thumb, color).corner_radii(metrics.thickness / 2.));
-    }
-}
-
-/// The length of `bounds` along `axis`.
-fn track_length(axis: Axis, bounds: Bounds<Pixels>) -> f32 {
-    match axis {
-        Axis::Vertical => f32::from(bounds.size.height),
-        Axis::Horizontal => f32::from(bounds.size.width),
-    }
-}
-
-/// The position of `p` along `axis`.
-fn along(axis: Axis, p: Point<Pixels>) -> f32 {
-    match axis {
-        Axis::Vertical => f32::from(p.y),
-        Axis::Horizontal => f32::from(p.x),
-    }
-}
-
-fn thumb_length(track: f32, scroll: Scroll, min_length: f32) -> f32 {
-    (track * scroll.visible / scroll.total)
-        .max(min_length)
-        .min(track)
-}
-
-/// The track along `axis` of `bounds`, inset by the gap from its edge.
-fn track_bounds(axis: Axis, bounds: Bounds<Pixels>, metrics: Metrics) -> Bounds<Pixels> {
-    let Metrics { thickness, gap, .. } = metrics;
-    match axis {
-        Axis::Vertical => Bounds {
-            origin: point(
-                bounds.origin.x + bounds.size.width - thickness - gap,
-                bounds.origin.y,
-            ),
-            size: size(thickness, bounds.size.height),
-        },
-        Axis::Horizontal => Bounds {
-            origin: point(
-                bounds.origin.x,
-                bounds.origin.y + bounds.size.height - thickness - gap,
-            ),
-            size: size(bounds.size.width, thickness),
-        },
-    }
-}
-
-/// Where the pointer takes the bar: its track out to the edge.
-fn hit_bounds(axis: Axis, bounds: Bounds<Pixels>, metrics: Metrics) -> Bounds<Pixels> {
-    let mut hit = track_bounds(axis, bounds, metrics);
-    match axis {
-        Axis::Vertical => hit.size.width += metrics.gap,
-        Axis::Horizontal => hit.size.height += metrics.gap,
-    }
-    hit
-}
-
-/// The thumb's bounds along `axis` of `bounds`, or `None` while everything
-/// fits.
-fn thumb_bounds(
-    axis: Axis,
-    bounds: Bounds<Pixels>,
-    scroll: Scroll,
-    metrics: Metrics,
-) -> Option<Bounds<Pixels>> {
-    let Scroll {
-        offset,
-        total,
-        visible,
-    } = scroll;
-    if total <= visible || visible <= 0. {
-        return None;
-    }
-    let track = track_length(axis, bounds);
-    let length = thumb_length(track, scroll, metrics.min_length);
-    let start = (offset / (total - visible)).clamp(0., 1.) * (track - length);
-    let track = track_bounds(axis, bounds, metrics);
-    Some(match axis {
-        Axis::Vertical => Bounds {
-            origin: point(track.origin.x, track.origin.y + px(start)),
-            size: size(metrics.thickness, px(length)),
-        },
-        Axis::Horizontal => Bounds {
-            origin: point(track.origin.x + px(start), track.origin.y),
-            size: size(px(length), metrics.thickness),
-        },
-    })
 }
 
 /// Drag the thumb of the list that tracks `handle`, at its top in
@@ -430,109 +450,135 @@ mod tests {
         gap: px(2.),
     };
 
-    fn pane() -> Bounds<Pixels> {
-        Bounds {
-            origin: point(px(10.), px(20.)),
-            size: size(px(200.), px(100.)),
+    /// A bar along the edge of a pane at x 10..210, y 20..120.
+    fn bar(axis: Axis, offset: f32, total: f32, visible: f32) -> Bar {
+        Bar {
+            axis,
+            bounds: Bounds {
+                origin: point(px(10.), px(20.)),
+                size: size(px(200.), px(100.)),
+            },
+            scroll: Scroll {
+                offset,
+                total,
+                visible,
+            },
+            metrics: METRICS,
         }
     }
 
-    fn scroll(offset: f32) -> Scroll {
-        Scroll {
-            offset,
-            total: 400.,
-            visible: 200.,
-        }
+    /// Both bars at the start of content twice the size of the pane. The
+    /// horizontal thumb is x 10..110, y 112..118, and the vertical one
+    /// x 202..208, y 20..70.
+    fn shown() -> Scrollbars {
+        let mut scrollbars = Scrollbars::default();
+        scrollbars.show([Axis::Vertical, Axis::Horizontal].map(|axis| bar(axis, 0., 400., 200.)));
+        scrollbars
     }
+
+    fn at(x: f32, y: f32) -> Point<Pixels> {
+        point(px(x), px(y))
+    }
+
+    const LEFT: Option<MouseButton> = Some(MouseButton::Left);
 
     #[test]
-    fn the_thumb_follows_the_offset_along_its_axis_and_hides_when_all_fits() {
-        let thumb = |axis, offset| thumb_bounds(axis, pane(), scroll(offset), METRICS).unwrap();
-        let across = thumb(Axis::Horizontal, 100.);
-        assert_eq!(across.origin, point(px(10. + 50.), px(20. + 100. - 8.)));
+    fn the_thumb_follows_the_offset_along_its_axis() {
+        let across = bar(Axis::Horizontal, 100., 400., 200.).thumb();
+        assert_eq!(across.origin, at(10. + 50., 20. + 100. - 8.));
         assert_eq!(across.size, size(px(100.), px(6.)));
-        let down = thumb(Axis::Vertical, 400.);
-        assert_eq!(down.origin, point(px(10. + 200. - 8.), px(20. + 50.)));
+        let down = bar(Axis::Vertical, 400., 400., 200.).thumb();
+        assert_eq!(down.origin, at(10. + 200. - 8., 20. + 50.));
         assert_eq!(down.size, size(px(6.), px(50.)));
-        let none = |scroll| thumb_bounds(Axis::Horizontal, pane(), scroll, METRICS);
-        assert!(
-            none(Scroll {
-                offset: 0.,
-                total: 200.,
-                visible: 200.
-            })
-            .is_none()
-        );
-        assert!(
-            none(Scroll {
-                offset: 0.,
-                total: 100.,
-                visible: 0.
-            })
-            .is_none()
-        );
     }
 
     #[test]
-    fn the_pointer_takes_the_thumb_and_the_track_beside_it() {
-        // The horizontal bar's thumb is x 10..110 at offset 0, y 112..118.
-        let press = |x, y| {
-            press_with(
-                METRICS,
-                Axis::Horizontal,
-                pane(),
-                scroll(0.),
-                point(px(x), px(y)),
-            )
-        };
-        let grabbed = press(40., 115.).unwrap();
-        assert_eq!(grabbed.grab, 30.);
-        // On the track past the thumb, and in the gap below it, the thumb
-        // is held by its middle.
-        assert_eq!(press(150., 115.).unwrap().grab, 50.);
-        assert_eq!(press(150., 119.).unwrap().grab, 50.);
-        assert!(press(150., 105.).is_none());
-        assert!(press(150., 121.).is_none());
-        assert!(
-            press_with(
-                METRICS,
-                Axis::Horizontal,
-                pane(),
-                Scroll {
-                    offset: 0.,
-                    total: 100.,
-                    visible: 200.
-                },
-                point(px(40.), px(115.))
-            )
-            .is_none()
-        );
+    fn a_bar_whose_content_fits_takes_no_pointer() {
+        for (total, visible) in [(200., 200.), (100., 200.), (100., 0.)] {
+            let mut scrollbars = Scrollbars::default();
+            scrollbars.show([bar(Axis::Horizontal, 0., total, visible)]);
+            assert_eq!(scrollbars.press(at(40., 115.)), None);
+            let moved = scrollbars.moved(at(40., 115.), None);
+            assert_eq!(moved, Moved::Free { repaint: false });
+        }
     }
 
     #[test]
-    fn dragging_maps_the_thumb_onto_the_scroll_range() {
-        let drag = press_with(
-            METRICS,
-            Axis::Horizontal,
-            pane(),
-            scroll(0.),
-            point(px(40.), px(115.)),
-        )
-        .unwrap();
-        let offset = |x| drag.offset_with(METRICS, pane(), scroll(0.), point(px(x), px(115.)));
+    fn a_press_grabs_the_thumb_or_centers_it_on_the_pointer() {
+        let mut scrollbars = shown();
+        assert_eq!(
+            scrollbars.press(at(40., 115.)),
+            Some((Axis::Horizontal, 0.))
+        );
+        // On the track past the thumb, and in the gap below it, the thumb's
+        // middle goes to the pointer.
+        for y in [115., 119.] {
+            assert_eq!(
+                scrollbars.press(at(150., y)),
+                Some((Axis::Horizontal, 180.))
+            );
+        }
+        assert_eq!(scrollbars.press(at(205., 30.)), Some((Axis::Vertical, 0.)));
+        let mut scrollbars = shown();
+        for y in [105., 121.] {
+            assert_eq!(scrollbars.press(at(150., y)), None);
+        }
+        assert!(!scrollbars.dragging());
+    }
+
+    #[test]
+    fn a_drag_maps_the_thumb_onto_the_scroll_range_wherever_the_pointer_goes() {
+        let mut scrollbars = shown();
+        scrollbars.press(at(40., 115.)).unwrap();
         // The thumb is 100 of 200 long, so 100 px of travel covers the
         // 200 px of scroll.
-        assert_eq!(offset(40.), 0.);
-        assert_eq!(offset(90.), 100.);
-        assert_eq!(offset(1000.), 200.);
-        assert_eq!(offset(-1000.), 0.);
-        let vertical = Drag {
-            axis: Axis::Vertical,
-            grab: 0.,
-        };
-        assert_eq!(
-            vertical.offset_with(METRICS, pane(), scroll(0.), point(px(0.), px(20. + 25.))),
-            100.
-        );
+        for (x, y, offset) in [
+            (40., 115., 0.),
+            (90., 115., 100.),
+            (90., -500., 100.),
+            (1000., 115., 200.),
+            (-1000., 115., 0.),
+        ] {
+            assert_eq!(
+                scrollbars.moved(at(x, y), LEFT),
+                Moved::Dragged(Axis::Horizontal, offset)
+            );
+        }
+        assert!(scrollbars.release());
+        assert!(!scrollbars.release());
+        assert!(matches!(
+            scrollbars.moved(at(90., 115.), LEFT),
+            Moved::Free { .. }
+        ));
+    }
+
+    #[test]
+    fn a_drag_ends_when_released_outside_or_when_its_bar_goes() {
+        let mut scrollbars = shown();
+        scrollbars.press(at(40., 115.)).unwrap();
+        let moved = scrollbars.moved(at(500., 500.), None);
+        assert_eq!(moved, Moved::Free { repaint: true });
+        assert!(!scrollbars.dragging());
+
+        scrollbars.press(at(40., 115.)).unwrap();
+        scrollbars.show([bar(Axis::Horizontal, 50., 400., 200.)]);
+        assert!(scrollbars.dragging());
+        scrollbars.show([bar(Axis::Vertical, 0., 400., 200.)]);
+        assert!(!scrollbars.dragging());
+    }
+
+    #[test]
+    fn hover_repaints_only_when_the_bar_under_the_pointer_changes() {
+        let mut scrollbars = shown();
+        for (p, over, repaint) in [
+            (at(50., 50.), None, false),
+            (at(40., 115.), Some(Axis::Horizontal), true),
+            (at(150., 115.), Some(Axis::Horizontal), false),
+            (at(205., 30.), Some(Axis::Vertical), true),
+            (at(50., 50.), None, true),
+        ] {
+            assert_eq!(scrollbars.moved(p, None), Moved::Free { repaint });
+            assert_eq!(scrollbars.hovered(), over);
+        }
     }
 }

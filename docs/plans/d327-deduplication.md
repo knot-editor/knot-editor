@@ -266,7 +266,7 @@ create, and rename in the explorer.
 
 **Model:** Opus; the copies differ subtly at roots and in decoding.
 
-### 12. One scrollbar state
+### ✅ 12. One scrollbar state
 
 **Implementation context**
 - `src/app/scrollbar.rs`: a `Scrollbars` value holds the painted bars, the

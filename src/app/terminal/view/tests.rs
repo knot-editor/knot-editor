@@ -554,7 +554,8 @@ fn dragging_the_scrollbar_thumb_scrolls_the_scrollback(cx: &mut TestAppContext) 
                 .unwrap()
         })
     };
-    let (bounds, scroll) = cx.read(|cx| view.read(cx).scrollbar.unwrap());
+    let bar = cx.read(|cx| view.read(cx).scrollbars.bar(Axis::Vertical));
+    let (bounds, scroll) = (bar.bounds, bar.scroll);
     let max = (scroll.total - scroll.visible) as u64;
     assert_eq!(offset(cx), max);
 
@@ -570,6 +571,6 @@ fn dragging_the_scrollbar_thumb_scrolls_the_scrollback(cx: &mut TestAppContext) 
     );
     assert_eq!(offset(cx), max);
     cx.simulate_mouse_up(top, MouseButton::Left, Modifiers::default());
-    cx.read(|cx| assert!(view.read(cx).scrollbar_drag.is_none()));
+    cx.read(|cx| assert!(!view.read(cx).scrollbars.dragging()));
     cx.update(|_, cx| session.update(cx, |session, cx| session.close(cx)));
 }

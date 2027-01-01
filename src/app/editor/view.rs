@@ -3,7 +3,7 @@
 
 use super::breadcrumbs::BreadcrumbSymbols;
 use super::*;
-use crate::app::scrollbar::{self, Axis, Scroll};
+use crate::app::scrollbar::Scrollbars;
 use crate::app::terminal::links::FileLocation;
 use knot_model::file_links::FileLink;
 use std::rc::Rc;
@@ -75,13 +75,7 @@ pub struct EditorView {
     /// Last measured editor pane bounds; written by the element during paint
     /// and read by the pointer handlers to map a position to a caret.
     pub(super) bounds: Bounds<Pixels>,
-    /// Each scrollbar as of the last paint: its axis, the bounds it runs
-    /// along, and what it shows.
-    pub(super) scrollbars: Vec<(Axis, Bounds<Pixels>, Scroll)>,
-    /// The scrollbar under the pointer, which shows stronger.
-    pub(super) scrollbar_hover: Option<Axis>,
-    /// The thumb being dragged, from mouse-down to mouse-up.
-    pub(super) scrollbar_drag: Option<scrollbar::Drag>,
+    pub(super) scrollbars: Scrollbars,
     /// What a drag with the left button held extends from, from mouse-down
     /// to mouse-up.
     pub(super) drag_anchor: Option<DragAnchor>,
@@ -193,9 +187,7 @@ impl EditorView {
             syntax_cache: RefCell::default(),
             bounds: Bounds::default(),
             drag_anchor: None,
-            scrollbars: Vec::new(),
-            scrollbar_hover: None,
-            scrollbar_drag: None,
+            scrollbars: Scrollbars::default(),
             suppress_drag_selection: false,
             pressed_line_action: None,
             link_hover: None,

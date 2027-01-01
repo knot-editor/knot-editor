@@ -5,7 +5,7 @@ use super::view::{FileHover, HoverTarget, LinkHover};
 use super::*;
 use crate::app::link_open::link_modifier;
 use crate::app::product::KnotWindow;
-use crate::app::scrollbar::{self, Axis};
+use crate::app::scrollbar::{Axis, Moved};
 use crate::app::terminal::links::FileLocation;
 use knot_model::file_links::{FileLink, find_file_links};
 use knot_protocol::ExtensionKey;
@@ -24,11 +24,8 @@ impl EditorView {
     ) {
         self.drag_anchor = None;
         self.pressed_line_action = None;
-        if let Some((drag, offset)) = self.scrollbars.iter().find_map(|&(axis, bounds, scroll)| {
-            scrollbar::press(axis, bounds, scroll, ev.position, cx)
-        }) {
-            self.scrollbar_drag = Some(drag);
-            self.scroll_to_bar(drag.axis, offset, cx);
+        if let Some((axis, offset)) = self.scrollbars.press(ev.position) {
+            self.scroll_to_bar(axis, offset, cx);
             self.suppress_drag_selection = true;
             cx.stop_propagation();
             return;
@@ -238,7 +235,7 @@ impl EditorView {
     /// selected nothing runs the line's command against this view.
     pub(super) fn on_mouse_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.drag_anchor = None;
-        if self.scrollbar_drag.take().is_some() {
+        if self.scrollbars.release() {
             cx.notify();
         }
         let Some(line) = self.pressed_line_action.take() else {
@@ -623,24 +620,13 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(drag) = self.scrollbar_drag {
-            if ev.pressed_button == Some(MouseButton::Left) {
-                if let Some(&(_, bounds, scroll)) =
-                    self.scrollbars.iter().find(|bar| bar.0 == drag.axis)
-                {
-                    let offset = drag.offset(bounds, scroll, ev.position, cx);
-                    self.scroll_to_bar(drag.axis, offset, cx);
-                }
+        match self.scrollbars.moved(ev.position, ev.pressed_button) {
+            Moved::Dragged(axis, offset) => {
+                self.scroll_to_bar(axis, offset, cx);
                 return;
             }
-            self.scrollbar_drag = None;
-        }
-        let over = self.scrollbars.iter().find_map(|&(axis, bounds, scroll)| {
-            scrollbar::hovered(axis, bounds, scroll, ev.position, cx).then_some(axis)
-        });
-        if over != self.scrollbar_hover {
-            self.scrollbar_hover = over;
-            cx.notify();
+            Moved::Free { repaint: true } => cx.notify(),
+            Moved::Free { repaint: false } => {}
         }
         self.update_link_hover(ev.position, ev.modifiers, window, cx);
         let hovered = self.bounds.contains(&ev.position)

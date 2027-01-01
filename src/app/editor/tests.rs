@@ -1951,7 +1951,8 @@ fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         editor.update(cx, |view, cx| {
             let bar = |view: &EditorView, axis| {
-                *view.scrollbars.iter().find(|bar| bar.0 == axis).unwrap()
+                let bar = view.scrollbars.bar(axis);
+                (bar.bounds, bar.scroll)
             };
             let drag = |view: &mut EditorView,
                         from: gpui::Point<gpui::Pixels>,
@@ -1981,7 +1982,7 @@ fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
             };
 
             // Grab the horizontal thumb at its middle and drag it far right.
-            let (_, text, _) = bar(view, Axis::Horizontal);
+            let (text, _) = bar(view, Axis::Horizontal);
             let grab = point(
                 text.origin.x + px(10.),
                 text.origin.y + text.size.height - px(6.),
@@ -1990,19 +1991,19 @@ fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
             let limit = view.max_line_width + 2. - f32::from(text.size.width);
             assert_eq!(view.editor.read(cx).scroll_x(), limit);
             assert_eq!(view.editor.read(cx).scroll_top(), 0.);
-            assert!(view.scrollbar_drag.is_some());
+            assert!(view.scrollbars.dragging());
             assert!(
                 view.editor.read(cx).caret() == (0, 0),
                 "a drag never moves the caret"
             );
 
             // Vertical, from the right edge, to the bottom and back.
-            let (_, pane, scroll) = bar(view, Axis::Vertical);
+            let (pane, scroll) = bar(view, Axis::Vertical);
             let grab = point(
                 pane.origin.x + pane.size.width - px(6.),
                 pane.origin.y + px(5.),
             );
-            view.scrollbar_drag = None;
+            view.scrollbars.release();
             drag(view, grab, grab + point(px(0.), px(100_000.)), cx, window);
             let editor = view.editor.read(cx);
             assert_eq!(
@@ -2018,7 +2019,7 @@ fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
                          position,
                          cx: &mut gpui::Context<EditorView>,
                          window: &mut gpui::Window| {
-                view.scrollbar_drag = None;
+                view.scrollbars.release();
                 view.on_mouse_move(
                     &MouseMoveEvent {
                         position,
@@ -2028,7 +2029,7 @@ fn dragging_a_scrollbar_thumb_scrolls_its_axis(cx: &mut TestAppContext) {
                     window,
                     cx,
                 );
-                view.scrollbar_hover
+                view.scrollbars.hovered()
             };
             assert_eq!(hover(view, grab, cx, window), Some(Axis::Vertical));
             assert_eq!(hover(view, pane.center(), cx, window), None);

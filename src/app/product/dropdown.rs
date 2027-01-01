@@ -6,15 +6,12 @@
 //! rows as the user types.
 
 use super::*;
-use std::{
-    cell::{Cell, RefCell},
-    rc::Rc,
-};
+use std::{cell::RefCell, rc::Rc};
 
 use crate::app::design_system;
 use crate::app::picker::{PickerEntry, PickerRowContent, picker_row};
 use crate::app::prepaint::PrepaintExt as _;
-use crate::app::scrollbar;
+use crate::app::scrollbar::{self, Scrollbars};
 use crate::app::zoom;
 use knot_model::{
     filesystem::ResourceKind,
@@ -41,7 +38,7 @@ pub(super) struct LevelLayout {
     pub(super) card: Bounds<Pixels>,
     pub(super) rows: Vec<Bounds<Pixels>>,
     pub(super) scroll: ScrollHandle,
-    scrollbar_drag: Rc<Cell<Option<scrollbar::Drag>>>,
+    scrollbars: Rc<RefCell<Scrollbars>>,
 }
 
 /// What opened a dropdown, and what its rows lead to.
@@ -674,9 +671,9 @@ impl KnotWindow {
         let list = &dropdown.list.levels()[level];
         let height = Self::row_height(list, cx);
         let layout = dropdown.layout.clone();
-        let (scroll, scrollbar_drag) = {
+        let (scroll, scrollbars) = {
             let layout = &layout.borrow()[level];
-            (layout.scroll.clone(), layout.scrollbar_drag.clone())
+            (layout.scroll.clone(), layout.scrollbars.clone())
         };
         let rows: Vec<AnyElement> = match list.listing() {
             Listing::Loading => vec![message("Loading…", muted)],
@@ -833,7 +830,7 @@ impl KnotWindow {
                         .track_scroll(&scroll)
                         .children(rows),
                     scroll,
-                    scrollbar_drag,
+                    scrollbars,
                 ))
                 .children(nested);
         deferred(

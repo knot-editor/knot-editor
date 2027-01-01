@@ -8,13 +8,17 @@
 //! whenever it changes, so a consumer can preview it.
 
 use crate::app::convert::ThemePaint as _;
-use std::{cell::Cell, ops::Range, rc::Rc};
+use std::{cell::RefCell, ops::Range, rc::Rc};
 
 use gpui::{prelude::*, *};
 
 use super::icons::{AppIcon, ref_definition};
 use super::keys::Keystroke;
-use super::{design_system, scrollbar, zoom};
+use super::{
+    design_system,
+    scrollbar::{self, Scrollbars},
+    zoom,
+};
 use knot_model::icons::IconDefinition;
 use knot_model::matching::{MatchStyle, styles_from_names};
 use knot_model::picker::{ListLine, PickerEffect, PickerList, PickerSession};
@@ -41,7 +45,7 @@ pub(crate) struct Picker {
     scroll: UniformListScrollHandle,
     /// Scrolls the plain column a sectioned picker shows.
     section_scroll: ScrollHandle,
-    scrollbar_drag: Rc<Cell<Option<scrollbar::Drag>>>,
+    scrollbars: Rc<RefCell<Scrollbars>>,
     key_context: &'static str,
     /// Whether row badges end their rows instead of leading them.
     badges_at_end: bool,
@@ -83,7 +87,7 @@ impl Picker {
             input,
             scroll: UniformListScrollHandle::new(),
             section_scroll: ScrollHandle::new(),
-            scrollbar_drag: Rc::default(),
+            scrollbars: Rc::default(),
             key_context,
             badges_at_end: false,
             _input_subscription: subscription,
@@ -893,7 +897,7 @@ impl Render for Picker {
                 )
                 .into_any_element()
         };
-        let list = scrollbar::over_list(list, self.scroll_handle(), self.scrollbar_drag.clone());
+        let list = scrollbar::over_list(list, self.scroll_handle(), self.scrollbars.clone());
 
         div()
             .id("picker")
