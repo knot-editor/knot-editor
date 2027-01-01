@@ -113,29 +113,11 @@ unprotected platform.
 Every runtime has a module graph. `eval_script` in `engine/testing.rs` inspects
 values between turns; tests of turns evaluate graph modules or commands.
 
-### 11. The remaining gates in bodies 🚧
+### 11. The remaining gates in bodies ✅
 
-**Implementation context**
-- `knot-model` `filesystem/local.rs`: `Trash` becomes a trait object; the
-  scratch one lives in a test module.
-- `knot-core` `buffer.rs`: the paired `ADD_CHUNK_SIZE` becomes a constructor
-  value.
-- `knot-protocol` `declarations.rs`: compile `handler_type` always.
-- `app/mod.rs` `allow_thread_wakeups`: delete it, and allow parking in the
-  driver and in the tests that start sessions without it.
-- `typography.rs` `report_missing_family`: skip a text system that lists no
-  fonts in every build, inside the closure that runs once per family, since
-  painting calls the function.
-- Clean up the remaining `cfg_attr(not(test), allow(dead_code))` gates on
-  `CommandExecution` (`src/app/mod.rs`) and `OpenCommit::Workspace`
-  (`src/app/product.rs`).
-- State the rules in `docs/development.md` and add a check script to `just lint`
-  enforcing no test gates in function bodies and no paired `cfg`/`cfg(not)`
-  items.
-
-**Validation:** `just check` passes with the new lint script enabled.
-
-**Model:** Sonnet.
+`scripts/check-test-gates.mjs` enforces the rules in
+[development](../development.md). It reads tokens, so it misses gates that
+macros expand to.
 
 ### 12. Accessors of the leaf crates
 
