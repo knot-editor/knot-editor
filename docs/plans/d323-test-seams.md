@@ -82,20 +82,10 @@ running app.
 Tests derive window IDs from the window. `install_test_tool_windows` wraps the
 `WindowHost` to register the test tool before a restored layout applies.
 
-### 5. Open test terminals without commands 🚧
+### 5. Open test terminals without commands ✅
 
-**Implementation context**
-- A test helper registers the Terminal container and opens a terminal through
-  `new_terminal_running_in_pane`, in place of `NEW_TERMINAL_COMMAND`.
-- Switch the tests that only need a terminal: in `product/tests/`,
-  `terminal.rs`, `closure.rs`, `autosave.rs`, `observation.rs`,
-  `operations.rs`, `resource_drop.rs`, `tools.rs`, `keybindings.rs`,
-  `dock_header.rs`, `stripes.rs`, `tool_layout.rs`; and `tab_drag/tests.rs`.
-- The stand-in commands stay until the next checkpoint.
-
-**Validation:** the switched tests.
-
-**Model:** Sonnet.
+Product tests open terminals with `open_docked_terminal` and
+`open_center_terminal`, and register the Terminal container themselves.
 
 ### 6. Test the real terminal commands and delete the stand-ins
 
