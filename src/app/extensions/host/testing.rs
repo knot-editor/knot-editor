@@ -123,11 +123,6 @@ impl ProductExtensionHost {
         self.load_package(key, graph, Some(owner))
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn take_test_application_events(&mut self) -> Vec<knot_protocol::ApplicationEvent> {
-        std::mem::take(&mut self.application_events)
-    }
-
     #[cfg(test)]
     pub(crate) fn application_observer_count(&self) -> usize {
         self.application_observation.subscriptions().count()

@@ -210,8 +210,7 @@ fn registered_languages_detect_on_open_and_save_as_and_follow_teardown(cx: &mut 
     );
 
     // An explicit language publishes documentChanged and holds until the
-    // document returns to detection; an unregistered one reports plain text.
-    host.update(cx, |host, _| host.take_test_application_events());
+    // document returns to detection; an unregistered one reports plain take_application_events(cx);
     let execution = dispatch_product_command_with(
         &window,
         native_window,
@@ -223,7 +222,7 @@ fn registered_languages_detect_on_open_and_save_as_and_follow_teardown(cx: &mut 
     assert_eq!(language(&opened, cx), (Some("cobol".into()), false));
     assert_eq!(reported(&opened, cx), "plaintext");
     settle(cx);
-    let events = host.update(cx, |host, _| host.take_test_application_events());
+    let events = take_application_events(cx);
     assert!(events.iter().any(|event| {
         let change = serde_json::to_value(&event.change).unwrap();
         change["type"] == "documentChanged" && change["document"]["language"] == "plaintext"

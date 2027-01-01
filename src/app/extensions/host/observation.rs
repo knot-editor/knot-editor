@@ -285,14 +285,13 @@ impl ProductExtensionHost {
         let snapshot = self.application_snapshot(cx);
         self.reconcile_folder_configs(&snapshot, cx);
         let events = self.application_observation.commit(snapshot);
-        #[cfg(any(test, feature = "test-support"))]
-        self.application_events.extend(events.iter().cloned());
         for event in events {
             for (subscription, key) in self.application_observation.subscriptions() {
                 let _ = self
                     .pool
                     .dispatch_application_change(key, subscription, event.clone());
             }
+            cx.emit(event);
         }
         for (owner, registration) in self.semantics.views_shown_changed(cx) {
             self.notify_view_shown(owner, registration);
@@ -319,13 +318,12 @@ impl ProductExtensionHost {
     ) {
         self.refresh_application_observation(cx);
         let event = self.application_observation.push(change);
-        #[cfg(any(test, feature = "test-support"))]
-        self.application_events.push(event.clone());
         for (subscription, key) in self.application_observation.subscriptions() {
             let _ = self
                 .pool
                 .dispatch_application_change(key, subscription, event.clone());
         }
+        cx.emit(event);
     }
 
     pub(crate) fn observe_setting(

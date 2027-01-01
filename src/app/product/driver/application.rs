@@ -12,6 +12,7 @@ use gpui::{AppContext, TestAppContext};
 use serde_json::Value;
 
 use super::headless::HeadlessWindows;
+use super::host_events::take_application_events;
 use super::product::TestProduct;
 use super::settle;
 use super::setup::{
@@ -310,13 +311,10 @@ impl TestProduct {
     /// The application events packages were sent since the last call, as
     /// the JSON of each change.
     pub fn take_application_events(&self, cx: &mut TestAppContext) -> Vec<Value> {
-        cx.update(|cx| {
-            let host = crate::app::extensions::host::entity(cx).unwrap();
-            host.update(cx, |host, _| host.take_test_application_events())
-        })
-        .into_iter()
-        .map(|event| serde_json::to_value(&event.change).unwrap())
-        .collect()
+        take_application_events(cx)
+            .into_iter()
+            .map(|event| serde_json::to_value(&event.change).unwrap())
+            .collect()
     }
 
     /// The documents recovery retains for the package `owner`.

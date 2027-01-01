@@ -698,17 +698,12 @@ fn concurrent_operations_and_caller_unload_during_staging_leave_the_source(
     });
     let (release, gate) = tokio::sync::oneshot::channel();
     *h.read_gate.read_release.lock().unwrap() = Some(gate);
-    h.host
-        .update(cx, |host, _| host.take_test_application_events());
+    take_application_events(cx);
     let pending = h.start(request.clone(), cx);
     crate::test_support::settle(cx);
     assert!(pending.borrow().is_none());
     // Staging publishes no observation events.
-    assert!(
-        h.host
-            .update(cx, |host, _| host.take_test_application_events())
-            .is_empty()
-    );
+    assert!(take_application_events(cx).is_empty());
 
     // Another replacement or closure cannot interleave with the staged one.
     assert!(matches!(
@@ -757,8 +752,7 @@ fn committed_replacement_publishes_one_set_of_events(cx: &mut TestAppContext) {
     let h = harness(cx);
     let (one, _, window) = h.file_window("a/one.txt", cx);
     crate::test_support::settle(cx);
-    h.host
-        .update(cx, |host, _| host.take_test_application_events());
+    take_application_events(cx);
     h.replace(
         json!({
             "suspend": [{ "document": h.identity(one, cx), "capture": null }],
@@ -768,9 +762,7 @@ fn committed_replacement_publishes_one_set_of_events(cx: &mut TestAppContext) {
         cx,
     )
     .unwrap();
-    let events = h
-        .host
-        .update(cx, |host, _| host.take_test_application_events());
+    let events = take_application_events(cx);
     let kinds = events
         .iter()
         .map(|event| serde_json::to_value(&event.change).unwrap()["type"].clone())

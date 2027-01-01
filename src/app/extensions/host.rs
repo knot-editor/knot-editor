@@ -34,7 +34,7 @@ use std::{
     },
 };
 
-use gpui::{App, AppContext, Context, Entity, Global, Subscription, Task};
+use gpui::{App, AppContext, Context, Entity, EventEmitter, Global, Subscription, Task};
 
 use knot_host::{
     lifecycle::{Failure, FailureCause},
@@ -222,8 +222,6 @@ pub(crate) struct ProductExtensionHost {
     /// The web views packages created, by identity.
     web_views: HashMap<u64, web_views::WebViewState>,
     next_web_view: u64,
-    #[cfg(any(test, feature = "test-support"))]
-    application_events: Vec<knot_protocol::ApplicationEvent>,
     _application_window_closed: Subscription,
     _application_signal: Subscription,
     buffer_observers: HashMap<knot_protocol::BufferHandle, Subscription>,
@@ -275,6 +273,10 @@ pub(crate) struct ProductExtensionHost {
     processes: crate::app::extensions::process::Processes,
     next_extension_id: Arc<AtomicU64>,
 }
+
+/// Each application event the host publishes, whether or not a package
+/// observes it.
+impl EventEmitter<knot_protocol::ApplicationEvent> for ProductExtensionHost {}
 
 impl ProductExtensionHost {
     fn new(
@@ -342,8 +344,6 @@ impl ProductExtensionHost {
             setting_warnings: Vec::new(),
             web_views: HashMap::new(),
             next_web_view: 0,
-            #[cfg(any(test, feature = "test-support"))]
-            application_events: Vec::new(),
             _application_window_closed: cx.on_window_closed(|cx, _| application_changed(cx)),
             _application_signal: cx.observe(&application_signal, |host, _, cx| {
                 host.refresh_application_observation(cx)

@@ -396,7 +396,7 @@ fn extensions_raise_read_dismiss_and_clear_notices(cx: &mut TestAppContext) {
     });
     // Observers see the whole history after each change.
     settle(cx);
-    let events = host.update(cx, |host, _| host.take_test_application_events());
+    let events = take_application_events(cx);
     let history = events
         .iter()
         .rev()

@@ -111,13 +111,13 @@ pub(crate) fn trust_test_folders(roots: &[&str], cx: &mut TestAppContext) {
 /// never read the developer's real records and every test starts empty.
 pub(crate) fn install_host(cx: &mut App) -> Entity<ProductExtensionHost> {
     let storage = ExtensionStorage::in_memory(cx.background_executor().clone());
-    crate::app::extensions::host::install(Ok(storage), cx)
+    super::host_events::install(storage, cx)
 }
 
 /// Install the extension host with its storage under `root`.
 pub(crate) fn install_host_with_storage(root: &Path, cx: &mut App) -> Entity<ProductExtensionHost> {
     let storage = ExtensionStorage::new(root.to_owned(), cx.background_executor().clone());
-    crate::app::extensions::host::install(Ok(storage), cx)
+    super::host_events::install(storage, cx)
 }
 
 /// Hold launch until product startup finishes, as the application does.

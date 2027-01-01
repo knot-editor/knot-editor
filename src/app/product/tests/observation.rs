@@ -11,12 +11,9 @@ use crate::app::{
 };
 use knot_protocol::{ApplicationChange, ApplicationEvent, DocumentInfo, DocumentKind};
 
-fn take_events(
-    host: &Entity<ProductExtensionHost>,
-    cx: &mut TestAppContext,
-) -> Vec<ApplicationEvent> {
+fn take_events(cx: &mut TestAppContext) -> Vec<ApplicationEvent> {
     settle(cx);
-    host.update(cx, |host, _| host.take_test_application_events())
+    take_application_events(cx)
 }
 
 fn changed_documents(events: &[ApplicationEvent]) -> Vec<&DocumentInfo> {
@@ -66,7 +63,7 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
 ) {
     let documents = install_globals(cx);
     disable_focus_autosave(cx);
-    let host = cx.update(install_host);
+    cx.update(install_host);
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("notes.txt");
     std::fs::write(&path, "native file").unwrap();
@@ -92,12 +89,12 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
     });
     let window = headless_window(placeholder, placeholder_model.clone(), cx);
     let native_window = Headless;
-    take_events(&host, cx);
+    take_events(cx);
     assert_eq!(
         wait_open(start_open(&window, cli.clone(), true, cx), cx),
         CommandOutcome::Completed
     );
-    let opened = take_events(&host, cx);
+    let opened = take_events(cx);
     let file = changed_documents(&opened)
         .into_iter()
         .find(|document| document.kind == DocumentKind::Persisted)
@@ -114,12 +111,12 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
         wait_open(start_open(&window, platform, false, cx), cx),
         CommandOutcome::Completed
     );
-    assert!(changed_documents(&take_events(&host, cx)).is_empty());
+    assert!(changed_documents(&take_events(cx)).is_empty());
     let second = cx.update(|cx| create_untitled_document(&documents, cx));
     let second_model = cx.read(|cx| documents.read(cx).get(second).unwrap().model().clone());
     let second_window = headless_window(second, second_model, cx);
     let second_native_window = Headless;
-    take_events(&host, cx);
+    take_events(cx);
     cx.set_global(ApplicationOpenDialog(Arc::new(FixedOpenDialog(
         OpenDialogOutcome::Selected(path),
     ))));
@@ -135,7 +132,7 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
         ),
         CommandOutcome::Completed
     );
-    let presented = take_events(&host, cx);
+    let presented = take_events(cx);
     assert!(changed_documents(&presented).is_empty());
     assert!(presented.iter().any(|event| matches!(&event.change, ApplicationChange::PresentationsChanged { window } if window.panes.iter().flat_map(|pane| &pane.tabs).any(|tab| tab.document.as_ref() == Some(&id)))));
 
@@ -145,7 +142,7 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
         wait_open(start_open(&window, missing, false, cx), cx),
         CommandOutcome::Completed
     );
-    let missing_events = take_events(&host, cx);
+    let missing_events = take_events(cx);
     assert!(
         changed_documents(&missing_events)
             .iter()
@@ -155,7 +152,7 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
         wait_open(start_open(&window, cli, false, cx), cx),
         CommandOutcome::Completed
     );
-    let activated = take_events(&host, cx);
+    let activated = take_events(cx);
     assert!(changed_documents(&activated).is_empty());
     assert!(activated.iter().any(|event| matches!(&event.change, ApplicationChange::PresentationsChanged { window } if window.panes.iter().any(|pane| pane.tabs.iter().any(|tab| tab.document.as_ref() == Some(&id) && pane.selected == tab.target && window.current_target.as_ref() == Some(&tab.target))))));
     let invalid_path = directory.path().join("invalid.txt");
@@ -168,7 +165,7 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
             wait_open(start_open(&window, request, false, cx), cx),
             CommandOutcome::HandlerFailure { .. }
         ));
-        assert!(changed_documents(&take_events(&host, cx)).is_empty());
+        assert!(changed_documents(&take_events(cx)).is_empty());
     }
     cx.set_global(ApplicationOpenDialog(Arc::new(FixedOpenDialog(
         OpenDialogOutcome::Cancelled,
@@ -180,13 +177,13 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
         ),
         CommandOutcome::Cancelled
     );
-    assert!(changed_documents(&take_events(&host, cx)).is_empty());
+    assert!(changed_documents(&take_events(cx)).is_empty());
 }
 
 #[gpui::test]
 async fn stale_open_does_not_publish_or_leak_a_document(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(install_host);
+    cx.update(install_host);
     let (_, provider) = memory_filesystems_with_provider();
     let (release, gate) = tokio::sync::oneshot::channel();
     let gated = Arc::new(GatedFileSystemProvider {
@@ -201,7 +198,7 @@ async fn stale_open_does_not_publish_or_leak_a_document(cx: &mut TestAppContext)
     let placeholder = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(placeholder).unwrap().model().clone());
     let window = headless_window(placeholder, model, cx);
-    take_events(&host, cx);
+    take_events(cx);
     let pending = start_open(
         &window,
         OpenRequest::from_uri_for_product(ResourceUri::parse("mem://product/notes.txt").unwrap()),
@@ -220,10 +217,10 @@ async fn stale_open_does_not_publish_or_leak_a_document(cx: &mut TestAppContext)
         .unwrap(),
         CommandOutcome::Completed
     );
-    take_events(&host, cx);
+    take_events(cx);
     release.send(()).unwrap();
     assert_eq!(pending.await.unwrap(), CommandOutcome::InvalidTarget);
-    assert!(changed_documents(&take_events(&host, cx)).is_empty());
+    assert!(changed_documents(&take_events(cx)).is_empty());
     cx.read(|cx| {
         assert!(
             documents
@@ -240,7 +237,7 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
 ) {
     let documents = install_globals(cx);
     cx.set_global(save_without_cleanup());
-    let host = cx.update(install_host);
+    cx.update(install_host);
     let (_, provider) = memory_filesystems_with_provider();
     let (release, gate) = tokio::sync::oneshot::channel();
     let gated = Arc::new(GatedFileSystemProvider {
@@ -262,7 +259,7 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
     });
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
-    let opened = take_events(&host, cx);
+    let opened = take_events(cx);
     let initial = changed_documents(&opened)
         .into_iter()
         .find(|document| document.title == "Untitled")
@@ -272,15 +269,15 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
         model.replace(0..7, "captured").unwrap();
         cx.notify();
     });
-    take_events(&host, cx);
+    take_events(cx);
     let save_as = dispatch_product_command(&window, native_window, SAVE_AS_COMMAND, cx);
     wait_for_api_condition(cx, |_| gated.replace_release.lock().unwrap().is_none());
-    assert!(changed_documents(&take_events(&host, cx)).is_empty());
+    assert!(changed_documents(&take_events(cx)).is_empty());
     model.update(cx, |model, cx| {
         model.replace(0..8, "newer").unwrap();
         cx.notify();
     });
-    let raced = take_events(&host, cx);
+    let raced = take_events(cx);
     assert!(
         changed_documents(&raced)
             .iter()
@@ -292,7 +289,7 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
     release.send(()).unwrap();
     assert_eq!(save_as.completion.await.unwrap(), CommandOutcome::Completed);
     assert_eq!(provider.read(uri.clone()).await.unwrap().bytes, b"captured");
-    let committed = take_events(&host, cx);
+    let committed = take_events(cx);
     let saved = changed_documents(&committed)
         .into_iter()
         .find(|document| document.id == initial.id)
@@ -317,7 +314,7 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
             .unwrap(),
         CommandOutcome::Completed
     );
-    let clean = take_events(&host, cx);
+    let clean = take_events(cx);
     assert!(
         changed_documents(&clean)
             .iter()
@@ -343,7 +340,7 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
         } else {
             assert!(matches!(outcome, CommandOutcome::HandlerFailure { .. }));
         }
-        assert!(changed_documents(&take_events(&host, cx)).is_empty());
+        assert!(changed_documents(&take_events(cx)).is_empty());
     }
 }
 
@@ -352,7 +349,7 @@ async fn completed_save_remains_observable_when_a_later_close_prompt_is_cancelle
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(install_host);
+    cx.update(install_host);
     let (filesystems, provider) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
     let uri = ResourceUri::parse("mem://product/notes.txt").unwrap();
@@ -396,7 +393,7 @@ async fn completed_save_remains_observable_when_a_later_close_prompt_is_cancelle
             .identity()
             .to_string()
     });
-    take_events(&host, cx);
+    take_events(cx);
     let close = dispatch_product_command(&window, native_window, CLOSE_WINDOW_COMMAND, cx);
     settle(cx);
     assert!(cx.has_pending_prompt());
@@ -405,7 +402,7 @@ async fn completed_save_remains_observable_when_a_later_close_prompt_is_cancelle
     assert!(cx.has_pending_prompt());
     cx.simulate_prompt_answer("Cancel");
     assert_eq!(close.completion.await.unwrap(), CommandOutcome::Cancelled);
-    let events = take_events(&host, cx);
+    let events = take_events(cx);
     assert!(
         changed_documents(&events)
             .iter()
@@ -428,7 +425,7 @@ async fn replaced_or_closed_open_presentations_cannot_accept_in_flight_results(
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(install_host);
+    cx.update(install_host);
     for close_window in [false, true] {
         let (_, provider) = memory_filesystems_with_provider();
         let (release, gate) = tokio::sync::oneshot::channel();
@@ -473,10 +470,10 @@ async fn replaced_or_closed_open_presentations_cannot_accept_in_flight_results(
                 cx.notify();
             });
         }
-        take_events(&host, cx);
+        take_events(cx);
         release.send(()).unwrap();
         assert_eq!(pending.await.unwrap(), CommandOutcome::InvalidTarget);
-        assert!(changed_documents(&take_events(&host, cx)).is_empty());
+        assert!(changed_documents(&take_events(cx)).is_empty());
         cx.read(|cx| {
             assert!(
                 documents
@@ -510,7 +507,7 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
             .unwrap()
     }
     let documents = install_globals(cx);
-    let host = cx.update(install_host);
+    cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model.clone(), cx);
@@ -521,7 +518,7 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
             .unwrap(),
         CommandOutcome::Completed
     );
-    let initial_events = take_events(&host, cx);
+    let initial_events = take_events(cx);
     let initial = window_state(
         &initial_events,
         &super::super::window_id(window.entity_id()),
@@ -555,7 +552,7 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
         .unwrap(),
         CommandOutcome::Completed
     );
-    let reordered_events = take_events(&host, cx);
+    let reordered_events = take_events(cx);
     let reordered = window_state(
         &reordered_events,
         &super::super::window_id(window.entity_id()),
@@ -577,7 +574,7 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
         });
         cx.notify();
     });
-    let replaced_events = take_events(&host, cx);
+    let replaced_events = take_events(cx);
     let replacement = window_state(
         &replaced_events,
         &super::super::window_id(window.entity_id()),
@@ -641,7 +638,7 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
             },
         )
     });
-    take_events(&host, cx);
+    take_events(cx);
     assert_eq!(
         cx.update_window(native_window, |_, _, cx| window.update(cx, |window, cx| {
             window.relocate_tab_to(&source, &destination, cx)
@@ -649,7 +646,7 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
         .unwrap(),
         CommandOutcome::Completed
     );
-    let transferred_events = take_events(&host, cx);
+    let transferred_events = take_events(cx);
     let (pane, moved) = window_state(
         &transferred_events,
         &super::super::window_id(window.entity_id()),
@@ -673,11 +670,11 @@ fn empty_workbench_and_clean_untitled_documents_keep_their_actual_metadata(
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(install_host);
+    cx.update(install_host);
     let opening = cx.update(open_tab_transfer_window);
     let handle = cx.foreground_executor().block_test(opening).unwrap();
     let native_window = handle.into();
-    let opened = take_events(&host, cx);
+    let opened = take_events(cx);
     assert!(opened.iter().any(|event| matches!(&event.change, ApplicationChange::WindowOpened { window } if window.panes.is_empty() && window.current_target.is_none())));
     assert!(changed_documents(&opened).is_empty());
     let window = cx
@@ -696,7 +693,7 @@ fn empty_workbench_and_clean_untitled_documents_keep_their_actual_metadata(
         window.workbench = workbench;
         cx.notify();
     });
-    let filled = take_events(&host, cx);
+    let filled = take_events(cx);
     let info = changed_documents(&filled)
         .into_iter()
         .find(|document| document.kind == DocumentKind::Untitled)
@@ -724,7 +721,7 @@ fn empty_workbench_and_clean_untitled_documents_keep_their_actual_metadata(
         .unwrap();
     let close = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
     assert_eq!(wait_for_command(close, cx), CommandOutcome::Completed);
-    let closed = take_events(&host, cx);
+    let closed = take_events(cx);
     assert!(closed.iter().any(|event| matches!(&event.change, ApplicationChange::DocumentClosed { document } if document == &info.id)));
     // The window is empty again, with no replacement document.
     assert!(changed_documents(&closed).is_empty());
@@ -745,7 +742,7 @@ fn empty_workbench_and_clean_untitled_documents_keep_their_actual_metadata(
 #[gpui::test]
 fn deactivation_publishes_null_targets_without_repaint_events(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(install_host);
+    cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, mut visual) = window_view(
@@ -767,7 +764,7 @@ fn deactivation_publishes_null_targets_without_repaint_events(cx: &mut TestAppCo
         native_window.activate_window();
         window.update(cx, |window, cx| window.focus_active_editor(cx));
     });
-    let focused = take_events(&host, visual);
+    let focused = take_events(visual);
     assert!(focused.iter().any(|event| matches!(
         &event.change,
         ApplicationChange::ActiveTargetChanged {
@@ -776,12 +773,12 @@ fn deactivation_publishes_null_targets_without_repaint_events(cx: &mut TestAppCo
         }
     )));
     visual.refresh().unwrap();
-    assert!(take_events(&host, visual).is_empty());
+    assert!(take_events(visual).is_empty());
     // Focus is the window's, so it keeps it when the native window loses focus.
     visual.update(|window, cx| window.blur(cx));
-    assert!(take_events(&host, visual).is_empty());
+    assert!(take_events(visual).is_empty());
     visual.deactivate_window();
-    let deactivated = take_events(&host, visual);
+    let deactivated = take_events(visual);
     assert!(changed_documents(&deactivated).is_empty());
     assert!(deactivated.iter().any(|event| matches!(
         &event.change,
@@ -1306,7 +1303,7 @@ await commands.register("queries.terminal", async () => {
 fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAppContext) {
     use crate::app::editor::EditorViewState;
     let documents = install_globals(cx);
-    let host = cx.update(install_host);
+    cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| {
@@ -1320,7 +1317,7 @@ fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAp
         cx,
     );
     advance(cx, super::super::view_state::VIEW_STATE_DEBOUNCE * 2);
-    take_events(&host, cx);
+    take_events(cx);
     let editor = cx.read(|cx| {
         window
             .read(cx)
@@ -1331,7 +1328,7 @@ fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAp
             .clone()
     });
     let settled = |cx: &mut TestAppContext| {
-        take_events(&host, cx)
+        take_events(cx)
             .into_iter()
             .filter_map(|event| match event.change {
                 ApplicationChange::ViewStateChanged { window } => Some(window.window),
@@ -1427,7 +1424,7 @@ await commands.register("indentation.write", async () => {
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
-    take_events(&host, cx);
+    take_events(cx);
     assert_eq!(
         wait_for_command(
             dispatch_product_command(&window, native_window, "indentation.write", cx),
@@ -1435,7 +1432,7 @@ await commands.register("indentation.write", async () => {
         ),
         CommandOutcome::Completed
     );
-    let events = take_events(&host, cx);
+    let events = take_events(cx);
     let last = changed_documents(&events).pop().expect("a document change");
     assert_eq!(
         last.indentation,
