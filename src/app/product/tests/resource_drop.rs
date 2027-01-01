@@ -640,6 +640,11 @@ fn files_target_the_tab_bar_of_a_terminal_but_not_its_body(cx: &mut TestAppConte
     let (_, previewed) = drops.enter(&["a.txt"], pane_center, cx);
     assert!(!previewed);
     drops.exit(cx);
+    let panes = open_files(&drops.window, cx);
+    let (position, _) = drops.enter(&["a.txt"], pane_center, cx);
+    drops.submit(position, cx);
+    settle(cx);
+    assert_eq!(open_files(&drops.window, cx), panes);
     drops.drop(
         &["a.txt"],
         |visual| {

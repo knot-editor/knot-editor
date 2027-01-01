@@ -102,8 +102,9 @@ Focus reports require both exact view focus and native window activation. Detach
 reports focus loss before handoff; stopped or detached views cannot write input.
 Keyboard/paste reveals the live grid, while focus reports and emulator replies
 preserve scrollback. Paste uses the PTY channel, normalizing plain input and
-sanitizing bracketed paste. OSC 52 does not access the clipboard; additional
-protocols remain deferred in the roadmap.
+sanitizing bracketed paste. Files dragged from another application onto a
+running terminal paste their shell-quoted paths the same way. OSC 52 does not
+access the clipboard; additional protocols remain deferred in the roadmap.
 
 A bell rung while the terminal's tab is not shown, because another tab of its
 pane is active or its tool window is hidden, marks the tab with a `bell-ring`

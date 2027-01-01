@@ -25,6 +25,7 @@ pub mod ffi;
 mod grid;
 mod input;
 mod pty;
+mod quote;
 mod render;
 mod terminal;
 
@@ -33,6 +34,7 @@ pub use events::{ProgramReport, ProgramState, ProgressReport, ProgressState, Ter
 pub use grid::{Point, Pointer};
 pub use input::{Key, KeyAction, KeyEvent, Modifiers, MouseAction, MouseButton, MouseEvent};
 pub use pty::{ExitStatus, Pty, PtyEvent, PtyOptions, Shell};
+pub use quote::quote_paths;
 pub use render::{
     Cell, CellWidth, Cells, Colors, Cursor, CursorStyle, Dirty, RenderState, Row, Rows, Style,
     Underline,

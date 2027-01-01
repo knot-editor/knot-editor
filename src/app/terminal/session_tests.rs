@@ -639,6 +639,71 @@ fn paste_command_delivers_plain_and_bracketed_clipboard_bytes(cx: &mut TestAppCo
     }
 }
 
+/// Drag `paths` in from another application and drop them on the window.
+fn drop_files(cx: &mut gpui::VisualTestContext, paths: &[&str]) {
+    let position = gpui::point(gpui::px(50.), gpui::px(50.));
+    cx.simulate_event(gpui::FileDropEvent::Entered {
+        position,
+        paths: gpui::ExternalPaths(paths.iter().map(Into::into).collect()),
+    });
+    cx.simulate_event(gpui::FileDropEvent::Submit { position });
+}
+
+#[cfg(unix)]
+#[gpui::test]
+fn dropped_files_paste_their_quoted_paths(cx: &mut TestAppContext) {
+    for bracketed in [false, true] {
+        let temp = tempfile::tempdir().unwrap();
+        let destination = temp.path().join("input.hex");
+        let expected = if bracketed {
+            "\x1b[200~'/tmp/a b' /tmp/c \x1b[201~"
+        } else {
+            "'/tmp/a b' /tmp/c "
+        };
+        let enable = if bracketed {
+            "printf '\\033[?2004h';"
+        } else {
+            ""
+        };
+        let script = format!(
+            "stty raw -echo; {enable} printf ready; dd bs=1 count={} 2>/dev/null | od -An -tx1 > '{}'",
+            expected.len(),
+            destination.display()
+        );
+        let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+        wait_for(cx, &session, |session| output(session).contains("ready"));
+        let (view, mut visual) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+        drop_files(&mut visual, &["/tmp/a b", "/tmp/c"]);
+        visual.update(|window, cx| {
+            assert!(gpui::Focusable::focus_handle(view.read(cx), cx).is_focused(window));
+        });
+        wait_for(cx, &session, |session| {
+            matches!(session.status(), TerminalStatus::Exited(_))
+        });
+        let bytes: Vec<u8> = fs::read_to_string(destination)
+            .unwrap()
+            .split_whitespace()
+            .map(|hex| u8::from_str_radix(hex, 16).unwrap())
+            .collect();
+        assert_eq!(bytes, expected.as_bytes());
+        session.update(cx, |session, cx| session.close(cx));
+    }
+}
+
+#[gpui::test]
+fn stopped_terminal_takes_no_dropped_files(cx: &mut TestAppContext) {
+    let session = cx.new(|cx| TerminalSession::new_with_options(shell("printf done"), cx));
+    wait_for(cx, &session, |session| {
+        matches!(session.status(), TerminalStatus::Exited(_))
+    });
+    let (view, mut visual) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
+    drop_files(&mut visual, &["/tmp/c"]);
+    visual.update(|window, cx| {
+        assert!(!gpui::Focusable::focus_handle(view.read(cx), cx).is_focused(window));
+    });
+    session.update(cx, |session, cx| session.close(cx));
+}
+
 #[gpui::test]
 fn emulator_queries_deliver_ordered_replies_to_the_child_pty(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();

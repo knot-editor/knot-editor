@@ -4,7 +4,7 @@ use gpui::*;
 use knot_terminal::{
     CellWidth, CursorStyle as TerminalCursor, Key, KeyEvent, Mode, MouseAction,
     MouseButton as ReportButton, MouseEvent as ReportEvent, Point as TerminalPoint,
-    Pointer as TerminalPointer, RenderState, Rgb, Scroll, TerminalSize, Underline,
+    Pointer as TerminalPointer, RenderState, Rgb, Scroll, TerminalSize, Underline, quote_paths,
 };
 use std::{ops::Range, rc::Rc};
 
@@ -147,17 +147,7 @@ impl TerminalView {
                 return CommandClaim::Declined;
             }
             if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                let bracketed = self
-                    .session
-                    .read(cx)
-                    .with_terminal(|terminal| terminal.mode(Mode::BracketedPaste))
-                    .unwrap_or(false);
-                let text = if bracketed {
-                    format!("\x1b[200~{}\x1b[201~", text.replace('\x1b', ""))
-                } else {
-                    text.replace("\r\n", "\r").replace('\n', "\r")
-                };
-                self.send_user_input(text.into_bytes(), cx);
+                self.paste(&text, cx);
             }
             return CommandClaim::Finished(CommandOutcome::Completed);
         }
@@ -173,6 +163,31 @@ impl TerminalView {
         } else {
             CommandClaim::Declined
         }
+    }
+
+    /// Send `text` to the program as pasted input.
+    fn paste(&mut self, text: &str, cx: &mut Context<Self>) {
+        let bracketed = self
+            .session
+            .read(cx)
+            .with_terminal(|terminal| terminal.mode(Mode::BracketedPaste))
+            .unwrap_or(false);
+        let text = if bracketed {
+            format!("\x1b[200~{}\x1b[201~", text.replace('\x1b', ""))
+        } else {
+            text.replace("\r\n", "\r").replace('\n', "\r")
+        };
+        self.send_user_input(text.into_bytes(), cx);
+    }
+
+    /// Files dropped from another application: type their paths and take
+    /// focus.
+    fn drop_files(&mut self, files: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
+        let text = quote_paths(files.paths());
+        if !text.is_empty() {
+            self.paste(&text, cx);
+        }
+        self.focus.focus(window, cx);
     }
 
     pub(crate) fn new(session: Entity<TerminalSession>, cx: &mut Context<Self>) -> Self {
@@ -979,6 +994,7 @@ impl Render for TerminalView {
         let entity = cx.entity();
         let status = self.session.read(cx).status();
         let runs_command = self.session.read(cx).runs_command();
+        let drop_target = theme(cx).paint_color(color::DROP_TARGET_BACKGROUND);
         div()
             .size_full()
             .relative()
@@ -991,6 +1007,10 @@ impl Render for TerminalView {
                     .pl(crate::app::zoom::rems(
                         crate::app::design_system::chrome::TEXT_INSET,
                     ))
+                    .when(matches!(status, TerminalStatus::Running), |this| {
+                        this.drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(drop_target))
+                            .on_drop::<ExternalPaths>(cx.listener(Self::drop_files))
+                    })
                     .child(TerminalElement { entity }),
             )
             .when(!matches!(status, TerminalStatus::Running), |this| {

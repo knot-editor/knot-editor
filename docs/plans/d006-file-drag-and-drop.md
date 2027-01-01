@@ -63,7 +63,7 @@ explorer rows through one path.
 files, so the folder's window ends up focused. See
 [launch placement](../architecture/workbench-and-lifecycle.md#product-application-launch).
 
-### 3. Paths paste into terminals
+### 3. Paths paste into terminals 🚧
 
 **Implementation context**
 - `crates/knot-terminal`: a pure function that quotes paths: plain when safe,
