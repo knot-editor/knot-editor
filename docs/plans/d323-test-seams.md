@@ -102,7 +102,7 @@ Tests count `knot::perf` events with `TraceCounts`; see
 The driver wraps the stream of pool events to hold requests, and subscribes to
 the `ApplicationEvent`s the host emits (`product/driver/host_events.rs`).
 
-### 9. Engine gates, panics, and the V8 platform
+### 9. Engine gates, panics, and the V8 platform 🚧
 
 **Implementation context**
 - `engine/mod.rs`: remove `barrier`, `entered`, and `command_start_gate` from

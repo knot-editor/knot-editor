@@ -87,6 +87,7 @@ fn personal_config_imports_the_contract_of_a_package_added_after_validation() {
             "import { rows } from '@example/provider'; globalThis.contract = rows.name;",
         )],
     );
+    initialize_unprotected();
     validate_module_graph_entry(&graph, "post-init.js")
         .expect("a package import is checked once the package is known");
 

@@ -187,7 +187,8 @@ pub(super) fn clear_module_registry(state: &RuntimeLocalState) {
 }
 
 /// Check syntax and static imports without evaluating user code. The caller
-/// supplies an immutable graph and runs this away from the foreground thread.
+/// initializes V8, supplies an immutable graph, and runs this away from the
+/// foreground thread.
 pub fn validate_module_graph_entry(graph: &ModuleGraph, entry: &str) -> Result<(), RuntimeError> {
     let entry = graph.entry_url(entry).ok_or_else(|| {
         RuntimeError::fatal(
@@ -195,7 +196,6 @@ pub fn validate_module_graph_entry(graph: &ModuleGraph, entry: &str) -> Result<(
             format!("module graph entry is unavailable: {entry}"),
         )
     })?;
-    initialize();
     let mut isolate = v8::Isolate::new(Default::default());
     let scope = pin!(v8::HandleScope::new(&mut isolate));
     let mut scope = scope.init();

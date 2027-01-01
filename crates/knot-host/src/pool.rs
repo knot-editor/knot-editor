@@ -16,9 +16,15 @@ pub use super::engine::{
     HeapUsage as ExtensionHeapUsage, RuntimeCommandExecution as ExtensionCommandExecution,
     RuntimeError, RuntimeExecution as ExtensionExecution, RuntimePoolError as ExtensionPoolError,
     RuntimeProviderExecution as ExtensionProviderExecution,
-    RuntimeResponseError as ExtensionResponseError, validate_module_graph_entry,
-    validate_requested_operations,
+    RuntimeResponseError as ExtensionResponseError, validate_requested_operations,
 };
+
+/// Check syntax and static imports without evaluating user code. The caller
+/// supplies an immutable graph and runs this away from the foreground thread.
+pub fn validate_module_graph_entry(graph: &ModuleGraph, entry: &str) -> Result<(), RuntimeError> {
+    engine::initialize(engine::protected_platform);
+    engine::validate_module_graph_entry(graph, entry)
+}
 
 /// Configuration for one persistent extension isolate.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -99,6 +105,7 @@ pub struct ExtensionPool {
 
 impl ExtensionPool {
     pub fn new(config: PoolConfig) -> (Arc<Self>, ExtensionEventInbox) {
+        engine::initialize(engine::protected_platform);
         Self::over(RuntimePool::new(config, |_| {}))
     }
 
@@ -382,9 +389,13 @@ mod tests {
         )
     }
 
+    fn extension_pool(config: PoolConfig) -> (Arc<ExtensionPool>, ExtensionEventInbox) {
+        ExtensionPool::over(engine::runtime_pool(config))
+    }
+
     #[test]
     fn pool_owner_exposes_async_events_diagnostics_and_exact_once_unload() {
-        let (pool, mut inbox) = ExtensionPool::new(PoolConfig::with_manual_timers(
+        let (pool, mut inbox) = extension_pool(PoolConfig::with_manual_timers(
             NonZeroUsize::new(2).unwrap(),
         ));
         let first = key(1, 1);
@@ -427,7 +438,7 @@ mod tests {
 
     #[test]
     fn heap_usage_reports_live_lifecycles_and_drops_disposed_ones() {
-        let (pool, mut inbox) = ExtensionPool::new(PoolConfig::single_worker());
+        let (pool, mut inbox) = extension_pool(PoolConfig::single_worker());
         let first = key(1, 1);
         let second = key(2, 1);
         pool.load(first, ExtensionConfig::default()).unwrap();
@@ -477,7 +488,7 @@ mod tests {
 
     #[test]
     fn watchdog_is_lifecycle_scoped_and_v8_free_to_call() {
-        let (pool, _inbox) = ExtensionPool::new(PoolConfig::single_worker());
+        let (pool, _inbox) = extension_pool(PoolConfig::single_worker());
         let runtime = key(1, 1);
         pool.load(runtime, ExtensionConfig::with_heap_limit(32 * 1024 * 1024))
             .unwrap();

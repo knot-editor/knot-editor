@@ -70,21 +70,19 @@ const CONTRACT_SOURCE: &str = include_str!(concat!(env!("OUT_DIR"), "/host-js/co
 type ResultSender<T> = tokio::sync::oneshot::Sender<Result<T, RuntimeError>>;
 type ResultReceiver<T> = tokio::sync::oneshot::Receiver<Result<T, RuntimeError>>;
 
-/// Initializes V8 before any extension worker thread is created.
-pub fn initialize() {
+/// Initializes V8 on `platform`, once per process: a later call does nothing.
+/// It must come before any isolate, and before any extension worker thread.
+pub fn initialize(platform: impl FnOnce() -> v8::UniqueRef<v8::Platform>) {
     V8_INITIALIZATION.call_once(|| {
-        // With memory protection keys, only threads descending from the one that
-        // initializes V8 may run JavaScript. Parallel tests initialize it from
-        // whichever test thread comes first, so they opt out of the keys.
-        let platform = if cfg!(test) {
-            v8::new_unprotected_default_platform(0, false)
-        } else {
-            v8::new_default_platform(0, false)
-        }
-        .make_shared();
-        v8::V8::initialize_platform(platform);
+        v8::V8::initialize_platform(platform().make_shared());
         v8::V8::initialize();
     });
+}
+
+/// The platform extensions run on. With memory protection keys, only threads
+/// descending from the one that initializes V8 may run JavaScript.
+pub fn protected_platform() -> v8::UniqueRef<v8::Platform> {
+    v8::new_default_platform(0, false)
 }
 
 /// Engine configuration for one extension lifetime.

@@ -104,13 +104,14 @@ impl EngineEventInbox {
 }
 
 impl RuntimePool {
+    /// A pool over an initialized V8.
+    ///
     /// `turn_starting` runs on the worker at the start of each turn, as part of
     /// it: a panic there fails the turn's lifecycle.
     pub fn new(
         config: PoolConfig,
         turn_starting: impl Fn(ExtensionKey) + Send + Sync + 'static,
     ) -> Self {
-        initialize();
         let timers = config.timers();
         let runtimes = Arc::new(Mutex::new(HashMap::new()));
         let (event_sender, events) = tokio::sync::mpsc::unbounded_channel();

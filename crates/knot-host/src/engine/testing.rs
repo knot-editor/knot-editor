@@ -40,13 +40,22 @@ impl TestGate {
     }
 }
 
+/// Initializes V8 without memory protection keys: parallel tests share the
+/// process, and run JavaScript on threads that don't descend from the one that
+/// happened to initialize it.
+pub fn initialize_unprotected() {
+    initialize(|| v8::new_unprotected_default_platform(0, false));
+}
+
 /// A pool whose turns start without a hook.
 pub fn runtime_pool(config: PoolConfig) -> RuntimePool {
+    initialize_unprotected();
     RuntimePool::new(config, |_| {})
 }
 
 /// A pool where every turn of `failing` panics.
 pub fn runtime_pool_panicking_in(failing: ExtensionKey, config: PoolConfig) -> RuntimePool {
+    initialize_unprotected();
     RuntimePool::new(config, move |key| {
         assert_ne!(key, failing, "injected extension worker panic");
     })
@@ -55,6 +64,12 @@ pub fn runtime_pool_panicking_in(failing: ExtensionKey, config: PoolConfig) -> R
 type TestFunction = Box<dyn Fn() + Send + Sync>;
 
 impl RuntimeCapsule {
+    /// A capsule outside any pool.
+    pub fn new(key: ExtensionKey, config: IsolateConfig) -> Result<Self, RuntimeError> {
+        initialize_unprotected();
+        Self::new_with_graph(key, config, None)
+    }
+
     /// Defines `__knotTestBarrier()`, which holds the calling turn at `gate`.
     pub fn install_test_barrier(&self, gate: Arc<TestGate>) {
         self.install_test_function("__knotTestBarrier", move || gate.wait());

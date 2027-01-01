@@ -19,8 +19,8 @@ fn native_dispatch_callbacks_are_not_available_to_extension_code() {
 
 #[test]
 fn process_initialization_is_idempotent() {
-    initialize();
-    initialize();
+    initialize_unprotected();
+    initialize_unprotected();
 }
 
 #[test]
@@ -278,7 +278,7 @@ fn pooled_capsule_moves_between_workers_and_retains_state() {
         },
     }
 
-    initialize();
+    initialize_unprotected();
     let pool = SchedulerPool::new(
         PoolConfig::with_manual_timers(NonZeroUsize::new(2).unwrap()),
         |turn: Turn<Work>| match turn.work {

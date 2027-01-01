@@ -26,17 +26,11 @@ pub struct RuntimeCapsule {
 }
 
 impl RuntimeCapsule {
-    #[cfg(test)]
-    pub fn new(key: ExtensionKey, config: IsolateConfig) -> Result<Self, RuntimeError> {
-        Self::new_with_graph(key, config, None)
-    }
-
     pub(super) fn new_with_graph(
         key: ExtensionKey,
         config: IsolateConfig,
         graph: Option<&ModuleGraph>,
     ) -> Result<Self, RuntimeError> {
-        initialize();
         let status = Arc::new(AtomicU8::new(ACTIVE));
         let local_state = Arc::new(RuntimeLocalState::new(
             key,
