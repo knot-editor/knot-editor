@@ -152,19 +152,13 @@ hold the analyses that support some items.
     native tables) from Rust instead of hand-mirroring and string-splitting
     ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
 
-- **D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection**
+- **D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection** 🚧
   - Depends on: none
-  - Description: 303 `#[cfg(...feature = "test-support"...)]` gates live in
-    production code, and several silently alter real behavior:
-    `src/app/extensions/host/storage.rs` swaps user SQLite for in-memory via
-    `#[cfg]`, and `#[cfg(test)]` stand-ins in `product/commands.rs` and
-    `product/stripes.rs` make `knot` unit tests run different command/stripe
-    paths than production and `knot-ext-*`. Meanwhile, `src/app/product/tests.rs`
-    parallels `src/app/product/driver/`, and `benches/tree.rs` is gated on
-    `test-support`. Inject storage and test stand-ins explicitly instead of
-    mutating behavior under `#[cfg]`, unify `product/tests.rs` with `driver/`,
-    decouple `benches/tree.rs`, and trim `test-support` hooks
-    ([report](reports/architecture-review.md#invasive-test-support-coupling-and-behavioral-divergence)).
+  - Description: Test gates inside production functions make tests run
+    different code than users do, and hundreds of test accessors sit in
+    production files. Inject what tests need to vary, and keep test code in
+    test modules ([plan](plans/d323-test-seams.md),
+    [report](reports/architecture-review.md#invasive-test-support-coupling-and-behavioral-divergence)).
 
 - **D324 — Rebalance tests down the pyramid and expand platform coverage**
   - Depends on: none
@@ -176,7 +170,8 @@ hold the analyses that support some items.
     `node:test` suites). Meanwhile, PR CI runs full tests only on Linux, the TS
     fake host hardcodes `platform: "macos"`, and `knot-webview` has no native
     attachment or IPC tests. Switch unnecessary windowed tests to headless,
-    move pure extension state and picker tests down to `node:test`, add a
+    move pure extension state and picker tests down to `node:test`, move
+    product tests onto the driver's `TestWindow` where it fits, add a
     `platform` setter in the TS fake host, and review macOS/Windows PR CI and
     `knot-webview` integration coverage
     ([report](reports/architecture-review.md#top-heavy-gpuiv8-layer-leaks-bottlenecks-and-duplication)).
