@@ -95,14 +95,18 @@ use knot_protocol::{
 };
 
 use super::commands::SHOW_EXTENSION_REPORT_COMMAND;
+use super::driver::application::{FixedOpenDialog, GatedFileSystemProvider};
 pub(super) use super::driver::host_events::{
     held_request_count, hold_requests, release_held_requests, take_application_events,
 };
+use super::driver::product::notices;
 pub(super) use super::driver::setup::{
     headless_window, install_globals, install_host, install_host_with_storage, install_launch_gate,
-    product_window, wait_for_product_startup,
+    product_window, wait_for_extension_report, wait_for_product_startup,
 };
-pub(super) use super::driver::test_tool::{TEST_TOOL_ID, install_test_tool_windows};
+pub(super) use super::driver::test_tool::{
+    TEST_TOOL_ID, install_test_tool_windows, toggle_test_tool,
+};
 use super::driver::window::{
     dispatch_command, focused_command_target, in_window, open_target, press_keys, type_text,
     wait_for_command,
@@ -139,78 +143,6 @@ fn temp_directory(temp: &tempfile::TempDir) -> std::path::PathBuf {
         .unwrap()
         .to_file_path()
         .unwrap()
-}
-
-struct GatedFileSystemProvider {
-    inner: Arc<dyn FileSystemProvider>,
-    read_release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
-    replace_release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
-    /// Holds a replace after it wrote, before it returns.
-    written_release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
-}
-
-impl FileSystemProvider for GatedFileSystemProvider {
-    fn normalize(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceUri> {
-        self.inner.normalize(uri)
-    }
-
-    fn enumerate(&self, uri: ResourceUri) -> ProviderFuture<'_, Vec<ResourceEntry>> {
-        self.inner.enumerate(uri)
-    }
-
-    fn read(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceFile> {
-        let release = self.read_release.lock().unwrap().take();
-        Box::pin(async move {
-            if let Some(release) = release {
-                let _ = release.await;
-            }
-            self.inner.read(uri).await
-        })
-    }
-
-    fn create(&self, uri: ResourceUri, bytes: Vec<u8>) -> ProviderFuture<'_, ResourceVersion> {
-        self.inner.create(uri, bytes)
-    }
-
-    fn replace(
-        &self,
-        uri: ResourceUri,
-        expected: ResourceVersion,
-        bytes: Vec<u8>,
-    ) -> ProviderFuture<'_, ResourceVersion> {
-        let release = self.replace_release.lock().unwrap().take();
-        let written = self.written_release.lock().unwrap().take();
-        Box::pin(async move {
-            if let Some(release) = release {
-                let _ = release.await;
-            }
-            let version = self.inner.replace(uri, expected, bytes).await;
-            if let Some(written) = written {
-                let _ = written.await;
-            }
-            version
-        })
-    }
-
-    fn stat(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceStat> {
-        self.inner.stat(uri)
-    }
-
-    fn create_directory(&self, uri: ResourceUri) -> ProviderFuture<'_, ()> {
-        self.inner.create_directory(uri)
-    }
-
-    fn rename(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
-        self.inner.rename(from, to)
-    }
-
-    fn copy(&self, from: ResourceUri, to: ResourceUri) -> ProviderFuture<'_, ()> {
-        self.inner.copy(from, to)
-    }
-
-    fn delete(&self, uri: ResourceUri, permanent: bool) -> ProviderFuture<'_, ()> {
-        self.inner.delete(uri, permanent)
-    }
 }
 
 /// Focus the surface owning `handle` in the window's session, as a click
@@ -279,24 +211,6 @@ pub(super) fn install_file_recovery(cx: &mut TestAppContext) {
 struct TestRecoveryDir(tempfile::TempDir);
 
 impl gpui::Global for TestRecoveryDir {}
-
-/// The notices raised so far, without the configuration warnings the test
-/// platform's missing fonts raise.
-fn notices(cx: &TestAppContext) -> Vec<crate::app::notifications::Notice> {
-    cx.read(|cx| {
-        cx.try_global::<crate::app::notifications::ApplicationNotifications>()
-            .map(|global| {
-                global
-                    .0
-                    .notices()
-                    .iter()
-                    .filter(|notice| notice.title.as_deref() != Some("Configuration warning"))
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default()
-    })
-}
 
 /// The notice raised last, without configuration warnings.
 fn latest_notice(cx: &TestAppContext) -> Option<crate::app::notifications::Notice> {
@@ -596,22 +510,6 @@ fn install_package(
     }
 }
 
-fn wait_for_extension_report(
-    _host: &Entity<super::super::extensions::host::ProductExtensionHost>,
-    cx: &mut TestAppContext,
-) -> super::super::extensions::host::StartupReportSnapshot {
-    let mut complete = None;
-    crate::test_support::wait_until(cx, |cx| {
-        complete = cx
-            .read(super::super::extensions::host::startup_report)
-            .filter(|report| {
-                report.state == super::super::extensions::host::StartupState::Complete
-            });
-        complete.is_some()
-    });
-    complete.unwrap()
-}
-
 /// The text of the startup report tab `window` shows, as at most one entry,
 /// and whether it is the focused pane's active tab.
 fn startup_reports(window: &Entity<KnotWindow>, cx: &TestAppContext) -> (Vec<String>, bool) {
@@ -645,15 +543,6 @@ fn report_tab(
             .is_some_and(|pane| workbench.composite_view(pane.active_tab()) == Some(&view));
         (vec![open.buffer.read(cx).text()], focused)
     })
-}
-
-struct FixedOpenDialog(OpenDialogOutcome);
-
-impl ProductOpenDialog for FixedOpenDialog {
-    fn select(&self) -> OpenDialogFuture {
-        let outcome = self.0.clone();
-        Box::pin(async move { outcome })
-    }
 }
 
 struct FixedSaveDialog(SaveDialogOutcome);
@@ -709,14 +598,4 @@ fn dispatch_tree_copy(
 #[track_caller]
 fn wait_for_api_condition(cx: &mut TestAppContext, mut ready: impl FnMut(&gpui::App) -> bool) {
     crate::test_support::wait_until(cx, |cx| cx.read(&mut ready));
-}
-
-/// Toggle the left test tool as the explorer's toggle command did, registering
-/// it first.
-fn toggle_test_tool(window: &Entity<KnotWindow>, cx: &mut TestAppContext) {
-    window.update(cx, |window, cx| {
-        window.ensure_test_tool(false, cx);
-        window.toggle_tool(TEST_TOOL_ID, cx);
-    });
-    settle(cx);
 }

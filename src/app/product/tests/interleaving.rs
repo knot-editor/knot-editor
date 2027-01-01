@@ -141,7 +141,7 @@ fn a_command_and_a_listener_run_while_their_package_is_loading(cx: &mut TestAppC
     });
     assert_ne!(startup_state(cx), StartupState::Complete);
     assert_eq!(fixture.clipboard_after("waits.poke", cx), "poked");
-    wait_for_extension_report(&fixture.host, cx);
+    wait_for_extension_report(cx);
     assert_eq!(
         fixture.report_entry("@example/waits", cx),
         LoadResult::Loaded

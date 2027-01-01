@@ -801,11 +801,7 @@ impl TestEditor {
     /// Show and focus a tool in the left dock, or hide it when focused, as the
     /// toggle command of a contributed view does.
     pub fn toggle_dock_tool(&self, cx: &mut TestAppContext) {
-        self.window.update(cx, |window, cx| {
-            window.ensure_test_tool(false, cx);
-            window.toggle_tool(super::test_tool::TEST_TOOL_ID, cx);
-        });
-        settle(cx);
+        super::test_tool::toggle_test_tool(&self.window, cx);
     }
 
     /// How many panes the workbench holds.

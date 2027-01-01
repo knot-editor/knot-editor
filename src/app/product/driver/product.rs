@@ -79,6 +79,26 @@ impl ServedFiles {
     }
 }
 
+/// The notices raised so far, without the configuration warnings the test
+/// platform's missing fonts raise.
+pub(in crate::app::product) fn notices(
+    cx: &TestAppContext,
+) -> Vec<crate::app::notifications::Notice> {
+    cx.read(|cx| {
+        cx.try_global::<crate::app::notifications::ApplicationNotifications>()
+            .map(|global| {
+                global
+                    .0
+                    .notices()
+                    .iter()
+                    .filter(|notice| notice.title.as_deref() != Some("Configuration warning"))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
 impl TestProduct {
     /// Start `packages` with an empty personal config, and require that each
     /// one loaded.
@@ -457,19 +477,10 @@ impl TestProduct {
     /// The messages of the notices in the history, oldest first, without the
     /// configuration warnings the test platform's missing fonts raise.
     pub fn notice_messages(&self, cx: &mut TestAppContext) -> Vec<String> {
-        cx.read(|cx| {
-            cx.try_global::<crate::app::notifications::ApplicationNotifications>()
-                .map(|global| {
-                    global
-                        .0
-                        .notices()
-                        .iter()
-                        .filter(|notice| notice.title.as_deref() != Some("Configuration warning"))
-                        .map(|notice| notice.message.clone())
-                        .collect()
-                })
-                .unwrap_or_default()
-        })
+        notices(cx)
+            .into_iter()
+            .map(|notice| notice.message)
+            .collect()
     }
 
     /// The severity of the last notice, and the command of each of its actions.

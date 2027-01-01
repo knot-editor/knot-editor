@@ -73,7 +73,7 @@ pub(super) fn start_allowing_failures(
     cx: &mut TestAppContext,
 ) -> Fixture {
     let fixture = start_loading(packages, cx);
-    wait_for_extension_report(&fixture.host, cx);
+    wait_for_extension_report(cx);
     fixture
 }
 
@@ -111,7 +111,7 @@ pub(super) fn start_with_contracts(
         }
     }
     let fixture = start_installed(extensions, cx);
-    wait_for_extension_report(&fixture.host, cx);
+    wait_for_extension_report(cx);
     fixture
 }
 
@@ -143,7 +143,7 @@ pub(super) fn start_with_optional(
         std::fs::write(&path, manifest.to_string()).unwrap();
     }
     let fixture = start_installed(extensions, cx);
-    wait_for_extension_report(&fixture.host, cx);
+    wait_for_extension_report(cx);
     fixture
 }
 
@@ -678,7 +678,7 @@ fn restart_reloads_the_edited_files_of_a_code_free_package(cx: &mut TestAppConte
     );
     let fixture = start_installed(extensions, cx);
     cx.update(super::super::bind_product_keys);
-    wait_for_extension_report(&fixture.host, cx);
+    wait_for_extension_report(cx);
     assert_eq!(fixture.report_entry(NAME, cx), LoadResult::Loaded);
     cx.update(|cx| {
         let settings = &mut cx.global_mut::<ApplicationSettings>().0;

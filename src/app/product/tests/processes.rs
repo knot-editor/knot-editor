@@ -39,7 +39,7 @@ fn load(main: &str, declared: &[&str], cx: &mut TestAppContext) -> Loaded {
     let (window, native_window) = empty_product_window(&documents, cx);
     let root = extensions.path().to_owned();
     host.update(cx, |host, cx| host.start_installed_extensions(root, cx));
-    let report = wait_for_extension_report(&host, cx);
+    let report = wait_for_extension_report(cx);
     assert!(
         report
             .report
@@ -579,7 +579,7 @@ fn a_bundled_package_that_declares_the_entitlement_may_run_programs(cx: &mut Tes
         let root = extensions.path().to_owned();
         host.start_installed_extensions(root, cx);
     });
-    wait_for_extension_report(&host, cx);
+    wait_for_extension_report(cx);
     assert_eq!(answer(cx), "bundled");
 }
 
@@ -704,7 +704,7 @@ await workbench.writeClipboardText(JSON.stringify({{ status, lines, exit }}));"#
     let _window = empty_product_window(&documents, cx);
     let root = extensions.path().to_owned();
     host.update(cx, |host, cx| host.start_installed_extensions(root, cx));
-    wait_for_extension_report(&host, cx);
+    wait_for_extension_report(cx);
     let result: serde_json::Value = serde_json::from_str(&answer(cx)).unwrap();
     assert_eq!(result["status"], serde_json::json!(["?? new.txt"]));
     assert_eq!(result["lines"], serde_json::json!(["a", "b", "tail"]));

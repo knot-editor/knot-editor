@@ -418,7 +418,7 @@ fn installed_api_version_rejection_prevents_evaluation_and_preserves_dependency_
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
-    let report = wait_for_extension_report(&host, cx);
+    let report = wait_for_extension_report(cx);
     assert_eq!(report.report.entries.len(), 17);
     for suffix in [
         "missing",
@@ -513,7 +513,7 @@ fn checked_authoring_examples_run_as_an_installed_version_one_package(cx: &mut T
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
-    let report = wait_for_extension_report(&host, cx);
+    let report = wait_for_extension_report(cx);
     assert_eq!(
         report.report.entries[0].result,
         super::super::super::extensions::load::LoadResult::Loaded
@@ -686,7 +686,7 @@ fn declared_api_options_are_accepted_by_the_real_host(cx: &mut TestAppContext) {
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
-    let report = wait_for_extension_report(&host, cx);
+    let report = wait_for_extension_report(cx);
     assert_eq!(
         report.report.entries[0].result,
         super::super::super::extensions::load::LoadResult::Loaded
@@ -798,7 +798,7 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
-    let report = wait_for_extension_report(&host, cx);
+    let report = wait_for_extension_report(cx);
     cx.read(|cx| assert!(window.read(cx).contributed_views.is_empty()));
     let result = |name| {
         report
@@ -958,7 +958,7 @@ fn extension_startup_rescans_changed_directories_and_cleans_old_registrations(
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
-    let first = wait_for_extension_report(&host, cx);
+    let first = wait_for_extension_report(cx);
     assert_eq!(first.report.entries.len(), 1);
     assert_eq!(
         first.report.entries[0].name.as_deref(),
@@ -985,7 +985,7 @@ fn extension_startup_rescans_changed_directories_and_cleans_old_registrations(
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
-    let second = wait_for_extension_report(&host, cx);
+    let second = wait_for_extension_report(cx);
     assert_eq!(second.report.entries.len(), 1);
     assert_eq!(
         second.report.entries[0].name.as_deref(),
@@ -1046,7 +1046,7 @@ fn installed_packages_run_through_the_product_command_bridge(cx: &mut TestAppCon
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.clone(), cx)
     });
-    let report = wait_for_extension_report(&host, cx);
+    let report = wait_for_extension_report(cx);
     assert_eq!(report.report.entries.len(), 3);
     assert!(
         report
@@ -1063,7 +1063,7 @@ fn installed_packages_run_through_the_product_command_bridge(cx: &mut TestAppCon
             host.update(cx, |host, cx| {
                 host.start_installed_extensions(root.clone(), cx)
             });
-            let report = wait_for_extension_report(&host, cx);
+            let report = wait_for_extension_report(cx);
             assert!(
                 report.report.entries.iter().all(|entry| entry.result
                     == super::super::super::extensions::load::LoadResult::Loaded)
@@ -1756,7 +1756,7 @@ fn declarative_validation_and_hybrid_failures_roll_back_atomically_and_block_dep
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
-    let report = wait_for_extension_report(&host, cx);
+    let report = wait_for_extension_report(cx);
 
     let result = |name: &str| {
         report

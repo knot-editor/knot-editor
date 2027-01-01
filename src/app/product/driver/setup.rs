@@ -10,7 +10,10 @@ use knot_terminal::Shell;
 
 use gpui::{App, AppContext, Entity, TestAppContext, WindowOptions};
 
-use crate::app::extensions::{host::ProductExtensionHost, storage::ExtensionStorage};
+use crate::app::extensions::{
+    host::{ProductExtensionHost, StartupReportSnapshot, StartupState, startup_report},
+    storage::ExtensionStorage,
+};
 use crate::app::terminal::session::ApplicationShell;
 
 use super::super::window_host::{ApplicationWindowHost, NativeWindows, window_host};
@@ -153,6 +156,20 @@ pub(crate) fn wait_for_product_startup(cx: &mut TestAppContext) -> bool {
         outcome.is_some()
     });
     outcome.unwrap()
+}
+
+/// Wait until every installed package has started or failed to, and return
+/// the startup report.
+#[track_caller]
+pub(crate) fn wait_for_extension_report(cx: &mut TestAppContext) -> StartupReportSnapshot {
+    let mut complete = None;
+    crate::test_support::wait_until(cx, |cx| {
+        complete = cx
+            .read(startup_report)
+            .filter(|report| report.state == StartupState::Complete);
+        complete.is_some()
+    });
+    complete.unwrap()
 }
 
 /// A window over `document`, whose text `model` holds, and its native window.

@@ -1088,7 +1088,7 @@ fn extension_captures_are_owner_isolated_durable_and_survive_failure_and_restart
         host.update(cx, |host, cx| {
             host.start_installed_extensions(extensions.path().to_owned(), cx)
         });
-        wait_for_extension_report(&host, cx)
+        wait_for_extension_report(cx)
     };
     let report = start(cx);
     assert!(

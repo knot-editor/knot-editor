@@ -886,7 +886,7 @@ fn installed_application_observer_tracks_zero_window_activation_and_native_commi
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
-    let startup = wait_for_extension_report(&host, cx);
+    let startup = wait_for_extension_report(cx);
     assert_eq!(
         startup.report.entries[0].result,
         extensions::load::LoadResult::Loaded

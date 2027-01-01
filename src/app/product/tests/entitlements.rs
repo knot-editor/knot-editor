@@ -104,7 +104,7 @@ impl Setup {
     }
 
     fn finish(&self, cx: &mut TestAppContext) -> Vec<(String, LoadResult)> {
-        wait_for_extension_report(&self.host, cx)
+        wait_for_extension_report(cx)
             .report
             .entries
             .into_iter()

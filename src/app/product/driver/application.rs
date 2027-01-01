@@ -16,7 +16,8 @@ use super::host_events::take_application_events;
 use super::product::TestProduct;
 use super::settle;
 use super::setup::{
-    install_globals, install_host_with_storage, install_launch_gate, wait_for_product_startup,
+    install_globals, install_host_with_storage, install_launch_gate, wait_for_extension_report,
+    wait_for_product_startup,
 };
 use super::window::TestWindow;
 use crate::app::extensions::storage::{ExtensionStorage, StorageOwner};
@@ -241,8 +242,8 @@ impl TestProduct {
 
     /// Answer every folder or file dialog with `path`.
     pub fn choose_in_open_dialog(&self, path: &Path, cx: &mut TestAppContext) {
-        cx.set_global(ApplicationOpenDialog(Arc::new(ChosenPath(
-            path.to_path_buf(),
+        cx.set_global(ApplicationOpenDialog(Arc::new(FixedOpenDialog(
+            OpenDialogOutcome::Selected(path.to_path_buf()),
         ))));
     }
 
@@ -272,9 +273,11 @@ impl TestProduct {
         providers
             .register(
                 "file",
-                Arc::new(HeldReadProvider {
+                Arc::new(GatedFileSystemProvider {
                     inner: Arc::new(LocalFileSystemProvider::unrestricted_with_scratch_trash()),
-                    held: Mutex::new(Some(held)),
+                    read_release: Mutex::new(Some(held)),
+                    replace_release: Mutex::new(None),
+                    written_release: Mutex::new(None),
                 }),
             )
             .unwrap();
@@ -290,12 +293,7 @@ impl TestProduct {
             let host = crate::app::extensions::host::entity(cx).unwrap();
             host.update(cx, |host, cx| host.start_installed_extensions(root, cx));
         });
-        wait_until(cx, |cx| {
-            cx.read(crate::app::extensions::host::startup_report)
-                .is_some_and(|report| {
-                    report.state == crate::app::extensions::host::StartupState::Complete
-                })
-        });
+        wait_for_extension_report(cx);
         self.require_loaded(cx);
     }
 
@@ -503,22 +501,26 @@ fn await_task<T: 'static>(task: gpui::Task<T>, cx: &mut TestAppContext) -> T {
     result.borrow_mut().take().unwrap()
 }
 
-struct ChosenPath(PathBuf);
+/// An open dialog that answers every request with one outcome.
+pub(in crate::app::product) struct FixedOpenDialog(pub(in crate::app::product) OpenDialogOutcome);
 
-impl ProductOpenDialog for ChosenPath {
+impl ProductOpenDialog for FixedOpenDialog {
     fn select(&self) -> OpenDialogFuture {
-        let outcome = OpenDialogOutcome::Selected(self.0.clone());
+        let outcome = self.0.clone();
         Box::pin(async move { outcome })
     }
 }
 
-/// Local files whose first read waits for a release.
-struct HeldReadProvider {
-    inner: Arc<dyn FileSystemProvider>,
-    held: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+/// Files of `inner` whose next read or replace waits for its release.
+pub(in crate::app::product) struct GatedFileSystemProvider {
+    pub(in crate::app::product) inner: Arc<dyn FileSystemProvider>,
+    pub(in crate::app::product) read_release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+    pub(in crate::app::product) replace_release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
+    /// Holds a replace after it wrote, before it returns.
+    pub(in crate::app::product) written_release: Mutex<Option<tokio::sync::oneshot::Receiver<()>>>,
 }
 
-impl FileSystemProvider for HeldReadProvider {
+impl FileSystemProvider for GatedFileSystemProvider {
     fn normalize(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceUri> {
         self.inner.normalize(uri)
     }
@@ -528,10 +530,10 @@ impl FileSystemProvider for HeldReadProvider {
     }
 
     fn read(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceFile> {
-        let held = self.held.lock().unwrap().take();
+        let release = self.read_release.lock().unwrap().take();
         Box::pin(async move {
-            if let Some(held) = held {
-                let _ = held.await;
+            if let Some(release) = release {
+                let _ = release.await;
             }
             self.inner.read(uri).await
         })
@@ -547,7 +549,18 @@ impl FileSystemProvider for HeldReadProvider {
         expected: ResourceVersion,
         bytes: Vec<u8>,
     ) -> ProviderFuture<'_, ResourceVersion> {
-        self.inner.replace(uri, expected, bytes)
+        let release = self.replace_release.lock().unwrap().take();
+        let written = self.written_release.lock().unwrap().take();
+        Box::pin(async move {
+            if let Some(release) = release {
+                let _ = release.await;
+            }
+            let version = self.inner.replace(uri, expected, bytes).await;
+            if let Some(written) = written {
+                let _ = written.await;
+            }
+            version
+        })
     }
 
     fn stat(&self, uri: ResourceUri) -> ProviderFuture<'_, ResourceStat> {

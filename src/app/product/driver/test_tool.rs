@@ -4,9 +4,9 @@
 #[cfg(test)]
 use std::rc::Rc;
 
-use gpui::{App, AppContext, Context};
+use gpui::{App, AppContext, Context, Entity, TestAppContext};
 #[cfg(test)]
-use gpui::{Entity, EntityId, TestAppContext, WindowOptions};
+use gpui::{EntityId, WindowOptions};
 
 #[cfg(test)]
 use crate::app::product::window_host::{ApplicationWindowHost, WindowHost, window_host};
@@ -51,6 +51,19 @@ impl WindowHost for TestToolWindows {
     fn ended(&self, window: EntityId) {
         self.0.ended(window);
     }
+}
+
+/// Toggle the left test tool as the explorer's toggle command did, registering
+/// it first.
+pub(in crate::app::product) fn toggle_test_tool(
+    window: &Entity<KnotWindow>,
+    cx: &mut TestAppContext,
+) {
+    window.update(cx, |window, cx| {
+        window.ensure_test_tool(false, cx);
+        window.toggle_tool(TEST_TOOL_ID, cx);
+    });
+    super::settle(cx);
 }
 
 impl KnotWindow {

@@ -490,7 +490,7 @@ fn load_probe(cx: &mut TestAppContext) -> (tempfile::TempDir, tempfile::TempDir)
         host.set_bundled_packages(PROBE);
         host.start_installed_extensions(extensions.path().to_owned(), cx);
     });
-    wait_for_extension_report(&host, cx);
+    wait_for_extension_report(cx);
     (extensions, storage)
 }
 
