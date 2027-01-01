@@ -40,7 +40,6 @@ point.
 - D326 — Split `knot-protocol/src/lib.rs` and the marathon `paint`/`render` functions.
 - D252 — Rethink how document events reach their consumers
 
-- D006 — File drag and drop. 🚧
 - D205 — Drag tree rows to other apps
 - D177 — Multi-select in trees.
 - D266 — Spell checking.
@@ -378,12 +377,6 @@ hold the analyses that support some items.
     one item. Do it when daily use wants bulk delete, copy, or move: let trees
     select several rows, return them from the selected-item API, and apply
     explorer actions to all of them.
-
-- **D006 — File drag and drop** 🚧
-  - Depends on: none
-  - Description: Knot ignores files dragged in from Finder and other apps. Let
-    the editor area, terminals, and the explorer take them. See the
-    [plan](plans/d006-file-drag-and-drop.md).
 
 ### Extension platform and language tooling
 
