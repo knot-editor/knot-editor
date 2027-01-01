@@ -103,58 +103,11 @@ runs no longer link the benches, and the handler linking test lives in the
 `knot-app` test binary. See [development](../development.md). The `platforms`
 CI job's new test command has only been run on macOS locally, not on Windows.
 
-### 2. 🚧 Layout-aware build-directory sweeper and unit tests
+### 2. ✅ Layout-aware build-directory sweeper and unit tests
 
-**Deliverables**
-- Zero-dependency Node sweeper `scripts/sweep-target.mjs` for Cargo's
-  `build/<pkg>/<hash>/` layout, `incremental/`, and macOS `.rcgu.o` sessions.
-- `node:test` suite `scripts/test-sweep-target.mjs` run by `just check-ci-setup`
-  and CI's `check-ci-setup` job.
-
-**Implementation context**
-- New `scripts/sweep-target.mjs` (`#!/usr/bin/env node`):
-  - CLI flags: `--dir <path>`, `--workspace-pkg <name>` (repeatable, for tests),
-    `--dry-run`, `--verbose`, `--max-gb <n>` (default `20`),
-    `--workspace-hours <n>` (default `24`), `--dep-days <n>` (default `7`),
-    `--grace-minutes <n>` (default `5`).
-  - When `--dir` is omitted, query `cargo metadata --no-deps --format-version 1`
-    for `build_directory ?? target_directory` and the set of workspace package
-    names.
-  - Export the core `sweep(options)` function so tests can call it directly
-    against temp directories without spawning Cargo.
-  - Implement the five rules in Design above (superseded `.rcgu.o` sessions,
-    empty hash dirs, age pruning keeping the newest per `(pkg, target)` and
-    per incremental crate, LRU `--max-gb` eviction favoring workspace units
-    before deps, grace window, and `build/gn_out/` protection).
-  - Exit 0 silently when `<dir>/debug` does not exist; tolerate `ENOENT`
-    gracefully in case another process removes a file concurrently, and skip
-    `EBUSY` / `EPERM` / `EACCES` per entry so locked executables or `.pdb`
-    files on Windows never fail a test run.
-- New `scripts/test-sweep-target.mjs` using `node:test` and `node:assert/strict`
-  over `fs.mkdtempSync` fixtures (mirroring the style of
-  `scripts/test-release-notes.sh` in `justfile` / `ci.yml`):
-  - Superseded `.rcgu.o` removal preserves reused CGUs with older mtimes inside
-    the newest session and leaves single-session or within-grace-window
-    sessions untouched.
-  - Age pruning removes old workspace and third-party hashes while keeping both
-    worktrees' recent (<24h) hashes and keeping the sole newest hash per
-    `(pkg, target)` even when older than 24h.
-  - `incremental/<crate>-<hash>/` pruning keeps recent and newest-per-crate
-    entries.
-  - `build/gn_out/` is never removed while any `build/v8/*` unit remains.
-  - `--max-gb` evicts oldest entries until under budget, and `--dry-run`
-    reports removals without deleting files.
-- Add `node --test scripts/test-sweep-target.mjs` to `check-ci-setup` in
-  `justfile` and `.github/workflows/ci.yml` (adding the pinned
-  `actions/setup-node` step used by the `rust` job to `check-ci-setup`).
-
-**Tests:** `node --test scripts/test-sweep-target.mjs` and `just check-ci-setup`.
-
-**Review gate:** `just check-ci-setup` and a dry run
-`node scripts/sweep-target.mjs --dry-run --verbose` against the local build
-directory.
-
-**Model:** Sonnet; self-contained Node script with focused unit tests.
+`scripts/sweep-target.mjs` implements the sweeper in Design above, and
+`just check-ci-setup` and CI run its tests. It has only been dry-run against a
+real build directory, on macOS; no real sweep has run yet.
 
 ### 3. Wire `just sweep`, automatic cleanup, and local worktree docs
 
