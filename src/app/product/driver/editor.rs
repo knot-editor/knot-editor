@@ -92,7 +92,7 @@ impl TestEditor {
             editor.update(cx, |editor, cx| {
                 editor.set_selection(0, 0, Reveal::Nearest, cx)
             });
-            window.update(cx, |window, cx| window.focus_active_editor(cx))
+            window.update(cx, |window, cx| window.focus_active_surface(cx))
         })
         .unwrap();
         cx.refresh().unwrap();
@@ -569,7 +569,7 @@ impl TestEditor {
             window.workbench.update(cx, |workbench, cx| {
                 workbench.split_pane(pane, SplitDirection::Horizontal, SplitPlacement::After, cx);
             });
-            window.focus_active_editor(cx);
+            window.focus_active_surface(cx);
         });
         settle(cx);
         let view = active_view(&self.window, cx);

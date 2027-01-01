@@ -217,11 +217,6 @@ impl TabDragState {
         self.empty_center = None;
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(super) fn painted_panes(&self) -> Vec<PaneId> {
-        self.panes.iter().map(|pane| pane.pane).collect()
-    }
-
     pub(super) fn workbench_bounds(&self) -> Option<Bounds<Pixels>> {
         self.workbench
     }
@@ -958,6 +953,8 @@ impl KnotWindow {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests;
 

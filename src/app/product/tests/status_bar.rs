@@ -120,7 +120,7 @@ fn registered_items_paint_in_order_follow_settings_and_run_their_command(cx: &mu
     // Clicking an item runs its command with its arguments, in the window's
     // focused view.
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("untouched".into())));
@@ -330,7 +330,7 @@ fn toolbar_items_paint_in_the_toolbar_and_run_their_command(cx: &mut TestAppCont
 
     // Clicking one runs its command in the window.
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("untouched".into())));

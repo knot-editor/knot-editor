@@ -1140,7 +1140,7 @@ async fn concurrent_close_is_rejected_without_a_second_prompt(cx: &mut TestAppCo
     let target = cx
         .update_window(native_window, |_, _, cx| {
             window.update(cx, |window, cx| {
-                window.focus_active_editor(cx);
+                window.focus_active_surface(cx);
                 window.capture_command_target(cx)
             })
         })
@@ -1195,7 +1195,7 @@ async fn native_window_close_is_vetoed_until_protected_closure_finishes(cx: &mut
     let window_cx = &mut window_cx;
     window_cx.update(|native_window, cx| {
         install_protected_window_close(&window, native_window, cx);
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
     });
 
     assert!(!window_cx.simulate_close());

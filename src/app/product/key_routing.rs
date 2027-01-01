@@ -973,16 +973,6 @@ impl KnotWindow {
         })
         .detach();
     }
-
-    #[cfg(test)]
-    pub(super) fn waiting_web_keys(&self) -> usize {
-        self.keys.web_keys.len()
-    }
-
-    #[cfg(test)]
-    pub(super) fn has_pending_keys(&self) -> bool {
-        self.keys.router.is_pending()
-    }
 }
 
 /// Deliver `keystroke` as if no binding existed, then perform `rest`.
@@ -1003,3 +993,6 @@ fn deliver_natively(
         window.perform_key_actions(rest, Some(native_window), cx);
     });
 }
+
+#[cfg(test)]
+mod testing;

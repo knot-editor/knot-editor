@@ -262,14 +262,6 @@ impl KnotWindow {
         cx.notify();
     }
 
-    /// The layout view the empty center shows, when a package registered one.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn empty_center_layout(
-        &self,
-    ) -> Option<&Entity<crate::app::layout_view::LayoutView>> {
-        self.empty_center.as_ref().map(|(_, view)| view.layout())
-    }
-
     pub(super) fn detach_contributed_view(&mut self, stable_id: &str, cx: &mut Context<Self>) {
         let instance = self.contributed_views.remove(stable_id);
         if instance.is_none() && self.contributed_containers.remove(stable_id).is_none() {
@@ -565,3 +557,6 @@ impl KnotWindow {
         cx.notify();
     }
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;

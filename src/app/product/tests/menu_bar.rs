@@ -89,7 +89,7 @@ fn contributed_items_join_native_groups_follow_them_and_run_with_their_arguments
 
     // The item runs its command with the arguments it was added with.
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("untouched".into())));

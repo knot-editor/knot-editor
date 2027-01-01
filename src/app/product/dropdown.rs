@@ -76,15 +76,6 @@ pub(super) struct ListDropdown {
 }
 
 impl ListDropdown {
-    /// The breadcrumb segments a breadcrumb dropdown moves along.
-    #[cfg(test)]
-    pub(super) fn breadcrumb_click(&self) -> Option<&crate::app::editor::BreadcrumbClick> {
-        match &self.source {
-            DropdownSource::Breadcrumbs { click, .. } => Some(click),
-            DropdownSource::Choices { .. } => None,
-        }
-    }
-
     /// Drop what belongs to lists that closed.
     fn sync_levels(&mut self) {
         self.listings.truncate(self.list.levels().len());
@@ -857,3 +848,6 @@ fn message(text: impl Into<SharedString>, color: Hsla) -> AnyElement {
         .child(text.into())
         .into_any_element()
 }
+
+#[cfg(test)]
+mod testing;

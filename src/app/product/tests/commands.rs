@@ -162,7 +162,7 @@ async fn destroyed_product_targets_are_not_retargeted(cx: &mut TestAppContext) {
     let target = cx
         .update_window(window_handle, |_, _, cx| {
             window.update(cx, |window, cx| {
-                window.focus_active_editor(cx);
+                window.focus_active_surface(cx);
                 window.capture_command_target(cx)
             })
         })
@@ -199,7 +199,7 @@ fn menu_action_reaches_the_captured_window_in_its_dispatch_turn(cx: &mut TestApp
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.refresh().unwrap();
@@ -285,7 +285,7 @@ async fn native_participants_reject_arguments_before_mutation(cx: &mut TestAppCo
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
     let target = native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
         window.update(cx, |window, cx| window.capture_command_target(cx))
     });
     cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("ignored".into())));
@@ -578,7 +578,7 @@ async fn open_runs_in_a_new_blank_window_without_a_focused_tab(cx: &mut TestAppC
     let (window, first) = product_window(document, model, cx);
     cx.update_window(first, |_, native_window, cx| {
         native_window.activate_window();
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
     })
     .unwrap();
     settle(cx);

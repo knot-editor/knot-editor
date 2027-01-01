@@ -292,11 +292,6 @@ impl KnotWindow {
         let window = cx.weak_entity();
         cx.defer(move |cx| release_key_hold(&window, generation, cx));
     }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn holds_keys(&self) -> bool {
-        self.key_hold.is_some()
-    }
 }
 
 /// Offer text committed into an editor of a window to that window.
@@ -378,3 +373,6 @@ fn replay(
     let window = window.clone();
     cx.defer(move |cx| replay(&window, editor, pending, cx));
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;

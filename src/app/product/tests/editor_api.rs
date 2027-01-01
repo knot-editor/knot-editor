@@ -1423,7 +1423,7 @@ fn selection_notifications_coalesce_and_carry_the_selection_at_turn_start(cx: &m
 
     // Typing moves the caret, which is a selection change too.
     native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     });
     type_text(&window, "x", cx);
     wait_for_api_condition(cx, |cx| {

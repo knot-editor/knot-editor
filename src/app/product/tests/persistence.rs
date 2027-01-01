@@ -15,7 +15,7 @@ async fn cancelling_the_native_open_selection_settles_the_command(cx: &mut TestA
     let window_handle = Headless;
     let target = window_handle.run(cx, |cx| {
         window.update(cx, |window, cx| {
-            window.focus_active_editor(cx);
+            window.focus_active_surface(cx);
             window.capture_command_target(cx)
         })
     });
@@ -55,7 +55,7 @@ async fn save_creates_a_destination_before_binding_it_as_persisted(cx: &mut Test
     let window_handle = Headless;
     let target = window_handle.run(cx, |cx| {
         window.update(cx, |window, cx| {
-            window.focus_active_editor(cx);
+            window.focus_active_surface(cx);
             window.capture_command_target(cx)
         })
     });
@@ -182,7 +182,7 @@ async fn edit_racing_save_keeps_the_newer_revision_dirty(cx: &mut TestAppContext
     let (completion, receiver) = super::super::CommandCompletion::new();
     window_handle.run(cx, |cx| {
         let target = window.update(cx, |window, cx| {
-            window.focus_active_editor(cx);
+            window.focus_active_surface(cx);
             window.capture_command_target(cx)
         });
         window.update(cx, |window, cx| {
@@ -286,7 +286,7 @@ async fn save_as_overwrites_the_selected_file_and_retargets_only_after_success(
     let window_handle = Headless;
     let target = window_handle.run(cx, |cx| {
         window.update(cx, |window, cx| {
-            window.focus_active_editor(cx);
+            window.focus_active_surface(cx);
             window.capture_command_target(cx)
         })
     });
@@ -331,7 +331,7 @@ async fn save_as_cancellation_preserves_untitled_identity(cx: &mut TestAppContex
     let window_handle = Headless;
     let target = window_handle.run(cx, |cx| {
         window.update(cx, |window, cx| {
-            window.focus_active_editor(cx);
+            window.focus_active_surface(cx);
             window.capture_command_target(cx)
         })
     });
@@ -379,7 +379,7 @@ async fn save_as_failure_preserves_text_and_document_identity(cx: &mut TestAppCo
     let window_handle = Headless;
     let target = window_handle.run(cx, |cx| {
         window.update(cx, |window, cx| {
-            window.focus_active_editor(cx);
+            window.focus_active_surface(cx);
             window.capture_command_target(cx)
         })
     });
@@ -444,7 +444,7 @@ async fn external_save_conflict_offers_reload_and_installs_the_external_version(
     let target = cx
         .update_window(window_handle, |_, _, cx| {
             window.update(cx, |window, cx| {
-                window.focus_active_editor(cx);
+                window.focus_active_surface(cx);
                 window.capture_command_target(cx)
             })
         })
@@ -569,7 +569,7 @@ async fn cancelling_an_external_save_conflict_preserves_the_dirty_document(
     let target = cx
         .update_window(window_handle, |_, _, cx| {
             window.update(cx, |window, cx| {
-                window.focus_active_editor(cx);
+                window.focus_active_surface(cx);
                 window.capture_command_target(cx)
             })
         })
@@ -638,7 +638,7 @@ async fn save_as_after_an_external_conflict_retargets_only_after_saving(cx: &mut
     let target = cx
         .update_window(window_handle, |_, _, cx| {
             window.update(cx, |window, cx| {
-                window.focus_active_editor(cx);
+                window.focus_active_surface(cx);
                 window.capture_command_target(cx)
             })
         })

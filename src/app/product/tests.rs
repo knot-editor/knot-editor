@@ -103,6 +103,7 @@ pub(super) use super::driver::setup::{
     product_window, wait_for_product_startup,
 };
 pub(super) use super::driver::test_tool::{TEST_TOOL_ID, install_test_tool_windows};
+use super::launch::{open_tab_transfer_window, product_filesystems};
 use super::operations::TerminalLocation;
 use super::{
     ApplicationDocuments, ApplicationFileSystems, ApplicationOpenDialog,
@@ -113,8 +114,7 @@ use super::{
     ProductCommandSource, ProductOpenDialog, ProductSaveDialog, QUIT_COMMAND, REDO_COMMAND,
     RefCell, SAVE_AS_COMMAND, SAVE_COMMAND, SPLIT_HORIZONTAL_COMMAND, SaveDialogFuture,
     SaveDialogOutcome, SplitDirection, UNDO_COMMAND, Workbench, WorkbenchLayout,
-    create_untitled_document, install_protected_window_close, open_tab_transfer_window,
-    product_filesystems,
+    create_untitled_document, install_protected_window_close,
 };
 use crate::app::{
     documents::DocumentState,

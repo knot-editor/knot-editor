@@ -167,7 +167,7 @@ await commands.register("api.cross", async (context) => {
     let completion = dispatch_product_command(
         &first_window,
         first_native_window,
-        super::super::SHOW_COMPLETIONS_COMMAND,
+        crate::app::commands::dispatch::SHOW_COMPLETIONS_COMMAND,
         cx,
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
@@ -522,7 +522,7 @@ await commands.register("api.owned-cleanup", async () => {
         let completion = dispatch_product_command(
             &window,
             native_window,
-            super::super::SHOW_COMPLETIONS_COMMAND,
+            crate::app::commands::dispatch::SHOW_COMPLETIONS_COMMAND,
             cx,
         );
         assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);
@@ -760,7 +760,7 @@ await commands.register("test.dispose-view-copy", async () => viewCopy[Symbol.as
         })
     });
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("untouched".into())));
@@ -916,7 +916,7 @@ fn startup_script_command_cannot_borrow_the_focused_product_window(cx: &mut Test
     let window = headless_window(document, model, cx);
     let native_window = Headless;
     native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
     });
 
     let key = ExtensionKey::new(ExtensionId::new(89), ExtensionLifecycleId::new(1));
@@ -1005,7 +1005,7 @@ await commands.register("editor.custom", async ({ arguments: args }) => {
         })
     });
     let target = native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
         window.update(cx, |window, cx| window.capture_command_target(cx))
     });
     let dispatcher = cx.read(|cx| cx.global::<ApplicationProductCommands>().0.clone());
@@ -1090,7 +1090,7 @@ await commands.register("editor.custom", async (context) => {
         })
     });
     let target = native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
         window.update(cx, |window, cx| window.capture_command_target(cx))
     });
     let dispatcher = cx.read(|cx| cx.global::<ApplicationProductCommands>().0.clone());
@@ -1152,7 +1152,7 @@ await commands.register("editor.view-target", async (context) => {
         })
     });
     let target = native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
         window.update(cx, |window, cx| window.capture_command_target(cx))
     });
     let dispatcher = cx.read(|cx| cx.global::<ApplicationProductCommands>().0.clone());
@@ -2076,7 +2076,7 @@ await commands.register("editor.outer", async () => {
         })
     });
     let target = native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
         window.update(cx, |window, cx| window.capture_command_target(cx))
     });
     let dispatcher = cx.read(|cx| cx.global::<ApplicationProductCommands>().0.clone());

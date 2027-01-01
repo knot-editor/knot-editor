@@ -1,4 +1,4 @@
-//! Controls through which tests drive and observe the consent.
+//! Controls through which tests drive and observe the entitlement consent window.
 
 use super::*;
 

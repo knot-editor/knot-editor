@@ -1,6 +1,7 @@
+use super::super::launch::open_tab_transfer_window;
 use super::super::{
     ApplicationProtectedClosure, ApplicationTerminalSessions, ApplicationWindows, KnotWindow,
-    create_untitled_document, open_tab_transfer_window,
+    create_untitled_document,
 };
 use super::{TabRelocationDestination, TabRelocationSource};
 use crate::app::documents::DocumentDirty;

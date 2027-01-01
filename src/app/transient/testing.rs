@@ -1,4 +1,4 @@
-//! Controls through which tests drive and observe the transient.
+//! Controls through which tests drive and observe transient input.
 
 use super::*;
 

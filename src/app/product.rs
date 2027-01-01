@@ -63,8 +63,6 @@ mod typed_completion;
 mod view_state;
 mod window_host;
 
-#[cfg(test)]
-use super::commands::dispatch::SHOW_COMPLETIONS_COMMAND;
 use super::commands::keymaps::SEARCH_EVERYWHERE_COMMAND;
 use closure::install_protected_window_close;
 pub(crate) use dropdown::{open_breadcrumb_dropdown, open_choice_dropdown};
@@ -73,11 +71,6 @@ use knot_model::launch::{Destination, PlacedRequest, PlacementWindow, place};
 pub(super) use launch::bind_product_keys;
 pub(super) use launch::finish_product_startup;
 use launch::open_tab_tear_out_window;
-#[cfg(any(test, feature = "test-support"))]
-#[cfg(test)]
-use launch::product_filesystems;
-#[cfg(test)]
-use launch::{dispatch_launch_request, open_tab_transfer_window};
 pub(crate) use launch::{open_product_window, run};
 use window_host::window_host;
 
@@ -955,16 +948,6 @@ impl ContributedView {
         match &self.content {
             super::workbench::ExtensionView::Layout(view, _) => view,
             _ => panic!("contributed view is not a layout"),
-        }
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    fn tree(&self) -> &Entity<super::tree_view::TreeView> {
-        match &self.content {
-            super::workbench::ExtensionView::Tree(view) => view,
-            super::workbench::ExtensionView::Layout(..) => {
-                panic!("contributed view is not a tree")
-            }
         }
     }
 }
@@ -2740,12 +2723,6 @@ impl KnotWindow {
         self.dispatch_command(command, target, cx);
     }
 
-    #[cfg(test)]
-    fn open_command_palette(&mut self, cx: &mut Context<Self>) {
-        let origin = self.capture_command_target(cx);
-        self.open_command_palette_from(origin, cx);
-    }
-
     /// The keymap view kind of a captured target's focused tab; contributed
     /// frames and native tools share this path instead of a window-level
     /// special case.
@@ -3000,21 +2977,8 @@ impl KnotWindow {
         }
     }
 
-    /// Present a lifecycle-authorized picker, or reject when another extension
-    /// interaction already owns this window.
-    #[cfg(test)]
-    pub(crate) fn begin_picker(
-        &mut self,
-        owner: TransientOwner,
-        title: String,
-        items: Vec<knot_protocol::PickerItem>,
-        highlights: Option<tokio::sync::watch::Sender<PickerHighlight>>,
-        cx: &mut Context<Self>,
-    ) -> Result<tokio::sync::oneshot::Receiver<TransientOutcome>, TransientError> {
-        self.begin_owned_picker(Some(owner), title, items, highlights, cx)
-    }
-
-    /// As [`Self::begin_picker`], with scope tabs.
+    /// Present a lifecycle-authorized picker with scope tabs, or reject when
+    /// another extension interaction already owns this window.
     pub(crate) fn begin_tabbed_picker(
         &mut self,
         owner: TransientOwner,
@@ -3493,12 +3457,6 @@ impl KnotWindow {
         cx.global::<ApplicationFileSystems>().0.clone()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    fn new_tab(&mut self, cx: &mut Context<Self>) {
-        let pane = self.workbench.read(cx).focused_pane_id();
-        self.new_document_in_pane(pane, cx);
-    }
-
     fn new_document_in_pane(
         &mut self,
         pane: Option<PaneId>,
@@ -3556,21 +3514,6 @@ impl KnotWindow {
             document,
             OpenTarget::at(cx.weak_entity(), &self.workbench, pane, tab, cx),
         ))
-    }
-
-    /// Opens a focused terminal starting in `directory`, or the home
-    /// directory. In a container tool window it opens beside the terminal in
-    /// `pane` when that is in the container, else in its last focused pane; in
-    /// the center, beside `pane` or in the center pane.
-    #[cfg(test)]
-    fn new_terminal_in_pane(
-        &mut self,
-        pane: Option<PaneId>,
-        location: &operations::TerminalLocation,
-        directory: Option<std::path::PathBuf>,
-        cx: &mut Context<Self>,
-    ) -> Option<OpenTarget> {
-        self.new_terminal_running_in_pane(pane, location, directory, None, cx)
     }
 
     /// Opens a terminal that runs `command`, or the login shell, where
@@ -3741,14 +3684,6 @@ impl KnotWindow {
         change.attached
     }
 
-    #[cfg(test)]
-    fn split(&mut self, direction: SplitDirection, cx: &mut Context<Self>) {
-        let Some(pane) = self.workbench.read(cx).focused_pane_id() else {
-            return;
-        };
-        let _ = self.split_pane(pane, direction, SplitPlacement::After, cx);
-    }
-
     /// Open a new tab beside `pane`: a view of its document, or a plain shell
     /// for a terminal. A command terminal in a tool window has no split, which
     /// would open a shell among the commands.
@@ -3865,11 +3800,6 @@ impl KnotWindow {
         true
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    fn focus_active_editor(&mut self, cx: &mut Context<Self>) {
-        self.focus_active_surface(cx);
-    }
-
     /// Raise a notice in this window for an outcome nothing else on screen
     /// shows.
     pub(super) fn raise_notice(
@@ -3954,14 +3884,6 @@ pub(super) fn raise_notice(
     );
 }
 
-#[cfg(any(test, feature = "test-support"))]
-fn create_untitled_document(documents: &Entity<DocumentCollection>, cx: &mut App) -> DocumentId {
-    let model = cx.new(|_| Buffer::new(BufferModel::from_text("")));
-    documents.update(cx, |documents, cx| {
-        documents.create_untitled("Untitled", model, cx)
-    })
-}
-
 fn resource_title(uri: &super::resource::ResourceUri) -> String {
     uri.as_url()
         .path_segments()
@@ -3973,6 +3895,10 @@ fn resource_title(uri: &super::resource::ResourceUri) -> String {
         .unwrap_or_else(|| uri.to_string())
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+#[cfg(any(test, feature = "test-support"))]
+use testing::create_untitled_document;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) mod driver;
 #[cfg(test)]

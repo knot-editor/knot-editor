@@ -1,4 +1,4 @@
-//! Controls through which tests drive and observe the recovery.
+//! Controls through which tests drive and observe the recovery store.
 
 use super::*;
 

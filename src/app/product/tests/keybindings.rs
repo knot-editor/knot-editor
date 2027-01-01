@@ -228,7 +228,7 @@ fn config_remaps_product_keys_without_changing_menu_or_palette_dispatch(cx: &mut
         .unwrap()
         .unwrap();
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.refresh().unwrap();
@@ -504,7 +504,7 @@ async fn keybinding_adapter_enters_the_product_dispatcher(cx: &mut TestAppContex
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, window_handle) = product_window(document, model, cx);
     cx.update_window(window_handle, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
 
@@ -543,7 +543,7 @@ fn personal_global_binding_overrides_editor_default_in_every_window(cx: &mut Tes
         let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
         let (window, native_window) = product_window(document, model.clone(), cx);
         cx.update_window(native_window, |_, _, cx| {
-            window.update(cx, |window, cx| window.focus_active_editor(cx))
+            window.update(cx, |window, cx| window.focus_active_surface(cx))
         })
         .unwrap();
         windows.push((native_window, model));
@@ -589,7 +589,7 @@ fn unbinding_an_unmapped_letter_preserves_editor_input(cx: &mut TestAppContext) 
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
     native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     });
     cx.update(|cx| {
         let owner = BindingOwner::Extension(ExtensionKey::new(
@@ -617,7 +617,7 @@ fn editor_unbind_leaves_global_binding_available_in_terminal(cx: &mut TestAppCon
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     // A named key, because Windows and Linux terminals leave ctrl with a
@@ -672,7 +672,7 @@ fn sequence_prefix_dispatches_the_product_command(cx: &mut TestAppContext) {
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.refresh().unwrap();
@@ -728,7 +728,7 @@ fn shift_shift_runs_its_command_unless_a_tap_is_late_or_clicked(cx: &mut TestApp
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.update(|cx| {
@@ -784,7 +784,7 @@ fn unavailable_high_priority_binding_does_not_invoke_native_default(cx: &mut Tes
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.update(|cx| {
@@ -834,7 +834,7 @@ fn windows_native_ctrl_shift_p_opens_command_palette(cx: &mut TestAppContext) {
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     cx.refresh().unwrap();
@@ -872,7 +872,7 @@ fn personal_config_ctrl_shift_p_opens_command_palette(cx: &mut TestAppContext) {
         .unwrap()
         .unwrap();
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
     })
     .unwrap();
     cx.refresh().unwrap();
@@ -892,7 +892,7 @@ fn macos_emacs_keys_edit_through_the_knot_preset(cx: &mut TestAppContext) {
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
     native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     });
     press_keys(
         &window,
@@ -985,7 +985,7 @@ fn selected_contributed_preset_replaces_knot_beneath_extension_bindings(cx: &mut
         .unwrap()
         .unwrap();
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
     })
     .unwrap();
     let tabs = |cx: &mut TestAppContext| {
@@ -1029,7 +1029,7 @@ fn show_keybindings_lists_owners_and_overrides_and_runs_the_accepted_command(
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
     cx.update_window(native_window, |_, _, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     })
     .unwrap();
     let save = crate::app::keys::Keystroke::parse("secondary-s")
@@ -1143,7 +1143,7 @@ fn a_key_falls_through_while_its_commands_condition_is_false(cx: &mut TestAppCon
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
     native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     });
     let ran = |name: &str, cx: &gpui::App| {
         cx.try_global::<crate::app::commands::ApplicationKeyContexts>()
@@ -1202,7 +1202,7 @@ fn editor_key_contexts_resolve_live_and_end_with_their_lifecycle(cx: &mut TestAp
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
     native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     });
     let editor = cx.read(|cx| {
         window
@@ -1268,7 +1268,7 @@ fn focused_editor_window(
                 editor.set_selection(3, 3, crate::app::editor::Reveal::Nearest, cx)
             })
         });
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     });
     (window, model)
 }

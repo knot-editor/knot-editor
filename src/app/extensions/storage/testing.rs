@@ -1,4 +1,4 @@
-//! Controls through which tests drive and observe the storage.
+//! Controls through which tests drive and observe extension storage.
 
 use super::*;
 

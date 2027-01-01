@@ -112,12 +112,6 @@ pub(super) fn show_native_window(
     })
 }
 
-#[cfg(test)]
-pub(super) fn open_tab_transfer_window(cx: &mut App) -> Task<Result<WindowHandle<KnotWindow>>> {
-    let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
-    open_tab_transfer_window_with_bounds(bounds, cx)
-}
-
 pub(super) fn open_tab_tear_out_window(
     pointer: Point<Pixels>,
     cx: &mut App,
@@ -1028,3 +1022,8 @@ fn window_titlebar() -> Option<TitlebarOptions> {
         traffic_light_position: native_row.then(|| point(px(14.), px(14.))),
     })
 }
+
+#[cfg(test)]
+mod testing;
+#[cfg(test)]
+pub(in crate::app::product) use testing::open_tab_transfer_window;

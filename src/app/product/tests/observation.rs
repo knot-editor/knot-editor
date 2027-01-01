@@ -762,7 +762,7 @@ fn deactivation_publishes_null_targets_without_repaint_events(cx: &mut TestAppCo
     visual.refresh().unwrap();
     visual.update(|native_window, cx| {
         native_window.activate_window();
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
     });
     let focused = take_events(visual);
     assert!(focused.iter().any(|event| matches!(
@@ -909,7 +909,7 @@ fn installed_application_observer_tracks_zero_window_activation_and_native_commi
     let (first, first_window) = product_window(document, model.clone(), cx);
     cx.update_window(first_window, |_, native_window, cx| {
         native_window.activate_window();
-        first.update(cx, |window, cx| window.focus_active_editor(cx));
+        first.update(cx, |window, cx| window.focus_active_surface(cx));
     })
     .unwrap();
     let initial = report(&first, first_window, cx);

@@ -61,7 +61,7 @@ fn personal_config_gates_product_windows_and_keeps_extension_failures_independen
     install_globals(cx);
     install_launch_gate(cx);
     let host = cx.update(install_host);
-    cx.update(|cx| super::super::dispatch_launch_request(None, cx));
+    cx.update(|cx| super::super::launch::dispatch_launch_request(None, cx));
     assert!(cx.windows().is_empty());
     host.update(cx, |host, cx| {
         host.start_product_startup(
@@ -113,7 +113,7 @@ fn personal_config_gates_product_windows_and_keeps_extension_failures_independen
     let text = &launch_reports[0];
     assert!(text.contains("- `@example/bad`"), "{text}");
     assert!(text.contains("- `@example/good`"), "{text}");
-    cx.update(|cx| super::super::dispatch_launch_request(None, cx));
+    cx.update(|cx| super::super::launch::dispatch_launch_request(None, cx));
     settle(cx);
     assert_eq!(cx.windows().len(), 2);
     let later = *cx
@@ -137,7 +137,7 @@ fn queued_file_open_runs_only_after_configured_startup(cx: &mut TestAppContext) 
     cx.update(super::super::launch::bind_product_keys);
     install_launch_gate(cx);
     let host = cx.update(install_host);
-    cx.update(|cx| super::super::dispatch_launch_request(Some(request.into()), cx));
+    cx.update(|cx| super::super::launch::dispatch_launch_request(Some(request.into()), cx));
     assert!(cx.windows().is_empty());
     host.update(cx, |host, cx| {
         host.start_product_startup(
@@ -187,7 +187,7 @@ fn pre_init_failure_skips_extensions_and_opens_only_the_error_window(cx: &mut Te
     let queued = OpenRequest::from_uri_for_product(
         ResourceUri::parse("file:///never-open-on-failure.txt").unwrap(),
     );
-    cx.update(|cx| super::super::dispatch_launch_request(Some(queued.clone().into()), cx));
+    cx.update(|cx| super::super::launch::dispatch_launch_request(Some(queued.clone().into()), cx));
     assert!(cx.windows().is_empty());
     host.update(cx, |host, cx| {
         host.start_product_startup(
@@ -213,7 +213,7 @@ fn pre_init_failure_skips_extensions_and_opens_only_the_error_window(cx: &mut Te
             .collect::<Vec<_>>()
     });
     assert!(!names.contains(&"config.before-failure".to_owned()));
-    cx.update(|cx| super::super::dispatch_launch_request(Some(queued.into()), cx));
+    cx.update(|cx| super::super::launch::dispatch_launch_request(Some(queued.into()), cx));
     assert_eq!(cx.windows().len(), 1);
 }
 
@@ -600,7 +600,7 @@ fn checked_authoring_examples_run_as_an_installed_version_one_package(cx: &mut T
     let completion = dispatch_product_command(
         &window,
         native_window,
-        super::super::SHOW_COMPLETIONS_COMMAND,
+        crate::app::commands::dispatch::SHOW_COMPLETIONS_COMMAND,
         cx,
     );
     assert_eq!(wait_for_command(completion, cx), CommandOutcome::Completed);

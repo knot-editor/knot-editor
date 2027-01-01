@@ -1,4 +1,4 @@
-//! Controls through which tests drive and observe the extension.
+//! Controls through which tests drive and observe the command bridge.
 
 use super::*;
 

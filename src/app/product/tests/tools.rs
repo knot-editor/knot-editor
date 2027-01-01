@@ -345,7 +345,7 @@ fn status_target_follows_the_focused_or_last_visible_editor(cx: &mut TestAppCont
             window.update(cx, |window, cx| {
                 window.observe_application_focus(native_window, cx)
             });
-            window.update(cx, |window, cx| window.focus_active_editor(cx));
+            window.update(cx, |window, cx| window.focus_active_surface(cx));
         })
         .unwrap();
         cx.update_window(native_window, |_, native_window, cx| {

@@ -116,12 +116,6 @@ pub(super) fn open(spec: FloatingSpec, cx: &mut App) -> Task<Result<WindowHandle
 }
 
 impl FloatingWindow {
-    /// The layout the window shows.
-    #[cfg(test)]
-    pub(crate) fn view(&self) -> &Entity<LayoutView> {
-        &self.view
-    }
-
     /// Run the command `keystroke` is bound to, when the window takes it;
     /// false otherwise, so the key goes on to the focused view.
     pub(super) fn key_down(
@@ -230,3 +224,6 @@ impl Render for FloatingWindow {
             )
     }
 }
+
+#[cfg(test)]
+mod testing;

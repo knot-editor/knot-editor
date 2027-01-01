@@ -1,4 +1,4 @@
-//! Controls through which tests drive and observe the process.
+//! Controls through which tests drive and observe extension processes.
 
 use super::*;
 

@@ -98,9 +98,7 @@ pub(super) fn show(cx: &mut App) {
     .detach_and_log_err(cx);
 }
 
-/// The About window, while one is open.
 #[cfg(test)]
-pub(super) fn about_window(cx: &App) -> Option<WindowHandle<FloatingWindow>> {
-    let AboutWindow(window) = cx.try_global::<AboutWindow>()?;
-    cx.windows().contains(&(*window).into()).then_some(*window)
-}
+mod testing;
+#[cfg(test)]
+pub(in crate::app::product) use testing::about_window;

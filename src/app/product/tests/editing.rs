@@ -10,7 +10,7 @@ async fn editing_commands_keep_the_captured_view_and_native_clipboard(cx: &mut T
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
     let (target, dispatcher) = native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
         let target = window.update(cx, |window, cx| window.capture_command_target(cx));
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(
             "fn café() {\n    👩‍💻\n}\n".into(),
@@ -345,7 +345,7 @@ fn product_editor_accepts_utf16_composition_and_grapheme_deletion(cx: &mut TestA
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, window_handle) = product_window(document, model.clone(), cx);
     cx.update_window(window_handle, |_, native_window, cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
         let editor = window
             .read(cx)
             .workbench
@@ -392,7 +392,7 @@ fn editing_keybindings_use_semantic_commands(cx: &mut TestAppContext) {
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
     native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx))
+        window.update(cx, |window, cx| window.focus_active_surface(cx))
     });
     press_keys(&window, "enter", cx);
     settle(cx);
@@ -488,7 +488,7 @@ async fn undo_command_routes_to_the_captured_editor(cx: &mut TestAppContext) {
         model.update(cx, |model, _| model.replace(0..0, "edit").unwrap());
     });
     let (target, dispatcher) = native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
         let target = window.update(cx, |window, cx| window.capture_command_target(cx));
         (target, cx.global::<ApplicationProductCommands>().0.clone())
     });
@@ -555,7 +555,7 @@ async fn every_editor_motion_command_reaches_the_focused_view(cx: &mut TestAppCo
     let window = headless_window(document, model, cx);
     let native_window = Headless;
     let target = native_window.run(cx, |cx| {
-        window.update(cx, |window, cx| window.focus_active_editor(cx));
+        window.update(cx, |window, cx| window.focus_active_surface(cx));
         window.update(cx, |window, cx| window.capture_command_target(cx))
     });
     let dispatcher = cx.read(|cx| cx.global::<ApplicationProductCommands>().0.clone());

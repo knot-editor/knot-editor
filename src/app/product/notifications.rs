@@ -106,35 +106,6 @@ pub(super) struct NoticePopups {
     exits: HashMap<u64, Task<()>>,
 }
 
-impl NoticePopups {
-    #[cfg(test)]
-    pub(super) fn shown(&self) -> Vec<u64> {
-        self.cards
-            .iter()
-            .filter(|card| !card.leaving)
-            .map(|card| card.notice.id)
-            .collect()
-    }
-
-    #[cfg(test)]
-    pub(super) fn painted(&self) -> usize {
-        self.cards.len()
-    }
-
-    /// The fraction of a popup's timeout still to run, if it dismisses itself.
-    #[cfg(test)]
-    pub(super) fn remaining(&self, id: u64, now: Instant) -> Option<f32> {
-        self.countdowns.get(&id).map(|countdown| {
-            (1. - countdown.elapsed(now).as_secs_f32() / self.timeout.as_secs_f32()).max(0.)
-        })
-    }
-
-    #[cfg(test)]
-    pub(super) fn more(&self) -> usize {
-        self.more
-    }
-}
-
 /// Stroke the arc that starts at the top and sweeps clockwise over `fraction`
 /// of a full turn.
 fn paint_arc(
@@ -646,3 +617,6 @@ impl KnotWindow {
         }
     }
 }
+
+#[cfg(test)]
+mod testing;

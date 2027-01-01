@@ -80,7 +80,7 @@ impl Launch {
             super::super::finish_product_startup(Ok(()), cx);
             // Requests arriving while restoration stages wait for it.
             for request in requests {
-                super::super::dispatch_launch_request(Some(request.into()), cx);
+                super::super::launch::dispatch_launch_request(Some(request.into()), cx);
             }
         });
         assert!(wait_for_product_startup(cx));
@@ -460,7 +460,7 @@ fn queued_requests_open_after_restoration_without_duplicating_documents(cx: &mut
     });
 
     // A reopen after launch opens one empty window and restores nothing.
-    cx.update(|cx| super::super::dispatch_launch_request(None, cx));
+    cx.update(|cx| super::super::launch::dispatch_launch_request(None, cx));
     settle(cx);
     let windows = windows_by_creation(cx);
     assert_eq!(windows.len(), 3);
@@ -483,7 +483,9 @@ fn a_launch_batch_goes_to_the_windows_that_hold_its_paths(cx: &mut TestAppContex
             .iter()
             .map(|path| OpenRequest::from_uri_for_product(uri(path)))
             .collect::<Vec<_>>();
-        cx.update(|cx| super::super::dispatch_launch_request(Some(LaunchBatch::new(requests)), cx));
+        cx.update(|cx| {
+            super::super::launch::dispatch_launch_request(Some(LaunchBatch::new(requests)), cx)
+        });
         settle(cx);
     };
 
@@ -523,7 +525,7 @@ fn a_file_of_two_windows_projects_goes_to_the_most_recently_focused(cx: &mut Tes
     // The window opened last is the newer, until the first is focused.
     first.update(cx, |window, cx| window.activate_window(cx));
     let request = OpenRequest::from_uri_for_product(uri("a/one.txt"));
-    cx.update(|cx| super::super::dispatch_launch_request(Some(request.into()), cx));
+    cx.update(|cx| super::super::launch::dispatch_launch_request(Some(request.into()), cx));
     settle(cx);
     assert_eq!(texts(&first, cx), ["one"]);
     assert!(texts(&second, cx).is_empty());

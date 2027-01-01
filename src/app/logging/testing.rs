@@ -1,4 +1,4 @@
-//! Controls through which tests drive and observe the logging.
+//! Controls through which tests drive and observe logging.
 
 use super::*;
 
