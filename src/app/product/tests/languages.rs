@@ -210,7 +210,8 @@ fn registered_languages_detect_on_open_and_save_as_and_follow_teardown(cx: &mut 
     );
 
     // An explicit language publishes documentChanged and holds until the
-    // document returns to detection; an unregistered one reports plain take_application_events(cx);
+    // document returns to detection; an unregistered one reports plain text.
+    take_application_events(cx);
     let execution = dispatch_product_command_with(
         &window,
         native_window,
