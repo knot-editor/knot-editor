@@ -321,7 +321,7 @@ async fn examine(
 /// Open the resources of one batch where [`knot_model::launch::place`] puts
 /// them and focus the window it names, which it returns. A window the batch
 /// creates presents the startup `recovery`, which the first one takes.
-fn place_batch(
+pub(super) fn place_batch(
     items: Vec<PlacedRequest>,
     recovery: &mut Option<crate::app::recovery::StartupRecovery>,
     cx: &mut App,

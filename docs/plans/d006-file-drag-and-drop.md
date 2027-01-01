@@ -52,12 +52,12 @@ needs no platform code.
 ### 1. Files open in the editor area ✅
 
 `drop_resources` in `src/app/product/tab_drag.rs` opens dropped files and
-explorer rows through one path; dropped folders are ignored until checkpoint 2.
+explorer rows through one path.
 `FileDropEvent::Exited` clears the preview in `drag_listener`, since
 `on_file_drop_exit` misses exits over an element that covers the root. See
 [semantic UI](../architecture/semantic-ui.md).
 
-### 2. Folders open through launch placement
+### 2. Folders open through launch placement 🚧
 
 **Implementation context**
 - `src/app/product/launch.rs`: pass the folders to `place_batch`, which already

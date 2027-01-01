@@ -2,6 +2,7 @@
 //! application, onto the editor area.
 use super::operations::empty_product_window;
 use super::*;
+use crate::app::product::windows_by_activation;
 use crate::app::workbench::Area;
 use crate::test_support::settle;
 use gpui::{
@@ -374,6 +375,12 @@ impl FileDrops {
         }
     }
 
+    /// The URI of the folder `name`, as a window's root has it.
+    fn folder(&self, name: &str) -> ResourceUri {
+        let path = self.directory.path().join(name);
+        ResourceUri::from_url(url::Url::from_file_path(path).unwrap())
+    }
+
     /// Drag `names` in from another application to `to(visual)`, returning
     /// that position and whether a preview shows.
     fn enter(
@@ -450,15 +457,82 @@ fn a_dropped_file_opens_in_the_pane_under_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn dropped_files_open_in_order_and_folders_are_ignored(cx: &mut TestAppContext) {
+fn dropped_files_open_in_order(cx: &mut TestAppContext) {
     let drops = FileDrops::new(cx);
     drops.drop(
-        &["a.txt", "sub", "b.txt", "c.txt"],
+        &["a.txt", "b.txt", "c.txt"],
         pane_center,
         &[&["a.txt", "b.txt", "c.txt"]],
         cx,
     );
-    cx.read(|cx| assert_eq!(cx.windows().len(), 1));
+}
+
+/// The open windows that have `root` as their workspace root.
+fn windows_of(root: &ResourceUri, cx: &TestAppContext) -> Vec<Entity<KnotWindow>> {
+    cx.read(|cx| {
+        windows_by_activation(cx)
+            .into_iter()
+            .filter(|window| {
+                let workspace = window.read(cx).workspace.snapshot();
+                workspace.roots().iter().any(|open| open.uri == *root)
+            })
+            .collect()
+    })
+}
+
+fn most_recent_window(cx: &TestAppContext) -> Entity<KnotWindow> {
+    cx.read(|cx| windows_by_activation(cx).remove(0))
+}
+
+#[gpui::test]
+fn a_dropped_folder_opens_one_window_and_never_splits(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    let sub = drops.folder("sub");
+    let before = cx.read(|cx| windows_by_activation(cx).len());
+    let panes = open_files(&drops.window, cx);
+    let (position, _) = drops.enter(&["sub"], pane_right_edge, cx);
+    drops.submit(position, cx);
+    crate::test_support::wait_until(cx, |cx| windows_of(&sub, cx).len() == 1);
+    settle(cx);
+    assert_eq!(cx.read(|cx| windows_by_activation(cx).len()), before + 1);
+    assert!(most_recent_window(cx) == windows_of(&sub, cx)[0]);
+    assert!(windows_of(&sub, cx)[0] != drops.window);
+    assert_eq!(open_files(&drops.window, cx), panes);
+}
+
+#[gpui::test]
+fn a_dropped_folder_that_is_open_focuses_its_window(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    let sub = drops.folder("sub");
+    let other = cx.update(|cx| super::super::launch::open_product_window_with(None, None, cx));
+    other.update(cx, |window, cx| {
+        window.replace_workspace_roots(vec![sub], cx);
+    });
+    drops.window.update(cx, |window, cx| window.activate(cx));
+    settle(cx);
+    assert!(most_recent_window(cx) == drops.window);
+    let before = cx.read(|cx| windows_by_activation(cx).len());
+    let (position, _) = drops.enter(&["sub"], pane_center, cx);
+    drops.submit(position, cx);
+    crate::test_support::wait_until(cx, |cx| most_recent_window(cx) == other);
+    assert_eq!(cx.read(|cx| windows_by_activation(cx).len()), before);
+}
+
+#[gpui::test]
+fn a_mixed_drop_opens_files_at_the_target_and_focuses_the_folder(cx: &mut TestAppContext) {
+    let drops = FileDrops::new(cx);
+    let sub = drops.folder("sub");
+    drops.drop(
+        &["a.txt", "sub", "b.txt"],
+        pane_right_edge,
+        &[&[], &["a.txt", "b.txt"]],
+        cx,
+    );
+    settle(cx);
+    let opened = windows_of(&sub, cx);
+    assert_eq!(opened.len(), 1);
+    assert!(most_recent_window(cx) == opened[0]);
+    assert!(opened[0] != drops.window);
 }
 
 #[gpui::test]

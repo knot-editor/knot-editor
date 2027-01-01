@@ -704,7 +704,8 @@ impl KnotWindow {
     }
 
     /// Resources dropped at `position`: open them in the pane or split the
-    /// pointer was over. Folders from another application are ignored.
+    /// pointer was over. Folders from another application open through launch
+    /// placement instead, which decides the window that ends up focused.
     pub(super) fn drop_resources(
         &mut self,
         source: ResourceDragSource,
@@ -719,12 +720,19 @@ impl KnotWindow {
         };
         let providers = Self::filesystems(cx);
         let task = cx.spawn(async move |this, cx| {
-            let files = launch::resolve_batch(providers, LaunchBatch::new(requests))
-                .await
-                .into_iter()
-                .filter(|item| source == ResourceDragSource::TreeRow || !item.directory)
-                .map(|item| item.request)
-                .collect::<Vec<_>>();
+            let (folders, files): (Vec<_>, Vec<_>) =
+                launch::resolve_batch(providers, LaunchBatch::new(requests))
+                    .await
+                    .into_iter()
+                    .partition(|item| {
+                        source == ResourceDragSource::ExternalFiles && item.directory
+                    });
+            if !folders.is_empty() {
+                cx.update(|cx| {
+                    launch::place_batch(folders, &mut None, cx);
+                    cx.activate(true);
+                });
+            }
             if files.is_empty() {
                 return;
             }
@@ -735,7 +743,7 @@ impl KnotWindow {
             };
             // One after another, since a later open supersedes an earlier one
             // that is still loading.
-            for request in files {
+            for PlacedRequest { request, .. } in files {
                 let Ok(finished) = this.update(cx, |this, cx| {
                     let options = operations::OpenOptions {
                         replace_target,
