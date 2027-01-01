@@ -119,21 +119,10 @@ values between turns; tests of turns evaluate graph modules or commands.
 [development](../development.md). It reads tokens, so it misses gates that
 macros expand to.
 
-### 12. Accessors of the leaf crates 🚧
+### 12. Accessors of the leaf crates ✅
 
-**Implementation context**
-- `knot-host` (`scheduler.rs`, `engine/`, `pool.rs`, `timers.rs`),
-  `knot-model` (`buffer.rs`, `editor.rs`, `filesystem/`, `keymaps.rs`),
-  `knot-core`, and `knot-protocol`.
-- Delete accessors without users or that duplicate a production method. Move
-  the others to the owner's `testing.rs`, as
-  `src/app/extensions/host/testing.rs` does. Moved private methods need
-  explicit visibility. Where only some are used outside the crate, a second
-  `cfg(test)` `impl` block in the same file avoids dead-code warnings.
-
-**Validation:** `just check`; no assertion changes.
-
-**Model:** Sonnet.
+Each owner has its own child `testing.rs`. Accessors that one unit-test module
+uses are in that module.
 
 ### 13. Accessors of views and editors
 
