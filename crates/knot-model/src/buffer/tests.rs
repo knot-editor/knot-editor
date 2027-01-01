@@ -1,5 +1,5 @@
 use crate::indentation::IndentStyle;
-use knot_protocol::{DecorationStyle, TextEdit};
+use knot_protocol::{DecorationStyle, ExtensionId, ExtensionLifecycleId, TextEdit};
 
 use super::*;
 

@@ -10,7 +10,6 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
-    time::Duration,
 };
 
 use parking_lot::Mutex;
@@ -258,7 +257,9 @@ impl OwnerStorage {
             let transaction = connection.transaction()?;
             transaction.execute("INSERT INTO records VALUES ('key', '42')", [])?;
             started.send(()).unwrap();
-            resume.recv_timeout(Duration::from_secs(5)).unwrap();
+            resume
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap();
             transaction.commit()?;
             Ok(())
         })
@@ -349,6 +350,7 @@ mod tests {
     use futures::FutureExt as _;
     use pollster::block_on;
     use serde_json::json;
+    use std::time::Duration;
 
     fn store(root: &std::path::Path) -> ExtensionStorage {
         ExtensionStorage::new(root.to_owned())

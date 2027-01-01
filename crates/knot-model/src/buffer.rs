@@ -15,8 +15,8 @@ use knot_core::{
 };
 use knot_protocol::{BufferHandle, BufferSubscriptionId, ExtensionKey};
 use knot_protocol::{
-    ByteRange, ContributionChange, ContributionCommand, Decoration, EditorContribution,
-    ExtensionId, ExtensionLifecycleId, GutterMark, SnapshotText, VirtualText,
+    ByteRange, ContributionChange, ContributionCommand, Decoration, EditorContribution, GutterMark,
+    SnapshotText, VirtualText,
 };
 
 use crate::{
@@ -35,7 +35,10 @@ use crate::{
 /// An extension to own contributions in tests.
 #[cfg(any(test, feature = "test-support"))]
 pub fn fixture_owner() -> ExtensionKey {
-    ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1))
+    ExtensionKey::new(
+        knot_protocol::ExtensionId::new(1),
+        knot_protocol::ExtensionLifecycleId::new(1),
+    )
 }
 
 /// Where a decoration naming color `key` paints among overlapping ones:
