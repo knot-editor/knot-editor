@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D331**, and for bugs **B011**; take it for a new item and bump this line.
+The next unused ID is **D332**, and for bugs **B011**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -305,16 +305,6 @@ hold the analyses that support some items.
     `knot-launch` crate shared by `knot-cli` and `knot`, and add a
     socket-handoff integration test for `knot-cli`
     ([report](reports/architecture-review.md#crate-and-dependency-hygiene)).
-
-- **D329 — Keep the Cargo target folder from filling the disk** 🚧
-  - Depends on: none
-  - Description: The shared `target/debug` reaches over 100 GB within days,
-    which rules out working in two worktrees. Cargo never deletes old output:
-    after four days it held 145 builds of `knot`, 183 of `knot-app`, and 182 of
-    `knot-model`, plus 27 GB of incremental caches, and each test binary that
-    uses the application statically links V8 and gpui (about 200 MB). Find an
-    approach that keeps two worktrees affordable without slowing down edits
-    ([plan](plans/d329-cargo-target-size.md)).
 
 ## Features
 
@@ -832,6 +822,14 @@ and may move into a section above when daily use asks for them.
     such as the Markdown preview, shows no preview and does nothing when
     dropped, because the native child view takes the drag before gpui sees it.
     Make it open like a drop on any other pane.
+
+- **D331 — Retire the build directory sweeper**
+  - Depends on: none
+  - Description: `scripts/sweep-target.mjs` exists because Cargo never deletes
+    old build output
+    ([decision](decisions/platform.md#build-directory-size)). Remove it and its
+    `just` recipes once Cargo stabilizes build directory garbage collection
+    (`-Z gc`) and rustc ships the fix for #161824.
 
 - **D283 — Web views on Linux X11**
   - Depends on: none
