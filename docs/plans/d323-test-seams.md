@@ -22,7 +22,8 @@ Here "test gate" means `cfg(test)`, `cfg(feature = "test-support")`, and
   `testing.rs` child module, which reads its private fields.
 
 47 gates sit inside bodies today, and 308 gated functions sit in production
-files. No script enforces the rules; `docs/development.md` states them.
+files. `docs/development.md` states the rules, and a script run by `just lint`
+(alongside `scripts/check-test-calls.sh`) enforces them.
 
 ## Design
 
@@ -31,11 +32,15 @@ files. No script enforces the rules; `docs/development.md` states them.
   trash, the V8 platform, and the add-buffer chunk size.
 - **Windows go through a `WindowHost`**, a trait object in a global with
   `show`, `activate`, `focus_changed`, and `ended`. Production compiles only
-  `NativeWindows`. `HeadlessWindows` lives in the driver, and treats a window
-  that does have a native window as `NativeWindows` would. A native window
-  that is still opening is then no longer marked active early in tests.
+  `NativeWindows`. `HeadlessWindows` lives in the driver, tracks the windows
+  opened headlessly, and treats every other window (including a native window
+  that is still opening) as `NativeWindows` would. A native window that is
+  still opening is then no longer marked active early in tests.
 - **Counts are `tracing` events**, as `perf::trace_render` and `trace_paint`
-  already are. Tests count them with a subscriber scoped to their thread.
+  already are. Tests count them with a subscriber scoped to their thread,
+  using a helper in `knot-model` so leaf and integration tests can keep
+  callsites visible. New count events use `trace!` or a separate target
+  suppressed by `DEFAULT_FILTER` so `KNOT_LOG=knot::perf=debug` stays clean.
   Rejected: counter fields compiled into production structs.
 - **Held work is wrapped from outside.** The extension host reads its events
   from a stream it is given; the driver's stream can hold requests back.
@@ -77,10 +82,12 @@ there.
 ### 2. Inject the directories and the shell
 
 **Implementation context**
-- A global holds the config and log directories. `run` resolves it before
-  `logging` starts; `logging.rs` `log_directory` and `personal_config.rs`
-  `user_config_root` become its resolvers, without `TEST_DIRECTORY` and
-  `TEST_ROOT`. Readers: `application_log.rs`, `commands.rs`, `host/config.rs`.
+- `app::run` resolves the config and log directories before `logging::install`
+  starts (passing the log directory to it), then passes them into
+  `product::run` to install as a gpui global. `logging.rs` `log_directory` and
+  `personal_config.rs` `user_config_root` become the resolvers, without
+  `TEST_DIRECTORY` and `TEST_ROOT`. Readers: `application_log.rs`,
+  `commands.rs`, `host/config.rs`, `launch.rs`.
 - A global holds the default shell and its name, for `shell_name` and
   `TerminalSession::new` in `terminal/session.rs`. Tests install `/bin/sh`
   (`cmd.exe` on Windows); keep the comment on why.
@@ -101,9 +108,11 @@ terminal runs your login shell.
   its `focus_changed` and `ended` do nothing. `run` and the driver's
   `install_globals` install it.
 - Move `HeadlessWindows` from `product.rs` to `product/driver/`, with
-  `record_focused_tab` and the application-activation calls. The `setup.rs`
-  `headless_window` helper works today without the global, so it must install
-  the host.
+  `record_focused_tab` and the application-activation calls. Activate directly
+  only for windows registered as headless, delegating all others to
+  `NativeWindows`. The `setup.rs` `headless_window` helper works today without
+  the global, so it installs `HeadlessWindows` if absent and registers the
+  window into it without overwriting existing headless windows.
 
 **Validation:** a new windowed test that a window is not active before its
 native window attaches. Fix tests that relied on early activation, not the
@@ -152,8 +161,10 @@ host.
   `crates/knot-ext-workbench/tests/workbench/chrome.rs`. Skip what that file
   or `extensions/@knot/chrome/test/terminal.test.ts` already covers, and
   extend `TestWindow` where it cannot observe a result.
-- Delete the stand-ins and paired constants in `product/commands.rs`, the
-  fallback in `stripes.rs` `run_new_tab`, and the container registration in
+- Delete the `#[cfg(test)]` stand-in `#[command]` functions in
+  `product/commands.rs`, drop `#[cfg(not(test))]` from `NEW_TERMINAL_COMMAND`
+  and `TOGGLE_TERMINAL_COMMAND` (which menus and keymaps use), and delete the
+  fallback in `stripes.rs` `run_new_tab` and the container registration in
   `KnotWindow::new`.
 
 **Validation:** the moved tests; list in the commit any test dropped as
@@ -167,10 +178,15 @@ already covered.
 - Replace `work_counts.rs`, `paint_count` (`editor/view.rs`, `paint.rs`),
   `whole_text_reads` and `syntax_queries` (`knot-model` `buffer.rs`), `QUITS`,
   and `quit_requested` (`extensions/consent.rs`) with trace events. Reuse
-  `knot_model::perf` and its existing render and paint events.
-- One test subscriber counts events by name and field. Use
-  `logging::keep_callsites_visible_to_scoped_subscribers`. Counts that were
-  per buffer or per view need an identity field on the event.
+  `knot_model::perf`'s existing render and paint events; emit the rest at
+  `trace!` or under a separate target suppressed by `DEFAULT_FILTER` so
+  `KNOT_LOG=knot::perf=debug` frame traces stay clean. One trace event in
+  `quit_after_storage` replaces both `QUITS` and `quit_requested`.
+- Move `keep_callsites_visible_to_scoped_subscribers` down to `knot-model`
+  (available under `test-support`) so `knot-model` unit tests and `knot-ext-*`
+  integration tests calling `work_per_key` can use it. One test subscriber
+  counts events by name and field; counts that were per buffer or per view
+  need an identity field on the event.
 
 **Validation:** the existing tests that assert these counts, unchanged in what
 they require.
@@ -202,7 +218,8 @@ they require.
 - `EngineWork::Panic`: a V8 callback cannot unwind, so inject one hook that
   runs at the start of a turn.
 - `initialize` takes the V8 platform; tests pass the unprotected one.
-  `worker_count` comes from the config the test already has.
+  Remove the gated `worker_count` field from `scheduler.rs` `Shared`;
+  `SchedulerPool::worker_count` reads `self.workers.lock().len()` directly.
 
 **Validation:** the engine, pool, and scheduler tests.
 
@@ -211,10 +228,17 @@ they require.
 ### 10. Engine tests load real modules
 
 **Implementation context**
-- Delete `EngineWork::Script`, `EngineWork::FixtureModule`, and
-  `RootEvaluation::Script` in `engine/execution.rs` and `engine/capsule.rs`.
-  The `execute` and `execute_fixture_module` test helpers load their source
-  through the module graph, as packages do.
+- Delete `EngineWork::Script`, `EngineWork::FixtureModule`,
+  `RootEvaluation::Script`, and the test-only `source: Option<Arc<str>>`
+  branch in `RootEvaluation::Module` (`engine/execution.rs`, `engine/capsule.rs`).
+- `execute_fixture_module` loads a single-file `ModuleGraph` through the real
+  package loader.
+- `execute` calls that inspect JS expression values after a turn move to an
+  `eval_script` helper in `engine/testing.rs` outside `EngineWork` and
+  `RootEvaluation` (works even after `load_package`, without mutating
+  `ModuleRegistry`). The remaining calls that specifically test queued or
+  concurrent worker turns use a single-file `ModuleGraph` or a registered
+  command.
 
 **Validation:** the engine and pool tests.
 
@@ -233,9 +257,14 @@ they require.
 - `typography.rs` `report_missing_family`: skip a text system that lists no
   fonts in every build, inside the closure that runs once per family, since
   painting calls the function.
-- State the rules in `docs/development.md`.
+- Clean up the remaining `cfg_attr(not(test), allow(dead_code))` gates on
+  `CommandExecution` (`src/app/mod.rs`) and `OpenCommit::Workspace`
+  (`src/app/product.rs`).
+- State the rules in `docs/development.md` and add a check script to `just lint`
+  enforcing no test gates in function bodies and no paired `cfg`/`cfg(not)`
+  items.
 
-**Validation:** a search finds no test gate in a body and no paired items.
+**Validation:** `just check` passes with the new lint script enabled.
 
 **Model:** Sonnet.
 
