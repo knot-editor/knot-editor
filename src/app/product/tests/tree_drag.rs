@@ -48,17 +48,9 @@ fn load_source(
     loaded.lock().unwrap().take().unwrap().unwrap();
 }
 
-/// A window showing the tree of [`SOURCE`], laid out.
+/// A window showing the tree of [`SOURCE`], laid out and focused.
 fn tree_window(cx: &mut TestAppContext) -> gpui::AnyWindowHandle {
-    let documents = install_globals(cx);
-    cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
-    let document = cx.update(|cx| create_untitled_document(&documents, cx));
-    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
-    let (window, native_window) = product_window(document, model, cx);
-    load_source(&host, cx);
-    let tree = wait_for_contributed_view(&window, "example.drag", cx);
-    wait_for_api_condition(cx, |cx| tree.read(cx).root_labels().len() == 2);
+    let (native_window, tree) = unfocused_tree_window(cx);
     cx.update_window(native_window, |_, native_window, cx| {
         let handle = tree.read(cx).focus_handle(cx);
         handle.focus(native_window, cx);
@@ -68,6 +60,27 @@ fn tree_window(cx: &mut TestAppContext) -> gpui::AnyWindowHandle {
     settle(cx);
     cx.refresh().unwrap();
     native_window
+}
+
+/// A window showing the tree of [`SOURCE`] beside its focused document.
+fn unfocused_tree_window(
+    cx: &mut TestAppContext,
+) -> (
+    gpui::AnyWindowHandle,
+    Entity<crate::app::tree_view::TreeView>,
+) {
+    let documents = install_globals(cx);
+    cx.update(super::super::bind_product_keys);
+    let host = cx.update(super::super::super::extensions::host::install);
+    let document = cx.update(|cx| create_untitled_document(&documents, cx));
+    let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
+    let (window, native_window) = product_window(document, model, cx);
+    load_source(&host, cx);
+    let tree = wait_for_contributed_view(&window, "example.drag", cx);
+    wait_for_api_condition(cx, |cx| tree.read(cx).root_labels().len() == 2);
+    settle(cx);
+    cx.refresh().unwrap();
+    (native_window, tree)
 }
 
 fn center(
@@ -117,6 +130,19 @@ fn a_drop_reaches_the_view_command_with_both_rows_and_the_copy_flag(cx: &mut Tes
 #[gpui::test]
 fn dropped_files_reach_the_view_command_with_their_uris_and_the_row(cx: &mut TestAppContext) {
     let native_window = tree_window(cx);
+    drop_files(native_window, cx);
+}
+
+/// The command runs on the tree only while it has focus, which the drop gives
+/// it.
+#[gpui::test]
+fn files_dropped_on_a_tree_without_focus_reach_its_command(cx: &mut TestAppContext) {
+    let (native_window, _) = unfocused_tree_window(cx);
+    drop_files(native_window, cx);
+}
+
+/// Drop files on the folder row, and expect its command to get them.
+fn drop_files(native_window: gpui::AnyWindowHandle, cx: &mut TestAppContext) {
     let position = center(native_window, 0, cx);
     let mut visual = VisualTestContext::from_window(native_window, cx);
     visual.simulate_event(FileDropEvent::Entered {

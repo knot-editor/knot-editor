@@ -16,6 +16,7 @@ use super::{
     design_system, theme,
 };
 use crate::app::convert::ThemePaint as _;
+use crate::app::product::KnotWindow;
 use crate::app::zoom;
 use knot_model::entry::OpenRequest;
 use knot_model::resource::ResourceUri;
@@ -208,10 +209,14 @@ fn target_hooks<T: 'static>(
     })
     .on_drop::<T>(move |drag, window, cx| {
         if accepts(drag) {
-            dropped.update(cx, |tree, cx| {
-                tree.focus_handle(cx).focus(window, cx);
-                drop(tree, drag, &target, window, cx);
-            });
+            let handle = dropped.read(cx).focus_handle(cx);
+            handle.focus(window, cx);
+            // The window learns of the focus only on the next frame, so tell
+            // it now: the command runs on the tree only while it has focus.
+            if let Some(owner) = window.root::<KnotWindow>().flatten() {
+                owner.update(cx, |owner, cx| owner.focus_view(&handle, cx));
+            }
+            dropped.update(cx, |tree, cx| drop(tree, drag, &target, window, cx));
         }
     })
 }
