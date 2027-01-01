@@ -114,7 +114,7 @@ export function parseLog(repository: string, output: string): LogCommit[] {
       email,
       date: Number(time) * 1000,
       summary,
-      ...(file === null ? {} : { file: uris.join(repository, ...file.split("/")) }),
+      ...(file === null ? {} : { file: uris.join(repository, file) }),
     });
   }
   return commits;
@@ -192,11 +192,11 @@ export function parseDetails(repository: string, output: string): CommitDetails 
     const letter = fields[at]!.trim()[0];
     if (letter === undefined) continue;
     const status = STATUSES[letter] ?? "modified";
-    const first = uris.join(repository, ...(fields[(at += 1)] ?? "").split("/"));
+    const first = uris.join(repository, fields[(at += 1)] ?? "");
     // A rename or a copy has the old path before the new one.
     if (letter !== "R" && letter !== "C") files.push({ file: first, status });
     else {
-      const file = uris.join(repository, ...(fields[(at += 1)] ?? "").split("/"));
+      const file = uris.join(repository, fields[(at += 1)] ?? "");
       files.push(status === "renamed" ? { file, status, oldFile: first } : { file, status });
     }
   }

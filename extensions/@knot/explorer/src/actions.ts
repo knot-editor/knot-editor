@@ -112,7 +112,7 @@ async function create(state: ExplorerState, ctx: CommandContext, directory: bool
   const taken = async (name: string) => {
     const path = pathSegments(name);
     if ("problem" in path) return path.problem;
-    return (await files.stat(uris.join(parentUri, ...path.segments))) === null ? null : `${name} already exists here`;
+    return (await files.stat(uris.join(parentUri, path.segments.join("/")))) === null ? null : `${name} already exists here`;
   };
   const result = await whenLoaded(state, window, parentUri, () =>
     state.view!.editNewItem(parent, {
@@ -123,7 +123,7 @@ async function create(state: ExplorerState, ctx: CommandContext, directory: bool
   if (result.kind !== "accepted") return;
   const path = pathSegments(result.value);
   if ("problem" in path) return;
-  const uri = uris.join(parentUri, ...path.segments);
+  const uri = uris.join(parentUri, path.segments.join("/"));
   try {
     if (directory) await files.createDirectory(uri);
     else await files.createFile(uri);

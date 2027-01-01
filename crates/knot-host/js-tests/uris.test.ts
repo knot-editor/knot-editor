@@ -62,14 +62,12 @@ test("path is the decoded path, which starts at the letter on a drive", () => {
   for (const [uri, expected] of Object.entries(cases)) assert.equal(uris.path(uri), expected, uri);
 });
 
-test("join encodes each name as the host does", () => {
-  assert.equal(uris.join("file:///work/", "a b", "c.txt"), "file:///work/a%20b/c.txt");
+test("join encodes each segment as the host does", () => {
+  assert.equal(uris.join("file:///work/", "a b/c.txt"), "file:///work/a%20b/c.txt");
   assert.equal(uris.join("file:///", "a"), "file:///a");
   assert.equal(uris.join("file:///C:/", "a"), "file:///C:/a");
-  assert.equal(uris.join("file:///work"), "file:///work");
-  assert.equal(uris.join("file:///"), "file:///");
-  assert.equal(uris.join("file:///w", "a/b"), "file:///w/a%2Fb");
-  assert.equal(uris.join("file:///w", ..."a//b/".split("/")), "file:///w/a/b");
+  assert.equal(uris.join("file:///work", ""), "file:///work");
+  assert.equal(uris.join("file:///w", "a//b/"), "file:///w/a/b");
   assert.equal(uris.join("file:///", ""), "file:///");
   for (const name of ["+page@2.svelte", "a&b=c;d,e$f.txt", "[id]|x:y.ts", "100% #1?.md", "é^`{}<>\"\\.md", "!~*'().md"]) {
     const uri = uris.join("file:///w", name);

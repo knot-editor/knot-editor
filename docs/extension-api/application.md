@@ -255,7 +255,7 @@ text. `uris` does the arithmetic on them, filesystem and drive roots included:
 
 ```js
 const folder = uris.parent(document.resourceUri); // null for a root
-const config = uris.join(folder, "my config.json"); // encodes each name
+const config = uris.join(folder, "my config.json"); // encodes each segment
 uris.name(config); // "my config.json"
 uris.path(config); // "/work/my config.json", for display
 uris.contains(root, config);

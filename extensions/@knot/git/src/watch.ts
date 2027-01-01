@@ -26,7 +26,7 @@ type Watched = { readonly disposables: Disposable[] };
 const watched = new Map<string, Promise<Watched | null>>();
 
 /** The URI of an absolute path as Git prints it: `/a/b`, or `C:/a/b` on Windows. */
-const toUri = (path: string) => uris.join("file:///", ...path.split("/"));
+const toUri = (path: string) => uris.join("file:///", path);
 
 /** Whether Git printed an absolute path. */
 function isAbsolute(path: string | undefined): path is string {

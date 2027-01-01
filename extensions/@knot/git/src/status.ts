@@ -174,7 +174,7 @@ const DISCARD_WITH_STAGED = [action("Discard Including Staged", "git.discardWith
 
 /** The groups of the repository, in order; Conflicts is listed only when there are any. */
 function groupsOf(repository: string, found: Groups) {
-  const urisOf = (paths: string[]) => paths.map((path) => uris.join(repository, ...path.split("/")));
+  const urisOf = (paths: string[]) => paths.map((path) => uris.join(repository, path));
   const groups = [
     { id: "staged", label: "Staged", files: urisOf(found.staged), actions: [...UNSTAGE, ...DISCARD_WITH_STAGED] },
     { id: "unstaged", label: "Unstaged", files: urisOf(found.unstaged), actions: [...STAGE, ...DISCARD, ...DISCARD_WITH_STAGED] },
@@ -213,7 +213,7 @@ export async function status(repository: string) {
   if (oneByOne) compareNested(repository, groups.untracked);
   return {
     files: parse(result.stdout).map(({ path, status }) => ({
-      file: uris.join(repository, ...path.split("/")),
+      file: uris.join(repository, path),
       status,
     })),
     groups: groupsOf(repository, groups),

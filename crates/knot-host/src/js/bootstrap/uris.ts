@@ -57,9 +57,10 @@ export const uris = Object.freeze({
     const bare = barePath(path);
     return decodeEscapes(uriOf("", bare)).replace(/^\/(?=[a-z]:\/)/i, "");
   },
-  join(directory: string, ...names: string[]): string {
-    const { origin, path } = splitUri(directory);
-    return uriOf(origin, [barePath(path), ...names.filter((name) => name !== "").map(encodeSegment)].join("/"));
+  join(base: string, path: string): string {
+    const { origin, path: start } = splitUri(base);
+    const names = path.split("/").filter((name) => name !== "");
+    return uriOf(origin, [barePath(start), ...names.map(encodeSegment)].join("/"));
   },
   contains(root: string, uri: string): boolean {
     return encodedBelow(root, uri) !== null;

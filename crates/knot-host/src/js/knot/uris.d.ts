@@ -18,10 +18,10 @@ declare module "knot" {
     /** The path to show a person, with `/` separators on every platform:
      * `/work/a b.txt`, or `C:/work/a b.txt` on a Windows drive. */
     path(uri: string): string;
-    /** The URI of the path `names` below `directory`. Each name is one segment
-     * and is encoded, a slash in it included; empty names are skipped, so
-     * `...path.split("/")` joins a relative path. */
-    join(directory: string, ...names: string[]): string;
+    /** The URI of `path`, a relative path such as `src/a b.txt`, below `base`.
+     * Its segments are encoded and empty ones skipped; `.` and `..` are names
+     * like any other. */
+    join(base: string, path: string): string;
     /** Whether `uri` is `root` or lies below it, comparing whole segments. */
     contains(root: string, uri: string): boolean;
     /** The path of `uri` below `root`, with `/` separators: empty for `root`

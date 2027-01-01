@@ -54,7 +54,7 @@ async function nestedIn(repository: string): Promise<string[]> {
       const path = entry.slice(entry.indexOf("\n") + 1);
       if (path === "") continue;
       candidates.add(path);
-      declared.set(uris.join(repository, ...path.split("/")), false);
+      declared.set(uris.join(repository, path), false);
     }
   }
   const untracked = await git(repository, ["ls-files", "-z", "--others", "--exclude-standard", "--directory"]);
@@ -63,7 +63,7 @@ async function nestedIn(repository: string): Promise<string[]> {
   }
   const found: string[] = [];
   for (const path of candidates) {
-    const uri = uris.join(repository, ...path.split("/"));
+    const uri = uris.join(repository, path);
     if (!(await isRepository(uri))) continue;
     found.push(uri);
     if (declared.has(uri)) declared.set(uri, true);
