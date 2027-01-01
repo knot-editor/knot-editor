@@ -44,6 +44,9 @@ touches.
 - [Nightly distribution](decisions/platform.md#nightly-distribution):
   unsigned prereleases through a versioned cask in a separate tap; one build
   identity; Apple Silicon only.
+- [Build directory size](decisions/platform.md#build-directory-size): no
+  dependency debuginfo and a sweeper of our own, as neither `cargo-sweep` nor
+  stable Cargo cleans the build layout; shared build directories stay local.
 
 ## [Core and buffers](decisions/core-and-buffers.md)
 

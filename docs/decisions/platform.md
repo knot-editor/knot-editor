@@ -280,3 +280,24 @@ Criterion bench or focused test at the lowest boundary that catches it.
 
 Reference: [development](../development.md),
 [performance](../reports/performance.md).
+
+## Build directory size
+
+Cargo never deletes old build output, and a shared debug directory passed
+100 GB within days, which ruled out working in two worktrees. Dependencies
+build without debuginfo, while workspace crates keep line tables for
+backtraces. `dev` and `test` share one profile, since separate ones would build
+every dependency twice.
+
+Knot's own Node script removes what is stale: `cargo-sweep` 0.7.0 cleans
+nothing in Cargo 1.100's build layout, Cargo's `-Z gc` is nightly-only, and
+neither removes the object files that incremental compilation leaks with
+unpacked debuginfo on macOS (rustc #161824). Packed debuginfo would avoid the
+leak but runs `dsymutil` on every link, and turning incremental compilation off
+slows every edit. Dynamic linking would shrink the test binaries, but is
+incompatible with `inventory`'s link-time sections across crates.
+
+Sharing a build directory between worktrees stays a local setting: a committed
+one would impose one folder layout on every contributor and CI.
+
+Reference: [development](../development.md).
