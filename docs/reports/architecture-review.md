@@ -106,9 +106,7 @@ native events.
   (`src/app/extensions/host.rs:514-534`) spawns a detached `gpui::Task` + boxed
   future even for synchronous foreground reads; plain-JSON validation is
   duplicated in JS (`bootstrap/values.ts:40-74`) and Rust
-  (`marshal.rs:829-987`); 62 manual `impl HostSuccess` blocks exist across
-  `declarations.rs` and `handlers/*.rs` (only `TextSnapshot` needs custom
-  encoding).
+  (`marshal.rs:829-987`).
 
 ---
 
@@ -275,38 +273,12 @@ production code, `src/app` is **73,584 LOC** vs **42,793 LOC** in
 
 ### Concrete duplication and robustness hotspots
 
-- **Duplicate Rust DTOs and wrappers:**
-  - `PickerTab`, `PickerSection`, `PickerAction`, `PickerToggle` are duplicated
-    field-for-field between `crates/knot-protocol/src/lib.rs:892-960` and
-    `crates/knot-model/src/picker.rs` / `picker/session.rs`.
-  - Three SQLite open/schema-check wrappers: `recovery.rs:219-265` and
-    `extensions/storage.rs:334-374` duplicate ~40 lines of pragmas and schema
-    verification, while `state_database.rs:251-271` implements a third wrapper
-    omitting `busy_timeout`, `synchronous`, and `journal_mode`.
-  - Boilerplate: 62 manual `impl HostSuccess` blocks, 33
-    `impl From<AccessError>` blocks, 63 manual
-    `ExtensionKey::new(context.request.extension, context.request.lifecycle)`
-    calls, ~12 copy-pasted `u64` ID newtypes in `knot-protocol/src/lib.rs`,
-    `Modifiers` defined 3 times (`knot-model`, `knot-terminal`, `knot-webview`),
-    `ExitStatus` defined twice (`knot-process`, `knot-terminal`).
-  - Native view UI: manual scrollbar hover/drag state machines in both
-    `src/app/editor/` and `src/app/terminal/view.rs` (instead of shared
-    `scrollbar::over_list`), and three near-identical resize-drag structs in
-    `src/app/product.rs:1000-1026`.
-- **Duplicated & diverging TS across bundled packages (`extensions/@knot/*`):**
-  - `isGone(error)` copied 7 times across 6 packages with 4 different error-code
-    sets (`outline`, `bookmarks`, `vcs`, `word-highlight`, `diff`, `welcome`).
-  - URI trimming/containment helpers reimplemented 6+ times with inconsistent
-    handling of `"file:///"` (`extensions/lib/tree/src/uri.ts:4-6` and
-    `projects/src/inference.ts:8-10` strip `"file:///"` to `"file:"`).
-  - `utf8Length` implemented 3 ways (`vim`, `search`, `find`); `rowId`/`parseRowId`
-    repeated 3 times (`explorer`, `search`, `search-everywhere`).
-  - Hand-copied cross-package contract `.d.ts` files (`git/src/vcs.d.ts`,
-    `vcs/src/diff.d.ts`, `vim/src/bookmarks.d.ts`,
-    `vim/src/search-everywhere.d.ts`) with no drift check (overlaps with `D242`).
-- **Non-test `.unwrap()`/`.expect()` hotspots (479 calls across 107 files):**
-  29 stringly-typed native setting `.expect()` calls in `src/app/settings.rs`;
-  render/lifecycle `.unwrap()`s in `src/app/product/render.rs` (9), `open.rs`
-  (9), `product.rs` (8); and 50 `std::sync::Mutex::lock().unwrap()` calls across
-  `state_database.rs` (26), `extensions/storage.rs` (13), and `recovery.rs` (11)
-  (unlike `knot-host`, which uses non-poisoning `parking_lot::Mutex`).
+- **Duplicate Rust types:** `Modifiers` defined 3 times (`knot-model`,
+  `knot-terminal`, `knot-webview`), `ExitStatus` defined twice (`knot-process`,
+  `knot-terminal`). Their fields differ, and sharing them would couple
+  independent leaf crates.
+- **Hand-copied cross-package contract `.d.ts` files** (`git/src/vcs.d.ts`,
+  `vcs/src/diff.d.ts`, `vim/src/bookmarks.d.ts`,
+  `vim/src/search-everywhere.d.ts`) with no drift check (overlaps with `D242`).
+- **Non-test `.unwrap()`/`.expect()` hotspots:** render/lifecycle `.unwrap()`s in
+  `src/app/product/render.rs` (9), `open.rs` (9), and `product.rs` (8).
