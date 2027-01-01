@@ -92,26 +92,10 @@ Product tests open terminals with `open_docked_terminal` and
 The commands are tested against `@knot/chrome` in `knot-ext-workbench`. Product
 tests of the stripe and the new-tab button contribute their own container.
 
-### 7. Count with `tracing` 🚧
+### 7. Count with `tracing` ✅
 
-**Implementation context**
-- Replace `work_counts.rs`, `paint_count` (`editor/view.rs`, `paint.rs`),
-  `whole_text_reads` and `syntax_queries` (`knot-model` `buffer.rs`), `QUITS`,
-  and `quit_requested` (`extensions/consent.rs`) with trace events. Reuse
-  `knot_model::perf`'s existing render and paint events; emit the rest at
-  `trace!` or under a separate target suppressed by `DEFAULT_FILTER` so
-  `KNOT_LOG=knot::perf=debug` frame traces stay clean. One trace event in
-  `quit_after_storage` replaces both `QUITS` and `quit_requested`.
-- Move `keep_callsites_visible_to_scoped_subscribers` down to `knot-model`
-  (available under `test-support`) so `knot-model` unit tests and `knot-ext-*`
-  integration tests calling `work_per_key` can use it. One test subscriber
-  counts events by name and field; counts that were per buffer or per view
-  need an identity field on the event.
-
-**Validation:** the existing tests that assert these counts, unchanged in what
-they require.
-
-**Model:** Opus. Callsite caching can make counts flaky.
+Tests count `knot::perf` events with `TraceCounts`; see
+[development](../development.md).
 
 ### 8. Hold and observe host events from outside
 
