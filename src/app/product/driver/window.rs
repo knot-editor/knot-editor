@@ -12,11 +12,12 @@ use knot_protocol::{Command, CommandArgumentValue, CommandOutcome, DecorationSty
 use serde_json::Value;
 
 use crate::app::CommandExecution;
+
 use crate::app::editor::EditorViewState;
 use crate::app::keys::Keystroke;
 use crate::app::product::{
     ApplicationDocuments, ApplicationProductCommands, KnotWindow, OpenRequest, OpenTarget,
-    native_window, window_id, windows,
+    ProductCommandTarget, native_window, window_id, windows,
 };
 use crate::app::resource::ResourceUri;
 use crate::app::status_bar::{ApplicationStatusBar, BarItem};
@@ -52,12 +53,12 @@ impl std::fmt::Debug for TestWindow {
 }
 
 /// Run `update` with the application, inside `native_window` when there is one.
-fn in_window<R>(
-    native_window: Option<AnyWindowHandle>,
+pub(in crate::app::product) fn in_window<R>(
+    native_window: impl Into<Option<AnyWindowHandle>>,
     cx: &mut TestAppContext,
     update: impl FnOnce(&mut gpui::App) -> R,
 ) -> R {
-    match native_window {
+    match native_window.into() {
         Some(native_window) => cx
             .update_window(native_window, |_, _, cx| update(cx))
             .unwrap(),
@@ -90,6 +91,60 @@ pub(in crate::app::product) fn type_text(
 ) {
     window.update(cx, |window, cx| window.type_text(text, cx));
     settle(cx);
+}
+
+/// Focus the window's active surface and capture it as a command's target.
+pub(in crate::app::product) fn focused_command_target(
+    window: &Entity<KnotWindow>,
+    native_window: impl Into<Option<AnyWindowHandle>>,
+    cx: &mut TestAppContext,
+) -> ProductCommandTarget {
+    in_window(native_window, cx, |cx| {
+        window.update(cx, |window, cx| {
+            window.focus_active_surface(cx);
+            window.capture_command_target(cx)
+        })
+    })
+}
+
+/// Start the command `name` against `target`, as the product dispatches it.
+pub(in crate::app::product) fn dispatch_command(
+    name: &str,
+    arguments: CommandArgumentValue,
+    target: ProductCommandTarget,
+    cx: &mut TestAppContext,
+) -> CommandExecution {
+    cx.update(|cx| {
+        let dispatcher = cx.global::<ApplicationProductCommands>().0.clone();
+        dispatcher.update(cx, |dispatcher, cx| {
+            dispatcher.dispatch(
+                Command {
+                    name: name.into(),
+                    arguments,
+                },
+                target,
+                cx,
+            )
+        })
+    })
+}
+
+/// Wait until `execution` completes, failing after ten seconds.
+#[track_caller]
+pub(in crate::app::product) fn wait_for_command(
+    mut execution: CommandExecution,
+    cx: &mut TestAppContext,
+) -> CommandOutcome {
+    let mut outcome = None;
+    wait_until(cx, |_| {
+        match execution.completion.try_recv() {
+            Ok(done) => outcome = Some(done),
+            Err(tokio::sync::oneshot::error::TryRecvError::Empty) => {}
+            Err(error) => panic!("command completion closed: {error}"),
+        }
+        outcome.is_some()
+    });
+    outcome.unwrap()
 }
 
 /// An open editor popover, as the driver reads it.
@@ -127,14 +182,10 @@ pub struct TestCommand(CommandExecution);
 impl TestCommand {
     /// Wait until the command completes, failing after ten seconds, then
     /// settle, so the packages have seen what it changed.
-    pub fn finish(mut self, cx: &mut TestAppContext) -> CommandOutcome {
-        let mut outcome = None;
-        wait_until(cx, |_| {
-            outcome = self.0.completion.try_recv().ok();
-            outcome.is_some()
-        });
+    pub fn finish(self, cx: &mut TestAppContext) -> CommandOutcome {
+        let outcome = wait_for_command(self.0, cx);
         settle(cx);
-        outcome.unwrap()
+        outcome
     }
 }
 
@@ -277,25 +328,8 @@ impl TestWindow {
         arguments: CommandArgumentValue,
         cx: &mut TestAppContext,
     ) -> TestCommand {
-        let target = in_window(self.native_window, cx, |cx| {
-            self.window.update(cx, |window, cx| {
-                window.focus_active_surface(cx);
-                window.capture_command_target(cx)
-            })
-        });
-        TestCommand(cx.update(|cx| {
-            let dispatcher = cx.global::<ApplicationProductCommands>().0.clone();
-            dispatcher.update(cx, |dispatcher, cx| {
-                dispatcher.dispatch(
-                    Command {
-                        name: name.into(),
-                        arguments,
-                    },
-                    target,
-                    cx,
-                )
-            })
-        }))
+        let target = focused_command_target(&self.window, self.native_window, cx);
+        TestCommand(dispatch_command(name, arguments, target, cx))
     }
 
     /// Run the command `name` on the focused surface until it completes.
@@ -343,19 +377,12 @@ impl TestWindow {
                 window.capture_tab_target(pane, tab, cx).unwrap()
             })
         });
-        TestCommand(cx.update(|cx| {
-            let dispatcher = cx.global::<ApplicationProductCommands>().0.clone();
-            dispatcher.update(cx, |dispatcher, cx| {
-                dispatcher.dispatch(
-                    Command {
-                        name: name.into(),
-                        arguments: CommandArgumentValue::Null,
-                    },
-                    target,
-                    cx,
-                )
-            })
-        }))
+        TestCommand(dispatch_command(
+            name,
+            CommandArgumentValue::Null,
+            target,
+            cx,
+        ))
         .finish(cx)
     }
 
@@ -2049,7 +2076,11 @@ impl TestTree {
     }
 }
 
-fn open_target(window: &Entity<KnotWindow>, cx: &gpui::App) -> OpenTarget {
+/// The target of an open in `window`: its focused pane's active tab.
+pub(in crate::app::product) fn open_target(
+    window: &Entity<KnotWindow>,
+    cx: &gpui::App,
+) -> OpenTarget {
     let target_window = window.downgrade();
     let window = window.read(cx);
     let workbench = window.workbench.read(cx);

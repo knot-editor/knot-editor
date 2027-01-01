@@ -12,7 +12,7 @@ fn begin_open(
     uri: &str,
     cx: &mut TestAppContext,
 ) -> tokio::sync::oneshot::Receiver<Result<OpenCommit, OpenFailure>> {
-    let target = cx.read(|cx| current_open_target(window, cx));
+    let target = cx.read(|cx| open_target(window, cx));
     window.update(cx, |window, cx| {
         window.start_open_operation(
             OpenRequest::from_uri_for_product(ResourceUri::parse(uri).unwrap()),
@@ -31,7 +31,7 @@ fn semantic_open_returns_the_actual_created_or_reused_presentation(cx: &mut Test
     let placeholder = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(placeholder).unwrap().model().clone());
     let window = headless_window(placeholder, model, cx);
-    let original = cx.read(|cx| current_open_target(&window, cx));
+    let original = cx.read(|cx| open_target(&window, cx));
     let mut pending = begin_open(&window, "mem://product/notes.txt", cx);
     settle(cx);
     let OpenCommit::Document { document, target } = pending.try_recv().unwrap().unwrap() else {
@@ -186,7 +186,7 @@ async fn semantic_open_rejects_a_replaced_presentation_without_creating_a_docume
     let window = headless_window(document, model.clone(), cx);
     let pending = begin_open(&window, "mem://product/notes.txt", cx);
     wait_for_api_condition(cx, |_| provider.read_release.lock().unwrap().is_none());
-    let target = cx.read(|cx| current_open_target(&window, cx));
+    let target = cx.read(|cx| open_target(&window, cx));
     window.update(cx, |window, cx| {
         window.workbench.update(cx, |workbench, cx| {
             assert!(workbench.replace_tab_document(
@@ -400,7 +400,7 @@ await commands.register("operations.stale", async () => {
         if unload {
             host.update(cx, |host, cx| host.unload(key, cx).unwrap());
         } else {
-            let target = cx.read(|cx| current_open_target(&window, cx));
+            let target = cx.read(|cx| open_target(&window, cx));
             let document = cx.read(|cx| {
                 window
                     .read(cx)
@@ -1085,7 +1085,7 @@ fn loading_a_document_opens_it_without_a_tab_and_it_closes_with_its_last_view(
     let (window, window_handle) = product_window(placeholder, model, cx);
     let tabs = cx.read(|cx| window.read(cx).workbench.read(cx).tabs().count());
     let load = |cx: &mut TestAppContext| {
-        let target = cx.read(|cx| current_open_target(&window, cx));
+        let target = cx.read(|cx| open_target(&window, cx));
         let (sender, mut receiver) = tokio::sync::oneshot::channel();
         window.update(cx, |window, cx| {
             window.start_resource_operation(
@@ -1131,7 +1131,7 @@ fn loading_a_document_opens_it_without_a_tab_and_it_closes_with_its_last_view(
 
     // Showing it makes the tab its only view, so closing the tab closes it.
     cx.update_window(window_handle, |_, native_window, cx| {
-        let target = current_open_target(&window, cx);
+        let target = open_target(&window, cx);
         window.update(cx, |window, cx| {
             let shown = window.present_open_document(document, &target, &Default::default(), cx);
             let tab = shown.tab.unwrap();

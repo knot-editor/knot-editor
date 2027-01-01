@@ -693,7 +693,7 @@ async fn file_and_missing_file_open_replace_the_launch_placeholder(cx: &mut Test
     let model = cx.read(|cx| documents.read(cx).get(placeholder).unwrap().model().clone());
     let window = headless_window(placeholder, model, cx);
 
-    let target = cx.read(|cx| current_open_target(&window, cx));
+    let target = cx.read(|cx| open_target(&window, cx));
     window.update(cx, |window, cx| {
         window.start_open_request(
             OpenRequest::from_uri_for_product(
@@ -715,7 +715,7 @@ async fn file_and_missing_file_open_replace_the_launch_placeholder(cx: &mut Test
         assert!(matches!(document.state(), DocumentState::Persisted { .. }));
     });
 
-    let target = cx.read(|cx| current_open_target(&window, cx));
+    let target = cx.read(|cx| open_target(&window, cx));
     window.update(cx, |window, cx| {
         window.start_open_request(
             OpenRequest::from_uri_for_product(ResourceUri::parse("mem://product/new.txt").unwrap()),
@@ -745,7 +745,7 @@ async fn open_deduplicates_resources_and_rejects_stale_completions(cx: &mut Test
     let placeholder = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(placeholder).unwrap().model().clone());
     let window = headless_window(placeholder, model, cx);
-    let target = cx.read(|cx| current_open_target(&window, cx));
+    let target = cx.read(|cx| open_target(&window, cx));
 
     window.update(cx, |window, cx| {
         window.start_open_request(
@@ -782,7 +782,7 @@ async fn open_deduplicates_resources_and_rejects_stale_completions(cx: &mut Test
         );
     });
 
-    let target = cx.read(|cx| current_open_target(&window, cx));
+    let target = cx.read(|cx| open_target(&window, cx));
     window.update(cx, |window, cx| {
         window.start_open_request(
             OpenRequest::from_uri_for_product(ResourceUri::parse("mem://product/new.txt").unwrap()),
@@ -818,7 +818,7 @@ async fn folder_open_installs_a_workspace_and_failures_preserve_the_document(
     let placeholder = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(placeholder).unwrap().model().clone());
     let (window, _) = product_window(placeholder, model, cx);
-    let target = cx.read(|cx| current_open_target(&window, cx));
+    let target = cx.read(|cx| open_target(&window, cx));
 
     window.update(cx, |window, cx| {
         window.start_open_request(
@@ -858,7 +858,7 @@ async fn folder_open_installs_a_workspace_and_failures_preserve_the_document(
     );
     assert!(notice.actions.is_empty());
 
-    let target = cx.read(|cx| current_open_target(&window, cx));
+    let target = cx.read(|cx| open_target(&window, cx));
     window.update(cx, |window, cx| {
         window.start_open_request(
             OpenRequest::from_uri_for_product(ResourceUri::parse("mem://product/src").unwrap()),

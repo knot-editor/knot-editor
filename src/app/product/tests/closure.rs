@@ -272,7 +272,7 @@ fn replacing_a_prompted_editor_cannot_close_its_replacement(cx: &mut TestAppCont
     );
     let pending = dispatch_product_command(&control, control_window, "close.run", cx);
     wait_prompt(cx);
-    let target = cx.read(|cx| current_open_target(&first, cx));
+    let target = cx.read(|cx| open_target(&first, cx));
     first.update(cx, |window, cx| {
         window.workbench.update(cx, |workbench, cx| {
             assert!(workbench.replace_tab_document(
@@ -503,14 +503,14 @@ fn a_transferred_presentation_cannot_be_closed_through_its_old_target(cx: &mut T
     );
     let (document, model) = created_document(&documents, cx);
     let source = cx.read(|cx| {
-        let target = current_open_target(&first, cx);
+        let target = open_target(&first, cx);
         first
             .read(cx)
             .capture_tab_relocation(target.tab.unwrap().pane, target.tab.unwrap().tab, cx)
             .unwrap()
     });
     let destination = cx.read(|cx| {
-        let target = current_open_target(&control, cx);
+        let target = open_target(&control, cx);
         let workbench = control.read(cx).workbench.clone();
         super::super::relocate::TabRelocationDestination {
             window: control.downgrade(),

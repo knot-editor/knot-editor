@@ -103,7 +103,10 @@ pub(super) use super::driver::setup::{
     product_window, wait_for_product_startup,
 };
 pub(super) use super::driver::test_tool::{TEST_TOOL_ID, install_test_tool_windows};
-use super::driver::window::{press_keys, type_text};
+use super::driver::window::{
+    dispatch_command, focused_command_target, in_window, open_target, press_keys, type_text,
+    wait_for_command,
+};
 use super::launch::{open_tab_transfer_window, product_filesystems};
 use super::operations::TerminalLocation;
 use super::{
@@ -379,24 +382,6 @@ fn memory_filesystems_with_provider() -> (
     (Arc::new(providers), provider)
 }
 
-fn current_open_target(window: &Entity<KnotWindow>, cx: &gpui::App) -> OpenTarget {
-    let session = window.downgrade();
-    let window = window.read(cx);
-    let workbench = window.workbench.read(cx);
-    let pane = workbench.focused_pane().unwrap();
-    let tab = pane.active_tab();
-    OpenTarget {
-        window: session,
-        workbench: window.workbench.downgrade(),
-        tab: Some(crate::app::commands::dispatch::TargetTab {
-            pane: pane.id(),
-            tab: tab.id(),
-            surface: tab.surface_id(),
-            presentation: tab.presentation(),
-        }),
-    }
-}
-
 fn place_explorer(
     window: &Entity<KnotWindow>,
     window_handle: impl WindowHandle,
@@ -510,32 +495,21 @@ fn open_terminal_at(
 
 /// Where a test reaches its window: through a native window's handle, or
 /// directly when the window has none.
-trait WindowHandle: Copy {
-    fn run<R>(self, cx: &mut TestAppContext, f: impl FnOnce(&mut gpui::App) -> R) -> R;
-}
-
-impl WindowHandle for gpui::AnyWindowHandle {
+trait WindowHandle: Copy + Into<Option<gpui::AnyWindowHandle>> {
     fn run<R>(self, cx: &mut TestAppContext, f: impl FnOnce(&mut gpui::App) -> R) -> R {
-        cx.update_window(self, |_, _, cx| f(cx)).unwrap()
+        in_window(self, cx, f)
     }
 }
 
-impl WindowHandle for Option<gpui::AnyWindowHandle> {
-    fn run<R>(self, cx: &mut TestAppContext, f: impl FnOnce(&mut gpui::App) -> R) -> R {
-        match self {
-            Some(handle) => handle.run(cx, f),
-            None => cx.update(f),
-        }
-    }
-}
+impl<T: Copy + Into<Option<gpui::AnyWindowHandle>>> WindowHandle for T {}
 
 /// The handle of a window with no native window.
 #[derive(Clone, Copy)]
 struct Headless;
 
-impl WindowHandle for Headless {
-    fn run<R>(self, cx: &mut TestAppContext, f: impl FnOnce(&mut gpui::App) -> R) -> R {
-        cx.update(f)
+impl From<Headless> for Option<gpui::AnyWindowHandle> {
+    fn from(_: Headless) -> Self {
+        None
     }
 }
 
@@ -573,25 +547,8 @@ fn dispatch_product_command_with(
     arguments: CommandArgumentValue,
     cx: &mut TestAppContext,
 ) -> super::super::CommandExecution {
-    let target = window_handle.run(cx, |cx| {
-        window.update(cx, |window, cx| {
-            window.focus_active_surface(cx);
-            window.capture_command_target(cx)
-        })
-    });
-    cx.update(|cx| {
-        let dispatcher = cx.global::<ApplicationProductCommands>().0.clone();
-        dispatcher.update(cx, |dispatcher, cx| {
-            dispatcher.dispatch(
-                Command {
-                    name: name.into(),
-                    arguments,
-                },
-                target,
-                cx,
-            )
-        })
-    })
+    let target = focused_command_target(window, window_handle, cx);
+    dispatch_command(name, arguments, target, cx)
 }
 
 fn install_extension(root: &Path, name: &str, requires: &[&str], files: &[(&str, &str)]) {
@@ -708,23 +665,6 @@ impl ProductSaveDialog for FixedSaveDialog {
     }
 }
 
-#[track_caller]
-fn wait_for_command(
-    mut execution: crate::app::CommandExecution,
-    cx: &mut TestAppContext,
-) -> CommandOutcome {
-    let mut outcome = None;
-    crate::test_support::wait_until(cx, |_| {
-        match execution.completion.try_recv() {
-            Ok(done) => outcome = Some(done),
-            Err(tokio::sync::oneshot::error::TryRecvError::Empty) => {}
-            Err(error) => panic!("command completion closed: {error}"),
-        }
-        outcome.is_some()
-    });
-    outcome.unwrap()
-}
-
 fn wait_for_contributed_view(
     window: &Entity<KnotWindow>,
     id: &str,
@@ -755,17 +695,7 @@ fn dispatch_tree_command(
             window.update(cx, |window, cx| window.capture_command_target(cx))
         })
         .unwrap();
-    let dispatcher = cx.read(|cx| cx.global::<ApplicationProductCommands>().0.clone());
-    dispatcher.update(cx, |dispatcher, cx| {
-        dispatcher.dispatch(
-            Command {
-                name: name.into(),
-                arguments: CommandArgumentValue::Null,
-            },
-            target,
-            cx,
-        )
-    })
+    dispatch_command(name, CommandArgumentValue::Null, target, cx)
 }
 
 fn dispatch_tree_copy(

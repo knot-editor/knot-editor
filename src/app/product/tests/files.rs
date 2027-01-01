@@ -1066,7 +1066,7 @@ fn opening_a_file_at_a_position_places_the_caret_clamped_to_the_text(cx: &mut Te
     let (window, _) = product_window(placeholder, model, cx);
 
     let caret_after_opening = |position, cx: &mut TestAppContext| {
-        let target = cx.read(|cx| current_open_target(&window, cx));
+        let target = cx.read(|cx| open_target(&window, cx));
         window.update(cx, |window, cx| {
             window.start_resource_operation(
                 OpenRequest::from_uri_for_product(

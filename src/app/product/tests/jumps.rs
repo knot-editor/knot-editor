@@ -29,7 +29,7 @@ fn jump_window(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowH
 
 /// Open `name`, giving it focus unless `keep_focus`.
 fn open(window: &Entity<KnotWindow>, name: &str, keep_focus: bool, cx: &mut TestAppContext) {
-    let target = cx.read(|cx| current_open_target(window, cx));
+    let target = cx.read(|cx| open_target(window, cx));
     let mut opened = window.update(cx, |window, cx| {
         window.start_open_operation_with(
             OpenRequest::from_uri_for_product(uri(name)),
@@ -313,7 +313,7 @@ fn open_jumping(
     preview: bool,
     cx: &mut TestAppContext,
 ) {
-    let target = cx.read(|cx| current_open_target(window, cx));
+    let target = cx.read(|cx| open_target(window, cx));
     let mut opened = window.update(cx, |window, cx| {
         window.start_open_operation_with(
             OpenRequest::from_uri_for_product(uri(name)),

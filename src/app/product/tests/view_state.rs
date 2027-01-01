@@ -38,7 +38,7 @@ fn window(cx: &mut TestAppContext) -> Entity<KnotWindow> {
 
 /// Open `uri` in `window`'s focused pane as Open does.
 fn open(window: &Entity<KnotWindow>, uri: &str, cx: &mut TestAppContext) {
-    let target = cx.read(|cx| current_open_target(window, cx));
+    let target = cx.read(|cx| open_target(window, cx));
     let mut opened = window.update(cx, |window, cx| {
         window.start_open_operation(
             OpenRequest::from_uri_for_product(ResourceUri::parse(uri).unwrap()),

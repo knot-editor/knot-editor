@@ -33,7 +33,7 @@ fn start_open(
     replace: bool,
     cx: &mut TestAppContext,
 ) -> tokio::sync::oneshot::Receiver<CommandOutcome> {
-    let target = cx.read(|cx| current_open_target(window, cx));
+    let target = cx.read(|cx| open_target(window, cx));
     let (completion, receiver) = super::super::CommandCompletion::new();
     window.update(cx, |window, cx| {
         window.start_open_request(request, target, replace, Some(completion), cx)
@@ -560,7 +560,7 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
     assert_eq!(reordered.panes[0].tabs[1].target, original.target);
     assert_eq!(reordered.panes[0].tabs[1].buffer, original.buffer);
     assert!(changed_documents(&reordered_events).is_empty());
-    let before_replacement = cx.read(|cx| current_open_target(&window, cx));
+    let before_replacement = cx.read(|cx| open_target(&window, cx));
     window.update(cx, |window, cx| {
         assert!(before_replacement.matches_presentation(&window.workbench, cx));
         window.workbench.update(cx, |workbench, cx| {

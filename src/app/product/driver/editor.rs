@@ -12,7 +12,7 @@ use gpui::{
     VisualTestContext,
 };
 use knot_model::perf::testing::TraceCounts;
-use knot_protocol::{Command, CommandArgumentValue, CommandOutcome};
+use knot_protocol::{CommandArgumentValue, CommandOutcome};
 use serde_json::Value;
 
 use super::setup::{headless_window, product_window};
@@ -21,9 +21,7 @@ use crate::app::convert::keystroke_to_gpui;
 use crate::app::editor::{CaretShape, Editor, EditorView, Reveal};
 use crate::app::keys::Keystroke;
 use crate::app::model::{Buffer, BufferModel};
-use crate::app::product::{
-    ApplicationDocuments, ApplicationProductCommands, DocumentId, KnotWindow,
-};
+use crate::app::product::{ApplicationDocuments, DocumentId, KnotWindow};
 use crate::app::resource::ResourceUri;
 use crate::app::settings::{ApplicationSettings, SettingsScope};
 use crate::app::status_bar::ApplicationStatusBar;
@@ -233,19 +231,7 @@ impl TestEditor {
                 let target = self
                     .window
                     .update(cx, |window, cx| window.capture_command_target(cx));
-                cx.update(|cx| {
-                    let dispatcher = cx.global::<ApplicationProductCommands>().0.clone();
-                    dispatcher.update(cx, |dispatcher, cx| {
-                        dispatcher.dispatch(
-                            Command {
-                                name: (*name).into(),
-                                arguments: CommandArgumentValue::Null,
-                            },
-                            target,
-                            cx,
-                        )
-                    })
-                })
+                super::window::dispatch_command(name, CommandArgumentValue::Null, target, cx)
             })
             .collect::<Vec<_>>();
         self.settle(cx);
