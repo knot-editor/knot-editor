@@ -71,28 +71,11 @@ Tests install the host through the driver's `install_host` and
 need directories set their own, and any other read panics. The config directory
 is chosen once per launch. Not checked in the running app.
 
-### 3. `WindowHost` 🚧
+### 3. `WindowHost` ✅
 
-**Implementation context**
-- Gates to remove: `product.rs` `activate_window`, `end`, `follow_focus`;
-  `product/launch.rs` `show_window`, `activate_shown_window`.
-- `NativeWindows` wraps `show_native_window` and the native activation;
-  its `focus_changed` and `ended` do nothing. `run` and the driver's
-  `install_globals` install it.
-- Move `HeadlessWindows` from `product.rs` to `product/driver/`, with
-  `record_focused_tab` and the application-activation calls. Activate directly
-  only for windows registered as headless, delegating all others to
-  `NativeWindows`. The `setup.rs` `headless_window` helper works today without
-  the global, so it installs `HeadlessWindows` if absent and registers the
-  window into it without overwriting existing headless windows.
-
-**Validation:** a new windowed test that a window is not active before its
-native window attaches. Fix tests that relied on early activation, not the
-host.
-
-**Review gate:** opening, closing, and switching windows in Knot.
-
-**Model:** Opus. Focus and activation order are subtle.
+See [windows](../architecture/workbench-and-lifecycle.md). A test that calls
+`headless_window` opens its later windows headless too. Not checked in the
+running app.
 
 ### 4. Explicit test windows and tools
 
