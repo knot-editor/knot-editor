@@ -144,7 +144,7 @@ impl RuntimePool {
         &self,
         key: ExtensionKey,
         config: IsolateConfig,
-        graph: Option<&ModuleGraph>,
+        graph: &ModuleGraph,
     ) -> Result<(), RuntimePoolError> {
         let scheduler = self.scheduler.as_ref().expect("runtime pool is active");
         let handle = scheduler.handle();
@@ -203,7 +203,7 @@ impl RuntimePool {
         graph: ModuleGraph,
     ) -> Result<RuntimeExecution, RuntimePoolError> {
         let entry: Arc<str> = Arc::from(graph.entry());
-        self.load_with_graph(key, config, Some(&graph))?;
+        self.load_with_graph(key, config, &graph)?;
         let capsule = self.capsule(key)?;
         let (result_sender, result) = tokio::sync::oneshot::channel();
         let scheduled = self.scheduler_handle.enqueue_root(
@@ -244,7 +244,7 @@ impl RuntimePool {
             )
             .into());
         }
-        self.load_with_graph(key, config, Some(&graph))
+        self.load_with_graph(key, config, &graph)
     }
 
     /// Lets the loaded personal config import the contract modules of
@@ -872,7 +872,7 @@ pub(super) fn initialize_extension_context(
         ));
     }
 
-    evaluate_fixture_module(scope, state, PUBLIC_FACADE_SPECIFIER, None, true)?;
+    evaluate_public_facade(scope, state)?;
     let global = scope.get_current_context().global(scope);
     let mut callbacks = HashMap::new();
     for (kind, name) in [

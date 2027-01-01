@@ -29,7 +29,7 @@ impl RuntimeCapsule {
     pub(super) fn new_with_graph(
         key: ExtensionKey,
         config: IsolateConfig,
-        graph: Option<&ModuleGraph>,
+        graph: &ModuleGraph,
     ) -> Result<Self, RuntimeError> {
         let status = Arc::new(AtomicU8::new(ACTIVE));
         let local_state = Arc::new(RuntimeLocalState::new(

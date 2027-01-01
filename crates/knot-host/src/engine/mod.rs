@@ -334,7 +334,7 @@ impl RuntimeLocalState {
     fn new(
         key: ExtensionKey,
         config: &IsolateConfig,
-        graph: Option<&ModuleGraph>,
+        graph: &ModuleGraph,
         status: Arc<AtomicU8>,
     ) -> Self {
         Self {
@@ -586,7 +586,7 @@ struct ModuleRegistry {
     sources: HashMap<String, Arc<str>>,
     modules: Vec<CompiledModule>,
     resolutions: Vec<ModuleResolution>,
-    package_root: Option<Arc<str>>,
+    package_root: Arc<str>,
     entries: HashMap<String, Arc<str>>,
     package: Option<PackageModules>,
     dependencies: Vec<PackageModules>,
@@ -599,7 +599,7 @@ struct ModuleRegistry {
 }
 
 impl ModuleRegistry {
-    fn new(graph: Option<&ModuleGraph>) -> Self {
+    fn new(graph: &ModuleGraph) -> Self {
         let mut sources = HashMap::from([
             (
                 PRIVATE_BOOTSTRAP_SPECIFIER.to_owned(),
@@ -611,41 +611,27 @@ impl ModuleRegistry {
             ),
             (CONTRACT_SPECIFIER.to_owned(), Arc::from(CONTRACT_SOURCE)),
         ]);
-        if let Some(graph) = graph {
-            sources.extend(
-                graph
-                    .sources()
-                    .iter()
-                    .map(|(name, source)| (name.clone(), source.clone())),
-            );
-        }
+        sources.extend(
+            graph
+                .sources()
+                .iter()
+                .map(|(name, source)| (name.clone(), source.clone())),
+        );
         Self {
             sources,
             modules: Vec::new(),
             resolutions: Vec::new(),
-            package_root: graph.map(|graph| Arc::from(graph.root())),
+            package_root: Arc::from(graph.root()),
             entries: graph
-                .map(|graph| {
-                    graph
-                        .entries()
-                        .iter()
-                        .map(|(name, url)| (name.clone(), url.clone()))
-                        .collect()
-                })
-                .unwrap_or_default(),
-            package: graph.and_then(|graph| graph.package().cloned()),
-            dependencies: graph
-                .map(|graph| graph.dependencies().to_vec())
-                .unwrap_or_default(),
-            contractless: graph
-                .map(|graph| graph.contractless_dependencies().to_vec())
-                .unwrap_or_default(),
-            optional: graph
-                .map(|graph| graph.optional_dependencies().to_vec())
-                .unwrap_or_default(),
-            absent: graph
-                .map(|graph| graph.absent_optional_dependencies().to_vec())
-                .unwrap_or_default(),
+                .entries()
+                .iter()
+                .map(|(name, url)| (name.clone(), url.clone()))
+                .collect(),
+            package: graph.package().cloned(),
+            dependencies: graph.dependencies().to_vec(),
+            contractless: graph.contractless_dependencies().to_vec(),
+            optional: graph.optional_dependencies().to_vec(),
+            absent: graph.absent_optional_dependencies().to_vec(),
             validating: false,
         }
     }

@@ -95,7 +95,7 @@ impl RuntimeCapsule {
     pub fn new(key: ExtensionKey, config: IsolateConfig) -> Result<Self, RuntimeError> {
         initialize_unprotected();
         let graph = fixture_graph("file:///fixtures/main.js", "");
-        Self::new_with_graph(key, config, Some(&graph))
+        Self::new_with_graph(key, config, &graph)
     }
 
     /// Runs `source` as a script on the calling thread, outside any turn, and

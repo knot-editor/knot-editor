@@ -2,33 +2,12 @@
 
 use super::*;
 
-pub(super) fn evaluate_fixture_module(
+/// Evaluates the `"knot"` module, which installs the private runtime callbacks.
+pub(super) fn evaluate_public_facade(
     scope: &mut v8::PinScope<'_, '_>,
-    state: &Arc<RuntimeLocalState>,
-    specifier: &str,
-    source: Option<Arc<str>>,
-    internal: bool,
-) -> Result<String, RuntimeError> {
-    if !internal && specifier == PRIVATE_BOOTSTRAP_SPECIFIER {
-        return Err(module_resolution_error(
-            specifier,
-            "Knot private bootstrap bindings are not importable by extensions",
-        ));
-    }
-    if let Some(source) = source {
-        let mut modules = state.modules.lock();
-        if let Some(existing) = modules.sources.get(specifier) {
-            if existing.as_ref() != source.as_ref() {
-                return Err(module_resolution_error(
-                    specifier,
-                    "fixture module source cannot change after registration",
-                ));
-            }
-        } else {
-            modules.sources.insert(specifier.to_owned(), source);
-        }
-    }
-
+    state: &RuntimeLocalState,
+) -> Result<(), RuntimeError> {
+    let specifier = PUBLIC_FACADE_SPECIFIER;
     v8::tc_scope!(let try_catch, scope);
     let (module_count, resolution_count) = {
         let modules = state.modules.lock();
@@ -92,7 +71,6 @@ pub(super) fn evaluate_fixture_module(
     }
     match promise.state() {
         v8::PromiseState::Fulfilled => {
-            let value = promise.result(try_catch).to_rust_string_lossy(try_catch);
             let mut rejections = state.rejections.lock();
             if let Some(rejection) = rejections.first() {
                 let error = RuntimeError {
@@ -106,7 +84,7 @@ pub(super) fn evaluate_fixture_module(
                 rejections.clear();
                 Err(error)
             } else {
-                Ok(value)
+                Ok(())
             }
         }
         v8::PromiseState::Rejected => {
@@ -134,7 +112,7 @@ pub(super) fn evaluate_fixture_module(
         }
         v8::PromiseState::Pending => Err(RuntimeError {
             kind: RuntimeErrorKind::Rejection,
-            message: "fixture module evaluation remained pending without host work".into(),
+            message: "the knot module remained pending without host work".into(),
             source: Some(specifier.into()),
             line: None,
             column: None,
@@ -172,7 +150,7 @@ pub fn validate_module_graph_entry(graph: &ModuleGraph, entry: &str) -> Result<(
     let context = v8::Context::new(&scope, Default::default());
     let scope = &mut v8::ContextScope::new(&mut scope, context);
     v8::tc_scope!(let try_catch, scope);
-    let mut modules = ModuleRegistry::new(Some(graph));
+    let mut modules = ModuleRegistry::new(graph);
     modules.validating = true;
     let blocked = blocked_post_init_import(&modules, entry);
     compile_module_graph(try_catch, &mut modules, entry, blocked.as_deref(), false)
@@ -231,11 +209,7 @@ pub(super) fn compile_module_graph(
     let Some(source) = source else {
         throw_module_error(
             scope,
-            &if registry.package_root.is_some() {
-                format!("Knot package module not found: {specifier}")
-            } else {
-                format!("Knot fixture module not found: {specifier}")
-            },
+            &format!("Knot package module not found: {specifier}"),
         );
         return Err(RuntimeErrorKind::ModuleResolution.into());
     };
@@ -298,12 +272,7 @@ pub(super) fn compile_module_graph(
         }
         let stand_in = registry.validating && resolved.starts_with(PACKAGE_STAND_IN);
         if !stand_in && !registry.sources.contains_key(&resolved) {
-            let kind = if registry.package_root.is_some() {
-                "package"
-            } else {
-                "fixture"
-            };
-            throw_module_error(scope, &format!("Knot {kind} module not found: {resolved}"));
+            throw_module_error(scope, &format!("Knot package module not found: {resolved}"));
             return Err(ModuleCompileFailure::at_import(
                 RuntimeErrorKind::ModuleResolution,
                 specifier,
@@ -337,9 +306,8 @@ fn contract_owner(registry: &ModuleRegistry, referrer: &str) -> String {
     registry
         .dependency_at(referrer)
         .or(registry.package.as_ref())
-        .map(|package| package.package.to_string())
-        .or_else(|| registry.package_root.as_deref().map(str::to_owned))
-        .unwrap_or_else(|| "fixture".into())
+        .map_or(&registry.package_root, |package| &package.package)
+        .to_string()
 }
 
 /// The prefix of the empty module a package import resolves to while a graph is
@@ -387,97 +355,74 @@ pub(super) fn resolve_module_specifier(
             CONTRACT_SPECIFIER,
         ]
         .contains(&referrer);
-    if let Some(package_root) = registry.package_root.as_deref() {
-        if built_in || (!request.starts_with("./") && !request.starts_with("../")) {
-            if contract {
-                return Err(format!("{CONTRACT_IMPORTS}: {request}"));
-            }
-            if !built_in
-                && registry
-                    .optional
-                    .iter()
-                    .chain(&registry.absent)
-                    .any(|package| &**package == request)
-            {
-                return Err(format!(
-                    "optional package {request} is reached with await import(\"{request}\"), not a static import"
-                ));
-            }
-            if let Some(contract) = registry
-                .dependencies
+    if built_in || (!request.starts_with("./") && !request.starts_with("../")) {
+        if contract {
+            return Err(format!("{CONTRACT_IMPORTS}: {request}"));
+        }
+        if !built_in
+            && registry
+                .optional
                 .iter()
-                .filter(|_| !built_in)
-                .find(|dependency| &*dependency.package == request)
-                .and_then(|dependency| dependency.contract.as_deref())
-            {
-                return Ok(contract.to_owned());
-            }
-            if registry.validating && registry.package.is_none() {
-                // Personal config may import any loaded package, which is
-                // known only once packages load: check the import then.
-                return Ok(format!("{PACKAGE_STAND_IN}{request}"));
-            }
-            if !built_in
-                && registry
-                    .contractless
-                    .iter()
-                    .any(|package| &**package == request)
-            {
-                return Err(format!(
-                    "required package {request} publishes no contract module to import"
-                ));
-            }
-            if !built_in && registry.absent.iter().any(|package| &**package == request) {
-                return Err(format!(
-                    "optional package {request} is not installed or publishes no contract module to import"
-                ));
-            }
-            return Err(format!(
-                "extension import must be relative, knot, knot/contract, or a required package: {request}"
-            ));
-        }
-        let dependency = registry.dependency_at(referrer);
-        let root = dependency.map_or(package_root, |dependency| &*dependency.root);
-        let resolved = Url::parse(referrer)
-            .and_then(|base| base.join(request))
-            .map_err(|_| format!("invalid extension import: {request}"))?;
-        if !resolved.as_str().starts_with(root)
-            || resolved.query().is_some()
-            || resolved.fragment().is_some()
+                .chain(&registry.absent)
+                .any(|package| &**package == request)
         {
-            return Err(format!("extension import escapes package: {request}"));
-        }
-        let main = dependency
-            .or(registry.package.as_ref())
-            .map(|package| &*package.main);
-        if contract && main == Some(resolved.as_str()) {
             return Err(format!(
-                "a contract module cannot import its package's main module: {request}"
+                "optional package {request} is reached with await import(\"{request}\"), not a static import"
             ));
         }
-        return Ok(resolved.to_string());
+        if let Some(contract) = registry
+            .dependencies
+            .iter()
+            .filter(|_| !built_in)
+            .find(|dependency| &*dependency.package == request)
+            .and_then(|dependency| dependency.contract.as_deref())
+        {
+            return Ok(contract.to_owned());
+        }
+        if registry.validating && registry.package.is_none() {
+            // Personal config may import any loaded package, which is
+            // known only once packages load: check the import then.
+            return Ok(format!("{PACKAGE_STAND_IN}{request}"));
+        }
+        if !built_in
+            && registry
+                .contractless
+                .iter()
+                .any(|package| &**package == request)
+        {
+            return Err(format!(
+                "required package {request} publishes no contract module to import"
+            ));
+        }
+        if !built_in && registry.absent.iter().any(|package| &**package == request) {
+            return Err(format!(
+                "optional package {request} is not installed or publishes no contract module to import"
+            ));
+        }
+        return Err(format!(
+            "extension import must be relative, knot, knot/contract, or a required package: {request}"
+        ));
     }
-    if let Ok(absolute) = Url::parse(request) {
-        return Ok(absolute.to_string());
-    }
-    if !request.starts_with("./") && !request.starts_with("../") && !request.starts_with('/') {
-        return Err(format!("invalid fixture module specifier: {request}"));
-    }
-    Url::parse(referrer)
+    let dependency = registry.dependency_at(referrer);
+    let root = dependency.map_or(&registry.package_root, |dependency| &dependency.root);
+    let resolved = Url::parse(referrer)
         .and_then(|base| base.join(request))
-        .map(|url| url.to_string())
-        .map_err(|_| format!("invalid fixture module specifier: {request}"))
-}
-
-pub(super) fn module_resolution_error(source: &str, message: &str) -> RuntimeError {
-    RuntimeError {
-        kind: RuntimeErrorKind::ModuleResolution,
-        message: message.into(),
-        source: Some(source.into()),
-        line: None,
-        column: None,
-        stack: None,
+        .map_err(|_| format!("invalid extension import: {request}"))?;
+    if !resolved.as_str().starts_with(&**root)
+        || resolved.query().is_some()
+        || resolved.fragment().is_some()
+    {
+        return Err(format!("extension import escapes package: {request}"));
     }
+    let main = dependency
+        .or(registry.package.as_ref())
+        .map(|package| &*package.main);
+    if contract && main == Some(resolved.as_str()) {
+        return Err(format!(
+            "a contract module cannot import its package's main module: {request}"
+        ));
+    }
+    Ok(resolved.to_string())
 }
 
 pub(super) fn throw_module_error(scope: &mut v8::PinScope<'_, '_>, message: &str) {
@@ -603,11 +548,7 @@ fn optional_contract_url(
     request: &str,
     referrer: &str,
 ) -> Result<String, OptionalImportError> {
-    let own_module = registry.package.is_some()
-        && registry
-            .package_root
-            .as_deref()
-            .is_some_and(|root| referrer.starts_with(root));
+    let own_module = registry.package.is_some() && referrer.starts_with(&*registry.package_root);
     if own_module
         && registry
             .optional
