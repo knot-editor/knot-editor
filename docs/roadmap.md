@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D327 — Deduplicate SQLite setup, Picker DTOs, handler boilerplate, and shared TS utilities. 🚧
 - D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection.
 - B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure.
 - B009 — Extension unload blocks the UI thread on V8 teardown.
@@ -205,16 +204,6 @@ hold the analyses that support some items.
     into domain submodules (re-exported from the crate root) and break `paint`
     and `render` into focused phase helpers
     ([report](reports/architecture-review.md#god-files-overgrown-structs-and-marathon-functions)).
-
-- **D327 — Deduplicate SQLite setup, Picker DTOs, handler boilerplate, and shared TS utilities** 🚧
-  - Depends on: none
-  - Description: Several layers are copy-pasted: SQLite opening and schema
-    checks, picker types, ID newtypes, handler impls, extension identity pairs,
-    native setting lookups, scrollbar and divider drags, and the error, URI, and
-    UTF-8 helpers of bundled packages, some of which mishandle `file:///`. Give
-    each one owner, with the package helpers in the public `knot` API
-    ([report](reports/architecture-review.md#concrete-duplication-and-robustness-hotspots),
-    [plan](plans/d327-deduplication.md)).
 
 - **D265 — Faster highlighting of a minified file**
   - Depends on: none
