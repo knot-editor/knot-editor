@@ -512,35 +512,6 @@ impl WebView {
             .collect();
         cx.global_mut::<NativeWebViews>().0 = live;
     }
-
-    #[cfg(test)]
-    pub(crate) fn theme_script(&self) -> &str {
-        &self.theme
-    }
-
-    #[cfg(test)]
-    pub(crate) fn html(&self) -> &str {
-        &self.html
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn posted(&self) -> &[String] {
-        &self.posted
-    }
-
-    /// Deliver an event as the page would.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn deliver(&self, event: WebEvent) {
-        if let Some(events) = &self.events {
-            let _ = events.unbounded_send(event);
-        }
-    }
-
-    /// Report from the page's bridge as the native page would.
-    #[cfg(test)]
-    pub(crate) fn report(&mut self, event: PageEvent, cx: &mut Context<Self>) {
-        self.page_event(event, cx);
-    }
 }
 
 /// Drive the engine's event loop beside gpui's, once per application.
@@ -731,33 +702,6 @@ pub(crate) fn overlays(
         .flat_map(|overlays| overlays.bounds.iter().copied())
 }
 
-/// Assert that an overlay was reported over the element `selector` names in
-/// `window`'s last frame.
-#[cfg(test)]
-pub(crate) fn assert_overlay(
-    window: AnyWindowHandle,
-    selector: &'static str,
-    cx: &mut TestAppContext,
-) {
-    let bounds = VisualTestContext::from_window(window, cx)
-        .debug_bounds(selector)
-        .unwrap_or_else(|| panic!("{selector} is not painted"));
-    assert_overlay_over(window, bounds, cx);
-}
-
-/// Assert that an overlay was reported over all of `bounds` in `window`'s
-/// last frame.
-#[cfg(test)]
-pub(crate) fn assert_overlay_over(
-    window: AnyWindowHandle,
-    bounds: Bounds<Pixels>,
-    cx: &TestAppContext,
-) {
-    let reported =
-        cx.read(|cx| overlays(window, cx).any(|overlay| overlay.intersect(&bounds) == bounds));
-    assert!(reported, "no overlay was reported over {bounds:?}");
-}
-
 /// An element the window root paints last, which hides the pages of the
 /// window that were not painted this frame.
 pub(crate) fn frame_end() -> impl IntoElement {
@@ -804,14 +748,30 @@ async fn web_edit(context: CommandContext, (): ()) -> Result<(), CommandOutcome>
         .await
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+#[cfg(test)]
+pub(crate) use testing::{assert_overlay, assert_overlay_over};
+
 #[cfg(test)]
 mod tests {
-    use gpui::{AppContext as _, TestAppContext};
+    use gpui::{AppContext as _, Context, TestAppContext};
     use knot_webview::PageEvent;
 
     use knot_model::extensions::package::PackageAssets;
 
     use super::{WebEvent, WebView};
+
+    impl WebView {
+        fn theme_script(&self) -> &str {
+            &self.theme
+        }
+
+        /// Report from the page's bridge as the native page would.
+        fn report(&mut self, event: PageEvent, cx: &mut Context<Self>) {
+            self.page_event(event, cx);
+        }
+    }
 
     #[gpui::test]
     fn a_theme_change_reaches_the_view(cx: &mut TestAppContext) {

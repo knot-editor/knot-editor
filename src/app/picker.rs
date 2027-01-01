@@ -182,11 +182,6 @@ impl Picker {
         self.session.path()
     }
 
-    #[cfg(test)]
-    pub(crate) fn trail(&self) -> Vec<String> {
-        self.session.trail()
-    }
-
     /// The titles from the top down to the list shown.
     pub(crate) fn titles(&self) -> Vec<String> {
         self.session.titles()
@@ -273,43 +268,11 @@ impl Picker {
         self.section_scroll.scroll_to_item(line);
     }
 
-    /// The shown lines, headers as `# label`.
-    #[cfg(test)]
-    pub(crate) fn shown_lines(&self) -> Vec<String> {
-        self.list()
-            .lines()
-            .iter()
-            .map(|line| match line {
-                ListLine::Header(label) => format!("# {label}"),
-                ListLine::Match(index) => {
-                    let found = &self.list().matches()[*index];
-                    self.entry(found.entry).label.clone()
-                }
-            })
-            .collect()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn footer(&self) -> Option<&str> {
-        self.session.footer()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn placeholder(&self, cx: &App) -> String {
-        self.input.read(cx).placeholder().to_string()
-    }
-
     /// Whether → at the caret would open the highlighted row's list or show
     /// its actions.
     pub(crate) fn right_shows_actions(&self, cx: &App) -> bool {
         self.session
             .can_step_right(self.input.read(cx).caret_at_end())
-    }
-
-    /// The active tab's ID, when the picker has tabs.
-    #[cfg(test)]
-    pub(crate) fn active_tab_id(&self) -> Option<String> {
-        self.list().active_tab().map(|tab| tab.id.clone())
     }
 
     /// Make the tab `delta` places from the active one active, wrapping.
@@ -327,26 +290,6 @@ impl Picker {
     /// The entry index of the selected row.
     pub(crate) fn selected_entry(&self) -> Option<usize> {
         self.session.selected_entry()
-    }
-
-    /// Entry indices of the visible rows, best first.
-    #[cfg(test)]
-    pub(crate) fn visible_entries(&self) -> Vec<usize> {
-        self.list()
-            .matches()
-            .iter()
-            .map(|found| found.entry)
-            .collect()
-    }
-
-    /// Labels of the visible rows, best first.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn visible_labels(&self) -> Vec<String> {
-        self.list()
-            .matches()
-            .iter()
-            .map(|found| self.entry(found.entry).label.clone())
-            .collect()
     }
 
     pub(crate) fn entry(&self, index: usize) -> &PickerEntry {
@@ -376,11 +319,6 @@ impl Picker {
     /// See [`PickerSession::rows_query`].
     pub(crate) fn rows_query(&self) -> &str {
         self.session.rows_query()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn query(&self) -> &str {
-        self.session.query()
     }
 
     /// What supplied rows must answer now.
@@ -418,27 +356,10 @@ impl Picker {
         self.apply_some(effects, cx);
     }
 
-    #[cfg(test)]
-    pub(crate) fn awaits_first_answer(&self) -> bool {
-        !self.session.is_answered()
-    }
-
     /// See [`PickerSession::show_tab`].
     pub(crate) fn show_tab(&mut self, id: &str, cx: &mut Context<Self>) {
         let effects = self.session.show_tab(id);
         self.apply_some(effects, cx);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn move_selection(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let effects = self.session.move_selection(delta);
-        self.apply(effects, cx);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn confirm(&mut self, cx: &mut Context<Self>) {
-        let effects = self.session.confirm();
-        self.apply(effects, cx);
     }
 
     fn confirm_entry(&mut self, entry: usize, cx: &mut Context<Self>) {
@@ -1012,6 +933,9 @@ impl Render for Picker {
             })
     }
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 
 #[cfg(test)]
 mod tests {
