@@ -203,17 +203,14 @@ impl Fixture {
 
     /// Press `keys`, which make the picker ask for rows, and hold the answer.
     fn ask_query(&self, keys: &str, cx: &mut TestAppContext) {
-        self.host.update(cx, |host, _| host.hold_clipboard_writes());
+        hold_requests("writeClipboardText", cx);
         self.keys(keys, cx);
-        wait_for_api_condition(cx, |cx| {
-            self.host.read(cx).pending_view_request_count() == 1
-        });
+        wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
     }
 
     /// Let the rows held by [`Self::ask_query`] arrive.
     fn answer_query(&self, cx: &mut TestAppContext) {
-        self.host
-            .update(cx, |host, cx| host.release_view_requests(cx));
+        release_held_requests(cx);
     }
 
     fn picker_labels_now(&self, cx: &mut TestAppContext) -> Vec<String> {
@@ -308,18 +305,12 @@ fn keys_after_accepting_an_input_wait_for_the_command_in_the_restored_view(
     cx: &mut TestAppContext,
 ) {
     let fixture = fixture("xyz", cx);
-    fixture
-        .host
-        .update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     fixture.keys("f6 a enter b c", cx);
-    wait_for_api_condition(cx, |cx| {
-        fixture.host.read(cx).pending_view_request_count() == 1
-    });
+    wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
     assert!(fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyz");
-    fixture
-        .host
-        .update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     fixture.settle(cx);
     assert_eq!(fixture.text(cx), "xyzbc");
 }
@@ -327,39 +318,27 @@ fn keys_after_accepting_an_input_wait_for_the_command_in_the_restored_view(
 #[gpui::test]
 fn the_timeout_releases_keys_held_after_accepting_an_input(cx: &mut TestAppContext) {
     let fixture = fixture("xyz", cx);
-    fixture
-        .host
-        .update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     fixture.keys("f6 a enter b", cx);
-    wait_for_api_condition(cx, |cx| {
-        fixture.host.read(cx).pending_view_request_count() == 1
-    });
+    wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
     assert!(fixture.holds_keys(cx));
     advance(cx, super::super::key_hold::KEY_HOLD_TIMEOUT);
     assert!(!fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyzb");
-    fixture
-        .host
-        .update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     settle(cx);
 }
 
 #[gpui::test]
 fn keys_after_a_palette_command_apply_after_it(cx: &mut TestAppContext) {
     let fixture = fixture("xyz", cx);
-    fixture
-        .host
-        .update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     fixture.run_from_palette("hold.home", cx);
     fixture.keys("a", cx);
-    wait_for_api_condition(cx, |cx| {
-        fixture.host.read(cx).pending_view_request_count() == 1
-    });
+    wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
     assert!(fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyz");
-    fixture
-        .host
-        .update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     fixture.settle(cx);
     assert_eq!(fixture.text(cx), "axyz");
 }
@@ -414,21 +393,15 @@ fn native_commands_do_not_hold_keys(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_timeout_releases_keys_while_the_command_still_runs(cx: &mut TestAppContext) {
     let fixture = fixture("xyz", cx);
-    fixture
-        .host
-        .update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     fixture.keys("f8 a", cx);
-    wait_for_api_condition(cx, |cx| {
-        fixture.host.read(cx).pending_view_request_count() == 1
-    });
+    wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
     assert!(fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyz");
     advance(cx, super::super::key_hold::KEY_HOLD_TIMEOUT);
     assert!(!fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "xyza");
-    fixture
-        .host
-        .update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     settle(cx);
 }
 
@@ -446,13 +419,9 @@ fn a_key_after_focus_leaves_the_view_releases_the_held_keys(cx: &mut TestAppCont
     let other = focused_editor(&fixture.window, cx);
     assert_ne!(other, fixture.editor);
     focus_editor(&fixture.editor, 3, &fixture.window, cx);
-    fixture
-        .host
-        .update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     fixture.keys("f8 a", cx);
-    wait_for_api_condition(cx, |cx| {
-        fixture.host.read(cx).pending_view_request_count() == 1
-    });
+    wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
     assert_eq!(fixture.text(cx), "xyz");
 
     // The held key and the new one both go where focus now is.
@@ -461,9 +430,7 @@ fn a_key_after_focus_leaves_the_view_releases_the_held_keys(cx: &mut TestAppCont
     settle(cx);
     assert!(!fixture.holds_keys(cx));
     assert_eq!(fixture.text(cx), "abxyz");
-    fixture
-        .host
-        .update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     settle(cx);
 }
 

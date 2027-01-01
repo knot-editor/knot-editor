@@ -1,5 +1,8 @@
 use super::*;
-use crate::app::product::driver::install_host_with_storage;
+use crate::app::product::driver::{
+    host_events::{held_request_count, hold_requests, release_held_requests},
+    install_host_with_storage,
+};
 use crate::test_support::settle;
 use gpui::TestAppContext;
 use std::{future::Future, path::Path};
@@ -186,18 +189,16 @@ fn storage_json_validation_and_failed_writes_cross_the_product_host(cx: &mut Tes
     "#,
     );
     let host = host(&data, cx);
-    host.update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     let completed = host.update(cx, |host, cx| {
         host.start_installed_extensions_with_completion(packages, cx)
             .unwrap()
     });
-    crate::test_support::wait_until(cx, |cx| {
-        cx.read(|cx| !host.read(cx).deferred_view_requests.is_empty())
-    });
+    crate::test_support::wait_until(cx, |cx| cx.read(|cx| held_request_count(cx) > 0));
     let database = data.join("packages/@example/validation.sqlite3");
     let connection = rusqlite::Connection::open(&database).unwrap();
     connection.execute_batch("CREATE TRIGGER reject_write BEFORE INSERT ON records WHEN NEW.key = 'a' BEGIN SELECT RAISE(ABORT, 'injected storage failure'); END").unwrap();
-    host.update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     finish(completed, cx).unwrap();
     cx.read(|cx| {
         assert!(matches!(

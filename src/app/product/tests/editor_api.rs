@@ -438,16 +438,16 @@ fn a_jump_selection_records_and_a_short_plain_one_does_not(cx: &mut TestAppConte
 #[gpui::test]
 fn editor_handle_rejects_after_its_view_closes(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = load(cx);
+    load(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
     let native_window = Headless;
-    host.update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     let execution = dispatch_product_command(&window, native_window, "api.stale", cx);
-    wait_for_api_condition(cx, |cx| host.read(cx).pending_view_request_count() == 1);
+    wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
     window.update(cx, |window, cx| window.end(cx));
-    host.update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     assert_eq!(
         wait_for_command(execution, cx),
         CommandOutcome::InvalidTarget
@@ -1409,14 +1409,14 @@ fn selection_notifications_coalesce_and_carry_the_selection_at_turn_start(cx: &m
     // changes meanwhile produce exactly one further notification, which waits
     // for the busy one. Each payload is the caret when its turn started, while
     // the read after the held request sees the final one.
-    host.update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     move_to(1, cx);
-    wait_for_api_condition(cx, |cx| host.read(cx).pending_view_request_count() == 1);
+    wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
     for caret in [2, 3, 4] {
         move_to(caret, cx);
     }
     settle(cx);
-    host.update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     wait_for_api_condition(cx, |cx| clipboard_text(cx).as_deref() == Some("1:4 4:4"));
     settle(cx);
     assert_eq!(cx.read(clipboard_text).as_deref(), Some("1:4 4:4"));

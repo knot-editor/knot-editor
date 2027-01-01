@@ -95,7 +95,9 @@ use knot_protocol::{
 };
 
 use super::commands::SHOW_EXTENSION_REPORT_COMMAND;
-pub(super) use super::driver::host_events::take_application_events;
+pub(super) use super::driver::host_events::{
+    held_request_count, hold_requests, release_held_requests, take_application_events,
+};
 pub(super) use super::driver::setup::{
     headless_window, install_globals, install_host, install_host_with_storage, install_launch_gate,
     product_window, wait_for_product_startup,

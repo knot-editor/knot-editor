@@ -134,7 +134,7 @@ await commands.register("api.cross", async (context) => {
         })
         .unwrap();
     for _ in 0..2 {
-        host.update(cx, |host, _| host.hold_clipboard_writes());
+        hold_requests("writeClipboardText", cx);
         let dispatcher = cx.read(|cx| cx.global::<ApplicationProductCommands>().0.clone());
         let execution = dispatcher.update(cx, |dispatcher, cx| {
             dispatcher.dispatch(
@@ -146,12 +146,12 @@ await commands.register("api.cross", async (context) => {
                 cx,
             )
         });
-        wait_for_api_condition(cx, |cx| host.read(cx).pending_view_request_count() == 1);
+        wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
         cx.update_window(second_native_window, |_, _, cx| {
             second_window.update(cx, |window, cx| window.focus_active_surface(cx))
         })
         .unwrap();
-        host.update(cx, |host, cx| host.release_view_requests(cx));
+        release_held_requests(cx);
         assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
         cx.read(|cx| assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "first"));
     }
@@ -251,9 +251,9 @@ await commands.register("api.nontext", async (context) => {
         let document = cx.update(|cx| create_untitled_document(&documents, cx));
         let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
         let (window, native_window) = product_window(document, model.clone(), cx);
-        host.update(cx, |host, _| host.hold_clipboard_writes());
+        hold_requests("writeClipboardText", cx);
         let execution = dispatch_product_command(&window, native_window, "api.stale", cx);
-        wait_for_api_condition(cx, |cx| host.read(cx).pending_view_request_count() == 1);
+        wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
         let target = cx
             .update_window(native_window, |_, _, cx| {
                 window.update(cx, |window, cx| window.capture_command_target(cx))
@@ -326,7 +326,7 @@ await commands.register("api.nontext", async (context) => {
             }
             _ => unreachable!(),
         }
-        host.update(cx, |host, cx| host.release_view_requests(cx));
+        release_held_requests(cx);
         assert_eq!(
             wait_for_command(execution, cx),
             CommandOutcome::InvalidTarget
@@ -1272,17 +1272,15 @@ await commands.registerForView("example.outline", "copy", async () => {
         focus_view(&tree.focus_handle(cx), native_window, cx);
     })
     .unwrap();
-    host.update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string("untouched".into())));
     let execution = dispatch_tree_copy(&window, native_window, cx);
-    crate::test_support::wait_until(cx, |cx| {
-        cx.read(|cx| host.read(cx).pending_view_request_count() == 1)
-    });
+    crate::test_support::wait_until(cx, |cx| cx.read(|cx| held_request_count(cx) == 1));
     cx.update_window(native_window, |_, native_window, _| {
         native_window.remove_window()
     })
     .unwrap();
-    host.update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     assert_eq!(
         wait_for_command(execution, cx),
         CommandOutcome::InvalidTarget
@@ -1313,13 +1311,11 @@ await commands.registerForView("example.outline", "copy", async () => {
         focus_view(&second_tree.focus_handle(cx), native_window, cx);
     })
     .unwrap();
-    host.update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     let interrupted = dispatch_tree_copy(&second_window, second_native_window, cx);
-    crate::test_support::wait_until(cx, |cx| {
-        cx.read(|cx| host.read(cx).pending_view_request_count() == 1)
-    });
+    crate::test_support::wait_until(cx, |cx| cx.read(|cx| held_request_count(cx) == 1));
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
-    host.update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     assert_eq!(wait_for_command(interrupted, cx), CommandOutcome::Cancelled);
     cx.read(|cx| {
         assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "held");

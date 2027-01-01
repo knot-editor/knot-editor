@@ -216,30 +216,6 @@ impl ProductExtensionHost {
     }
 
     #[cfg(test)]
-    pub(crate) fn hold_clipboard_writes(&mut self) {
-        self.hold_requests("writeClipboardText");
-    }
-
-    /// Hold the requests of `operation` until [`Self::release_view_requests`].
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn hold_requests(&mut self, operation: &'static str) {
-        self.held_operation = Some(operation);
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn pending_view_request_count(&self) -> usize {
-        self.deferred_view_requests.len()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn release_view_requests(&mut self, cx: &mut Context<Self>) {
-        self.held_operation = None;
-        for request in std::mem::take(&mut self.deferred_view_requests) {
-            self.handle_request(request, cx);
-        }
-    }
-
-    #[cfg(test)]
     pub(crate) fn cancel_active_test_commands(&mut self, cx: &mut Context<Self>) {
         for invocation in self.command_targets.keys().copied().collect::<Vec<_>>() {
             self.commands.cancel(invocation);

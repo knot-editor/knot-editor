@@ -267,14 +267,13 @@ fn typing_in_a_focused_field_reaches_the_listener_and_clicks_move_focus(cx: &mut
 
     // While a listener runs, more edits join one further notification, which
     // reads the final text.
-    let host = cx.read(|cx| crate::app::extensions::host::entity(cx).unwrap());
-    host.update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     cx.simulate_input(fixture.native_window, "b");
-    wait_for_api_condition(cx, |cx| host.read(cx).pending_view_request_count() == 1);
+    wait_for_api_condition(cx, |cx| held_request_count(cx) == 1);
     cx.simulate_input(fixture.native_window, "c");
     cx.simulate_input(fixture.native_window, "d");
     settle(cx);
-    host.update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     wait_for_api_condition(cx, |cx| {
         cx.read_from_clipboard().and_then(|item| item.text()) == Some("find:find:abcd:3".to_owned())
     });

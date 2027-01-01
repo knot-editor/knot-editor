@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::editor::TestEditor;
 use super::headless::HeadlessWindows;
+use super::host_events::{held_request_count, hold_requests, release_held_requests};
 use super::settle;
 use super::setup::{install_globals, install_host, install_launch_gate, wait_for_product_startup};
 use crate::app::extensions::load::LoadResult;
@@ -359,31 +360,17 @@ impl TestProduct {
     /// Hold every package's requests of the host operation `operation`,
     /// such as `writeClipboardText`, until [`Self::release_held_requests`].
     pub fn hold_requests(&self, operation: &'static str, cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            let host = crate::app::extensions::host::entity(cx).unwrap();
-            host.update(cx, |host, _| host.hold_requests(operation));
-        });
+        hold_requests(operation, cx);
     }
 
     /// Wait until `count` requests are held.
     pub fn wait_for_held_requests(&self, count: usize, cx: &mut TestAppContext) {
-        crate::test_support::wait_until(cx, |cx| {
-            cx.read(|cx| {
-                crate::app::extensions::host::entity(cx)
-                    .unwrap()
-                    .read(cx)
-                    .pending_view_request_count()
-                    == count
-            })
-        });
+        crate::test_support::wait_until(cx, |cx| cx.read(held_request_count) == count);
     }
 
     /// Run the held requests and stop holding new ones.
     pub fn release_held_requests(&self, cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            let host = crate::app::extensions::host::entity(cx).unwrap();
-            host.update(cx, |host, cx| host.release_view_requests(cx));
-        });
+        release_held_requests(cx);
     }
 
     /// Restart the package `name`, and require that it loaded again.

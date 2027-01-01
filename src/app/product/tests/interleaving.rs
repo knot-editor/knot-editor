@@ -239,18 +239,11 @@ fn an_inline_child_is_cancelled_after_its_parent_handler_returns(cx: &mut TestAp
 #[gpui::test]
 fn a_command_completes_without_waiting_for_a_request_it_left_running(cx: &mut TestAppContext) {
     let fixture = start_allowing_failures(&[("@example/fires", &[], FIRES)], cx);
-    fixture
-        .host
-        .update(cx, |host, _| host.hold_clipboard_writes());
+    hold_requests("writeClipboardText", cx);
     let execution = fixture.command("fires.write", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    assert_eq!(
-        cx.read(|cx| fixture.host.read(cx).pending_view_request_count()),
-        1
-    );
+    assert_eq!(cx.read(held_request_count), 1);
     // The request still runs once its command is gone.
-    fixture
-        .host
-        .update(cx, |host, cx| host.release_view_requests(cx));
+    release_held_requests(cx);
     wait_for_clipboard("late", cx);
 }

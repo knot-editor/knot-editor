@@ -243,7 +243,8 @@ report.
 ## Runtime and scheduler flow
 
 One application-owned `ProductExtensionHost` owns the pool, foreground bridges,
-and awaitable event-inbox task. Each lifecycle has a persistent runtime capsule
+and the task that handles the stream of pool events it is given; the test driver
+wraps that stream to hold requests back. Each lifecycle has a persistent runtime capsule
 and one FIFO task queue, scheduled the way Node does: a task runs and drains
 its microtasks, and the next starts whenever the current one is parked at an
 `await`. The pool has fixed worker capacity; defaults and state transitions

@@ -97,7 +97,7 @@ tests of the stripe and the new-tab button contribute their own container.
 Tests count `knot::perf` events with `TraceCounts`; see
 [development](../development.md).
 
-### 8. Hold and observe host events from outside
+### 8. Hold and observe host events from outside 🚧
 
 **Implementation context**
 - `ProductExtensionHost::new` takes a stream of `ExtensionEvent` instead of

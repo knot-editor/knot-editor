@@ -636,7 +636,8 @@ pub(crate) fn run(
         cx.set_global(ApplicationProductCommands(commands));
         let storage = ExtensionStorage::user_root()
             .map(|root| ExtensionStorage::new(root, cx.background_executor().clone()));
-        let extension_host = crate::app::extensions::host::install(storage, cx);
+        let (pool, events) = crate::app::extensions::host::start_pool(cx);
+        let extension_host = crate::app::extensions::host::install(pool, events, storage, cx);
         extension_host.update(cx, |host, _| host.set_bundled_packages(packages));
         bind_product_keys(cx);
         install_menus(cx);

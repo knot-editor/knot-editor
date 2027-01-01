@@ -34,14 +34,15 @@ use std::{
     },
 };
 
+use futures::{Stream, StreamExt};
 use gpui::{App, AppContext, Context, Entity, EventEmitter, Global, Subscription, Task};
 
 use knot_host::{
     lifecycle::{Failure, FailureCause},
     module_graph::{ConfigPhase as HostConfigPhase, ModuleGraph},
     pool::{
-        ExtensionConfig, ExtensionEvent, ExtensionEventInbox, ExtensionExecution, ExtensionExit,
-        ExtensionPool, validate_requested_operations,
+        ExtensionConfig, ExtensionEvent, ExtensionExecution, ExtensionExit, ExtensionPool,
+        validate_requested_operations,
     },
     scheduler::PoolConfig,
     timers::{TimerDriver, TimerGuard},
@@ -161,10 +162,13 @@ impl TimerDriver for ExecutorTimers {
     }
 }
 
-pub(crate) fn install(
-    storage: Result<ExtensionStorage, String>,
+/// Start the extension pool, and return it with the events it sends the host.
+pub(crate) fn start_pool(
     cx: &mut App,
-) -> Entity<ProductExtensionHost> {
+) -> (
+    Arc<ExtensionPool>,
+    impl Stream<Item = ExtensionEvent> + use<>,
+) {
     knot_protocol::declarations::registry()
         .validate_context::<handlers::HostContext>()
         .expect("valid application handler contexts");
@@ -172,7 +176,21 @@ pub(crate) fn install(
     crate::app::allow_thread_wakeups(cx);
     let timers = Arc::new(ExecutorTimers(cx.background_executor().clone()));
     let (pool, inbox) = ExtensionPool::new(PoolConfig::new(PoolConfig::default_workers(), timers));
-    let host = cx.new(|cx| ProductExtensionHost::new(pool, inbox, storage, cx));
+    let events = futures::stream::unfold(inbox, async |mut inbox| {
+        let event = inbox.receive().await?;
+        Some((event, inbox))
+    });
+    (pool, events)
+}
+
+/// Install the host that owns `pool` and handles `events` in order.
+pub(crate) fn install(
+    pool: Arc<ExtensionPool>,
+    events: impl Stream<Item = ExtensionEvent> + 'static,
+    storage: Result<ExtensionStorage, String>,
+    cx: &mut App,
+) -> Entity<ProductExtensionHost> {
+    let host = cx.new(|cx| ProductExtensionHost::new(pool, events, storage, cx));
     cx.set_global(ApplicationExtensionHost {
         _host: host.clone(),
     });
@@ -238,11 +256,6 @@ pub(crate) struct ProductExtensionHost {
     command_targets: HashMap<CommandInvocationId, ProductCommandTarget>,
     view_command_handlers:
         HashMap<CommandInvocationId, (CommandTarget, knot_protocol::CommandName)>,
-    /// The operation whose requests a test holds until it releases them.
-    #[cfg(any(test, feature = "test-support"))]
-    held_operation: Option<&'static str>,
-    #[cfg(any(test, feature = "test-support"))]
-    deferred_view_requests: Vec<HostRequest>,
     semantics: ExtensionSemanticBridge,
     _event_task: Task<()>,
     _release_subscription: Subscription,
@@ -281,7 +294,7 @@ impl EventEmitter<knot_protocol::ApplicationEvent> for ProductExtensionHost {}
 impl ProductExtensionHost {
     fn new(
         pool: Arc<ExtensionPool>,
-        mut inbox: ExtensionEventInbox,
+        events: impl Stream<Item = ExtensionEvent> + 'static,
         storage: Result<ExtensionStorage, String>,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -308,7 +321,8 @@ impl ProductExtensionHost {
             }
         });
         let event_task = cx.spawn(async move |this, cx| {
-            while let Some(event) = inbox.receive().await {
+            let mut events = std::pin::pin!(events);
+            while let Some(event) = events.next().await {
                 if this
                     .update(cx, |this, cx| this.handle_event(event, cx))
                     .is_err()
@@ -358,10 +372,6 @@ impl ProductExtensionHost {
             completion_editors: Vec::new(),
             command_targets: HashMap::new(),
             view_command_handlers: HashMap::new(),
-            #[cfg(any(test, feature = "test-support"))]
-            held_operation: None,
-            #[cfg(any(test, feature = "test-support"))]
-            deferred_view_requests: Vec::new(),
             semantics,
             _event_task: event_task,
             _release_subscription: release_subscription,
@@ -510,11 +520,6 @@ impl ProductExtensionHost {
     }
 
     fn handle_request(&mut self, request: HostRequest, cx: &mut Context<Self>) {
-        #[cfg(any(test, feature = "test-support"))]
-        if self.held_operation == Some(request.operation.descriptor.name) {
-            self.deferred_view_requests.push(request);
-            return;
-        }
         knot_model::perf::trace_host_request(request.operation.descriptor.name);
         let operation = request.operation.clone();
         let context = handlers::HostContext::new(request.context(), cx);
