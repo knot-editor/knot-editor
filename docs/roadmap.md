@@ -40,7 +40,7 @@ point.
 - D326 — Split `knot-protocol/src/lib.rs` and the marathon `paint`/`render` functions.
 - D252 — Rethink how document events reach their consumers
 
-- D205 — Drag tree rows to other apps
+- D205 — Drag tree rows to other apps 🚧
 - D177 — Multi-select in trees.
 - D266 — Spell checking.
 - D305 — Commit actions in the log.
@@ -345,13 +345,12 @@ hold the analyses that support some items.
     that tells coding agents how to customize Knot, and present that folder as
     a special built-in project so it is one click away.
 
-- **D205 — Drag tree rows to other apps**
+- **D205 — Drag tree rows to other apps** 🚧
   - Depends on: none
   - Description: Tree rows drag only within Knot and the editor. Finder, mail clients, and
-    other apps take nothing from them. Do it when daily use wants to hand an
-    explorer file to another app: start a native OS drag carrying the row's
-    `resource` as a file when the pointer leaves the window, and decide
-    whether that drag copies or moves.
+    other apps take nothing from them. Hand the file of a dragged row to
+    another app when the pointer leaves the window
+    ([plan](plans/d205-drag-rows-to-other-apps.md)).
 
 - **D177 — Multi-select in trees**
   - Depends on: none
