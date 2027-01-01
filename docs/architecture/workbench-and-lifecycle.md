@@ -80,7 +80,10 @@ context types at startup.
 A window (`KnotWindow` in `src/app/product.rs`) is what a native window
 renders: it owns the workbench, Knot-side focus, the transient interaction and
 palette, the key hold, and the key router. It runs with or without a native
-window; only tests run it without one. A native window is the platform object
+window; only tests run it without one. Showing a window and bringing it to the
+front go through the application's `WindowHost`
+(`src/app/product/window_host.rs`), which in the product is `NativeWindows`; the
+test driver's `HeadlessWindows` keeps windows without a native one. A native window is the platform object
 that renders a window, holds its bounds, activation, displays, and close
 requests, owns the gpui focus handles, and forwards raw input to the window.
 The application keeps a registry of open windows in `src/app/product.rs` that

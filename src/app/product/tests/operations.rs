@@ -89,13 +89,16 @@ fn opening_a_folder_in_a_window_with_roots_uses_a_new_window(cx: &mut TestAppCon
     let placeholder = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(placeholder).unwrap().model().clone());
     let window = headless_window(placeholder, model, cx);
-    let windows = cx.update(|cx| cx.windows().len());
+    let windows = cx.read(|cx| crate::app::product::windows(cx).len());
 
     // A window without roots takes the folder.
     let mut first = begin_open(&window, "mem://product/src", cx);
     settle(cx);
     assert!(first.try_recv().unwrap().is_ok());
-    assert_eq!(cx.update(|cx| cx.windows().len()), windows);
+    assert_eq!(
+        cx.read(|cx| crate::app::product::windows(cx).len()),
+        windows
+    );
 
     // A window with roots keeps them and its tabs; the folder opens elsewhere.
     let tabs = cx.read(|cx| window.read(cx).workbench.read(cx).tabs().count());
@@ -104,7 +107,10 @@ fn opening_a_folder_in_a_window_with_roots_uses_a_new_window(cx: &mut TestAppCon
     let OpenCommit::Workspace(workspace) = second.try_recv().unwrap().unwrap() else {
         panic!("folder Open returned a document");
     };
-    assert_eq!(cx.update(|cx| cx.windows().len()), windows + 1);
+    assert_eq!(
+        cx.read(|cx| crate::app::product::windows(cx).len()),
+        windows + 1
+    );
     assert_eq!(
         workspace.first_root().unwrap().to_string(),
         "mem://product/"
@@ -342,7 +348,7 @@ await commands.register("operations.delayed", async () => {
     let execution = dispatch_product_command(&first, first_window, "operations.delayed", cx);
     wait_for_api_condition(cx, |_| provider.read_release.lock().unwrap().is_none());
     second.update(cx, |window, cx| {
-        window.activate(cx);
+        window.activate_window(cx);
         window.focus_active_surface(cx);
     });
     release.send(()).unwrap();

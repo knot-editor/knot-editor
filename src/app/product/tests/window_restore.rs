@@ -8,7 +8,7 @@ use std::rc::Rc;
 use super::*;
 use crate::app::documents::DocumentId;
 use crate::app::editor::EditorViewState;
-use crate::app::product::HeadlessWindows;
+use crate::app::product::driver::headless::HeadlessWindows;
 use crate::app::window_record::{self, WindowRecord};
 use crate::app::workbench::{DockLocation, SplitPlacement};
 
@@ -53,7 +53,7 @@ impl Launch {
         provider.seed_file(uri("b/two.txt"), b"two").unwrap();
         cx.set_global(ApplicationFileSystems(filesystems));
         if headless {
-            cx.set_global(HeadlessWindows::default());
+            cx.update(HeadlessWindows::install);
         }
         let launch = Self {
             state: tempfile::tempdir().unwrap(),
@@ -343,7 +343,7 @@ fn several_windows_restore_with_splits_shared_views_docks_dirty_text_and_fresh_t
     });
     edit(first_document(&second, cx), "notes", cx);
     launch.open_file(&second, "b/two.txt", cx);
-    first.update(cx, |window, cx| window.activate(cx));
+    first.update(cx, |window, cx| window.activate_window(cx));
     settle(cx);
     let before = record(cx);
     assert_eq!(before.windows.len(), 2);
@@ -521,7 +521,7 @@ fn a_file_of_two_windows_projects_goes_to_the_most_recently_focused(cx: &mut Tes
         });
     }
     // The window opened last is the newer, until the first is focused.
-    first.update(cx, |window, cx| window.activate(cx));
+    first.update(cx, |window, cx| window.activate_window(cx));
     let request = OpenRequest::from_uri_for_product(uri("a/one.txt"));
     cx.update(|cx| super::super::dispatch_launch_request(Some(request.into()), cx));
     settle(cx);
@@ -670,7 +670,7 @@ fn native_windows_and_recovery_restore_when_an_extension_fails_at_startup(cx: &m
     let one = launch.open_file(&window, "a/one.txt", cx);
     edit(one, " unsaved", cx);
     let second = cx.update(|cx| super::super::launch::open_product_window_with(None, None, cx));
-    second.update(cx, |window, cx| window.activate(cx));
+    second.update(cx, |window, cx| window.activate_window(cx));
     let drain = cx.update(|cx| crate::app::recovery::drain(cx));
     wait(drain, cx).unwrap();
     let recorded = cx.update(window_record::record_for_quit).unwrap();

@@ -1,6 +1,9 @@
 //! Application launch, windows, the launch gate, menus, and default keys.
 
+use std::rc::Rc;
+
 use super::surface_menu::command_label;
+use super::window_host::{ApplicationWindowHost, NativeWindows};
 use super::*;
 use crate::app::app_directories::ApplicationDirectories;
 use crate::app::extensions::storage::ExtensionStorage;
@@ -66,7 +69,7 @@ pub(super) fn open_product_window_with(
         }
     });
     let bounds = Bounds::centered(None, size(px(1000.), px(720.)), cx);
-    show_window(
+    window_host(cx).show(
         window.clone(),
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -80,25 +83,6 @@ pub(super) fn open_product_window_with(
         window.update(cx, |window, cx| notice.raise(window, cx));
     }
     window
-}
-
-/// Show `window`: in a native window, or, under [`HeadlessWindows`], in none,
-/// which still reports it to extensions and activates it as a focused native
-/// window would be. This is the single place startup and the window commands
-/// open a window.
-pub(super) fn show_window(window: Entity<KnotWindow>, options: WindowOptions, cx: &mut App) {
-    #[cfg(any(test, feature = "test-support"))]
-    if let Some(headless) = cx.try_global::<HeadlessWindows>() {
-        headless.0.borrow_mut().push(window.clone());
-        window.update(cx, |window, cx| {
-            window.observe_application(cx);
-            if options.focus {
-                window.activate(cx);
-            }
-        });
-        return;
-    }
-    show_native_window(window, options, cx).detach_and_log_err(cx);
 }
 
 /// Open a native window that shows `window` on the next foreground turn;
@@ -200,7 +184,7 @@ pub(super) fn open_blank_window(
     };
     let workbench = cx.new(|_| Workbench::empty());
     let window = cx.new(|cx| KnotWindow::new(workbench, cx));
-    show_window(
+    window_host(cx).show(
         window.clone(),
         WindowOptions {
             window_bounds: Some(window_bounds),
@@ -387,7 +371,7 @@ pub(super) fn place_batch(
         .detach();
     }
     let focus = placement.focus.map(window_of)?;
-    activate_shown_window(&focus, cx);
+    window_host(cx).activate(focus.entity_id(), cx);
     Some(focus)
 }
 
@@ -541,22 +525,6 @@ fn open_launch_windows(
     }
 }
 
-/// Activate a window the way the platform does one it opens: its native
-/// window, or, without one, the window itself.
-fn activate_shown_window(window: &Entity<KnotWindow>, cx: &mut App) {
-    match native_window(window.entity_id(), cx) {
-        Some(native_window) => {
-            let _ = cx.update_window(native_window, |_, native_window, _| {
-                native_window.activate_window()
-            });
-        }
-        #[cfg(any(test, feature = "test-support"))]
-        None => window.update(cx, |window, cx| window.activate(cx)),
-        #[cfg(not(any(test, feature = "test-support")))]
-        None => {}
-    }
-}
-
 /// A package that failed at startup has no other passive sign, so launch
 /// opens the startup report in the window it focuses, `focus`, else in the
 /// most recently activated one.
@@ -630,6 +598,7 @@ pub(crate) fn run(
         ));
         cx.set_global(crate::app::settings::ApplicationSettings::default());
         cx.set_global(ApplicationWindows(RefCell::new(Vec::new())));
+        cx.set_global(ApplicationWindowHost(Rc::new(NativeWindows)));
         cx.set_global(ApplicationProtectedClosure(RefCell::new(false)));
         cx.set_global(ApplicationTerminalSessions(RefCell::new(
             TerminalSessions::default(),

@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use gpui::{AppContext, TestAppContext};
 use serde_json::Value;
 
+use super::headless::HeadlessWindows;
 use super::product::TestProduct;
 use super::settle;
 use super::setup::{
@@ -23,10 +24,11 @@ use crate::app::filesystem::{
     ResourceEntry, ResourceError, ResourceFile, ResourceStat, ResourceVersion, WatchEvent,
     WatchGuard, WatchSink,
 };
+use crate::app::product::window_host::window_host;
 use crate::app::product::{
     ApplicationDocuments, ApplicationFileSystems, ApplicationLaunchGate, ApplicationOpenDialog,
-    ApplicationWindows, DocumentCollection, HeadlessWindows, OpenDialogFuture, OpenDialogOutcome,
-    ProductOpenDialog, active_window, native_window, windows,
+    ApplicationWindows, DocumentCollection, OpenDialogFuture, OpenDialogOutcome, ProductOpenDialog,
+    active_window, windows,
 };
 use crate::app::record_store::StateDatabase;
 use crate::app::recovery::{ApplicationRecovery, RecoveryService, RecoveryStore};
@@ -83,8 +85,7 @@ impl TestProduct {
         packages: &'static [knot_bundled::BundledSource],
         cx: &mut TestAppContext,
     ) -> Self {
-        cx.set_global(HeadlessWindows::default());
-        Self::launch_windows(packages, None, None, cx)
+        Self::launch_windows(true, packages, None, None, cx)
     }
 
     /// [Launch](Self::launch) under a personal config whose `post-init.js`
@@ -94,8 +95,7 @@ impl TestProduct {
         post_init: &str,
         cx: &mut TestAppContext,
     ) -> Self {
-        cx.set_global(HeadlessWindows::default());
-        Self::launch_windows(packages, None, Some(post_init), cx)
+        Self::launch_windows(true, packages, None, Some(post_init), cx)
     }
 
     /// [Launch](Self::launch) with native windows, for tests of painting,
@@ -104,7 +104,7 @@ impl TestProduct {
         packages: &'static [knot_bundled::BundledSource],
         cx: &mut TestAppContext,
     ) -> Self {
-        Self::launch_windows(packages, None, None, cx)
+        Self::launch_windows(false, packages, None, None, cx)
     }
 
     /// [Launch](Self::launch_windowed) with native windows under a personal
@@ -114,7 +114,7 @@ impl TestProduct {
         post_init: &str,
         cx: &mut TestAppContext,
     ) -> Self {
-        Self::launch_windows(packages, None, Some(post_init), cx)
+        Self::launch_windows(false, packages, None, Some(post_init), cx)
     }
 
     /// [Launch](Self::launch) as `knot` does with `paths` on its command
@@ -125,8 +125,7 @@ impl TestProduct {
         paths: &[&Path],
         cx: &mut TestAppContext,
     ) -> Self {
-        cx.set_global(HeadlessWindows::default());
-        Self::launch_windows(packages, Some(launch_batch(paths)), None, cx)
+        Self::launch_windows(true, packages, Some(launch_batch(paths)), None, cx)
     }
 
     /// Deliver `paths` as a later `knot` invocation does to the running
@@ -139,6 +138,7 @@ impl TestProduct {
     }
 
     fn launch_windows(
+        headless: bool,
         packages: &'static [knot_bundled::BundledSource],
         batch: Option<LaunchBatch>,
         post_init: Option<&str>,
@@ -149,6 +149,9 @@ impl TestProduct {
             std::fs::write(product.config.path().join("post-init.js"), source).unwrap();
         }
         install_globals(cx);
+        if headless {
+            cx.update(HeadlessWindows::install);
+        }
         product.install_durable_state(cx);
         cx.update(crate::app::product::launch::bind_product_keys);
         install_launch_gate(cx);
@@ -202,7 +205,7 @@ impl TestProduct {
         let document =
             cx.update(|cx| crate::app::product::create_untitled_document(&documents, cx));
         let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
-        let window = if cx.has_global::<HeadlessWindows>() {
+        let window = if cx.read(HeadlessWindows::installed) {
             super::setup::headless_window(document, model, cx)
         } else {
             super::setup::product_window(document, model, cx).0
@@ -467,14 +470,7 @@ impl TestProduct {
 /// opens at launch.
 fn activate_last_window(cx: &mut TestAppContext) {
     let window = cx.read(windows).pop().expect("a window");
-    match cx.read(|cx| native_window(window.entity_id(), cx)) {
-        Some(native_window) => cx
-            .update_window(native_window, |_, native_window, _| {
-                native_window.activate_window()
-            })
-            .unwrap(),
-        None => window.update(cx, |window, cx| window.activate(cx)),
-    }
+    cx.update(|cx| window_host(cx).activate(window.entity_id(), cx));
     settle(cx);
 }
 

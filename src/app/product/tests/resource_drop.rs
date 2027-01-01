@@ -507,7 +507,9 @@ fn a_dropped_folder_that_is_open_focuses_its_window(cx: &mut TestAppContext) {
     other.update(cx, |window, cx| {
         window.replace_workspace_roots(vec![sub], cx);
     });
-    drops.window.update(cx, |window, cx| window.activate(cx));
+    drops
+        .window
+        .update(cx, |window, cx| window.activate_window(cx));
     settle(cx);
     assert!(most_recent_window(cx) == drops.window);
     let before = cx.read(|cx| windows_by_activation(cx).len());

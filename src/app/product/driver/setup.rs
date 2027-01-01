@@ -1,17 +1,19 @@
 //! The application globals and windows tests start from, shared by the
 //! driver and the library's own tests.
 
+use super::headless::HeadlessWindows;
 use super::settle;
-use std::{cell::RefCell, path::Path, sync::Arc};
+use std::{cell::RefCell, path::Path, rc::Rc, sync::Arc};
 
 use knot_model::filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider};
 use knot_terminal::Shell;
 
-use gpui::{App, AppContext, Entity, TestAppContext};
+use gpui::{App, AppContext, Entity, TestAppContext, WindowOptions};
 
 use crate::app::extensions::{host::ProductExtensionHost, storage::ExtensionStorage};
 use crate::app::terminal::session::ApplicationShell;
 
+use super::super::window_host::{ApplicationWindowHost, NativeWindows, window_host};
 use super::super::{
     ApplicationDocuments, ApplicationFileSystems, ApplicationLaunchGate,
     ApplicationProductCommands, ApplicationProtectedClosure, ApplicationTerminalSessions,
@@ -31,6 +33,7 @@ pub(crate) fn install_globals(cx: &mut TestAppContext) -> Entity<DocumentCollect
         )),
     ));
     cx.set_global(ApplicationWindows::default());
+    cx.set_global(ApplicationWindowHost(Rc::new(NativeWindows)));
     cx.update(super::super::key_routing::intercept_keys);
     cx.set_global(ApplicationProtectedClosure(RefCell::new(false)));
     cx.set_global(ApplicationTerminalSessions(RefCell::new(
@@ -184,23 +187,19 @@ pub(crate) fn window_view<V: gpui::Render + 'static>(
 }
 
 /// A window over `document`, whose text `model` holds, without a native
-/// window, as the application opens one under [`HeadlessWindows`].
-///
-/// [`HeadlessWindows`]: crate::app::product::HeadlessWindows
+/// window. Windows the application opens afterwards have none either.
 pub(crate) fn headless_window(
     document: DocumentId,
     model: Entity<Buffer>,
     cx: &mut TestAppContext,
 ) -> Entity<KnotWindow> {
-    let window = cx.update(|cx| {
+    cx.update(|cx| {
+        HeadlessWindows::install(cx);
         let workbench = cx.new(|cx| Workbench::new_for_document(document, model, cx));
-        cx.new(|cx| KnotWindow::new(workbench, cx))
-    });
-    window.update(cx, |window, cx| {
-        window.observe_application(cx);
-        window.activate(cx);
-    });
-    window
+        let window = cx.new(|cx| KnotWindow::new(workbench, cx));
+        window_host(cx).show(window.clone(), WindowOptions::default(), cx);
+        window
+    })
 }
 
 #[cfg(test)]

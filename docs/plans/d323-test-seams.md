@@ -71,7 +71,7 @@ Tests install the host through the driver's `install_host` and
 need directories set their own, and any other read panics. The config directory
 is chosen once per launch. Not checked in the running app.
 
-### 3. `WindowHost`
+### 3. `WindowHost` 🚧
 
 **Implementation context**
 - Gates to remove: `product.rs` `activate_window`, `end`, `follow_focus`;

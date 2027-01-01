@@ -75,6 +75,7 @@ mod tree_selection;
 mod view_shown;
 mod view_state;
 mod web_view;
+mod window_host;
 mod window_restore;
 mod workbench;
 mod workspace_trust;

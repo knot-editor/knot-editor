@@ -4,6 +4,7 @@
 pub(crate) mod application;
 pub(crate) mod editing;
 pub(crate) mod editor;
+pub(in crate::app::product) mod headless;
 pub(crate) mod product;
 pub(in crate::app::product) mod setup;
 pub(crate) mod window;

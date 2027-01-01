@@ -9,6 +9,7 @@ use gpui::{AppContext, Hsla, TestAppContext};
 use serde_json::Value;
 
 use super::editor::TestEditor;
+use super::headless::HeadlessWindows;
 use super::settle;
 use super::setup::{install_globals, install_host, install_launch_gate, wait_for_product_startup};
 use crate::app::extensions::load::LoadResult;
@@ -16,7 +17,7 @@ use crate::app::filesystem::{
     FileSystemProvider, FileSystemProviderRegistry, MemoryFileSystemProvider,
 };
 use crate::app::model::{Buffer, BufferModel};
-use crate::app::product::{ApplicationDocuments, ApplicationFileSystems, HeadlessWindows};
+use crate::app::product::{ApplicationDocuments, ApplicationFileSystems};
 use crate::app::resource::ResourceUri;
 use crate::app::settings::{ApplicationSettings, SettingsScope};
 
@@ -113,8 +114,8 @@ impl TestProduct {
         if let Some(source) = post_init {
             std::fs::write(product.config.path().join("post-init.js"), source).unwrap();
         }
-        cx.set_global(HeadlessWindows::default());
         install_globals(cx);
+        cx.update(HeadlessWindows::install);
         // Product startup binds keys before packages start, so they can bind theirs.
         cx.update(super::super::launch::bind_product_keys);
         install_launch_gate(cx);

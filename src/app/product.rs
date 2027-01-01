@@ -61,6 +61,7 @@ mod trust_prompt;
 mod trusted_folders;
 mod typed_completion;
 mod view_state;
+mod window_host;
 
 #[cfg(test)]
 use super::commands::dispatch::SHOW_COMPLETIONS_COMMAND;
@@ -78,6 +79,7 @@ use launch::product_filesystems;
 #[cfg(test)]
 use launch::{dispatch_launch_request, open_tab_transfer_window};
 pub(crate) use launch::{open_product_window, run};
+use window_host::window_host;
 
 use super::{
     CommandCompletion, CommandPalette,
@@ -140,16 +142,6 @@ struct OpenWindow {
 }
 
 impl Global for ApplicationWindows {}
-
-/// Present in tests that open windows without a native window, which the
-/// application's own launch and window commands then create. It owns each
-/// window until it ends, as its native window would.
-#[cfg(any(test, feature = "test-support"))]
-#[derive(Default)]
-pub(crate) struct HeadlessWindows(RefCell<Vec<Entity<KnotWindow>>>);
-
-#[cfg(any(test, feature = "test-support"))]
-impl Global for HeadlessWindows {}
 
 struct ApplicationProtectedClosure(RefCell<bool>);
 
@@ -1175,20 +1167,16 @@ impl KnotWindow {
         }
     }
 
-    /// Bring the native window to the front once the current update ends.
+    /// Bring the window to the front: its native window once the current
+    /// update ends, or once it attaches.
     fn activate_window(&mut self, cx: &mut Context<Self>) {
-        let Some(native_window) = self.native_window else {
+        let window = cx.entity_id();
+        if self.native_window.is_none() {
             self.activate_on_attach = true;
-            #[cfg(any(test, feature = "test-support"))]
-            {
-                cx.global::<ApplicationWindows>().activate(cx.entity_id());
-                super::extensions::host::application_changed(cx);
-            }
+            window_host(cx).activate(window, cx);
             return;
-        };
-        cx.defer(move |cx| {
-            let _ = native_window.update(cx, |_, window, _| window.activate_window());
-        });
+        }
+        cx.defer(move |cx| window_host(cx).activate(window, cx));
     }
 
     /// The modifier keys held in the native window; none without one.
@@ -1268,14 +1256,7 @@ impl KnotWindow {
         self.trust_asks.drop_waiting();
         self.close_modal(ModalClose::Window, cx);
         cx.global::<ApplicationWindows>().close(cx.entity_id());
-        #[cfg(any(test, feature = "test-support"))]
-        if let Some(headless) = cx.try_global::<HeadlessWindows>() {
-            let id = cx.entity_id();
-            headless
-                .0
-                .borrow_mut()
-                .retain(|window| window.entity_id() != id);
-        }
+        window_host(cx).ended(cx.entity_id());
         let ids = self
             .contributed_views
             .keys()
@@ -1408,14 +1389,6 @@ impl KnotWindow {
             }));
             self.sync_contributed_views(cx);
         }
-    }
-
-    /// Make this window the active one while no native window is active, as
-    /// focusing its native window would.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn activate(&mut self, cx: &mut Context<Self>) {
-        cx.global::<ApplicationWindows>().activate(cx.entity_id());
-        super::extensions::host::application_changed(cx);
     }
 
     fn observe_application_focus(&mut self, native_window: &mut Window, cx: &mut Context<Self>) {
@@ -2255,9 +2228,7 @@ impl KnotWindow {
     /// current update ends, so a caller may hold the window.
     fn follow_focus(&mut self, cx: &mut Context<Self>) {
         let Some(native_window) = self.input_window() else {
-            // Without a native window nothing reports the focus change back.
-            #[cfg(any(test, feature = "test-support"))]
-            self.record_focused_tab(cx);
+            window_host(cx).focus_changed(self, cx);
             return;
         };
         let window = cx.weak_entity();
@@ -2283,23 +2254,6 @@ impl KnotWindow {
             .read(cx)
             .view_node(tab, cx)
             .is_some_and(|root| root.focused_leaf().editor.is_some())
-    }
-
-    /// Remember the focused editor tab, as a native window's focus event does.
-    #[cfg(any(test, feature = "test-support"))]
-    fn record_focused_tab(&mut self, cx: &App) {
-        if self.focus != Focus::Workbench {
-            return;
-        }
-        let Some(pane) = self.workbench.read(cx).focused_pane() else {
-            return;
-        };
-        if let Some(document) = pane.active_tab().document_id() {
-            self.last_focused_document = Some(document);
-        }
-        if self.leaf_is_editor(pane.active_tab(), cx) {
-            self.last_focused_editor_tab = Some(pane.active_tab_id());
-        }
     }
 
     pub(crate) fn key_contexts(&self) -> &knot_model::commands::condition::KeyContexts {
