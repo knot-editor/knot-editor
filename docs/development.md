@@ -330,6 +330,20 @@ Tests are deterministic, so one that passes locally passes on CI:
   passes silently.
 - CI never retries a failing test.
 
+Tests run the code that ships. A test gate is `cfg(test)`,
+`cfg(feature = "test-support")`, or a `cfg_attr` or `cfg!` of either:
+
+- Behavior a test replaces is injected: the caller passes the value or the
+  trait object.
+- No gate sits inside a function body, including a match arm or a field of a
+  struct literal.
+- No gate chooses between two versions of an item, so none is negated.
+- Gated items live in test modules. An owner that needs accessors has a
+  `testing.rs` child module, which reads its private fields.
+
+`scripts/check-test-gates.mjs`, part of `just lint`, rejects gates in bodies,
+negated gates, and `cfg!` of a gate.
+
 ## libghostty-vt
 
 `knot-terminal` links libghostty-vt statically. Its build script downloads the

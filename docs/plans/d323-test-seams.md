@@ -113,7 +113,7 @@ unprotected platform.
 Every runtime has a module graph. `eval_script` in `engine/testing.rs` inspects
 values between turns; tests of turns evaluate graph modules or commands.
 
-### 11. The remaining gates in bodies
+### 11. The remaining gates in bodies 🚧
 
 **Implementation context**
 - `knot-model` `filesystem/local.rs`: `Trash` becomes a trait object; the

@@ -14,6 +14,7 @@ ext-deps:
 lint: ext-deps
     cargo clippy --locked --workspace --all-targets -- -D warnings
     scripts/check-test-calls.sh
+    node scripts/check-test-gates.mjs
 
 # Run all Rust tests, each in its own process, then sweep the build directory
 test: ext-deps
@@ -28,12 +29,12 @@ sweep:
 sweep-release:
     node scripts/sweep-target.mjs --release
 
-# Lint the GitHub Actions workflows and test the cask, release notes, and sweep scripts
+# Lint the GitHub Actions workflows and test the cask, release notes, sweep, and test-gate scripts
 check-ci-setup:
     actionlint
     scripts/test-render-cask.sh
     scripts/test-release-notes.sh
-    node --test scripts/test-sweep-target.mjs
+    node --test scripts/test-sweep-target.mjs scripts/test-check-test-gates.mjs
 
 # Format Rust sources
 fmt:
