@@ -1,13 +1,12 @@
 // The commands that stage and unstage the hunk at a line: they compute the new
 // index text (see hunks.ts) and write it with `hash-object` and `update-index`.
-import { commands, diff } from "knot";
+import { commands, diff, uris } from "knot";
 import type { CommandContext } from "knot";
 import { hunkAt, stagedText, unstagedText } from "./hunks.js";
 import { git, gitLogged } from "./git.js";
 import { exclusive, idle } from "./lock.js";
 import { changeIndex } from "./operation.js";
 import { headPath } from "./status.js";
-import { relative } from "./uri.js";
 
 type Arguments = { readonly repository: string; readonly file: string; readonly line: number };
 
@@ -56,7 +55,7 @@ async function writeIndex(repository: string, path: string, text: string): Promi
  */
 export const stageFile = async (repository: string, path: string, text: string) =>
   (await exclusive(repository, "Staging…", async () => {
-    const file = relative(repository, path);
+    const file = uris.relative(repository, path);
     if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
     return await writeIndex(repository, file, text);
   })) ?? true;
@@ -67,7 +66,7 @@ const act = (staging: boolean) => async ({ buffer, arguments: given }: CommandCo
   if (buffer === null || typeof repository !== "string" || typeof file !== "string" || typeof line !== "number") {
     commands.unavailable();
   }
-  const path = relative(repository, file);
+  const path = uris.relative(repository, file);
   if (path === null) commands.unavailable();
   await exclusive(repository, staging ? "Staging…" : "Unstaging…", () => change(buffer, repository, path, line, staging));
 };

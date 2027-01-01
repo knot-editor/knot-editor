@@ -2,9 +2,9 @@
 // grouped by the commit that last changed them. Porcelain lists each commit's
 // headers once, at its first group, and the full messages come from one
 // `git log` over the commits found.
+import { uris } from "knot";
 import { git } from "./git.js";
 import { headPath } from "./status.js";
-import { relative } from "./uri.js";
 
 export type Commit = {
   id: string;
@@ -68,7 +68,7 @@ export async function blame(
   repository: string,
   file: string,
 ): Promise<{ runs: Run[]; commits: Commit[] } | null> {
-  const path = relative(repository, file);
+  const path = uris.relative(repository, file);
   if (path === null) return null;
   const run = (name: string) => git(repository, ["blame", "--porcelain", "HEAD", "--", name]);
   let result = await run(path);

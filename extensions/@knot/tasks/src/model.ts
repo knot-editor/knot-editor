@@ -1,5 +1,6 @@
 // The task model: what a context is, which tasks apply to it, and the terminal
 // a task runs in. Pure data and functions, so tests need no host.
+import { uris } from "knot";
 
 /** The container tool window tasks run in. */
 export const TASKS_VIEW = "builtin.tasks";
@@ -43,12 +44,9 @@ export type Launch = {
 const resolve = async <T>(value: Resolvable<T>, context: Context): Promise<T> =>
   typeof value === "function" ? (value as (context: Context) => T | Promise<T>)(context) : value;
 
-const trimmed = (uri: string) => uri.replace(/\/+$/, "");
-
 /** Whether `uri` is `folder` or below it. */
 export function isUnder(uri: string, folder: string): boolean {
-  const base = trimmed(folder);
-  return uri === base || uri.startsWith(`${base}/`);
+  return uris.contains(folder, uri);
 }
 
 /** Whether a task shows in a context: unrestricted, or the context is under its folder. */
@@ -61,7 +59,7 @@ export function appliesTo(task: Task, context: Context): boolean {
 /** The root of `roots` holding `uri`, the deepest one; else the first root. */
 export function rootFor(uri: string | null, roots: readonly string[]): string | null {
   const holding = uri === null ? [] : roots.filter((root) => isUnder(uri, root));
-  holding.sort((a, b) => trimmed(b).length - trimmed(a).length);
+  holding.sort((a, b) => uris.trim(b).length - uris.trim(a).length);
   return holding[0] ?? roots[0] ?? null;
 }
 

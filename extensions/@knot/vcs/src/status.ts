@@ -2,9 +2,9 @@
 // backend and painted on resources as one decoration source. A file shows its
 // status as a color, a letter badge, and a tooltip; each folder above a change
 // takes the color of its most important change, up to the repository root.
-import { decorations, themes } from "knot";
+import { decorations, themes, uris } from "knot";
 import type { DecorationSource, JsonValue, ResourceDecoration } from "knot";
-import { contains, directoryOf, keyOf, type Repository } from "./repositories.js";
+import { keyOf, type Repository } from "./repositories.js";
 
 export type Status = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
 export type Entry = { readonly file: string; readonly status: Status };
@@ -93,14 +93,9 @@ const rank = (status: Status) => PRIORITY.indexOf(status);
 
 /** The folders from the one holding `file` up to and including `root`. */
 function ancestors(root: string, file: string): string[] {
-  const top = root.length > 1 && root.endsWith("/") ? root.slice(0, -1) : root;
   const folders: string[] = [];
-  let folder = directoryOf(file);
-  while (contains(top, folder)) {
+  for (let folder = uris.parent(file); folder !== null && uris.contains(root, folder); folder = uris.parent(folder)) {
     folders.push(folder);
-    const next = directoryOf(folder);
-    if (folder === top || next === folder) break;
-    folder = next;
   }
   return folders;
 }
@@ -116,9 +111,9 @@ export function decorate(snapshots: readonly Snapshot[]): Map<string, ResourceDe
   for (const { repository, entries } of snapshots) {
     const inner = snapshots
       .map((other) => other.repository.root)
-      .filter((root) => root.length > repository.root.length && contains(repository.root, root));
+      .filter((root) => root.length > repository.root.length && uris.contains(repository.root, root));
     for (const { file, status } of entries) {
-      if (inner.some((root) => contains(root, file)) || files.has(file)) continue;
+      if (inner.some((root) => uris.contains(root, file)) || files.has(file)) continue;
       files.set(file, status);
       for (const folder of ancestors(repository.root, file)) {
         const known = folders.get(folder);

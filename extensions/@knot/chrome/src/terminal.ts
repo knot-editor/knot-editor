@@ -1,7 +1,7 @@
 // The Terminal tool window and its commands: New Terminal and New Terminal in
 // Editor. New Terminal owns where a shell starts; New Terminal Here starts in
 // the folder it is given.
-import { commands, files, icons, terminals, windows, workbench } from "knot";
+import { commands, files, icons, terminals, uris, windows, workbench } from "knot";
 import type { CommandContext, WindowInfo } from "knot";
 
 export const TERMINAL_VIEW = "builtin.terminal";
@@ -9,12 +9,11 @@ export const NEW_TERMINAL = "terminal.new";
 export const NEW_TERMINAL_IN_EDITOR = "terminal.new-in-center";
 export const NEW_TERMINAL_HERE = "terminal.new-here";
 
-const withSlash = (uri: string) => (uri.endsWith("/") ? uri : `${uri}/`);
 
 /** The root a new terminal starts in: the innermost containing `document`,
  * else the first. Roots are existing local directories. */
 export function chooseRoot(roots: readonly string[], document: string | null): string | null {
-  const contains = (root: string) => document !== null && document.startsWith(withSlash(root));
+  const contains = (root: string) => document !== null && uris.contains(root, document);
   const inner = roots.filter(contains).sort((a, b) => b.length - a.length)[0];
   return inner ?? roots[0] ?? null;
 }

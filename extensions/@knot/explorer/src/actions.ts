@@ -1,12 +1,22 @@
 // New File, New Folder, Rename, and Delete: inline editing on the row they
 // act on, then the file operation, then the tree follows.
-import { commands, documents, errorCode, files, keymaps, platform, workbench, workspaces } from "knot";
+import { commands, documents, errorCode, files, keymaps, platform, uris, workbench, workspaces } from "knot";
 import type { CommandContext, JsonValue, WindowTarget } from "knot";
-import { childUri, pathSegments, renameSelection } from "./names.js";
+import { pathSegments, renameSelection } from "./names.js";
 import { chainLister } from "./chains.js";
 import { activeFile, revealFile } from "./reveal.js";
 import {
-  DELETE, DELETE_NOW, idPath, NEW_FILE, NEW_FOLDER, nameOf, parentOf, parseRowId, RENAME, rootOf, rowId, trimmed, VIEW_ID,
+  DELETE,
+  DELETE_NOW,
+  idPath,
+  NEW_FILE,
+  NEW_FOLDER,
+  folderOf,
+  parseRowId,
+  RENAME,
+  rootOf,
+  rowId,
+  VIEW_ID,
 } from "./rows.js";
 import type { ExplorerState } from "./state.js";
 import { refreshFolder } from "./watch.js";
@@ -58,7 +68,7 @@ export async function rowFor(state: ExplorerState, ctx: CommandContext, selected
 /** Whether the row is a root of the window. */
 async function isRoot(window: WindowTarget, id: string): Promise<boolean> {
   const { root, uri } = parseRowId(id);
-  return (await rootsOf(window)).some((candidate) => candidate.id === root && trimmed(candidate.uri) === trimmed(uri));
+  return (await rootsOf(window)).some((candidate) => candidate.id === root && uris.trim(candidate.uri) === uris.trim(uri));
 }
 
 /** Run an edit once the row it needs is loaded, showing the explorer first. */
@@ -97,12 +107,12 @@ async function create(state: ExplorerState, ctx: CommandContext, directory: bool
   }
   const { root, uri: row } = parseRowId(id);
   // A file's new sibling goes beside it.
-  const parentUri = (await files.stat(row))?.kind === "file" ? parentOf(row) : row;
+  const parentUri = (await files.stat(row))?.kind === "file" ? folderOf(row) : row;
   const parent = rowId(root, parentUri);
   const taken = async (name: string) => {
     const path = pathSegments(name);
     if ("problem" in path) return path.problem;
-    return (await files.stat(childUri(parentUri, path.segments))) === null ? null : `${name} already exists here`;
+    return (await files.stat(uris.join(parentUri, ...path.segments))) === null ? null : `${name} already exists here`;
   };
   const result = await whenLoaded(state, window, parentUri, () =>
     state.view!.editNewItem(parent, {
@@ -113,7 +123,7 @@ async function create(state: ExplorerState, ctx: CommandContext, directory: bool
   if (result.kind !== "accepted") return;
   const path = pathSegments(result.value);
   if ("problem" in path) return;
-  const uri = childUri(parentUri, path.segments);
+  const uri = uris.join(parentUri, ...path.segments);
   try {
     if (directory) await files.createDirectory(uri);
     else await files.createFile(uri);
@@ -130,9 +140,9 @@ async function rename(state: ExplorerState, ctx: CommandContext, selected: boole
   if (id === null || (await isRoot(window, id))) return commands.unavailable();
   const { root, uri } = parseRowId(id);
   const stat = await files.stat(uri);
-  if (stat === null) return report(`${nameOf(uri)} no longer exists`);
-  const name = nameOf(uri);
-  const directory = parentOf(uri);
+  if (stat === null) return report(`${uris.name(uri)} no longer exists`);
+  const name = uris.name(uri);
+  const directory = folderOf(uri);
   const problem = async (value: string) => {
     if (value === name) return null;
     if (value === "") return "A name must be provided";
@@ -140,7 +150,7 @@ async function rename(state: ExplorerState, ctx: CommandContext, selected: boole
     if (value === "." || value === "..") return "A name cannot be . or ..";
     // A change of case alone names the same entry on a case-folding disk.
     if (value.toLowerCase() === name.toLowerCase()) return null;
-    return (await files.stat(childUri(directory, [value]))) === null ? null : `${value} already exists here`;
+    return (await files.stat(uris.join(directory, value))) === null ? null : `${value} already exists here`;
   };
   const result = await whenLoaded(state, window, uri, () =>
     state.view!.editLabel(id, {
@@ -150,7 +160,7 @@ async function rename(state: ExplorerState, ctx: CommandContext, selected: boole
     }),
   );
   if (result.kind !== "accepted" || result.value === name) return;
-  const target = childUri(directory, [result.value]);
+  const target = uris.join(directory, result.value);
   try {
     await files.rename(uri, target);
   } catch (error) {
@@ -164,7 +174,7 @@ async function remove(state: ExplorerState, ctx: CommandContext, selected: boole
   const id = await rowFor(state, ctx, selected);
   if (id === null || (await isRoot(window, id))) return commands.unavailable();
   const { root, uri } = parseRowId(id);
-  const name = nameOf(uri);
+  const name = uris.name(uri);
   const stat = await files.stat(uri);
   if (stat === null) return report(`${name} no longer exists`);
   if (confirm) {
@@ -183,7 +193,7 @@ async function remove(state: ExplorerState, ctx: CommandContext, selected: boole
   } catch (error) {
     return report(`Cannot delete ${name}: ${describe(error)}`);
   }
-  await refreshFolder(state, window, root, parentOf(uri));
+  await refreshFolder(state, window, root, folderOf(uri));
 }
 
 export async function registerActions(state: ExplorerState) {

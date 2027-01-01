@@ -2,9 +2,9 @@
 // comes from `git rev-parse --show-prefix`, which names the directory's path
 // below the root, so the root's URI is the directory's with those segments
 // removed. Git's own absolute path would differ through a symlink.
-import { files } from "knot";
+import { files, uris } from "knot";
 import { git } from "./git.js";
-import { ancestor, below, contains, trimmed } from "./uri.js";
+import { ancestor } from "./uri.js";
 
 /** How deep below a root that is not in a repository the search for repositories goes. */
 export const DEPTH = 2;
@@ -23,20 +23,20 @@ export async function repositoryOf(directory: string): Promise<string | null> {
 
 /** Whether the directory is the root of a repository. */
 export async function isRepository(directory: string): Promise<boolean> {
-  return (await files.stat(`${trimmed(directory)}/.git`).catch(() => null)) !== null;
+  return (await files.stat(uris.join(directory, ".git")).catch(() => null)) !== null;
 }
 
 /** The submodule directories of each searched repository, and whether each was checked out. */
 const submodules = new Map<string, Map<string, boolean>>();
 
 /** Whether a submodule at or above one of the changed URIs was checked out or removed since it was last looked at. */
-export async function submodulesMoved(repository: string, uris: readonly string[]): Promise<boolean> {
+export async function submodulesMoved(repository: string, changed: readonly string[]): Promise<boolean> {
   let moved = false;
-  for (const [submodule, present] of submodules.get(trimmed(repository)) ?? []) {
-    if (!uris.some((uri) => contains(submodule, uri))) continue;
+  for (const [submodule, present] of submodules.get(uris.trim(repository)) ?? []) {
+    if (!changed.some((uri) => uris.contains(submodule, uri))) continue;
     const now = await isRepository(submodule);
     if (now === present) continue;
-    submodules.get(trimmed(repository))?.set(submodule, now);
+    submodules.get(uris.trim(repository))?.set(submodule, now);
     moved = true;
   }
   return moved;
@@ -54,7 +54,7 @@ async function nestedIn(repository: string): Promise<string[]> {
       const path = entry.slice(entry.indexOf("\n") + 1);
       if (path === "") continue;
       candidates.add(path);
-      declared.set(below(repository, path), false);
+      declared.set(uris.join(repository, ...path.split("/")), false);
     }
   }
   const untracked = await git(repository, ["ls-files", "-z", "--others", "--exclude-standard", "--directory"]);
@@ -63,12 +63,12 @@ async function nestedIn(repository: string): Promise<string[]> {
   }
   const found: string[] = [];
   for (const path of candidates) {
-    const uri = below(repository, path);
+    const uri = uris.join(repository, ...path.split("/"));
     if (!(await isRepository(uri))) continue;
     found.push(uri);
     if (declared.has(uri)) declared.set(uri, true);
   }
-  submodules.set(trimmed(repository), declared);
+  submodules.set(uris.trim(repository), declared);
   return found;
 }
 
@@ -81,7 +81,7 @@ async function searchBelow(root: string): Promise<string[]> {
     listed += 1;
     const entries = await files.list(directory).catch(() => []);
     if (await isRepository(directory)) {
-      found.push(trimmed(directory));
+      found.push(uris.trim(directory));
       return;
     }
     if (depth >= DEPTH) return;
@@ -99,6 +99,6 @@ async function searchBelow(root: string): Promise<string[]> {
 export async function repositories(root: string): Promise<string[]> {
   const outer = await repositoryOf(root);
   if (outer === null) return searchBelow(root);
-  const nested = (await nestedIn(outer)).filter((uri) => contains(root, uri));
+  const nested = (await nestedIn(outer)).filter((uri) => uris.contains(root, uri));
   return [outer, ...nested];
 }

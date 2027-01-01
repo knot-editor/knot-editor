@@ -59,7 +59,7 @@ export const uris = Object.freeze({
   },
   join(directory: string, ...names: string[]): string {
     const { origin, path } = splitUri(directory);
-    return uriOf(origin, [barePath(path), ...names.map(encodeSegment)].join("/"));
+    return uriOf(origin, [barePath(path), ...names.filter((name) => name !== "").map(encodeSegment)].join("/"));
   },
   contains(root: string, uri: string): boolean {
     return encodedBelow(root, uri) !== null;

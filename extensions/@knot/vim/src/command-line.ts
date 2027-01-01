@@ -8,6 +8,7 @@ import {
   errorCode,
   files,
   settings,
+  uris,
   utf8Length,
   windows,
   workbench,
@@ -15,7 +16,7 @@ import {
 } from "knot";
 import type { DocumentId, InputCompletion, ViewTarget } from "knot";
 import {
-  type Address, type BooleanOption, bufferCompletionTarget, completeEx, directoryOf, type ExCommand, fileCompletionTarget, parseEx, pathOfUri, resolvePath,
+  type Address, type BooleanOption, bufferCompletionTarget, completeEx, type ExCommand, fileCompletionTarget, parseEx, pathOfUri, resolvePath,
   type ExRange, type SetArgument,
 } from "./ex.js";
 import { BufferLines } from "./lines.js";
@@ -501,7 +502,7 @@ async function marks(state: State, names: string | null): Promise<string | null>
  * untitled document the window's first root. */
 async function baseDirectory(state: State): Promise<string | null> {
   const uri = (state.document === null ? null : (await documents.get(state.document))?.resourceUri) ?? null;
-  if (uri !== null) return directoryOf(uri);
+  if (uri !== null) return uris.parent(uri);
   return (await workspaces.get(state.target.window))?.roots[0]?.uri ?? null;
 }
 

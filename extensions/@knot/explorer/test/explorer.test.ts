@@ -383,5 +383,17 @@ test("a root is described by its parent folder, with the home folder as a tilde"
   assert.equal(parentPath("file:///Users/mem/app", home), "/Users/mem");
   assert.equal(parentPath("file:///work/app/", home), "/work");
   assert.equal(parentPath("file:///app", null), "/");
+  assert.equal(parentPath("file:///", home), "/");
+  assert.equal(parentPath("file:///etc", "file:///"), "/");
   assert.equal(parentPath("file:///Users/me/src/app", null), "/Users/me/src");
+});
+
+test("rows below a filesystem root are found from the root down", async () => {
+  const root = { id: "r", uri: "file:///" } as Parameters<typeof idPath>[0];
+  assert.deepEqual(await idPath(root, "file:///etc/a%20b", null), [
+    rowId("r", "file:///"),
+    rowId("r", "file:///etc"),
+    rowId("r", "file:///etc/a%20b"),
+  ]);
+  assert.deepEqual(await idPath(root, "file:///", null), [rowId("r", "file:///")]);
 });

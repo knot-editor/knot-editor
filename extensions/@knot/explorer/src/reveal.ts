@@ -2,7 +2,7 @@
 import { documents, settings, windows, workspaces } from "knot";
 import type { DocumentInfo, ViewNodeTarget, ViewTarget, WindowTarget } from "knot";
 import { chainLister } from "./chains.js";
-import { idPath, parentOf, rootOf } from "./rows.js";
+import { idPath, folderOf, rootOf } from "./rows.js";
 import { AUTO_REVEAL } from "./settings.js";
 import type { ExplorerState } from "./state.js";
 import { refreshFolder } from "./watch.js";
@@ -56,7 +56,7 @@ export async function followMoved(state: ExplorerState, document: DocumentInfo) 
     if (window.statusView !== null && (await fileOf(window.statusView)) === document.resourceUri) {
       // The file is new to the tree, so its folder reloads first.
       const root = rootOf((await workspaces.get(window.target))?.roots ?? [], document.resourceUri);
-      if (root !== null) await refreshFolder(state, window.target, root.id, parentOf(document.resourceUri));
+      if (root !== null) await refreshFolder(state, window.target, root.id, folderOf(document.resourceUri));
       await revealFile(state, window.target, document.resourceUri);
     }
   }

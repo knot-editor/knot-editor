@@ -1,7 +1,7 @@
+import { uris } from "knot";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chainLabel, followChain, type ChainEntry } from "../src/compact.js";
-import { nameOf, parentOf, trimmed } from "../src/uri.js";
 
 const ROOT = "file:///work";
 
@@ -28,7 +28,7 @@ function lister(paths: readonly string[]) {
   return { children, listed };
 }
 
-const folder = (path: string): ChainEntry => ({ uri: `${ROOT}/${path}`, name: nameOf(path), folder: true });
+const folder = (path: string): ChainEntry => ({ uri: `${ROOT}/${path}`, name: uris.name(path), folder: true });
 
 test("a chain ends where a folder branches", async () => {
   const { children } = lister(["src/main/java/a.java", "src/main/java/b.java", "src/main/res/x.png"]);
@@ -76,11 +76,4 @@ test("a single folder is a chain of one", async () => {
 test("labels join decoded names with slashes", () => {
   assert.equal(chainLabel([folder("my%20dir"), folder("my%20dir/n")]), "my dir/n");
   assert.equal(chainLabel([folder("a")]), "a");
-});
-
-test("URI helpers trim, take the parent, and decode the name", () => {
-  assert.equal(trimmed(`${ROOT}/a//`), `${ROOT}/a`);
-  assert.equal(parentOf(`${ROOT}/a/b/`), `${ROOT}/a`);
-  assert.equal(nameOf(`${ROOT}/a%20b/`), "a b");
-  assert.equal(nameOf(`${ROOT}/bad%zz`), "bad%zz");
 });

@@ -3,13 +3,13 @@
 // only shown again: each commit and file has at most one tab. A diff opened from
 // a commit's files steps to the commit's other files past its last hunk; the
 // latest request decides.
-import { languages } from "knot";
+import { languages, uris } from "knot";
 import type { Disposable } from "knot";
 import { diffs } from "@knot/diff";
 import type { Backend } from "./contract.js";
 import type { Direction } from "./navigation.js";
 import type { Repository } from "./repositories.js";
-import { filesBeyond, nameOf, type CommitFile, type FileGroup, type Layout } from "./rows.js";
+import { filesBeyond, type CommitFile, type FileGroup, type Layout } from "./rows.js";
 
 /** Opens the next or previous file of the commit a diff shows. */
 export const STEP_COMMIT_CHANGES = "vcs.log.stepFileChanges";
@@ -82,7 +82,7 @@ export function createCommitDiffs(backend: (id: string) => Backend, layout: () =
       const beyond = filesBeyond(repository, group, file, order, direction)[0];
       if (beyond === undefined) return {};
       const args = { backend: repository.backend, repository: repository.root, commit: group.id, file, direction };
-      return { [direction]: { label: nameOf(beyond), command: STEP_COMMIT_CHANGES, arguments: args } };
+      return { [direction]: { label: uris.name(beyond), command: STEP_COMMIT_CHANGES, arguments: args } };
     };
     return { steps: { ...step("previous"), ...step("next") } };
   }
@@ -111,7 +111,7 @@ export function createCommitDiffs(backend: (id: string) => Backend, layout: () =
     if (await reuse(key, request)) return true;
     const { parent, files } = await backend(repository.backend).commitDetails({ repository: repository.root, commit });
     const change = files.find((each) => each.file === file);
-    if (change === undefined) throw new Error(`${shortHash(commit)} did not change ${nameOf(file)}`);
+    if (change === undefined) throw new Error(`${shortHash(commit)} did not change ${uris.name(file)}`);
     const { status, oldFile = file } = change;
     const [original, modified] = await Promise.all([
       status === "added" || parent === null ? EMPTY : sideOf(repository, parent, oldFile),
@@ -122,7 +122,7 @@ export function createCommitDiffs(backend: (id: string) => Backend, layout: () =
     const id = await (await diffs.client()).open({
       original,
       modified,
-      title: `Diff: ${nameOf(file)} (${shortHash(commit)})`,
+      title: `Diff: ${uris.name(file)} (${shortHash(commit)})`,
       path: file,
       preview,
       focus: !keepFocus,

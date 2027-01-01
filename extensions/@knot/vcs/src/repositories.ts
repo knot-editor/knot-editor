@@ -2,32 +2,14 @@
 // is asked for the repositories covering each window root; a file under none
 // of them is looked up from its own directory. The deepest repository root
 // that contains the file wins, and the backend registered first wins a tie.
-import { errorCode } from "knot";
+import { errorCode, uris } from "knot";
 import type { Backend } from "./contract.js";
 
 /** The repository a file belongs to, and the backend that owns it. */
 export type Repository = { readonly backend: string; readonly root: string };
 
 /** Identifies a repository; its root may be spelled with or without a trailing slash. */
-export const keyOf = (repository: Repository) => `${repository.backend}\0${repository.root.replace(/\/+$/, "")}`;
-
-/** The folder name of a repository root URI. */
-export function repositoryName(root: string): string {
-  const trimmed = root.replace(/\/+$/, "");
-  return decodeURIComponent(trimmed.slice(trimmed.lastIndexOf("/") + 1));
-}
-
-/** Whether `file` is `root` or lies below it, at a path boundary. */
-export function contains(root: string, file: string): boolean {
-  const base = root.endsWith("/") ? root : `${root}/`;
-  return file === root || file.startsWith(base);
-}
-
-/** The directory of a file URI, as a URI. */
-export function directoryOf(file: string): string {
-  const cut = file.lastIndexOf("/");
-  return cut <= 0 ? file : file.slice(0, cut);
-}
+export const keyOf = (repository: Repository) => `${repository.backend}\0${uris.trim(repository.root)}`;
 
 /** What asking a backend that is not registered throws. */
 export class BackendGone extends Error {
@@ -100,9 +82,9 @@ export function createDiscovery(backends: () => readonly Backend[]): Discovery {
   return {
     covering: coveringAll,
     async find(file, roots) {
-      const found = (await coveringAll(roots)).filter((repository) => contains(repository.root, file));
+      const found = (await coveringAll(roots)).filter((repository) => uris.contains(repository.root, file));
       if (found.length === 0) {
-        const directory = directoryOf(file);
+        const directory = uris.parent(file) ?? file;
         for (const backend of backends()) {
           const repository = await ask(
             nearest,
@@ -110,7 +92,7 @@ export function createDiscovery(backends: () => readonly Backend[]): Discovery {
             async () => backend.repositoryOf(directory),
             null,
           );
-          if (repository !== null && contains(repository, file)) found.push({ backend: backend.id, root: repository });
+          if (repository !== null && uris.contains(repository, file)) found.push({ backend: backend.id, root: repository });
         }
       }
       let best: Repository | null = null;

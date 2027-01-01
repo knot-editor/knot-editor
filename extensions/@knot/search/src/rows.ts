@@ -1,6 +1,7 @@
 // Turns a text search's results into picker rows: a section per file headed
 // by its path, and a row per matching line with its line number as the hint
 // and the matches highlighted. A row's ID names the match it opens.
+import { uris } from "knot";
 import type { PickerAnswer, PickerRow, PickerSection, TextSearchFile, TextSearchResult } from "knot";
 import { SEARCHING } from "./options.js";
 
@@ -46,14 +47,8 @@ export function headings(result: TextSearchResult, severalRoots: boolean): strin
       documents += 1;
       return `[${file.path}${documents > 1 ? ` ${documents}` : ""}]`;
     }
-    return severalRoots ? `${rootName(file.directory ?? "")}/${file.path}` : file.path;
+    return severalRoots ? `${uris.name(file.directory ?? "")}/${file.path}` : file.path;
   });
-}
-
-/** The last segment of a directory URI. */
-export function rootName(uri: string): string {
-  const trimmed = uri.replace(/\/+$/, "");
-  return trimmed.slice(trimmed.lastIndexOf("/") + 1);
 }
 
 /** The units kept before a match that starts far into a long line. */

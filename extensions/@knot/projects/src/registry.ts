@@ -1,5 +1,6 @@
 // The project registry record: one application-global storage record holding
 // every project's stable ID, optional name, and roots, plus the recent selection.
+import { uris } from "knot";
 import type { JsonValue } from "knot";
 import { object } from "./json.js";
 
@@ -72,15 +73,8 @@ export function newProjectId() {
   return `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** The decoded last path segment of a URI. */
-export function suggestedName(uri: string): string {
-  const segment = uri.split("/").filter((part) => part.length > 0).pop() ?? "project";
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
-}
+/** The name of a folder or file, or the path of a filesystem root, which has none. */
+export const suggestedName = (uri: string): string => uris.name(uri) || uris.path(uri);
 
 export function projectById(registry: Registry, id: string): Project | null {
   return registry.projects.find((project) => project.id === id) ?? null;
@@ -117,14 +111,7 @@ export function rootsPath(project: Project): string {
 }
 
 function readablePath(uri: string) {
-  const path = uri.replace(/^file:\/\//, "").replace(/(.)\/$/, "$1");
-  let decoded = path;
-  try {
-    decoded = decodeURIComponent(path);
-  } catch {
-    // A malformed escape keeps the raw text.
-  }
-  return decoded.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
+  return uris.path(uri).replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, "~");
 }
 
 function updated(registry: Registry, id: string, change: (project: Project) => Project): Registry {
@@ -201,23 +188,18 @@ export function badgeOf(project: Project, color = colorOf(project)) {
   return { text: initials(displayName(project)), color: colorKey(color) };
 }
 
-function contains(root: string, uri: string) {
-  const base = root.replace(/\/+$/, "");
-  return uri === base || uri.startsWith(`${base}/`);
-}
-
 /**
  * The project owning each file: the one with the deepest root containing it,
  * the most recently opened among equal roots, or null under no root.
  */
-export function ownersOf(registry: Registry, uris: readonly string[]) {
-  return uris.map((uri) => {
+export function ownersOf(registry: Registry, resources: readonly string[]) {
+  return resources.map((uri) => {
     let best: Project | null = null;
     let bestDepth = -1;
     for (const project of registry.projects) {
       for (const root of project.roots) {
-        if (!contains(root, uri)) continue;
-        const depth = root.replace(/\/+$/, "").length;
+        if (!uris.contains(root, uri)) continue;
+        const depth = uris.trim(root).length;
         if (
           depth > bestDepth ||
           (depth === bestDepth && (project.lastOpenedAt ?? -1) > (best?.lastOpenedAt ?? -1))

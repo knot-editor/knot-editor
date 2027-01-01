@@ -1,11 +1,9 @@
 // Copy, Cut, and Paste of a file or folder, and drops onto rows.
-import { commands, files, keymaps, platform } from "knot";
+import { commands, files, keymaps, platform, uris } from "knot";
 import type { CommandContext, WindowTarget } from "knot";
 import { describe, object, report, rootsOf, rowFor, showCreated } from "./actions.js";
-import { childUri, copyName } from "./names.js";
-import {
-  COPY, CUT, DROP, DROP_FILES, nameOf, parentOf, parseRowId, PASTE, rowId, trimmed, VIEW_ID,
-} from "./rows.js";
+import { copyName } from "./names.js";
+import { COPY, CUT, DROP, DROP_FILES, folderOf, parseRowId, PASTE, rowId, VIEW_ID } from "./rows.js";
 import type { ExplorerState } from "./state.js";
 import { refreshFolder } from "./watch.js";
 
@@ -18,7 +16,7 @@ async function rowOf(state: ExplorerState, ctx: CommandContext, selected: boolea
 async function take(state: ExplorerState, ctx: CommandContext, selected: boolean, cut: boolean) {
   const row = await rowOf(state, ctx, selected);
   const roots = await rootsOf(ctx.target.windowTarget);
-  if (row === null || roots.some((root) => trimmed(root.uri) === trimmed(row.uri))) return commands.unavailable();
+  if (row === null || roots.some((root) => uris.trim(root.uri) === uris.trim(row.uri))) return commands.unavailable();
   state.taken = { uri: row.uri, cut };
 }
 
@@ -26,7 +24,7 @@ async function take(state: ExplorerState, ctx: CommandContext, selected: boolean
 async function freeName(directory: string, name: string, isDirectory: boolean): Promise<string> {
   for (let n = 0; ; n++) {
     const candidate = n === 0 ? name : copyName(name, isDirectory, n);
-    if ((await files.stat(childUri(directory, [candidate]))) === null) return candidate;
+    if ((await files.stat(uris.join(directory, candidate))) === null) return candidate;
   }
 }
 
@@ -42,9 +40,9 @@ async function paste(state: ExplorerState, ctx: CommandContext, selected: boolea
     row = { id: rowId(first.id, first.uri), root: first.id, uri: first.uri };
   }
   // A file's pasted sibling goes beside it.
-  const directory = (await files.stat(row.uri))?.kind === "file" ? parentOf(row.uri) : row.uri;
+  const directory = (await files.stat(row.uri))?.kind === "file" ? folderOf(row.uri) : row.uri;
   const source = await files.stat(taken.uri);
-  const name = nameOf(taken.uri);
+  const name = uris.name(taken.uri);
   // A copy or cut made meanwhile replaces what this paste took.
   if (source === null) {
     if (state.taken === taken) state.taken = null;
@@ -69,26 +67,25 @@ async function transfer(
   directory: string,
   move: boolean,
 ): Promise<boolean> {
-  const name = nameOf(sourceUri);
-  const from = trimmed(sourceUri);
-  if (isDirectory && (trimmed(directory) === from || trimmed(directory).startsWith(`${from}/`))) {
+  const name = uris.name(sourceUri);
+  if (isDirectory && uris.contains(sourceUri, directory)) {
     await report(`Cannot put ${name} into itself`);
     return false;
   }
   try {
     if (move) {
-      if (parentOf(sourceUri) === trimmed(directory)) return false;
-      const target = childUri(directory, [name]);
+      if (folderOf(sourceUri) === uris.trim(directory)) return false;
+      const target = uris.join(directory, name);
       if ((await files.stat(target)) !== null) {
         await report(`${name} already exists in the destination`);
         return false;
       }
       await files.rename(sourceUri, target);
-      await refreshFolder(state, window, root, parentOf(sourceUri));
+      await refreshFolder(state, window, root, folderOf(sourceUri));
       await showCreated(state, window, root, directory, target);
       return true;
     }
-    const target = childUri(directory, [await freeName(directory, name, isDirectory)]);
+    const target = uris.join(directory, await freeName(directory, name, isDirectory));
     await files.copy(sourceUri, target);
     await showCreated(state, window, root, directory, target);
     return true;
@@ -110,7 +107,7 @@ async function drop(state: ExplorerState, { arguments: args, target }: CommandCo
   const kind = await files.stat(source.uri);
   const destinationKind = await files.stat(destination.uri);
   if (kind === null || destinationKind === null) return report("The file no longer exists");
-  const directory = destinationKind.kind === "file" ? parentOf(destination.uri) : destination.uri;
+  const directory = destinationKind.kind === "file" ? folderOf(destination.uri) : destination.uri;
   await transfer(state, target.windowTarget, destination.root, source.uri, kind.kind === "directory", directory, value?.copy !== true);
 }
 
@@ -124,16 +121,16 @@ async function dropFiles(state: ExplorerState, { arguments: args, target }: Comm
   if (typeof targetId !== "string" || !Array.isArray(sources)) return;
   const destination = parseRowId(targetId);
   const destinationKind = await files.stat(destination.uri);
-  if (destinationKind === null) return report(`${nameOf(destination.uri)} no longer exists`);
-  const directory = destinationKind.kind === "file" ? parentOf(destination.uri) : destination.uri;
+  if (destinationKind === null) return report(`${uris.name(destination.uri)} no longer exists`);
+  const directory = destinationKind.kind === "file" ? folderOf(destination.uri) : destination.uri;
   for (const uri of sources) {
     if (typeof uri !== "string") continue;
     try {
       const source = await files.stat(uri);
-      if (source === null) await report(`${nameOf(uri)} no longer exists`);
+      if (source === null) await report(`${uris.name(uri)} no longer exists`);
       else await transfer(state, target.windowTarget, destination.root, uri, source.kind === "directory", directory, false);
     } catch (error) {
-      await report(`Cannot copy ${nameOf(uri)}: ${describe(error)}`);
+      await report(`Cannot copy ${uris.name(uri)}: ${describe(error)}`);
     }
   }
 }

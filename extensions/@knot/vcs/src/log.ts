@@ -8,7 +8,7 @@
 // an author. The history of a file is a tab of its own beside the log, which
 // asks the backend nothing while another tab shows, and whose commits open
 // the file's diff.
-import { commands, icons, menus, settings, windows, workbench } from "knot";
+import { commands, icons, menus, settings, uris, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeControls,
@@ -32,8 +32,8 @@ import { createCommitDiffs, groupOf, shortHash, STEP_COMMIT_CHANGES, type Commit
 import type { Backend } from "./contract.js";
 import { layOut, NO_LANES, type Lanes } from "./lanes.js";
 import { splitMessage } from "./message.js";
-import { isContractNotFound, keyOf, repositoryName, type Repository } from "./repositories.js";
-import { childrenOf, filesBeyond, nameOf, parseId, pathToFile, relative, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
+import { isContractNotFound, keyOf, type Repository } from "./repositories.js";
+import { childrenOf, filesBeyond, parseId, pathToFile, relative, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
 
 export const LOG_VIEW = "vcs.log";
 export const LOG_TREE = "vcs.log.tree";
@@ -389,7 +389,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     const several = repositories.length > 1;
     const repositoryOptions = repositories.map((one) => ({
       id: keyOf(one),
-      label: repositoryName(one.root),
+      label: uris.name(one.root),
       ...(keyOf(one) === keyOf(repository) ? { selected: true } : {}),
     }));
     const strong = { color: "text", fontWeight: 700 } as const;
@@ -406,7 +406,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
           text: [
             { text: "Commits in " },
             {
-              text: repositoryName(repository.root),
+              text: uris.name(repository.root),
               ...strong,
               ...(several ? { command: CHOOSE_LOG_REPOSITORY, options: repositoryOptions } : {}),
             },
@@ -471,7 +471,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
           children: tabs.map((tab) => ({
             ...contentOf(tab),
             key: tab.key,
-            ...(tab.key === LOG_TAB ? { title: "Log" } : { title: nameOf(tab.key), close: { command: CLOSE_TAB, arguments: tab.key } }),
+            ...(tab.key === LOG_TAB ? { title: "Log" } : { title: uris.name(tab.key), close: { command: CLOSE_TAB, arguments: tab.key } }),
           })),
         },
       ],

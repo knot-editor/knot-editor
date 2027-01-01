@@ -1,11 +1,11 @@
 // The rows of the Changes view and of a commit's files: identities, ordering,
 // and the tree items of a repository, a group, and a folder, in the tree and
 // list layouts.
+import { uris } from "knot";
 import type { JsonValue, TreeAction, TreeItem } from "knot";
 import { followChain, type ChainEntry } from "../../../lib/tree/src/compact.js";
-import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
 import type { Direction } from "./navigation.js";
-import { contains, type Repository } from "./repositories.js";
+import type { Repository } from "./repositories.js";
 import { fileDecoration, folderDecoration, type Group, type GroupAction } from "./status.js";
 
 /** The Changes tool window, which holds the tree and the commit panel. */
@@ -20,8 +20,6 @@ const REVEAL_IN_EXPLORER = "explorer.reveal-active-file";
 export const NO_REPOSITORY = "vcs.changes.none";
 export const NO_CHANGES = "vcs.changes.clean";
 export const LOADING = "vcs.changes.loading";
-
-export { nameOf };
 
 export type Layout = "tree" | "list";
 
@@ -53,16 +51,8 @@ export function parseId(id: string): RowId | null {
   }
 }
 
-/** The path of `uri` below `root`, decoded, without a trailing slash. */
-export function relative(root: string, uri: string): string {
-  const base = trimmed(root);
-  const path = trimmed(uri).slice(base.length + 1);
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return path;
-  }
-}
+/** The decoded path of `uri` below `root`, or the whole path when `root` does not contain it. */
+export const relative = (root: string, uri: string): string => uris.relative(root, uri) ?? uris.path(uri);
 
 const compare = (left: string, right: string) => left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
 
@@ -140,7 +130,7 @@ type RepositoryState = {
  * groups; a lone one heads the groups that follow it.
  */
 export function repositoryItem(repository: Repository, { lone, loading = false, ref = null, busy }: RepositoryState): TreeItem {
-  const name = nameOf(repository.root);
+  const name = uris.name(repository.root);
   const status = busy ?? (ref === null || ref === "" ? null : `⎇ ${ref}`);
   return {
     id: idOf(["repository", repository.backend, repository.root]),
@@ -192,7 +182,7 @@ export const noChangesItem = (): TreeItem => ({
 
 /** A file's row: its folder beside the name in the list layout, and a deleted file's name muted and struck through. */
 function fileItem(repository: Repository, group: FileGroup, uri: string, folder: string | null, deleted: boolean): TreeItem {
-  const name = nameOf(uri);
+  const name = uris.name(uri);
   const row: TreeItem = {
     id: idOf(["file", repository.backend, repository.root, group.id, uri]),
     label: deleted ? [{ text: name, color: "text.muted", strikethrough: true }] : name,
@@ -229,7 +219,7 @@ function fileItem(repository: Repository, group: FileGroup, uri: string, folder:
 /** A folder row for a chain of folders; `leaf` marks a deepest folder the backend lists as one entry, which has no children. */
 function folderItem(repository: Repository, group: FileGroup, folders: readonly ChainEntry[], label: string, leaf: boolean): TreeItem {
   const folder = folders[folders.length - 1]!.uri;
-  const changes = [...(group.changes?.values() ?? [])].filter(({ file }) => contains(folder, file));
+  const changes = [...(group.changes?.values() ?? [])].filter(({ file }) => uris.contains(folder, file));
   return {
     id: idOf(["folder", repository.backend, repository.root, group.id, folder]),
     label,
@@ -243,20 +233,19 @@ function folderItem(repository: Repository, group: FileGroup, folders: readonly 
 
 /** The entries of `group` directly below the folder `base`, as the folders (true marks one the backend lists as a single entry) and files. */
 function entriesBelow(group: Group, base: string) {
-  const parent = trimmed(base);
   const folders = new Map<string, boolean>();
   const files: string[] = [];
   for (const uri of group.files) {
-    if (!contains(parent, trimmed(uri)) || trimmed(uri) === parent) continue;
-    const rest = uri.slice(parent.length + 1);
-    const slash = rest.indexOf("/");
-    if (slash < 0) {
+    const path = uris.relative(base, uri);
+    if (path === null || path === "") continue;
+    const names = path.split("/");
+    // A slash at the end names a folder the backend lists as one entry.
+    if (names.length === 1 && !uri.endsWith("/")) {
       files.push(uri);
       continue;
     }
-    // A slash only at the end names a folder the backend lists as one entry.
-    const folder = `${parent}/${rest.slice(0, slash)}`;
-    folders.set(folder, slash === rest.length - 1 && folders.get(folder) !== false);
+    const folder = uris.join(base, names[0]!);
+    folders.set(folder, names.length === 1 && folders.get(folder) !== false);
   }
   return { folders, files };
 }
@@ -273,17 +262,17 @@ export async function folderChildren(
   const below = async (uri: string): Promise<readonly ChainEntry[]> => {
     const entries = entriesBelow(group, uri);
     return [
-      ...[...entries.folders.keys()].map((folder) => ({ uri: folder, name: nameOf(folder), folder: true })),
-      ...entries.files.map((file) => ({ uri: file, name: nameOf(file), folder: false })),
+      ...[...entries.folders.keys()].map((folder) => ({ uri: folder, name: uris.name(folder), folder: true })),
+      ...entries.files.map((file) => ({ uri: file, name: uris.name(file), folder: false })),
     ];
   };
   const rows: TreeItem[] = [];
-  for (const [uri] of [...folders].sort(([left], [right]) => compare(nameOf(left), nameOf(right)))) {
-    const start = { uri, name: nameOf(uri), folder: true };
+  for (const [uri] of [...folders].sort(([left], [right]) => compare(uris.name(left), uris.name(right)))) {
+    const start = { uri, name: uris.name(uri), folder: true };
     const chain = compact ? await followChain(start, below) : { folders: [start], deepest: start, label: start.name };
     rows.push(folderItem(repository, group, chain.folders, chain.label, (await below(chain.deepest.uri)).length === 0));
   }
-  for (const uri of files.sort((left, right) => compare(nameOf(left), nameOf(right)))) {
+  for (const uri of files.sort((left, right) => compare(uris.name(left), uris.name(right)))) {
     rows.push(fileItem(repository, group, uri, null, deleted.has(uri)));
   }
   return rows;
@@ -326,7 +315,7 @@ export async function pathToFile(repository: Repository, group: FileGroup, uri: 
   const path = [idOf(parent)];
   while (parent[0] !== "file") {
     const rows: TreeItem[] = (await childrenOf(parent, group, layout, compact, new Set())) ?? [];
-    const row = rows.find(({ resource }) => resource != null && (resource.uri === uri || (resource.kind === "folder" && contains(resource.uri, uri))));
+    const row = rows.find(({ resource }) => resource != null && (resource.uri === uri || (resource.kind === "folder" && uris.contains(resource.uri, uri))));
     if (row === undefined) break;
     path.push(row.id);
     parent = parseId(row.id)!;

@@ -1,5 +1,6 @@
 // The welcome surface's rows: a group per section, and a row per entry that
 // runs a command.
+import { uris } from "knot";
 import type { IconRef, JsonValue, TreeItem } from "knot";
 
 /** The package command every row runs; it invokes the row's own command. */
@@ -32,10 +33,10 @@ export function orderSections(sections: readonly Section[], order: readonly stri
 export function projectItem(roots: readonly string[]): TreeItem | null {
   const root = roots[0];
   if (root === undefined) return null;
-  const path = decodeURIComponent(root.replace(/^file:\/\//, "")).replace(/\/+$/, "");
+  const path = uris.path(root);
   return {
     id: "project/root",
-    label: path.slice(path.lastIndexOf("/") + 1) || path,
+    label: uris.name(root) || path,
     description: path,
     bold: true,
     collapsibleState: "none",

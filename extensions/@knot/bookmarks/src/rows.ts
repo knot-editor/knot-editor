@@ -1,5 +1,6 @@
 // The Bookmarks tool window's rows: a group per non-empty category, files
 // under the groups that span several, and a row per bookmark.
+import { uris } from "knot";
 import type { PickerRow, PickerSection, TreeItem } from "knot";
 import { categorize, type Bookmark, type Category } from "./model.js";
 
@@ -25,16 +26,6 @@ const byFile = (category: Category) => category !== "current";
  * owner has no entry. */
 export type Badges = ReadonlyMap<string, { text: string; color: string }>;
 
-/** The last path segment of a file URI, decoded. */
-export function fileName(uri: string): string {
-  const last = uri.slice(uri.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(last);
-  } catch {
-    return last;
-  }
-}
-
 function lineRow(bookmark: Bookmark): TreeItem {
   const text = bookmark.text.trim();
   return {
@@ -49,7 +40,7 @@ function lineRow(bookmark: Bookmark): TreeItem {
 }
 
 function fileRow(category: Category, uri: string, badges: Badges): TreeItem {
-  const name = fileName(uri);
+  const name = uris.name(uri);
   const pill = category === "other" ? badges.get(uri) : undefined;
   return {
     id: `${FILE}${category}:${uri}`,
@@ -134,9 +125,9 @@ export function pickerRows(list: readonly Bookmark[], currentUri: string | null,
       return {
         id: bookmark.id,
         label: text === "" ? `Line ${bookmark.line + 1}` : text,
-        description: `${fileName(bookmark.uri)}:${bookmark.line + 1}`,
+        description: `${uris.name(bookmark.uri)}:${bookmark.line + 1}`,
         ...(bookmark.name === undefined ? {} : { hint: bookmark.name }),
-        icon: { file: fileName(bookmark.uri) },
+        icon: { file: uris.name(bookmark.uri) },
         ...(badge === undefined ? {} : { badge }),
         section: category,
         actions: [PICKER_REMOVE],

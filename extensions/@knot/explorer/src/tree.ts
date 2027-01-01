@@ -1,8 +1,8 @@
-import { icons, settings, workbench, workspaces } from "knot";
+import { icons, settings, uris, workbench, workspaces } from "knot";
 import type { TreeAction } from "knot";
 import { followChain } from "../../../lib/tree/src/compact.js";
 import { chainEntry, chainLister, listChains, recordChain, visibleEntries } from "./chains.js";
-import { DROP, DROP_FILES, NEW_FILE, NEW_FOLDER, REVEAL_ACTIVE, trimmed } from "./rows.js";
+import { DROP, DROP_FILES, NEW_FILE, NEW_FOLDER, REVEAL_ACTIVE } from "./rows.js";
 import { AUTO_REVEAL, COMPACT_FOLDERS } from "./settings.js";
 import { entryItem, compareEntries, openFolderItem, parseRowId, rootItem, VIEW_ID } from "./rows.js";
 import { loadedIn, type ExplorerState } from "./state.js";
@@ -61,7 +61,7 @@ export async function registerTree(state: ExplorerState) {
               const start = chainEntry(entry, split);
               if (list === null || !start.folder) {
                 // The top of a split chain offers to join it again.
-                const top = list !== null && split?.has(start.uri) && !split.has(trimmed(uri));
+                const top = list !== null && split?.has(start.uri) && !split.has(uris.trim(uri));
                 const whole = top ? await followChain({ ...start, folder: true }, listChains) : null;
                 return entryItem(root, entry, null, whole !== null && whole.folders.length > 1 ? whole : null);
               }

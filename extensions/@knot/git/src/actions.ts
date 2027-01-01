@@ -2,23 +2,22 @@
 // files that a group lists below the row's path, so a folder or a group header
 // never touches files that belong to another group, and runs one `git` call
 // per kind of change.
-import { commands, workbench } from "knot";
+import { commands, uris, workbench } from "knot";
 import { git } from "./git.js";
 import { exclusive, idle } from "./lock.js";
 import { changeIndex, confirm } from "./operation.js";
 import { parseGroups, type Groups } from "./status.js";
-import { relative } from "./uri.js";
 
 type Arguments = { readonly repository: string; readonly group: string; readonly path: string };
 
 /** The paths of `groups` at or below `path` (the repository itself when it is `repository`), as Git lists them. */
 async function listed(repository: string, path: string, groups: readonly (keyof Groups)[]): Promise<string[]> {
-  const below = relative(repository, path);
+  const below = uris.relative(repository, path);
   const output = await git(repository, ["status", "--porcelain=v2", "-z", "--untracked-files=all"]);
   if (output === null || output.exitCode !== 0) return [];
   const found = parseGroups(output.stdout);
   const inside = (candidate: string) => {
-    if (below === null) return true;
+    if (below === null || below === "") return true;
     const bare = candidate.replace(/\/+$/, "");
     return bare === below || bare.startsWith(`${below}/`);
   };
@@ -63,7 +62,7 @@ export const discard = (repository: string, path: string) =>
  */
 export const unstageFile = async (repository: string, path: string) =>
   (await exclusive(repository, "Unstaging…", async () => {
-    const file = relative(repository, path);
+    const file = uris.relative(repository, path);
     if (file === null) throw new Error(`${path} is not in the repository ${repository}`);
     const staged = await git(repository, ["diff", "--cached", "--quiet", "--", file]);
     if (staged?.exitCode === 0) return false;

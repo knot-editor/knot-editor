@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bufferCompletionTarget, completeEx, directoryOf, fileCompletionTarget, parseEx, pathOfUri, resolvePath } from "../src/ex.js";
+import { bufferCompletionTarget, completeEx, fileCompletionTarget, parseEx, pathOfUri, resolvePath } from "../src/ex.js";
 
 test("noh hides the search highlights", () => {
   for (const line of ["noh", "nohl", "nohlsearch", ":noh"]) assert.deepEqual(parseEx(line), { kind: "nohlsearch" });
@@ -213,7 +213,8 @@ test("paths resolve against a directory, as file URIs, or as given", () => {
   assert.equal(resolvePath("C:\\Users\\me/src/../a b.txt", null), "file:///C:/Users/me/a%20b.txt");
   assert.equal(pathOfUri("file:///C:/Users/me/a%20b.txt"), "C:/Users/me/a b.txt");
   assert.equal(resolvePath("x", null), null);
-  assert.equal(directoryOf("file:///home/me/a.txt"), "file:///home/me");
+  assert.equal(resolvePath("../../x", "file:///home"), "file:///x");
+  assert.equal(resolvePath("../../x", "file:///C:/Users"), "file:///C:/x");
 });
 
 test("line numbers and other arguments get no items", async () => {

@@ -18,6 +18,7 @@ import {
   menus,
   platform,
   settings,
+  uris,
   windows,
   workbench,
 } from "knot";
@@ -919,7 +920,7 @@ export async function start(): Promise<Disposable> {
     const follow = [...follows.values()].find((candidate) => candidate.buffer === buffer);
     if (follow === undefined || follow.uri === null || follow.repository === null) commands.unavailable();
     const { backend, root } = follow.repository;
-    const name = decodeURIComponent(follow.uri.slice(follow.uri.lastIndexOf("/") + 1));
+    const name = uris.name(follow.uri);
     const document = await documents.get(follow.id);
     const answer = await workbench.showConfirmation({
       title: `Discard ${name}?`,

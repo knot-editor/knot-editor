@@ -274,8 +274,8 @@ touches.
   absolute paths; watching, not polling, with a hidden-entry opt-in; staging a
   hunk edits the index text instead of applying a patch.
 - [Shared source between bundled packages](decisions/bundled-packages.md#shared-source-between-bundled-packages):
-  source in `extensions/lib` compiled into each consumer, not runtime library
-  packages.
+  general helpers are public API; feature code in `extensions/lib` is compiled
+  into each consumer, not a runtime library package.
 
 ## [Workbench and lifecycle](decisions/workbench-and-lifecycle.md)
 

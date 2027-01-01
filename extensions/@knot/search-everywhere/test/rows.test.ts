@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { rootName, rowFor } from "../src/rows.js";
+import { rowFor } from "../src/rows.js";
 
 const hit = {
   uri: "file:///work/app/src/ui/button.ts",
@@ -36,9 +36,4 @@ test("a root name starts the description and shifts its ranges", () => {
   assert.deepEqual(row.descriptionMatches, [[4, 7]]);
   const top = rowFor({ uri: "file:///work/app/a.ts", directory: "file:///work/app", path: "a.ts", name: "a.ts", ranges: [] }, "app");
   assert.equal(top.description, "app");
-});
-
-test("root names are the last segment", () => {
-  assert.equal(rootName("file:///work/app"), "app");
-  assert.equal(rootName("file:///work/app/"), "app");
 });

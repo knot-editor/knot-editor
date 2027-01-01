@@ -11,14 +11,14 @@
 // appears or goes: when `.gitmodules` or a submodule's checkout changes, when a
 // git directory is gone, and when one appears below a root that was searched
 // for them.
-import { files } from "knot";
+import { files, uris } from "knot";
 import type { Disposable } from "knot";
 import { vcs } from "@knot/vcs";
 import { followIndex, isEcho, unfollowIndex } from "./echo.js";
 import { git } from "./git.js";
 import { repositoriesChanged } from "./operation.js";
 import { DEPTH, isRepository, submodulesMoved } from "./repositories.js";
-import { ancestor, below, contains, relative, trimmed } from "./uri.js";
+import { ancestor } from "./uri.js";
 
 /** What a repository's watches hold. */
 type Watched = { readonly disposables: Disposable[] };
@@ -26,13 +26,7 @@ type Watched = { readonly disposables: Disposable[] };
 const watched = new Map<string, Promise<Watched | null>>();
 
 /** The URI of an absolute path as Git prints it: `/a/b`, or `C:/a/b` on Windows. */
-function toUri(path: string): string {
-  const encoded = path
-    .split("/")
-    .map((segment, index) => (index === 0 && /^[A-Za-z]:$/.test(segment) ? segment : encodeURIComponent(segment)))
-    .join("/");
-  return encoded.startsWith("/") ? `file://${encoded}` : `file:///${encoded}`;
-}
+const toUri = (path: string) => uris.join("file:///", ...path.split("/"));
 
 /** Whether Git printed an absolute path. */
 function isAbsolute(path: string | undefined): path is string {
@@ -41,13 +35,13 @@ function isAbsolute(path: string | undefined): path is string {
 
 /** Whether a changed URI is one a baseline depends on: HEAD, the index, packed refs, or a ref. */
 function matters(uri: string, directories: readonly string[]): boolean {
-  if (directories.includes(trimmed(uri))) return true;
+  if (directories.includes(uris.trim(uri))) return true;
   return /\/(HEAD|index|packed-refs)$/.test(uri) || uri.includes("/refs/");
 }
 
 /** Whether any of the changed URIs is one the ignore policy keeps. */
-async function anyTracked(uris: readonly string[]): Promise<boolean> {
-  for (const uri of uris) {
+async function anyTracked(changed: readonly string[]): Promise<boolean> {
+  for (const uri of changed) {
     if (!(await files.isIgnored(uri).catch(() => false))) return true;
   }
   return false;
@@ -63,7 +57,7 @@ async function start(repository: string): Promise<Watched | null> {
   const own = toUri(gitDir);
   const common = toUri(commonDir);
   const directories = [...new Set([own, common])];
-  const refs = below(common, "refs");
+  const refs = uris.join(common, "refs");
   const everything = [...directories, refs];
   const disposables: Disposable[] = [];
   const stop = async () => {
@@ -78,9 +72,9 @@ async function start(repository: string): Promise<Watched | null> {
       // `@knot/vcs` stopped: nothing to trace to.
     }
   };
-  const listener = async (uris: readonly string[]) => {
-    const relevant = uris.filter((uri) => matters(uri, everything));
-    void trace(`metadata batch of ${uris.length} (${relevant.length} relevant): ${uris.slice(0, 3).join(" ")}`);
+  const listener = async (changed: readonly string[]) => {
+    const relevant = changed.filter((uri) => matters(uri, everything));
+    void trace(`metadata batch of ${changed.length} (${relevant.length} relevant): ${changed.slice(0, 3).join(" ")}`);
     if (relevant.length === 0) return;
     if (await isEcho(repository, relevant)) {
       void trace("index as our own operation left it");
@@ -100,17 +94,17 @@ async function start(repository: string): Promise<Watched | null> {
       // `@knot/vcs` stopped: the next lookup watches again.
     }
   };
-  const tree = async (uris: readonly string[]) => {
-    void trace(`working tree batch of ${uris.length}`);
-    if (uris.includes(below(repository, ".gitmodules")) || (await submodulesMoved(repository, uris))) await repositoriesChanged();
-    if (!(await anyTracked(uris))) return;
+  const tree = async (changed: readonly string[]) => {
+    void trace(`working tree batch of ${changed.length}`);
+    if (changed.includes(uris.join(repository, ".gitmodules")) || (await submodulesMoved(repository, changed))) await repositoriesChanged();
+    if (!(await anyTracked(changed))) return;
     try {
       await (await vcs.client()).statusChanged({ backend: "git", repository });
     } catch {
       // `@knot/vcs` stopped: the next lookup watches again.
     }
   };
-  followIndex(repository, below(own, "index"));
+  followIndex(repository, uris.join(own, "index"));
   try {
     for (const directory of directories) {
       disposables.push(await files.watch(directory, listener, { includeHidden: true }));
@@ -126,7 +120,7 @@ async function start(repository: string): Promise<Watched | null> {
 
 /** Starts watching the repository's metadata unless it already is. Resolves once the watches run. */
 export async function watch(repository: string): Promise<void> {
-  const key = trimmed(repository);
+  const key = uris.trim(repository);
   if (!watched.has(key)) watched.set(key, start(key).catch(() => null));
   await watched.get(key);
 }
@@ -143,11 +137,11 @@ type Searched = {
 const searched = new Map<string, Searched>();
 
 /** Whether a changed URI lies where the search looks, in a repository that has not been reported. */
-async function anyNew(root: string, entry: Searched, uris: readonly string[]): Promise<boolean> {
+async function anyNew(root: string, entry: Searched, changed: readonly string[]): Promise<boolean> {
   const candidates = new Set([root]);
-  for (const uri of uris) {
-    if (entry.found.some((repository) => contains(repository, uri))) continue;
-    const levels = relative(root, uri)?.split("/").length ?? 0;
+  for (const uri of changed) {
+    if (entry.found.some((repository) => uris.contains(repository, uri))) continue;
+    const levels = uris.relative(root, uri)?.split("/").length ?? 0;
     for (let depth = 1; depth <= Math.min(levels, DEPTH); depth += 1) candidates.add(ancestor(uri, levels - depth));
   }
   let found = false;
@@ -163,9 +157,9 @@ async function anyNew(root: string, entry: Searched, uris: readonly string[]): P
 
 /** Watches `root` for new repositories when it is in none, given the ones `found` for it. */
 export async function watchRoot(root: string, found: readonly string[]): Promise<void> {
-  const key = trimmed(root);
+  const key = uris.trim(root);
   const known = searched.get(key);
-  if (found.some((repository) => contains(repository, key))) {
+  if (found.some((repository) => uris.contains(repository, key))) {
     searched.delete(key);
     await known?.watch?.[Symbol.asyncDispose]().catch(() => {});
     return;
@@ -176,8 +170,8 @@ export async function watchRoot(root: string, found: readonly string[]): Promise
   }
   const entry: Searched = { found, reported: new Set(), watch: null };
   searched.set(key, entry);
-  const listener = async (uris: readonly string[]) => {
-    if (await anyNew(key, entry, uris)) await repositoriesChanged();
+  const listener = async (changed: readonly string[]) => {
+    if (await anyNew(key, entry, changed)) await repositoriesChanged();
   };
   try {
     entry.watch = await files.watch(key, listener, { recursive: true, includeHidden: true });

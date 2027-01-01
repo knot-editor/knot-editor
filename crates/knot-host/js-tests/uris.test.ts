@@ -69,6 +69,8 @@ test("join encodes each name as the host does", () => {
   assert.equal(uris.join("file:///work"), "file:///work");
   assert.equal(uris.join("file:///"), "file:///");
   assert.equal(uris.join("file:///w", "a/b"), "file:///w/a%2Fb");
+  assert.equal(uris.join("file:///w", ..."a//b/".split("/")), "file:///w/a/b");
+  assert.equal(uris.join("file:///", ""), "file:///");
   for (const name of ["+page@2.svelte", "a&b=c;d,e$f.txt", "[id]|x:y.ts", "100% #1?.md", "é^`{}<>\"\\.md", "!~*'().md"]) {
     const uri = uris.join("file:///w", name);
     assert.equal(uri, new URL(uri).href, name);

@@ -2,10 +2,10 @@
 // status collapsed into one HEAD-relative status. `status --porcelain=v2 -z`
 // lists tracked entries with an index column X and a worktree column Y, and
 // untracked files one by one, up to a limit; ignored files are not listed.
+import { uris } from "knot";
 import { git, gitWhile, type Output } from "./git.js";
 import { repositoriesChanged } from "./operation.js";
 import { refIn } from "./ref.js";
-import { below } from "./uri.js";
 
 export type Status = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
 
@@ -174,12 +174,12 @@ const DISCARD_WITH_STAGED = [action("Discard Including Staged", "git.discardWith
 
 /** The groups of the repository, in order; Conflicts is listed only when there are any. */
 function groupsOf(repository: string, found: Groups) {
-  const uris = (paths: string[]) => paths.map((path) => below(repository, path.replace(/\/+$/, "")));
+  const urisOf = (paths: string[]) => paths.map((path) => uris.join(repository, ...path.split("/")));
   const groups = [
-    { id: "staged", label: "Staged", files: uris(found.staged), actions: [...UNSTAGE, ...DISCARD_WITH_STAGED] },
-    { id: "unstaged", label: "Unstaged", files: uris(found.unstaged), actions: [...STAGE, ...DISCARD, ...DISCARD_WITH_STAGED] },
-    { id: "conflicts", label: "Conflicts", files: uris(found.conflicts), actions: [...STAGE] },
-    { id: "untracked", label: "Untracked", files: uris(found.untracked), actions: [...STAGE, ...DISCARD] },
+    { id: "staged", label: "Staged", files: urisOf(found.staged), actions: [...UNSTAGE, ...DISCARD_WITH_STAGED] },
+    { id: "unstaged", label: "Unstaged", files: urisOf(found.unstaged), actions: [...STAGE, ...DISCARD, ...DISCARD_WITH_STAGED] },
+    { id: "conflicts", label: "Conflicts", files: urisOf(found.conflicts), actions: [...STAGE] },
+    { id: "untracked", label: "Untracked", files: urisOf(found.untracked), actions: [...STAGE, ...DISCARD] },
   ];
   return groups.filter((group) => group.id !== "conflicts" || group.files.length > 0);
 }
@@ -213,7 +213,7 @@ export async function status(repository: string) {
   if (oneByOne) compareNested(repository, groups.untracked);
   return {
     files: parse(result.stdout).map(({ path, status }) => ({
-      file: below(repository, path.replace(/\/+$/, "")),
+      file: uris.join(repository, ...path.split("/")),
       status,
     })),
     groups: groupsOf(repository, groups),

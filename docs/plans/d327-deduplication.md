@@ -243,7 +243,7 @@ can import them.
 
 **Model:** Sonnet; mechanical.
 
-### 11. Packages use `uris`
+### ✅ 11. Packages use `uris`
 
 **Implementation context**
 - Delete `extensions/lib/tree/src/uri.ts`, which turns `file:///` into `file:`,

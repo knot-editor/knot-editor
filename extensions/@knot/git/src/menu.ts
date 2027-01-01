@@ -1,11 +1,11 @@
 // The Git picker the ref item opens, and the commands for branches.
-import { commands, workbench } from "knot";
+import { commands, uris, workbench } from "knot";
 import type { CommandContext, PickerItem, PickerLevel } from "knot";
 import {
   branches, type Branches, checkout, deleteBranch, deleteNamed, mergeBranch, newBranch, renameBranch, renameNamed,
 } from "./branches.js";
 import { exclusive, idle } from "./lock.js";
-import { givenRepository, repositoryFor, repositoryName, repositoryRows, scopeOf } from "./operation.js";
+import { givenRepository, repositoryFor, repositoryRows, scopeOf } from "./operation.js";
 import { fetch, pull, push } from "./remotes.js";
 import { applyStash, dropStash, popStash, stash, stashActions, stashUntracked } from "./stash.js";
 
@@ -75,7 +75,7 @@ function menuLevel(title: string, found: Branches) {
  */
 async function menu(repository: string, list: readonly string[], explicit: boolean) {
   const multi = list.length > 1;
-  const title = (uri: string) => (multi ? repositoryName(uri) : "Git");
+  const title = (uri: string) => (multi ? uris.name(uri) : "Git");
   /** The repository and the rows opened below it, from the IDs opened from the top. */
   const split = (path: readonly string[]): [string, readonly string[]] =>
     multi ? [path[0] ?? repository, path.slice(1)] : [repository, path];

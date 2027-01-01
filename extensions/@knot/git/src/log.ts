@@ -4,9 +4,9 @@
 // goes on from the commits the last one left to walk from, so a deep page
 // costs as much as the first. A filtered one hides the commits between those
 // it lists, so it skips the ones already listed instead.
+import { uris } from "knot";
 import { git } from "./git.js";
 import { reason } from "./operation.js";
-import { below, relative } from "./uri.js";
 
 export type Ref = {
   /** The full name, such as `refs/heads/main`. */
@@ -114,7 +114,7 @@ export function parseLog(repository: string, output: string): LogCommit[] {
       email,
       date: Number(time) * 1000,
       summary,
-      ...(file === null ? {} : { file: below(repository, file) }),
+      ...(file === null ? {} : { file: uris.join(repository, ...file.split("/")) }),
     });
   }
   return commits;
@@ -141,8 +141,8 @@ async function tips(repository: string, ref: string | undefined): Promise<string
 /** One page of the log `query` asks for. */
 export async function log(query: LogQuery): Promise<LogPage> {
   const { repository, file, message, author, count } = query;
-  const path = file === undefined ? null : relative(repository, file);
-  if (file !== undefined && path === null) return { commits: [], cursor: null };
+  const path = file === undefined ? null : uris.relative(repository, file);
+  if (file !== undefined && !path) return { commits: [], cursor: null };
   const { from, skip }: Cursor =
     query.cursor === undefined ? { from: await tips(repository, query.ref), skip: 0 } : JSON.parse(query.cursor);
   if (from.length === 0) return { commits: [], cursor: null };
@@ -192,11 +192,11 @@ export function parseDetails(repository: string, output: string): CommitDetails 
     const letter = fields[at]!.trim()[0];
     if (letter === undefined) continue;
     const status = STATUSES[letter] ?? "modified";
-    const first = below(repository, fields[(at += 1)] ?? "");
+    const first = uris.join(repository, ...(fields[(at += 1)] ?? "").split("/"));
     // A rename or a copy has the old path before the new one.
     if (letter !== "R" && letter !== "C") files.push({ file: first, status });
     else {
-      const file = below(repository, fields[(at += 1)] ?? "");
+      const file = uris.join(repository, ...(fields[(at += 1)] ?? "").split("/"));
       files.push(status === "renamed" ? { file, status, oldFile: first } : { file, status });
     }
   }

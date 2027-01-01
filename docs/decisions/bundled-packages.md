@@ -469,11 +469,15 @@ References: [version control](../architecture/version-control.md#git).
 
 ## Shared source between bundled packages
 
-Code that several bundled packages need, such as the compact-folder chains of
-the explorer and the Changes view, lives in `extensions/lib` and is compiled
-into each consumer as part of its own sources. This is what a third party gets
-from its own bundler, so bundled packages gain no privileged access, and the
-host and its module resolution stay as they are.
+A helper any package could need, such as URI arithmetic or `isGone`, is public
+API in `knot`: a third party writes the same helper, and gets the same edge
+cases wrong, such as a filesystem root.
+
+Code for one feature that several bundled packages share, such as the
+compact-folder chains of the explorer and the Changes view, lives in
+`extensions/lib` and is compiled into each consumer as part of its own sources.
+This is what a third party gets from its own bundler, so bundled packages gain
+no privileged access, and the host and its module resolution stay as they are.
 
 The rejected alternative was runtime library packages: a library imported by
 package name and evaluated in the consumer's isolate. It is the general

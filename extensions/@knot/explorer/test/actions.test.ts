@@ -6,7 +6,7 @@ import { start } from "../src/extension.js";
 import {
   COPY, CUT, DELETE, DROP, DROP_FILES, NEW_FILE, NEW_FOLDER, OPEN_FOLDER, PASTE, RENAME, REVEAL_ACTIVE, VIEW_ID, parseRowId, rowId,
 } from "../src/rows.js";
-import { childUri, copyName, pathSegments, renameSelection } from "../src/names.js";
+import { copyName, pathSegments, renameSelection } from "../src/names.js";
 
 const ROOT = "file:///work/app";
 
@@ -31,7 +31,6 @@ beforeEach(async () => {
 test("names split into path segments and refuse empty, absolute, and relative ones", () => {
   assert.deepEqual(pathSegments("a/b/c.txt"), { segments: ["a", "b", "c.txt"] });
   for (const bad of ["/a", "a//b", "a/", "a/../b", "."]) assert.ok("problem" in pathSegments(bad), bad);
-  assert.equal(childUri("file:///d/", ["a b", "c"]), "file:///d/a%20b/c");
   assert.deepEqual(renameSelection("main.test.ts", false), [0, 9]);
   assert.deepEqual(renameSelection("main.ts", true), [0, 7]);
   assert.deepEqual(renameSelection(".gitignore", false), [0, 10]);
@@ -305,4 +304,29 @@ test("Open Folder replaces in place with the setting off", async () => {
   await openFolder(window);
   assert.deepEqual(host.windowTargets(), [window]);
   assert.deepEqual(host.rootsOf(window), [FRESH]);
+});
+
+test("a filesystem root creates and renames entries, and reloads its row", async () => {
+  const api = await import("knot");
+  host.seedFile("file:///a.txt", "a");
+  const top = host.openWindow({ roots: ["file:///"] });
+  const [root] = await host.treeItems(VIEW_ID, top);
+  assert.equal(root?.label, "/");
+  assert.equal(root?.description, "/");
+  const reloaded = () => host.view(VIEW_ID).invalidated.filter((call) => call.parent === root!.id).length;
+  const ids = async () => (await host.treeItems(VIEW_ID, top, root!.id)).map((item) => parseRowId(item.id).uri);
+  assert.ok((await ids()).includes("file:///a.txt"));
+
+  host.answer("editNewItem", { kind: "accepted", value: "b.txt", highlighted: null });
+  await host.run(NEW_FILE, { window: top, arguments: { id: root!.id } });
+  assert.equal((await api.files.stat("file:///b.txt"))?.kind, "file");
+  assert.equal(reloaded(), 1);
+
+  const row = rowId(parseRowId(root!.id).root, "file:///b.txt");
+  assert.deepEqual(host.view(VIEW_ID).reveals.at(-1), [root!.id, row]);
+  host.answer("editLabel", { kind: "accepted", value: "c d.txt", highlighted: null });
+  await host.run(RENAME, { window: top, arguments: { id: row } });
+  assert.ok((await ids()).includes("file:///c%20d.txt"));
+  assert.ok(!(await ids()).includes("file:///b.txt"));
+  assert.equal(reloaded(), 2);
 });

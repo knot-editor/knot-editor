@@ -1,4 +1,4 @@
-// Validation and URIs of names typed into the explorer.
+// Validation of names typed into the explorer.
 
 /** The path segments of a typed name, or why it is not a valid path. */
 export function pathSegments(name: string): { readonly segments: string[] } | { readonly problem: string } {
@@ -9,11 +9,6 @@ export function pathSegments(name: string): { readonly segments: string[] } | { 
     return { problem: "A name cannot be . or .." };
   }
   return { segments };
-}
-
-/** The URI of the typed path below `directory`. */
-export function childUri(directory: string, segments: readonly string[]): string {
-  return [directory.replace(/\/+$/, ""), ...segments.map((segment) => encodeURIComponent(segment))].join("/");
 }
 
 /** The name of the nth copy of `name` (1 is "name copy", 2 is "name copy 2"),

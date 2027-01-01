@@ -4,7 +4,7 @@
 // preview showing the last text until the document's file is opened again,
 // which the preview follows anew. The page and the last focused editor on the document follow
 // each other's scrolling.
-import { commands, documents, web, windows, workbench, workspaces } from "knot";
+import { commands, documents, uris, web, windows, workbench, workspaces } from "knot";
 import {
   detach, follow, fromPage, quietly, scrolledLine, toPage, type Followed, type Source,
 } from "./scrolling.js";
@@ -54,8 +54,7 @@ export function trustRequested(message: JsonValue): boolean {
  * document with no folder. */
 export function documentFolder(documentUri: string | null): string | null {
   if (documentUri === null || !documentUri.startsWith("file:")) return null;
-  const folder = documentUri.slice(0, documentUri.lastIndexOf("/"));
-  return folder === "" ? null : folder;
+  return uris.parent(documentUri);
 }
 
 /** What a link the page reports leads to: `http:`, `https:`, and `mailto:`

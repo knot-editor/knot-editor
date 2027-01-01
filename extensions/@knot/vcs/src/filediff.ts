@@ -6,13 +6,13 @@
 // tab. A deleted file has an empty modified side and an untracked one an empty
 // original. A diff opened from a group of the Changes view steps to the group's
 // other files past its last hunk; the latest request decides.
-import { documents, settings, windows } from "knot";
+import { documents, settings, uris, windows } from "knot";
 import type { Disposable, DocumentId, ViewNodeInfo, ViewTarget, WindowTarget } from "knot";
 import { diffs } from "@knot/diff";
 import type { Backend } from "./contract.js";
 import { isContractNotFound, type Repository } from "./repositories.js";
 import type { Direction } from "./navigation.js";
-import { changesArguments, filesBeyond, nameOf, OPEN_FILE, type Layout } from "./rows.js";
+import { changesArguments, filesBeyond, OPEN_FILE, type Layout } from "./rows.js";
 import type { Group, Snapshot, Status } from "./status.js";
 
 /** What a file's diff compares the working copy with: the baseline (`head`) or the staged text (`index`). */
@@ -168,7 +168,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     const step = (direction: Direction) => {
       const beyond = group === undefined ? undefined : filesBeyond(repository, group, file, layout, direction)[0];
       if (beyond === undefined) return {};
-      return { [direction]: { label: nameOf(beyond), command: STEP_FILE_CHANGES, arguments: { ...changesArguments(repository, groupId, file), direction } } };
+      return { [direction]: { label: uris.name(beyond), command: STEP_FILE_CHANGES, arguments: { ...changesArguments(repository, groupId, file), direction } } };
     };
     return { steps: { ...step("previous"), ...step("next") } };
   }
@@ -246,7 +246,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     const id = await (await diffs.client()).open({
       original: { ...sides.original, ...language },
       modified,
-      title: `Diff: ${decodeURIComponent(file.slice(file.lastIndexOf("/") + 1))}`,
+      title: `Diff: ${uris.name(file)}`,
       path: file,
       ...(line === undefined ? {} : { line }),
       ...(preview ? { preview } : {}),

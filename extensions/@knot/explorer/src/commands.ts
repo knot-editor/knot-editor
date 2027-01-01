@@ -2,7 +2,16 @@ import { commands, documents, keymaps, settings, windows, workspaces } from "kno
 import type { CommandContext, DocumentId, JsonValue, ViewNodeInfo, WindowTarget } from "knot";
 import { activeFile, revealFile } from "./reveal.js";
 import { splitIn } from "./chains.js";
-import { ACTIVATE, JOIN_CHAIN, OPEN_FOLDER, parentOf, parseRowId, REVEAL_ACTIVE, SPLIT_CHAIN, VIEW_ID } from "./rows.js";
+import {
+  ACTIVATE,
+  JOIN_CHAIN,
+  OPEN_FOLDER,
+  folderOf,
+  parseRowId,
+  REVEAL_ACTIVE,
+  SPLIT_CHAIN,
+  VIEW_ID,
+} from "./rows.js";
 import { AUTO_REVEAL, COMPACT_FOLDERS, OPEN_IN_NEW_WINDOW, SHOW_IGNORED } from "./settings.js";
 import type { ExplorerState } from "./state.js";
 import { TOGGLE_AUTO_REVEAL, TOGGLE_COMPACT } from "./tree.js";
@@ -100,10 +109,10 @@ async function changeChain({ target, arguments: args }: CommandContext, state: E
   const id = named?.id;
   const folders = named?.folders;
   if (typeof id !== "string" || typeof folders !== "string" || folders === "") return;
-  const uris = folders.split("\n");
+  const chain = folders.split("\n");
   const window = target.windowTarget;
   const set = splitIn(state, window);
-  for (const uri of uris) {
+  for (const uri of chain) {
     if (split) {
       set.add(uri);
       state.chains.get(window)?.delete(uri);
@@ -111,7 +120,7 @@ async function changeChain({ target, arguments: args }: CommandContext, state: E
       set.delete(uri);
     }
   }
-  await refreshFolder(state, window, parseRowId(id).root, parentOf(uris[0]!));
+  await refreshFolder(state, window, parseRowId(id).root, folderOf(chain[0]!));
 }
 
 export async function registerCommands(state: ExplorerState) {

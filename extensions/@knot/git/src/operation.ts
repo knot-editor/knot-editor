@@ -2,14 +2,14 @@
 // error notice with Show Output. Operations act on the repository of the
 // command's `repository` argument; without one, on the window's only
 // repository, or on the one the user picks when its roots hold several.
-import { commands, documents, windows, workbench } from "knot";
+import { commands, documents, uris, windows, workbench } from "knot";
 import type { CommandContext } from "knot";
 import { vcs } from "@knot/vcs";
 import { noteIndex, writingIndex } from "./echo.js";
 import { gitLogged, type Output } from "./git.js";
 import { ref } from "./ref.js";
 import { repositories, repositoryOf } from "./repositories.js";
-import { ancestor, trimmed } from "./uri.js";
+import { ancestor } from "./uri.js";
 
 /** The first line of a failed command's output that says why. */
 export function reason(output: string, fallback: string): string {
@@ -124,7 +124,7 @@ export async function scopeOf(context: CommandContext): Promise<Scope> {
   const found: string[] = [];
   for (const root of window.workspace.roots) {
     for (const uri of await repositories(root.uri).catch(() => [])) {
-      if (!found.includes(trimmed(uri))) found.push(trimmed(uri));
+      if (!found.includes(uris.trim(uri))) found.push(uris.trim(uri));
     }
   }
   const view = window.statusView === null ? null : windows.findView(window, window.statusView)?.view;
@@ -143,9 +143,9 @@ export async function repositoryRows(list: readonly string[]) {
       const shown = await ref(uri).catch(() => null);
       return {
         id: uri,
-        label: repositoryName(uri),
+        label: uris.name(uri),
         description: shown?.label ?? null,
-        detail: decodeURI(trimmed(uri).replace(/^file:\/\//, "")),
+        detail: uris.path(uri),
         ...(index === 0 ? { selected: true } : {}),
       };
     }),
@@ -170,20 +170,14 @@ export async function repositoryFor(context: CommandContext, title: string): Pro
   return current;
 }
 
-/** The folder name of a repository root URI. */
-export function repositoryName(repository: string): string {
-  const path = trimmed(repository);
-  return decodeURIComponent(path.slice(path.lastIndexOf("/") + 1));
-}
-
 /** The repository's name when a window whose roots cover it has several repositories, else null. */
 export async function nameInMultiRepo(repository: string): Promise<string | null> {
   for (const window of await windows.list()) {
     const found = new Set<string>();
     for (const root of window.workspace.roots) {
-      for (const uri of await repositories(root.uri).catch(() => [])) found.add(trimmed(uri));
+      for (const uri of await repositories(root.uri).catch(() => [])) found.add(uris.trim(uri));
     }
-    if (found.size > 1 && found.has(trimmed(repository))) return repositoryName(repository);
+    if (found.size > 1 && found.has(uris.trim(repository))) return uris.name(repository);
   }
   return null;
 }

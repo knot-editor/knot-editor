@@ -1,9 +1,8 @@
 // Compact folders: which folders a window's rows join, and the chains each
 // loaded folder built, so a change inside a chain reloads the row above it.
-import { files, settings } from "knot";
+import { files, settings, uris } from "knot";
 import type { FileEntry, WindowTarget } from "knot";
 import type { ChainEntry } from "../../../lib/tree/src/compact.js";
-import { trimmed } from "./rows.js";
 import { COMPACT_FOLDERS, SHOW_IGNORED } from "./settings.js";
 import type { ExplorerState } from "./state.js";
 
@@ -18,7 +17,7 @@ export async function visibleEntries(uri: string): Promise<FileEntry[]> {
 /** An entry as a chain sees it: ignored folders and the folders in `split`
  * are never followed. */
 export function chainEntry(entry: FileEntry, split?: ReadonlySet<string>): ChainEntry {
-  const uri = trimmed(entry.uri);
+  const uri = uris.trim(entry.uri);
   return { uri, name: entry.name, folder: entry.kind === "directory" && !entry.ignored && !split?.has(uri) };
 }
 
@@ -77,7 +76,7 @@ export function recordChain(state: ExplorerState, window: WindowTarget, parent: 
 
 /** The rows that built a chain through `folder` in `window`. */
 export function chainParents(state: ExplorerState, window: WindowTarget, folder: string): readonly string[] {
-  return [...(state.chains.get(window)?.get(trimmed(folder))?.parents ?? [])];
+  return [...(state.chains.get(window)?.get(uris.trim(folder))?.parents ?? [])];
 }
 
 /** The rows whose chains a change inside `folders` split or extend: those
@@ -99,8 +98,8 @@ export async function brokenChains(state: ExplorerState, folders: Iterable<strin
   };
   for (const [window, links] of state.chains) {
     for (const folder of folders) {
-      const link = links.get(trimmed(folder));
-      if (link === undefined || (await next(window, trimmed(folder))) === link.next) continue;
+      const link = links.get(uris.trim(folder));
+      if (link === undefined || (await next(window, uris.trim(folder))) === link.next) continue;
       for (const id of link.parents) broken.push({ window, id });
     }
   }

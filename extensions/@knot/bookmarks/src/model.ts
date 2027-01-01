@@ -1,6 +1,7 @@
 // The bookmark list and the rules that need no editor: what makes two
 // bookmarks the same one, which neighbors a line has, and how bookmarks fall
 // into the categories a window lists.
+import { uris } from "knot";
 
 /** A bookmarked position. `text` is the line's text when last seen. `name` is
  * set only for Vim's letter marks. */
@@ -89,16 +90,10 @@ export type Category = "current" | "workspace" | "other";
 
 export const CATEGORIES: readonly Category[] = ["current", "workspace", "other"];
 
-/** Whether `uri` lies under `root`. */
-function under(uri: string, root: string): boolean {
-  const base = root.endsWith("/") ? root : `${root}/`;
-  return uri.startsWith(base);
-}
-
 /** The category of a bookmark for a window showing `currentUri` with `roots`. */
 export function categoryOf(bookmark: Bookmark, currentUri: string | null, roots: readonly string[]): Category {
   if (bookmark.uri === currentUri) return "current";
-  return roots.some((root) => under(bookmark.uri, root)) ? "workspace" : "other";
+  return roots.some((root) => uris.contains(root, bookmark.uri)) ? "workspace" : "other";
 }
 
 /** The bookmarks by category, each in file then line order; empty categories

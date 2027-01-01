@@ -1,6 +1,6 @@
 // Parses Ex command lines: the commands the package runs, `:set` arguments,
 // and the paths `:e` opens; and completes them through the shared matcher.
-import { completion, type InputCompletion } from "knot";
+import { completion, type InputCompletion, uris } from "knot";
 
 export type BooleanOption = "number" | "relativenumber" | "wrap" | "expandtab" | "ignorecase" | "smartcase";
 export type NumberOption = "tabstop" | "shiftwidth";
@@ -456,9 +456,7 @@ export function bufferCompletionTarget(text: string): { readonly head: string; r
 
 /** The text `:e` takes for the resource `uri`: a file's path, or the URI. */
 export function pathOfUri(uri: string): string {
-  if (!uri.startsWith("file://")) return uri;
-  const path = decodeURIComponent(uri.slice("file://".length));
-  return /^\/[a-zA-Z]:\//.test(path) ? path.slice(1) : path;
+  return uri.startsWith("file:") ? uris.path(uri) : uri;
 }
 
 /** The URI `:e` opens for `path`: a URI as it is, an absolute path as a
@@ -467,28 +465,12 @@ export function pathOfUri(uri: string): string {
 export function resolvePath(path: string, directory: string | null): string | null {
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(path)) return path;
   const drive = /^[a-zA-Z]:[\\/]/.test(path);
-  const segments = path.split(drive ? /[\\/]/ : "/").map((segment) => encodeURIComponent(segment));
-  if (drive) return `file:///${segments[0]!.replace("%3A", ":")}${normalize(segments.slice(1)).join("/")}`;
-  if (path.startsWith("/")) return `file://${normalize(segments).join("/")}`;
-  if (directory === null) return null;
-  const base = /^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^/]*)(.*)$/.exec(directory);
-  if (base === null) return null;
-  return `${base[1]}${normalize([...base[2]!.split("/"), ...segments]).join("/")}`;
-}
-
-/** The directory URI holding the resource at `uri`. */
-export function directoryOf(uri: string): string {
-  return uri.slice(0, uri.lastIndexOf("/"));
-}
-
-/** Path segments without `.`, `..`, or empty ones, after a leading empty
- * segment, so they join into an absolute path. */
-function normalize(segments: readonly string[]): string[] {
-  const kept: string[] = [];
-  for (const segment of segments) {
-    if (segment === "" || segment === ".") continue;
-    if (segment === "..") kept.pop();
-    else kept.push(segment);
+  const start = drive ? `file:///${path.slice(0, 2)}/` : path.startsWith("/") ? "file:///" : directory;
+  if (start === null) return null;
+  let resolved = uris.trim(start);
+  for (const name of path.slice(drive ? 2 : 0).split(drive ? /[\\/]/ : "/")) {
+    if (name === "..") resolved = uris.parent(resolved) ?? resolved;
+    else if (name !== ".") resolved = uris.join(resolved, name);
   }
-  return ["", ...kept];
+  return resolved;
 }

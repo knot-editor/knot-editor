@@ -286,7 +286,7 @@ fn a_file_is_followed_across_a_rename(cx: &mut TestAppContext) {
     let names: Vec<&str> = (page["commits"].as_array().unwrap().iter())
         .map(|commit| commit["file"].as_str().unwrap().rsplit('/').next().unwrap())
         .collect();
-    assert_eq!(names, ["new%20%5B1%5D.txt", "new%20%5B1%5D.txt", "old.txt"]);
+    assert_eq!(names, ["new%20[1].txt", "new%20[1].txt", "old.txt"]);
 }
 
 #[gpui::test]
@@ -333,11 +333,7 @@ fn commit_details_compare_with_the_first_parent(cx: &mut TestAppContext) {
 
     let (_product, window) = probe::launch(cx);
     let id = |name: &str| git_trimmed(directory, &["rev-parse", name]);
-    let file = |name: &str| {
-        uri(&directory.join(name))
-            .replace('[', "%5B")
-            .replace(']', "%5D")
-    };
+    let file = |name: &str| uri(&directory.join(name));
     let renamed = json!([{
         "file": file("new [1].txt"),
         "status": "renamed",

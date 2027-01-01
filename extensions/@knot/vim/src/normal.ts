@@ -7,6 +7,7 @@ import { commands, documents, errorCode, languages, settings, utf8Length, window
 import type {
   Buffer, Disposable, DocumentId, EditorHandle, EditorSelection, FoldRange, Mark, RecordedCommand, Recording, ViewNodeTarget, ViewTarget,
 } from "knot";
+import { pathOfUri } from "./ex.js";
 import { closedAt, createFold, foldMotion, intoShownLine, lastLine, linesDown, linesUp, runFold, shownLine } from "./folds.js";
 import type { Command, FindKind, InsertAt, MarkMotion, Motion, Operator, Pending, Scroll, Target } from "./keys.js";
 import { BufferLines } from "./lines.js";
@@ -1287,7 +1288,7 @@ export async function readRegister(state: State, register: string | null): Promi
   if (register === "%") {
     const uri = (state.document === null ? null : (await documents.get(state.document))?.resourceUri) ?? null;
     if (uri === null) return null;
-    return { text: uri.startsWith("file://") ? decodeURIComponent(uri.slice(7)) : uri, linewise: false };
+    return { text: pathOfUri(uri), linewise: false };
   }
   return state.shared.registers.get(register);
 }

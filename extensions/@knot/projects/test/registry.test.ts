@@ -8,6 +8,7 @@ import {
   initials,
   recolored,
   emptyRegistry,
+  ownersOf,
   projectWithRoots,
   registryFromJson,
   renamed,
@@ -89,7 +90,15 @@ test("root sets match regardless of order, and an empty set matches nothing", ()
 test("suggested names decode the last path segment", () => {
   assert.equal(suggestedName("file:///src/my%20app/"), "my app");
   assert.equal(suggestedName("file:///src/bad%E0/"), "bad%E0");
-  assert.equal(suggestedName("file:///"), "file:");
+  assert.equal(suggestedName("file:///"), "/");
+});
+
+test("the filesystem root is a project that owns what no deeper one does", () => {
+  const top = project("t", null, ["file:///"]);
+  assert.equal(displayName(top), "/");
+  assert.equal(rootsPath(top), "/");
+  const owners = ownersOf({ ...registry, projects: [top, alpha] }, [`${alpha.roots[0]}a.txt`, "file:///etc/hosts"]);
+  assert.deepEqual(owners.map((owner) => owner?.id), [alpha.id, "t"]);
 });
 
 test("root labels name the first root and count the rest", () => {

@@ -4,9 +4,9 @@
 // the index holds but HEAD lacks has an empty baseline and shows as added. The
 // staged text is the index entry's, and the text at a commit the commit's, read
 // the same way.
+import { uris } from "knot";
 import { git } from "./git.js";
 import { headPath } from "./status.js";
-import { relative } from "./uri.js";
 
 /** Text with a NUL is binary, which has no baseline. */
 function textOf(output: string): string | null {
@@ -21,13 +21,13 @@ async function textIn(repository: string, tree: string, path: string): Promise<s
 
 /** The text of `file` in `commit`, or null when it is absent there or binary. */
 export async function textAt({ repository, commit, file }: { repository: string; commit: string; file: string }): Promise<string | null> {
-  const path = relative(repository, file);
+  const path = uris.relative(repository, file);
   return path === null ? null : textIn(repository, commit, path);
 }
 
 /** The baseline of `file` in the HEAD of `repository` and its staged text, or null when it has no baseline. */
 export async function baseline(repository: string, file: string): Promise<{ text: string; staged?: string } | null> {
-  const path = relative(repository, file);
+  const path = uris.relative(repository, file);
   if (path === null) return null;
   let head = await git(repository, ["cat-file", "--filters", `HEAD:${path}`]);
   if (head === null) return null;

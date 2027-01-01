@@ -1,8 +1,9 @@
 // What the commit panel shows for a repository: a header naming it and its
 // ref, a message editor, the backend's options as checkboxes, and a Commit
 // button.
+import { uris } from "knot";
 import type { CompositeGroup, ExtensionBuffer } from "knot";
-import { keyOf, repositoryName, type Repository } from "./repositories.js";
+import { keyOf, type Repository } from "./repositories.js";
 
 export const COMMIT = "vcs.commit";
 export const MESSAGE_HISTORY = "vcs.commitMessageHistory";
@@ -35,19 +36,16 @@ export const messageKey = (repository: Repository) => `message:${keyOf(repositor
 
 /** A repository's folder as a path, with the folder `home` shown as `~`. */
 export function folderOf(root: string, home: string | null): string {
-  const pathOf = (uri: string) => decodeURI(uri.replace(/\/+$/, "").replace(/^file:\/\//, ""));
-  const folder = pathOf(root);
-  if (home === null) return folder;
-  const top = pathOf(home);
-  if (folder === top) return "~";
-  return folder.startsWith(`${top}/`) ? `~${folder.slice(top.length)}` : folder;
+  const below = home === null ? null : uris.relative(home, root);
+  if (below === null) return uris.path(root);
+  return below === "" ? "~" : `~/${below}`;
 }
 
 /** A repository with the ref `label` as a choice of the header's dropdown or the picker. */
 export function choiceOf(repository: Repository, label: string | null, current: Repository, home: string | null) {
   return {
     id: keyOf(repository),
-    label: repositoryName(repository.root),
+    label: uris.name(repository.root),
     ...(label === null ? {} : { description: label }),
     detail: folderOf(repository.root, home),
     ...(keyOf(current) === keyOf(repository) ? { selected: true } : {}),
@@ -68,7 +66,7 @@ function headerOf({ repository, label, choices, history }: PanelState) {
         type: "label" as const,
         text: [
           { text: "Commit to " },
-          { text: repositoryName(repository.root), ...strong, ...(several ? { command: CHOOSE_REPOSITORY, options: choices } : {}) },
+          { text: uris.name(repository.root), ...strong, ...(several ? { command: CHOOSE_REPOSITORY, options: choices } : {}) },
           ...(label === null ? [] : [{ text: " on " }, { text: label, color: "text" }]),
         ],
       },

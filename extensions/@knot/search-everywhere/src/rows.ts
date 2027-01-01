@@ -16,12 +16,6 @@ function within(ranges: Ranges, start: number, end: number): [number, number][] 
   return found;
 }
 
-/** The last segment of a directory URI. */
-export function rootName(uri: string): string {
-  const trimmed = uri.replace(/\/+$/, "");
-  return trimmed.slice(trimmed.lastIndexOf("/") + 1);
-}
-
 /**
  * One row for a hit. With `root` set, the description starts with that root's
  * name, as when a window has several roots.

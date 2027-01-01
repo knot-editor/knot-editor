@@ -1,9 +1,9 @@
 // The current ref: one status bar item, at the right end of the bar, that shows, in each window, what is
 // checked out in the repository of the window's focused editor's file, or of
 // its first root when no editor has a file. A window with neither shows nothing.
-import { errorCode, icons, windows, workbench } from "knot";
+import { errorCode, icons, uris, windows, workbench } from "knot";
 import type { StatusItem, WindowInfo, WindowTarget } from "knot";
-import { repositoryName, type Repository } from "./repositories.js";
+import type { Repository } from "./repositories.js";
 import type { Ref } from "./status.js";
 
 export type RefDeps = {
@@ -31,15 +31,6 @@ const ID = "vcs.ref";
 /** The right end of the bar, after the editor's items, where items that come and go never move it. */
 const PLACE = { text: "", side: "right", priority: -100 } as const;
 
-/** The path a file URI names, for display. */
-function pathOf(uri: string): string {
-  try {
-    return decodeURIComponent(uri.replace(/^file:\/\//, "").replace(/\/+$/, ""));
-  } catch {
-    return uri;
-  }
-}
-
 /** Keeps the item in step with every window. */
 export async function createRefs(deps: RefDeps): Promise<Refs> {
   await icons.define("vcs.branch", { lucide: "git-branch" });
@@ -60,10 +51,10 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
     const working = repository === null ? undefined : deps.busy(repository);
     if (ref !== null && repository !== null) {
       const multi = (await deps.covering(roots)).length > 1;
-      const path = pathOf(repository.root);
+      const path = uris.path(repository.root);
       ref = {
         ...ref,
-        label: multi ? `${repositoryName(repository.root)} › ${ref.label}` : ref.label,
+        label: multi ? `${uris.name(repository.root)} › ${ref.label}` : ref.label,
         tooltip: [working ?? ref.tooltip, path].filter((line) => line !== undefined).join("\n"),
       };
     }

@@ -1,11 +1,8 @@
 // The explorer's rows: identities, ordering, and the tree items of a folder.
-import { homeUri } from "knot";
+import { homeUri, uris } from "knot";
 import type { FileEntry, TreeAction, TreeItem, WorkspaceRoot } from "knot";
 import type { Lister } from "./chains.js";
 import { followChain, type Chain, type ChainEntry } from "../../../lib/tree/src/compact.js";
-import { nameOf, trimmed } from "../../../lib/tree/src/uri.js";
-
-export { nameOf, parentOf, trimmed } from "../../../lib/tree/src/uri.js";
 
 export const VIEW_ID = "builtin.explorer";
 export const ACTIVATE = "explorer.activate";
@@ -115,14 +112,14 @@ export function entryItem(root: string, entry: FileEntry, chain: Chain | null = 
 
 /** A root's row, expanded, labelled by its folder name and described by its parent folder. */
 export function rootItem(root: WorkspaceRoot): TreeItem {
-  const name = nameOf(root.uri);
+  const name = uris.name(root.uri);
   const id = rowId(root.id, root.uri);
   return {
     id,
     actions: menuActions(id, true, true),
-    label: name === "" ? root.uri : name,
+    label: name === "" ? uris.path(root.uri) : name,
     description: parentPath(root.uri, homeUri),
-    tooltip: displayPath(root.uri),
+    tooltip: uris.path(root.uri),
     icon: { folder: name },
     collapsibleState: "expanded",
     dropTarget: true,
@@ -141,29 +138,18 @@ export function openFolderItem(): TreeItem {
   };
 }
 
-/** The path of a file URI, else the URI. */
+/** The folder holding `uri`; a filesystem root stands for itself. */
+export const folderOf = (uri: string): string => uris.parent(uri) ?? uris.trim(uri);
+
 /**
  * The folder holding `uri` as a path, with the home folder shown as `~`. The
  * row's label already names the folder itself.
  */
 export function parentPath(uri: string, home: string | null): string {
-  const path = displayPath(uri).replace(/\/+$/, "");
-  const parent = path.slice(0, path.lastIndexOf("/")) || "/";
-  if (home === null) return parent;
-  const homePath = displayPath(home).replace(/\/+$/, "");
-  if (homePath === "") return parent;
-  if (parent === homePath) return "~";
-  return parent.startsWith(`${homePath}/`) ? `~${parent.slice(homePath.length)}` : parent;
-}
-
-export function displayPath(uri: string): string {
-  const match = /^file:\/\/[^/]*(\/.*)$/.exec(trimmed(uri));
-  if (match === null) return uri;
-  try {
-    return decodeURIComponent(match[1]!);
-  } catch {
-    return match[1]!;
-  }
+  const parent = folderOf(uri);
+  const below = home === null || uris.parent(home) === null ? null : uris.relative(home, parent);
+  if (below === null) return uris.path(parent);
+  return below === "" ? "~" : `~/${below}`;
 }
 
 /**
@@ -173,20 +159,20 @@ export function displayPath(uri: string): string {
  * resolves to the joined row.
  */
 export async function idPath(root: WorkspaceRoot, uri: string, list: Lister | null): Promise<string[] | null> {
-  const base = trimmed(root.uri);
-  const target = trimmed(uri);
-  if (target !== base && !target.startsWith(`${base}/`)) return null;
+  if (!uris.contains(root.uri, uri)) return null;
+  const base = uris.trim(root.uri);
+  const below: string[] = [];
+  for (let folder = uris.trim(uri); folder !== base; folder = folderOf(folder)) below.unshift(folder);
   const path = [rowId(root.id, root.uri)];
   // The entry of the last folder on the path; the root never joins.
   let entry: ChainEntry | null = null;
   let current = base;
-  for (const segment of target.slice(base.length).split("/").filter((part) => part !== "")) {
-    const next = `${current}/${segment}`;
+  for (const next of below) {
     if (list !== null) {
       const entries = await list(current);
       const only = entries.length === 1 && entries[0]!.folder ? entries[0]! : null;
       if (entry?.folder && only !== null) path.pop();
-      entry = entries.find((candidate) => candidate.uri === next) ?? { uri: next, name: segment, folder: false };
+      entry = entries.find((candidate) => candidate.uri === next) ?? { uri: next, name: uris.name(next), folder: false };
     }
     path.push(rowId(root.id, next));
     current = next;
@@ -201,9 +187,8 @@ export async function idPath(root: WorkspaceRoot, uri: string, list: Lister | nu
 export function rootOf(roots: readonly WorkspaceRoot[], uri: string): WorkspaceRoot | null {
   let found: WorkspaceRoot | null = null;
   for (const root of roots) {
-    const base = trimmed(root.uri);
-    if (uri !== base && !uri.startsWith(`${base}/`)) continue;
-    if (found === null || base.length > trimmed(found.uri).length) found = root;
+    if (!uris.contains(root.uri, uri)) continue;
+    if (found === null || uris.trim(root.uri).length > uris.trim(found.uri).length) found = root;
   }
   return found;
 }

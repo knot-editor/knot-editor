@@ -1,23 +1,13 @@
 // Project inference: the nearest `.git` ancestor of a document, and whether a
 // window adopts it automatically. Pure decisions over listed state and
 // `files.stat`; adoption itself lives in `adopt.ts`.
-import { files, homeUri } from "knot";
+import { files, homeUri, uris } from "knot";
 import type { DocumentId, WindowInfo } from "knot";
 import { windowRoots } from "./layout.js";
 
-function trimmed(uri: string): string {
-  return uri.replace(/\/+$/, "");
-}
-
 /** Whether two root URIs name the same directory, ignoring trailing slashes. */
 export function sameRoot(left: string, right: string): boolean {
-  return trimmed(left) === trimmed(right);
-}
-
-function splitFileUri(uri: string): { origin: string; path: string } | null {
-  const match = /^file:\/\/([^/]*)(\/.*)$/i.exec(trimmed(uri));
-  if (match === null) return null;
-  return { origin: `file://${match[1]}`, path: match[2]! };
+  return uris.trim(left) === uris.trim(right);
 }
 
 /**
@@ -29,26 +19,18 @@ function splitFileUri(uri: string): { origin: string; path: string } | null {
  * filesystem root or the home directory, or when a stat fails.
  */
 export async function repositoryRoot(documentUri: string | null): Promise<string | null> {
-  if (documentUri === null) return null;
-  const split = splitFileUri(documentUri);
-  if (split === null) return null;
-  let directory = split.path.slice(0, split.path.lastIndexOf("/")) || "/";
-  for (;;) {
-    const candidate = `${split.origin}${directory === "/" ? "" : directory}`;
+  if (documentUri === null || !documentUri.startsWith("file:")) return null;
+  for (let folder = uris.parent(documentUri); folder !== null; folder = uris.parent(folder)) {
     let marker;
     try {
-      marker = await files.stat(`${candidate}/.git`);
+      marker = await files.stat(uris.join(folder, ".git"));
     } catch {
       return null;
     }
-    if (marker !== null) {
-      if (directory === "/") return null;
-      if (homeUri !== null && sameRoot(candidate, homeUri)) return null;
-      return candidate;
-    }
-    if (directory === "/") return null;
-    directory = directory.slice(0, directory.lastIndexOf("/")) || "/";
+    if (marker === null) continue;
+    return uris.parent(folder) === null || (homeUri !== null && sameRoot(folder, homeUri)) ? null : folder;
   }
+  return null;
 }
 
 /** The first window that already has `root` as one of its roots. */
