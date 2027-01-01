@@ -97,21 +97,10 @@ tests of the stripe and the new-tab button contribute their own container.
 Tests count `knot::perf` events with `TraceCounts`; see
 [development](../development.md).
 
-### 8. Hold and observe host events from outside 🚧
+### 8. Hold and observe host events from outside ✅
 
-**Implementation context**
-- `ProductExtensionHost::new` takes a stream of `ExtensionEvent` instead of
-  the inbox. The driver's stream holds the requests of a named operation and
-  sends them on release, replacing `held_operation` and
-  `deferred_view_requests`; `hold_requests` and its companions move from
-  `host/testing.rs` to the driver.
-- `application_events` in `host/observation.rs` becomes a gpui event the host
-  emits, which the driver subscribes to.
-
-**Validation:** the tests using held requests and
-`take_application_events`.
-
-**Model:** Opus. Ordering between held and later events matters.
+The driver wraps the stream of pool events to hold requests, and subscribes to
+the `ApplicationEvent`s the host emits (`product/driver/host_events.rs`).
 
 ### 9. Engine gates, panics, and the V8 platform
 
