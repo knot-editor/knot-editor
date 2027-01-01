@@ -13,40 +13,40 @@ pub mod declarations;
 
 use std::{borrow::Borrow, collections::BTreeMap, fmt, num::NonZeroU8, ops::Range, sync::Arc};
 
-/// An extension-owned identity, opaque outside the host boundary.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct ExtensionId(u64);
+/// Declares an opaque identity: a `u64` only its owner gives meaning to.
+macro_rules! id_type {
+    ($(#[$attribute:meta])* pub struct $name:ident;) => {
+        $(#[$attribute])*
+        #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+        pub struct $name(u64);
 
-impl ExtensionId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
+        impl $name {
+            pub const fn new(value: u64) -> Self {
+                Self(value)
+            }
 
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+            pub const fn value(self) -> u64 {
+                self.0
+            }
+        }
+    };
 }
 
-/// A request identity, unique within an extension's lifetime.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct RequestId(u64);
-
-impl RequestId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
+id_type! {
+    /// An extension-owned identity, opaque outside the host boundary.
+    pub struct ExtensionId;
 }
 
-/// An identity for one loaded extension lifetime.
-///
-/// Reusing an [`ExtensionId`] for a later load does not reuse this value.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct ExtensionLifecycleId(u64);
+id_type! {
+    /// A request identity, unique within an extension's lifetime.
+    pub struct RequestId;
+}
 
-impl ExtensionLifecycleId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
+id_type! {
+    /// An identity for one loaded extension lifetime.
+    ///
+    /// Reusing an [`ExtensionId`] for a later load does not reuse this value.
+    pub struct ExtensionLifecycleId;
 }
 
 /// Identifies one load of an extension.
@@ -65,116 +65,51 @@ impl ExtensionKey {
     }
 }
 
-/// An opaque identity for one extension command registration.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
-pub struct CommandRegistrationId(u64);
-
-impl CommandRegistrationId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
-
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// An opaque identity for one extension command registration.
+    #[derive(serde::Deserialize, serde::Serialize)]
+    pub struct CommandRegistrationId;
 }
 
-/// A Knot-owned identity for one live view instance.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct ViewId(u64);
-
-impl ViewId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
-
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// A Knot-owned identity for one live view instance.
+    pub struct ViewId;
 }
 
-/// An opaque identity for one command invocation.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
-pub struct CommandInvocationId(u64);
-
-impl CommandInvocationId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
-
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// An opaque identity for one command invocation.
+    #[derive(serde::Deserialize, serde::Serialize)]
+    pub struct CommandInvocationId;
 }
 
-/// An opaque identity for one buffer-change subscription.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize)]
-pub struct BufferSubscriptionId(u64);
-
-impl BufferSubscriptionId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
-
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// An opaque identity for one buffer-change subscription.
+    #[derive(serde::Serialize)]
+    pub struct BufferSubscriptionId;
 }
 
-/// An opaque identity for one tree data-provider registration.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize)]
-pub struct TreeProviderRegistrationId(u64);
-
-impl TreeProviderRegistrationId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
-
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// An opaque identity for one tree data-provider registration.
+    #[derive(serde::Serialize)]
+    pub struct TreeProviderRegistrationId;
 }
 
-/// An opaque identity for one extension-provider registration.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Deserialize, serde::Serialize)]
-pub struct ProviderRegistrationId(u64);
-
-impl ProviderRegistrationId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
-
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// An opaque identity for one extension-provider registration.
+    #[derive(serde::Deserialize, serde::Serialize)]
+    pub struct ProviderRegistrationId;
 }
 
-/// An opaque identity for one consumer's binding to a contract registration.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize)]
-pub struct ContractClientId(u64);
-
-impl ContractClientId {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
-
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// An opaque identity for one consumer's binding to a contract registration.
+    #[derive(serde::Serialize)]
+    pub struct ContractClientId;
 }
 
-/// An opaque reference to an editor buffer.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize)]
-pub struct BufferHandle(u64);
-
-impl BufferHandle {
-    pub const fn new(value: u64) -> Self {
-        Self(value)
-    }
-
-    pub const fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// An opaque reference to an editor buffer.
+    #[derive(serde::Serialize)]
+    pub struct BufferHandle;
 }
 
 /// The stable, globally unique name of a command definition.
@@ -908,7 +843,7 @@ pub struct PickerToggle {
     pub icon: IconRef,
     #[serde(default)]
     pub tooltip: Option<String>,
-    /// Whether it starts on.
+    /// Whether it is on.
     #[serde(default)]
     #[argument(default)]
     pub toggled: bool,
@@ -1610,52 +1545,28 @@ pub enum PresentationCloseOutcome {
     Cancelled,
 }
 
-/// One lifecycle-owned application observer.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize)]
-pub struct WorkbenchSubscriptionId(u64);
-impl WorkbenchSubscriptionId {
-    pub fn new(value: u64) -> Self {
-        Self(value)
-    }
-    pub fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// One lifecycle-owned application observer.
+    #[derive(serde::Serialize)]
+    pub struct WorkbenchSubscriptionId;
 }
 
-/// One lifecycle-owned observer of a setting key.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize)]
-pub struct SettingsSubscriptionId(u64);
-impl SettingsSubscriptionId {
-    pub fn new(value: u64) -> Self {
-        Self(value)
-    }
-    pub fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// One lifecycle-owned observer of a setting key.
+    #[derive(serde::Serialize)]
+    pub struct SettingsSubscriptionId;
 }
 
-/// One lifecycle-owned file watch.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize)]
-pub struct WatchSubscriptionId(u64);
-impl WatchSubscriptionId {
-    pub fn new(value: u64) -> Self {
-        Self(value)
-    }
-    pub fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// One lifecycle-owned file watch.
+    #[derive(serde::Serialize)]
+    pub struct WatchSubscriptionId;
 }
 
-/// One lifecycle-owned watch of a document's symbols.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, serde::Serialize)]
-pub struct SymbolsSubscriptionId(u64);
-impl SymbolsSubscriptionId {
-    pub fn new(value: u64) -> Self {
-        Self(value)
-    }
-    pub fn value(self) -> u64 {
-        self.0
-    }
+id_type! {
+    /// One lifecycle-owned watch of a document's symbols.
+    #[derive(serde::Serialize)]
+    pub struct SymbolsSubscriptionId;
 }
 
 /// A payload-free notification about a long-lived handle, of an editor

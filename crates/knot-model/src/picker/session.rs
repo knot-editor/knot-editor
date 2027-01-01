@@ -7,7 +7,7 @@
 //! Methods return the effects to apply in order, or `None` when they do not
 //! apply and nothing changed.
 
-use super::{PickerEntry, PickerList, PickerSection, PickerTab};
+use super::{PickerAction, PickerEntry, PickerList, PickerSection, PickerTab, PickerToggle};
 use crate::{keys::Keystroke, matching::MatchStyle};
 
 const PAGE_ROWS: isize = 10;
@@ -102,43 +102,12 @@ impl From<knot_protocol::PickerLevel> for PickerLevel {
         Self {
             title: level.title,
             entries: (!level.queried).then(|| level.items.into_iter().map(Into::into).collect()),
-            tabs: level
-                .tabs
-                .into_iter()
-                .map(|tab| PickerTab {
-                    id: tab.id,
-                    label: tab.label,
-                    placeholder: tab.placeholder,
-                })
-                .collect(),
+            tabs: level.tabs,
             initial_tab,
-            sections: level
-                .sections
-                .into_iter()
-                .map(|section| PickerSection {
-                    id: section.id,
-                    label: section.label,
-                })
-                .collect(),
-            actions: level
-                .actions
-                .into_iter()
-                .map(|action| PickerAction {
-                    id: action.id,
-                    label: action.label,
-                    icon: action.icon,
-                })
-                .collect(),
+            sections: level.sections,
+            actions: level.actions,
         }
     }
-}
-
-/// One action a picker offers on its rows.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PickerAction {
-    pub id: String,
-    pub label: String,
-    pub icon: Option<knot_protocol::IconRef>,
 }
 
 /// What supplied rows answer: the query, the active tab's ID, and the IDs of
@@ -169,16 +138,6 @@ impl From<Vec<PickerEntry>> for SuppliedRows {
             ..Self::default()
         }
     }
-}
-
-/// An option shown beside the field, on or off; the owner reads it with
-/// each query.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PickerToggle {
-    pub id: String,
-    pub icon: knot_protocol::IconRef,
-    pub tooltip: Option<String>,
-    pub on: bool,
 }
 
 /// The rows a picker shows, and what they declare and answer.
@@ -327,7 +286,7 @@ impl PickerSession {
             toggled: self
                 .toggles
                 .iter()
-                .filter(|toggle| toggle.on)
+                .filter(|toggle| toggle.toggled)
                 .map(|toggle| toggle.id.clone())
                 .collect(),
         }
@@ -499,7 +458,7 @@ impl PickerSession {
             return None;
         }
         let toggle = self.toggles.iter_mut().find(|toggle| toggle.id == id)?;
-        toggle.on = !toggle.on;
+        toggle.toggled = !toggle.toggled;
         if !self.shown.supplied {
             return Some(Vec::new());
         }

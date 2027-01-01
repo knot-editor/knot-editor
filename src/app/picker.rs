@@ -525,7 +525,7 @@ fn picker_toggle(toggle: &PickerToggle, entity: &Entity<Picker>, cx: &App) -> An
         .p(zoom::rems(design_system::space::XXS))
         .rounded(zoom::rems(design_system::radius::SM))
         .cursor_pointer()
-        .when(toggle.on, |element| {
+        .when(toggle.toggled, |element| {
             element.bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))
         })
         .hover(move |style| style.bg(hover))

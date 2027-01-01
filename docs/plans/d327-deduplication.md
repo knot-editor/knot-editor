@@ -83,7 +83,7 @@ preserved databases.
 
 **Model:** Sonnet; small and well covered.
 
-### 2. Picker types and ID newtypes
+### ✅ 2. Picker types and ID newtypes
 
 **Implementation context**
 - Delete the four structs from `crates/knot-model/src/picker.rs` and

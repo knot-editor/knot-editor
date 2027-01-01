@@ -102,10 +102,7 @@ use super::{
     },
     model::{Buffer, BufferModel},
     open::{OpenResource, load_resource},
-    picker::{
-        Picker, PickerAction, PickerEntry, PickerEvent, PickerHighlight, PickerRequest,
-        PickerSection, PickerTab,
-    },
+    picker::{Picker, PickerEntry, PickerEvent, PickerHighlight, PickerRequest},
     terminal::session::{CommandSpec, TerminalSession, TerminalSessionEvent},
     terminal::view::TerminalView,
     transient::{
@@ -3212,64 +3209,16 @@ impl KnotWindow {
             picker.set_badges_at_end(badges_at_end);
         });
         if !toggles.is_empty() {
-            view.update(cx, |picker, cx| {
-                picker.set_toggles(
-                    toggles
-                        .into_iter()
-                        .map(|toggle| crate::app::picker::PickerToggle {
-                            id: toggle.id,
-                            icon: toggle.icon,
-                            tooltip: toggle.tooltip,
-                            on: toggle.toggled,
-                        })
-                        .collect(),
-                    cx,
-                )
-            });
+            view.update(cx, |picker, cx| picker.set_toggles(toggles, cx));
         }
         if !tabs.is_empty() {
-            view.update(cx, |picker, cx| {
-                picker.set_tabs(
-                    tabs.into_iter()
-                        .map(|tab| PickerTab {
-                            id: tab.id,
-                            label: tab.label,
-                            placeholder: tab.placeholder,
-                        })
-                        .collect(),
-                    initial_tab,
-                    cx,
-                )
-            });
+            view.update(cx, |picker, cx| picker.set_tabs(tabs, initial_tab, cx));
         }
         if !sections.is_empty() {
-            view.update(cx, |picker, cx| {
-                picker.set_sections(
-                    sections
-                        .into_iter()
-                        .map(|section| PickerSection {
-                            id: section.id,
-                            label: section.label,
-                        })
-                        .collect(),
-                    cx,
-                )
-            });
+            view.update(cx, |picker, cx| picker.set_sections(sections, cx));
         }
         if !actions.is_empty() {
-            view.update(cx, |picker, cx| {
-                picker.set_actions(
-                    actions
-                        .into_iter()
-                        .map(|action| PickerAction {
-                            id: action.id,
-                            label: action.label,
-                            icon: action.icon,
-                        })
-                        .collect(),
-                    cx,
-                )
-            });
+            view.update(cx, |picker, cx| picker.set_actions(actions, cx));
         }
         // A picker that opens with a query of its own keeps it; otherwise it
         // reopens with the last one it held in this workspace, selected.

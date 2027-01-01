@@ -22,9 +22,10 @@ use std::{cmp::Reverse, ops::Range};
 use crate::matching::{MatchStyle, Matcher, Query};
 
 mod session;
+pub use knot_protocol::{PickerAction, PickerSection, PickerTab, PickerToggle};
 pub use session::{
-    PickerAction, PickerAsk, PickerEffect, PickerEvent, PickerHighlight, PickerLevel, PickerOpen,
-    PickerRequest, PickerSession, PickerToggle, SuppliedRows,
+    PickerAsk, PickerEffect, PickerEvent, PickerHighlight, PickerLevel, PickerOpen, PickerRequest,
+    PickerSession, SuppliedRows,
 };
 
 /// One row offered to a picker.
@@ -92,22 +93,6 @@ impl PickerEntry {
             ..Self::default()
         }
     }
-}
-
-/// One scope tab of a picker.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PickerTab {
-    pub id: String,
-    pub label: String,
-    /// Replaces the picker title in the empty query field while active.
-    pub placeholder: Option<String>,
-}
-
-/// One section of a picker.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PickerSection {
-    pub id: String,
-    pub label: Option<String>,
 }
 
 /// One line of the list: a section header or the match at that index.

@@ -457,16 +457,7 @@ pub(crate) async fn show_picker(
                             };
                             let rows = crate::app::picker::SuppliedRows {
                                 entries: answer.rows.into_iter().map(picker_entry).collect(),
-                                sections: Some(
-                                    answer
-                                        .sections
-                                        .into_iter()
-                                        .map(|section| crate::app::picker::PickerSection {
-                                            id: section.id,
-                                            label: section.label,
-                                        })
-                                        .collect(),
-                                ),
+                                sections: Some(answer.sections),
                                 footer: answer.footer,
                                 more: answer.more,
                             };

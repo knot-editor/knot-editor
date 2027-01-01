@@ -292,7 +292,7 @@ fn a_toggle_asks_again_and_drops_rows_for_the_old_toggles() {
         id: id.to_owned(),
         icon: knot_protocol::IconRef::Name("x".into()),
         tooltip: None,
-        on: false,
+        toggled: false,
     };
     let on = PickerAsk {
         toggled: path(&["regex"]),
