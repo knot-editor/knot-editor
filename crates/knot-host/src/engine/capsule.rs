@@ -135,173 +135,6 @@ impl RuntimeCapsule {
         }
     }
 
-    #[cfg(test)]
-    pub fn execute(
-        &self,
-        source_name: &str,
-        source: &str,
-    ) -> Result<ExecutionReport, RuntimeError> {
-        if self.status.load(Ordering::Acquire) != ACTIVE {
-            return Err(self.status_error());
-        }
-        let data = self.data.lock();
-        let data = data.as_ref().ok_or_else(RuntimeError::disposed)?;
-        self.local_state.rejections.lock().clear();
-        let mut locker = data.isolate.lock();
-        let scope = pin!(v8::HandleScope::new(&mut *locker));
-        let mut scope = scope.init();
-        let context = v8::Local::new(&scope, &data.context);
-        let scope = &mut v8::ContextScope::new(&mut scope, context);
-        v8::tc_scope!(let try_catch, scope);
-
-        let name = v8::String::new(try_catch, source_name)
-            .ok_or_else(|| self.script_input_error(try_catch, source_name))?;
-        let source_text = v8::String::new(try_catch, source)
-            .ok_or_else(|| self.script_input_error(try_catch, source_name))?;
-        let origin = v8::ScriptOrigin::new(
-            try_catch,
-            name.into(),
-            0,
-            0,
-            false,
-            0,
-            None,
-            false,
-            false,
-            false,
-            None,
-        );
-        let Some(script) = v8::Script::compile(try_catch, source_text, Some(&origin)) else {
-            let error = if try_catch.has_terminated()
-                || self.status.load(Ordering::Acquire) != ACTIVE
-            {
-                self.status_error()
-            } else {
-                runtime_error_from_try_catch(try_catch, RuntimeErrorKind::Compilation, source_name)
-            };
-            try_catch.reset();
-            try_catch.perform_microtask_checkpoint();
-            if try_catch.has_terminated() || self.status.load(Ordering::Acquire) != ACTIVE {
-                return Err(self.status_error());
-            }
-            return Err(error);
-        };
-        let Some(value) = script.run(try_catch) else {
-            let error = self.execution_error(try_catch, source_name);
-            if !error.is_fatal() {
-                try_catch.reset();
-                try_catch.perform_microtask_checkpoint();
-                if try_catch.has_terminated() || self.status.load(Ordering::Acquire) != ACTIVE {
-                    return Err(self.status_error());
-                }
-            }
-            return Err(error);
-        };
-        let value = value.to_rust_string_lossy(try_catch);
-        try_catch.perform_microtask_checkpoint();
-        if try_catch.has_terminated() || self.status.load(Ordering::Acquire) != ACTIVE {
-            return Err(self.status_error());
-        }
-        let mut rejections = {
-            let mut queued = self.local_state.rejections.lock();
-            std::mem::take(&mut *queued)
-        };
-        if !rejections.is_empty() {
-            let rejection = rejections.remove(0);
-            let mut message = rejection.message;
-            for additional in &rejections {
-                message.push('\n');
-                message.push_str(&additional.message);
-            }
-            return Err(RuntimeError {
-                kind: RuntimeErrorKind::Rejection,
-                message: message.into(),
-                source: rejection
-                    .source
-                    .or_else(|| Some(source_name.to_owned()))
-                    .map(Into::into),
-                line: rejection.line,
-                column: rejection.column,
-                stack: rejection.stack.map(Into::into),
-            });
-        }
-
-        Ok(ExecutionReport {
-            value: value.into(),
-            worker: std::thread::current().id(),
-        })
-    }
-
-    #[cfg(test)]
-    pub fn execute_fixture_module(
-        &self,
-        specifier: &str,
-        source: &str,
-    ) -> Result<ExecutionReport, RuntimeError> {
-        let specifier = validate_root_module_specifier(specifier)?;
-        if self.status.load(Ordering::Acquire) != ACTIVE {
-            return Err(self.status_error());
-        }
-        let data = self.data.lock();
-        let data = data.as_ref().ok_or_else(RuntimeError::disposed)?;
-        self.local_state.rejections.lock().clear();
-        let mut locker = data.isolate.lock();
-        let scope = pin!(v8::HandleScope::new(&mut *locker));
-        let mut scope = scope.init();
-        let context = v8::Local::new(&scope, &data.context);
-        let scope = &mut v8::ContextScope::new(&mut scope, context);
-        let result = evaluate_fixture_module(
-            scope,
-            &self.local_state,
-            &specifier,
-            Some(Arc::from(source)),
-            false,
-        );
-        if self.status.load(Ordering::Acquire) != ACTIVE {
-            return Err(self.status_error());
-        }
-        result.map(|value| ExecutionReport {
-            value: value.into(),
-            worker: std::thread::current().id(),
-        })
-    }
-
-    #[cfg(test)]
-    fn start_script_turn(
-        &self,
-        root: RootId,
-        source_name: Arc<str>,
-        source: Arc<str>,
-        result: ResultSender<ExecutionReport>,
-    ) -> TurnOutcome {
-        self.run_root_turn(root, source_name, result, RootEvaluation::Script { source })
-    }
-
-    #[cfg(test)]
-    fn start_module_turn(
-        &self,
-        root: RootId,
-        specifier: Arc<str>,
-        source: Arc<str>,
-        result: ResultSender<ExecutionReport>,
-    ) -> TurnOutcome {
-        let canonical = match validate_root_module_specifier(&specifier) {
-            Ok(specifier) => Arc::<str>::from(specifier),
-            Err(error) => {
-                let _ = result.send(Err(error));
-                return TurnOutcome::idle();
-            }
-        };
-        self.run_root_turn(
-            root,
-            canonical,
-            result,
-            RootEvaluation::Module {
-                source: Some(source),
-            },
-        )
-    }
-
     /// Record an uncaught failure of a callback no caller awaits, with the
     /// package, the script position, and the JavaScript stack that locate it.
     fn report_failure(&self, label: &str, error: &RuntimeError) {
@@ -325,15 +158,6 @@ impl RuntimeCapsule {
             "{label} failed: {}",
             detail.lines().next().unwrap_or(detail),
         );
-    }
-
-    fn start_package_turn(
-        &self,
-        root: RootId,
-        entry: Arc<str>,
-        result: ResultSender<ExecutionReport>,
-    ) -> TurnOutcome {
-        self.run_root_turn(root, entry, result, RootEvaluation::Module { source: None })
     }
 
     fn start_notification_turn(
@@ -861,12 +685,12 @@ impl RuntimeCapsule {
         found
     }
 
-    fn run_root_turn(
+    /// Evaluates the module at the URL `source`, one of the capsule's graph.
+    fn start_module_turn(
         &self,
         root: RootId,
         source: Arc<str>,
         result: ResultSender<ExecutionReport>,
-        evaluation: RootEvaluation,
     ) -> TurnOutcome {
         if self.status.load(Ordering::Acquire) != ACTIVE {
             let error = self.status_error();
@@ -889,120 +713,58 @@ impl RuntimeCapsule {
         let label: Arc<str> = format!("entry module {source}").into();
         self.local_state.run_task(Arc::clone(&label));
         enter_root_frame(try_catch, root, &label);
-        let evaluated = match evaluation {
-            #[cfg(test)]
-            RootEvaluation::Script {
-                source: script_source,
-            } => (|| {
-                let name = v8::String::new(try_catch, &source)
-                    .ok_or_else(|| self.script_input_error(try_catch, &source))?;
-                let source_text = v8::String::new(try_catch, &script_source)
-                    .ok_or_else(|| self.script_input_error(try_catch, &source))?;
-                let origin = v8::ScriptOrigin::new(
-                    try_catch,
-                    name.into(),
-                    0,
-                    0,
-                    false,
-                    0,
-                    None,
-                    false,
-                    false,
-                    false,
-                    None,
-                );
-                let script = v8::Script::compile(try_catch, source_text, Some(&origin))
-                    .ok_or_else(|| {
-                        if try_catch.has_terminated()
-                            || self.status.load(Ordering::Acquire) != ACTIVE
-                        {
-                            self.status_error()
-                        } else {
-                            runtime_error_from_try_catch(
-                                try_catch,
-                                RuntimeErrorKind::Compilation,
-                                &source,
-                            )
-                        }
-                    })?;
-                script
-                    .run(try_catch)
-                    .ok_or_else(|| self.execution_error(try_catch, &source))
-            })(),
-            RootEvaluation::Module {
-                source: module_source,
-            } => (|| {
-                if let Some(module_source) = module_source {
-                    let mut modules = self.local_state.modules.lock();
-                    if modules.package_root.is_some() {
-                        return Err(module_resolution_error(
-                            &source,
-                            "package module graph cannot change after load",
-                        ));
-                    }
-                    if let Some(existing) = modules.sources.get(source.as_ref()) {
-                        if existing.as_ref() != module_source.as_ref() {
-                            return Err(module_resolution_error(
-                                &source,
-                                "fixture module source cannot change after registration",
-                            ));
-                        }
-                    } else {
-                        modules.sources.insert(source.to_string(), module_source);
-                    }
-                }
-                let (module_count, resolution_count) = {
-                    let modules = self.local_state.modules.lock();
-                    (modules.modules.len(), modules.resolutions.len())
-                };
-                let compiled = {
-                    let mut modules = self.local_state.modules.lock();
-                    let blocked = blocked_post_init_import(&modules, &source);
-                    compile_package_contract(try_catch, &mut modules).and_then(|()| {
-                        compile_module_graph(
-                            try_catch,
-                            &mut modules,
-                            &source,
-                            blocked.as_deref(),
-                            false,
-                        )
-                    })
-                };
-                let compiled = match compiled {
-                    Ok(compiled) => compiled,
-                    Err(failure) => {
-                        let error = if try_catch.has_terminated()
-                            || self.status.load(Ordering::Acquire) != ACTIVE
-                        {
-                            self.status_error()
-                        } else {
-                            failure.report(try_catch, &source)
-                        };
-                        rollback_module_graph(&self.local_state, module_count, resolution_count);
-                        return Err(error);
-                    }
-                };
-                let module = v8::Local::new(try_catch, &compiled);
-                if module.instantiate_module(try_catch, resolve_module_callback) != Some(true) {
+        let evaluated = (|| {
+            let (module_count, resolution_count) = {
+                let modules = self.local_state.modules.lock();
+                (modules.modules.len(), modules.resolutions.len())
+            };
+            let compiled = {
+                let mut modules = self.local_state.modules.lock();
+                let blocked = blocked_post_init_import(&modules, &source);
+                compile_package_contract(try_catch, &mut modules).and_then(|()| {
+                    compile_module_graph(
+                        try_catch,
+                        &mut modules,
+                        &source,
+                        blocked.as_deref(),
+                        false,
+                    )
+                })
+            };
+            let compiled = match compiled {
+                Ok(compiled) => compiled,
+                Err(failure) => {
                     let error = if try_catch.has_terminated()
                         || self.status.load(Ordering::Acquire) != ACTIVE
                     {
                         self.status_error()
                     } else {
-                        runtime_error_from_try_catch(
-                            try_catch,
-                            RuntimeErrorKind::ModuleResolution,
-                            &source,
-                        )
+                        failure.report(try_catch, &source)
                     };
                     rollback_module_graph(&self.local_state, module_count, resolution_count);
                     return Err(error);
                 }
-                module
-                    .evaluate(try_catch)
-                    .ok_or_else(|| self.execution_error(try_catch, &source))
-            })(),
-        };
+            };
+            let module = v8::Local::new(try_catch, &compiled);
+            if module.instantiate_module(try_catch, resolve_module_callback) != Some(true) {
+                let error = if try_catch.has_terminated()
+                    || self.status.load(Ordering::Acquire) != ACTIVE
+                {
+                    self.status_error()
+                } else {
+                    runtime_error_from_try_catch(
+                        try_catch,
+                        RuntimeErrorKind::ModuleResolution,
+                        &source,
+                    )
+                };
+                rollback_module_graph(&self.local_state, module_count, resolution_count);
+                return Err(error);
+            }
+            module
+                .evaluate(try_catch)
+                .ok_or_else(|| self.execution_error(try_catch, &source))
+        })();
         let promise = match evaluated.and_then(|value| self.wrap_turn_promise(try_catch, value)) {
             Ok(promise) => promise,
             Err(error) => {
@@ -1673,21 +1435,6 @@ impl RuntimeCapsule {
         }
     }
 
-    #[cfg(test)]
-    fn script_input_error(
-        &self,
-        try_catch: &mut v8::PinnedRef<'_, v8::TryCatch<v8::HandleScope>>,
-        source_name: &str,
-    ) -> RuntimeError {
-        if try_catch.has_terminated() || self.status.load(Ordering::Acquire) != ACTIVE {
-            self.status_error()
-        } else if try_catch.has_caught() {
-            runtime_error_from_try_catch(try_catch, RuntimeErrorKind::Compilation, source_name)
-        } else {
-            self.status_error()
-        }
-    }
-
     fn execution_error(
         &self,
         try_catch: &mut v8::PinnedRef<'_, v8::TryCatch<v8::HandleScope>>,
@@ -1758,20 +1505,8 @@ pub(super) fn execute_engine_turn(
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         turn_starting(key);
         match work.work {
-            #[cfg(test)]
-            EngineWork::Script {
-                source_name,
-                source,
-                result,
-            } => capsule.start_script_turn(root(), source_name, source, result),
-            #[cfg(test)]
-            EngineWork::FixtureModule {
-                specifier,
-                source,
-                result,
-            } => capsule.start_module_turn(root(), specifier, source, result),
             EngineWork::PackageModule { entry, result } => {
-                capsule.start_package_turn(root(), entry, result)
+                capsule.start_module_turn(root(), entry, result)
             }
             EngineWork::HostResponse(response) => capsule.resume_response_turn(task_root, response),
             EngineWork::BufferChange {

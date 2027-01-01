@@ -5,7 +5,6 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
     for failed in [false, true] {
         let pool = runtime_pool(PoolConfig::single_worker());
         let runtime = key(191);
-        pool.load(runtime, IsolateConfig::default()).unwrap();
         let setup = execute_captured_fixture(
             &pool,
             runtime,
@@ -39,7 +38,10 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
             .unwrap();
         }
         assert_eq!(setup.wait().unwrap(), CommandOutcome::Completed);
-        let disposal = pool.execute(runtime, "dispose.js", r#"
+        let disposal = start(
+            &pool,
+            runtime,
+            r#"
           (async () => {
             globalThis.cleanup = owned.map((owner) => {
               const promise = owner[Symbol.asyncDispose]();
@@ -56,7 +58,8 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
               if (owned[index][Symbol.asyncDispose]() !== cleanup[index]) throw new Error("settled cleanup promise changed");
             }
           })()
-        "#).unwrap();
+        "#,
+        );
         let operations = [
             (
                 success::<operations::unregister_command>(()),
@@ -88,23 +91,18 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
             })
             .unwrap();
         }
-        disposal.wait().unwrap();
+        assert_eq!(disposal.wait().unwrap(), CommandOutcome::Completed);
         let expected = if failed {
             "rejected,rejected,rejected,rejected,rejected"
         } else {
             "fulfilled,fulfilled,fulfilled,fulfilled,fulfilled"
         };
         assert_eq!(
-            &*pool
-                .execute(
-                    runtime,
-                    "verify-cleanup.js",
-                    "cleanupResults.map(result => result.status).join(',')"
-                )
-                .unwrap()
-                .wait()
-                .unwrap()
-                .value,
+            inspect(
+                &pool,
+                runtime,
+                "cleanupResults.map(result => result.status).join(',')"
+            ),
             expected
         );
         assert!(
@@ -122,10 +120,7 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
             },
         )
         .unwrap();
-        pool.execute(runtime, "listener-drained.js", "42")
-            .unwrap()
-            .wait()
-            .unwrap();
+        wait_for_state(&pool, runtime, ExtensionState::Idle);
         let tree = pool
             .request_tree_children(
                 runtime,
@@ -161,12 +156,17 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
 fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(192);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    let setup = pool.execute_fixture_module(runtime, "file:///fixtures/ordering.js", r#"
+    let setup = load_with_script_command(
+        &pool,
+        runtime,
+        IsolateConfig::default(),
+        "file:///fixtures/ordering.js",
+        r#"
       import { workbench } from "knot";
       globalThis.api = workbench;
       globalThis.tree = await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: { getChildren() { return []; } } } });
-    "#).unwrap();
+    "#,
+    );
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
         key: runtime,
@@ -177,11 +177,10 @@ fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
     })
     .unwrap();
     setup.wait().unwrap();
-    let work = pool
-        .execute(
-            runtime,
-            "ordered-disposal.js",
-            r#"
+    let work = start(
+        &pool,
+        runtime,
+        r#"
       (async () => {
         const mutation = tree.invalidate("child");
         const cleanup = tree[Symbol.asyncDispose]();
@@ -189,8 +188,7 @@ fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
         await Promise.all([mutation, cleanup, acknowledged]);
       })()
     "#,
-        )
-        .unwrap();
+    );
     let invalidate = pool.receive_request().unwrap();
     let dispose = pool.receive_request().unwrap();
     assert!(
@@ -232,7 +230,7 @@ fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
         result: Ok(clipboard_written()),
     })
     .unwrap();
-    work.wait().unwrap();
+    assert_eq!(work.wait().unwrap(), CommandOutcome::Completed);
     pool.shutdown();
 }
 
@@ -240,12 +238,17 @@ fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
 fn await_using_releases_a_handle_when_its_scope_exits() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(194);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    let setup = pool.execute_fixture_module(runtime, "file:///fixtures/using.js", r#"
+    let setup = load_with_script_command(
+        &pool,
+        runtime,
+        IsolateConfig::default(),
+        "file:///fixtures/using.js",
+        r#"
       import { workbench } from "knot";
       globalThis.api = workbench;
       globalThis.tree = await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: { getChildren() { return []; } } } });
-    "#).unwrap();
+    "#,
+    );
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
         key: runtime,
@@ -256,11 +259,10 @@ fn await_using_releases_a_handle_when_its_scope_exits() {
     })
     .unwrap();
     setup.wait().unwrap();
-    let work = pool
-        .execute(
-            runtime,
-            "using-scope.js",
-            r#"
+    let work = start(
+        &pool,
+        runtime,
+        r#"
       (async () => {
         {
           await using scoped = tree;
@@ -269,8 +271,7 @@ fn await_using_releases_a_handle_when_its_scope_exits() {
         await api.writeClipboardText("released at scope exit");
       })()
     "#,
-        )
-        .unwrap();
+    );
     let release = pool.receive_request().unwrap();
     assert!(
         release
@@ -295,7 +296,7 @@ fn await_using_releases_a_handle_when_its_scope_exits() {
         result: Ok(clipboard_written()),
     })
     .unwrap();
-    work.wait().unwrap();
+    assert_eq!(work.wait().unwrap(), CommandOutcome::Completed);
     pool.shutdown();
 }
 
@@ -308,12 +309,11 @@ fn registration_response_racing_unload_cannot_publish_late_ownership() {
     ] {
         let pool = runtime_pool(PoolConfig::single_worker());
         let runtime = key(196);
-        pool.load(runtime, IsolateConfig::default()).unwrap();
         let source = format!(
             "import * as knot from 'knot'; const {{commands, editor, workbench}} = knot; await {operation}; globalThis.published = true;"
         );
         let registration = pool
-            .execute_fixture_module(runtime, "file:///fixtures/late-registration.js", source)
+            .execute_fixture_module(runtime, "file:///fixtures/late-registration.js", &source)
             .unwrap();
         let request = pool.receive_request().unwrap();
         // Request delivery precedes the worker yielding; unload cancels a
@@ -364,7 +364,6 @@ fn registration_response_racing_unload_cannot_publish_late_ownership() {
 fn buffer_listener_self_disposal_rejects_queued_deliveries_without_deadlock() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(197);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = execute_captured_fixture(
         &pool,
         runtime,
@@ -419,16 +418,7 @@ fn buffer_listener_self_disposal_rejects_queued_deliveries_without_deadlock() {
     })
     .unwrap();
     assert_eq!(
-        &*pool
-            .execute(
-                runtime,
-                "verify-listener-disposal.js",
-                "`${listenerReleased}:${listenerCalls}`"
-            )
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "`${listenerReleased}:${listenerCalls}`"),
         "true:1"
     );
     assert!(
@@ -446,7 +436,6 @@ fn buffer_listener_self_disposal_rejects_queued_deliveries_without_deadlock() {
 fn contribution_cleanup_waits_for_its_accepted_replacement_acknowledgement() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(198);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = execute_captured_fixture(
         &pool,
         runtime,
@@ -466,11 +455,10 @@ fn contribution_cleanup_waits_for_its_accepted_replacement_acknowledgement() {
     })
     .unwrap();
     assert_eq!(setup.wait().unwrap(), CommandOutcome::Completed);
-    let work = pool
-        .execute(
-            runtime,
-            "ordered-contribution-disposal.js",
-            r#"
+    let work = start(
+        &pool,
+        runtime,
+        r#"
       (async () => {
         const replacement = buffer.contributions.replace([], { ifRevision: 0 });
         const cleanup = buffer.contributions[Symbol.asyncDispose]();
@@ -478,8 +466,7 @@ fn contribution_cleanup_waits_for_its_accepted_replacement_acknowledgement() {
         await Promise.all([replacement, cleanup, acknowledged]);
       })()
     "#,
-        )
-        .unwrap();
+    );
     let replace = pool.receive_request().unwrap();
     let dispose = pool.receive_request().unwrap();
     assert!(
@@ -521,6 +508,6 @@ fn contribution_cleanup_waits_for_its_accepted_replacement_acknowledgement() {
         result: Ok(clipboard_written()),
     })
     .unwrap();
-    work.wait().unwrap();
+    assert_eq!(work.wait().unwrap(), CommandOutcome::Completed);
     pool.shutdown();
 }

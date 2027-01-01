@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 fn command_registration_delivers_arguments_and_captured_buffer() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(51);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let registration = CommandRegistrationId::new(81);
     let setup = pool
         .execute_fixture_module(
@@ -91,9 +90,9 @@ fn command_registration_delivers_arguments_and_captured_buffer() {
     })
     .unwrap();
     assert_eq!(execution.wait().unwrap(), CommandOutcome::Completed);
-    pool.execute(
+    inspect(
+        &pool,
         runtime,
-        "verify-command-registration.js",
         r#"
             if (!globalThis.commandArguments.enabled
                 || globalThis.commandArguments.values[1] !== 3.5
@@ -105,10 +104,7 @@ fn command_registration_delivers_arguments_and_captured_buffer() {
               throw new Error("captured buffer was not used");
             }
         "#,
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
+    );
     pool.shutdown();
 }
 
@@ -116,11 +112,11 @@ fn command_registration_delivers_arguments_and_captured_buffer() {
 fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(52);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
 
+    let rejected = key(152);
     let duplicate = pool
         .execute_fixture_module(
-            runtime,
+            rejected,
             "file:///fixtures/duplicate-command.js",
             r#"
                 import * as knot from "knot"; const { commands } = knot;
@@ -132,7 +128,7 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
     pool.respond(HostResponse {
-        key: runtime,
+        key: rejected,
         id: request.id,
         result: Err(test_failure("CommandNameInUse")),
     })
@@ -142,19 +138,19 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
     assert!(error.message().contains("CommandNameInUse"), "{error}");
 
     let registration = CommandRegistrationId::new(82);
-    let setup = pool
-        .execute_fixture_module(
-            runtime,
-            "file:///fixtures/disposable-command.js",
-            r#"
+    let setup = load_with_script_command(
+        &pool,
+        runtime,
+        IsolateConfig::default(),
+        "file:///fixtures/disposable-command.js",
+        r#"
                 import * as knot from "knot"; const { commands } = knot;
                 globalThis.disposableCommand = await commands.register(
                   "knot.fixture.disposable",
                   () => { globalThis.disposedHandlerRan = true; },
                 );
             "#,
-        )
-        .unwrap();
+    );
     let request = pool
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
@@ -166,13 +162,11 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
     .unwrap();
     setup.wait().unwrap();
 
-    let disposal = pool
-        .execute(
-            runtime,
-            "dispose-command.js",
-            "globalThis.disposableCommand[Symbol.asyncDispose]()",
-        )
-        .unwrap();
+    let disposal = start(
+        &pool,
+        runtime,
+        "globalThis.disposableCommand[Symbol.asyncDispose]()",
+    );
     let request = pool
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
@@ -188,7 +182,7 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
         result: Ok(success::<operations::unregister_command>(())),
     })
     .unwrap();
-    disposal.wait().unwrap();
+    assert_eq!(disposal.wait().unwrap(), CommandOutcome::Completed);
 
     let outcome = pool
         .invoke_command(
@@ -207,14 +201,11 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
         .wait()
         .unwrap();
     assert!(matches!(outcome, CommandOutcome::HandlerFailure { .. }));
-    pool.execute(
+    inspect(
+        &pool,
         runtime,
-        "verify-disposed-command.js",
         "if (globalThis.disposedHandlerRan) throw new Error('disposed handler ran')",
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
+    );
     pool.shutdown();
 }
 
@@ -222,7 +213,6 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
 fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(53);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let outer_registration = CommandRegistrationId::new(83);
     let inner_registration = CommandRegistrationId::new(84);
     let setup = pool
@@ -359,16 +349,7 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
     .unwrap();
     assert_eq!(execution.wait().unwrap(), CommandOutcome::Completed);
     assert_eq!(
-        &*pool
-            .execute(
-                runtime,
-                "nested-order.js",
-                "globalThis.commandEvents.join(',')"
-            )
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "globalThis.commandEvents.join(',')"),
         "outer-before,inner-before,inner-after,inner-completed,outer-after"
     );
     pool.shutdown();
@@ -378,7 +359,6 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
 fn a_command_invoked_before_its_registration_reply_waits_for_its_handler() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(216);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let outer = CommandRegistrationId::new(87);
     let inner = CommandRegistrationId::new(88);
     let setup = pool
@@ -424,14 +404,11 @@ await commands.register("early.outer", async () => {
     .unwrap();
     assert_eq!(registering.wait().unwrap(), CommandOutcome::Completed);
     assert_eq!(early.wait().unwrap(), CommandOutcome::Completed);
-    pool.execute(
+    inspect(
+        &pool,
         runtime,
-        "verify-early-call.js",
         "if (!globalThis.innerRan) throw new Error('inner command did not run')",
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
+    );
     pool.shutdown();
 }
 
@@ -439,7 +416,6 @@ await commands.register("early.outer", async () => {
 fn an_early_call_runs_once_its_handler_is_installed_while_later_registrations_wait() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(217);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let outer = CommandRegistrationId::new(89);
     let inner = CommandRegistrationId::new(90);
     let later = CommandRegistrationId::new(91);
@@ -500,7 +476,6 @@ await commands.register("early.outer", async () => {
 fn command_handlers_classify_invalid_arguments_and_failures() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(55);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let invalid_registration = CommandRegistrationId::new(86);
     let failing_registration = CommandRegistrationId::new(87);
     let setup = pool
@@ -584,8 +559,7 @@ fn command_forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
     ));
     let runaway = key(56);
     let neighbor = key(57);
-    pool.load(runaway, IsolateConfig::default()).unwrap();
-    pool.load(neighbor, IsolateConfig::default()).unwrap();
+    load_neighbor(&pool, neighbor);
     let registration = CommandRegistrationId::new(88);
     let setup = pool
         .execute_fixture_module(
@@ -636,37 +610,37 @@ fn command_forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
         execution.wait().unwrap_err().kind(),
         RuntimeErrorKind::Terminated
     );
-    assert_eq!(
-        &*pool
-            .execute(neighbor, "neighbor-after-command.js", "6 * 7")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "42"
+    assert!(neighbor_answers(&pool, neighbor));
+    assert!(
+        pool.invoke_command(
+            runaway,
+            command_invocation(runaway, 909, registration),
+            None,
+        )
+        .is_err()
     );
-    assert!(pool.execute(runaway, "late-command.js", "1").is_err());
     pool.shutdown();
 }
 
 #[test]
 fn invalid_command_arguments_have_a_stable_javascript_name() {
-    let capsule = RuntimeCapsule::new(key(1), IsolateConfig::default()).unwrap();
-    capsule
-        .execute_fixture_module(
-            "file:///fixtures/invalid-arguments.js",
-            r#"
+    let pool = runtime_pool(PoolConfig::single_worker());
+    let runtime = key(1);
+    pool.execute_fixture_module(
+        runtime,
+        "file:///fixtures/invalid-arguments.js",
+        r#"
                 import * as knot from "knot"; const { commands } = knot;
                 try { commands.invalidArguments("expected"); }
                 catch (error) { globalThis.hostErrorName = error.name; }
             "#,
-        )
-        .unwrap();
+    )
+    .unwrap()
+    .wait()
+    .unwrap();
     assert_eq!(
-        &*capsule
-            .execute("invalid-arguments-name.js", "hostErrorName")
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "hostErrorName"),
         "InvalidCommandArgumentsError"
     );
+    pool.shutdown();
 }

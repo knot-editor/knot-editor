@@ -8,17 +8,19 @@ fn install_buffer_listener(
     pool: &RuntimePool,
     runtime: ExtensionKey,
     subscription: BufferSubscriptionId,
-    module: &str,
+    listener: &str,
 ) {
     let execution = execute_captured_fixture(
         pool,
         runtime,
-        module,
-        r#"
+        "file:///fixtures/listener.js",
+        &format!(
+            r#"
             const buffer = await editor.activeBuffer();
             globalThis.events = [];
-            await buffer.onDidChange(globalThis.listener);
-        "#,
+            await buffer.onDidChange({listener});
+        "#
+        ),
     );
     let active = pool.receive_request().unwrap();
     pool.respond(HostResponse {
@@ -51,7 +53,6 @@ fn install_buffer_listener(
 fn facade_rejects_malformed_coordinates_revisions_and_json_before_transport() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(190);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = execute_captured_fixture(
         &pool,
         runtime,
@@ -146,7 +147,6 @@ fn facade_rejects_malformed_coordinates_revisions_and_json_before_transport() {
 fn native_integers_are_checked_before_v8_conversion() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(193);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = execute_captured_fixture(
         &pool,
         runtime,
@@ -189,7 +189,6 @@ fn native_integers_are_checked_before_v8_conversion() {
 fn buffer_requests_and_typed_responses_round_trip() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(40);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = execute_captured_fixture(
         &pool,
         runtime,
@@ -356,11 +355,15 @@ fn buffer_requests_and_typed_responses_round_trip() {
     })
     .unwrap();
     assert_eq!(execution.wait().unwrap(), CommandOutcome::Completed);
-    pool.execute(runtime, "verify-buffers.js", r#"
+    inspect(
+        &pool,
+        runtime,
+        r#"
         if (snapshot.text !== "é中z" || snapshot.revision !== 7) throw new Error("snapshot");
         if (snapshot.byteOffsetAtUtf16(1) !== 2 || snapshot.utf16OffsetAtByte(5) !== 2) throw new Error("unicode");
         if (edit.revision !== 8) throw new Error("edit");
-    "#).unwrap().wait().unwrap();
+    "#,
+    );
     pool.shutdown();
 }
 
@@ -371,7 +374,6 @@ fn external_utf16_snapshot_storage_is_shared_and_released_on_unload() {
     let text: Arc<[u16]> = "héllo".encode_utf16().collect::<Vec<_>>().into();
     let weak = Arc::downgrade(&text);
     for runtime in runtimes {
-        pool.load(runtime, IsolateConfig::default()).unwrap();
         let execution = execute_captured_fixture(
             &pool,
             runtime,
@@ -420,21 +422,15 @@ fn buffer_change_callbacks_are_serial_and_survive_listener_failure() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(44);
     let subscription = BufferSubscriptionId::new(9);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    pool.execute(
+    install_buffer_listener(
+        &pool,
         runtime,
-        "listener.js",
-        r#"
-        globalThis.listener = async (event) => {
+        subscription,
+        r#"async (event) => {
           events.push(event.revision);
           if (event.revision === 1) throw new Error("expected listener failure");
-        };
-    "#,
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
-    install_buffer_listener(&pool, runtime, subscription, "file:///fixtures/listener.js");
+        }"#,
+    );
     for revision in 1..=2 {
         pool.dispatch_buffer_change(
             runtime,
@@ -454,16 +450,13 @@ fn buffer_change_callbacks_are_serial_and_survive_listener_failure() {
         )
         .unwrap();
     }
-    pool.execute(
+    inspect(
+        &pool,
         runtime,
-        "verify-events.js",
         r#"
         if (events.join(",") !== "1,2") throw new Error("events reordered");
     "#,
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
+    );
     let metrics = pool.buffer_change_queue_metrics(runtime).unwrap();
     assert!(metrics.max_depth >= 1);
     assert!(metrics.max_enqueue_to_start_lag > Duration::ZERO);
@@ -475,25 +468,14 @@ fn finite_slow_buffer_change_burst_is_lossless_and_measured() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(45);
     let subscription = BufferSubscriptionId::new(10);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    pool.execute(
-        runtime,
-        "slow-listener.js",
-        r#"
-        globalThis.listener = async (event) => {
-          if (event.revision === 1) await event.buffer.snapshot();
-          events.push(event.revision);
-        };
-    "#,
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
     install_buffer_listener(
         &pool,
         runtime,
         subscription,
-        "file:///fixtures/slow-listener.js",
+        r#"async (event) => {
+          if (event.revision === 1) await event.buffer.snapshot();
+          events.push(event.revision);
+        }"#,
     );
     for revision in 1..=8 {
         pool.dispatch_buffer_change(
@@ -527,16 +509,13 @@ fn finite_slow_buffer_change_burst_is_lossless_and_measured() {
         })),
     })
     .unwrap();
-    pool.execute(
+    inspect(
+        &pool,
         runtime,
-        "verify-burst.js",
         r#"
         if (events.join(",") !== "1,2,3,4,5,6,7,8") throw new Error("events lost");
     "#,
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
+    );
     let metrics = pool.buffer_change_queue_metrics(runtime).unwrap();
     assert!(metrics.max_depth >= 1, "metrics: {metrics:?}");
     assert!(metrics.max_enqueue_to_start_lag > Duration::ZERO);
@@ -549,26 +528,15 @@ fn awaiting_buffer_listener_yields_single_worker_to_another_extension() {
     let waiting = key(46);
     let neighbor = key(47);
     let subscription = BufferSubscriptionId::new(11);
-    pool.load(waiting, IsolateConfig::default()).unwrap();
-    pool.load(neighbor, IsolateConfig::default()).unwrap();
-    pool.execute(
-        waiting,
-        "async-listener.js",
-        r#"
-        globalThis.listener = async (event) => {
-          await event.buffer.snapshot();
-          events.push(event.revision);
-        };
-    "#,
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
+    load_neighbor(&pool, neighbor);
     install_buffer_listener(
         &pool,
         waiting,
         subscription,
-        "file:///fixtures/async-listener.js",
+        r#"async (event) => {
+          await event.buffer.snapshot();
+          events.push(event.revision);
+        }"#,
     );
     pool.dispatch_buffer_change(
         waiting,
@@ -583,15 +551,7 @@ fn awaiting_buffer_listener_yields_single_worker_to_another_extension() {
     .unwrap();
     let request = pool.receive_request().unwrap();
     wait_for_state(&pool, waiting, ExtensionState::AwaitingHostWork);
-    assert_eq!(
-        &*pool
-            .execute(neighbor, "neighbor.js", "6 * 7")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "42"
-    );
+    assert!(neighbor_answers(&pool, neighbor));
     pool.respond(HostResponse {
         key: waiting,
         id: request.id,
@@ -605,16 +565,13 @@ fn awaiting_buffer_listener_yields_single_worker_to_another_extension() {
         })),
     })
     .unwrap();
-    pool.execute(
+    inspect(
+        &pool,
         waiting,
-        "verify-async-event.js",
         r#"
         if (events.join(",") !== "1") throw new Error("listener did not resume");
     "#,
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
+    );
     pool.shutdown();
 }
 
@@ -623,20 +580,11 @@ fn unloading_a_buffer_listener_awaiting_host_work_rejects_its_late_response() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(49);
     let subscription = BufferSubscriptionId::new(12);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    pool.execute(
-        runtime,
-        "unload-listener.js",
-        "globalThis.listener = async (event) => { await event.buffer.snapshot(); };",
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
     install_buffer_listener(
         &pool,
         runtime,
         subscription,
-        "file:///fixtures/unload-listener.js",
+        r#"async (event) => { await event.buffer.snapshot(); }"#,
     );
     pool.dispatch_buffer_change(
         runtime,

@@ -4,8 +4,7 @@ use super::*;
 fn console_methods_accept_any_value_without_failing() {
     let capsule = RuntimeCapsule::new(key(200), IsolateConfig::default()).unwrap();
     let report = capsule
-        .execute(
-            "console.js",
+        .eval_script(
             r#"
         const cycle = {};
         cycle.self = cycle;
@@ -29,10 +28,7 @@ fn console_methods_are_logged_with_level_target_and_package() {
         let capsule =
             RuntimeCapsule::new(key(202), IsolateConfig::named("@scope/pkg", "Package")).unwrap();
         capsule
-            .execute(
-                "levels.js",
-                r#"console.warn("careful"); console.log("fine"); console.error("bad");"#,
-            )
+            .eval_script(r#"console.warn("careful"); console.log("fine"); console.error("bad");"#)
             .unwrap();
     });
     let text = captured.text();

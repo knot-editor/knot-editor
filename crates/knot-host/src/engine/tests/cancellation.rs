@@ -13,7 +13,6 @@ fn command_cancellation_before_active_publication_is_not_lost() {
 fn assert_command_cancellation(cancel_before_publication: bool) {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(54);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let registration = CommandRegistrationId::new(85);
     let setup = pool
         .execute_fixture_module(
@@ -105,14 +104,11 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
         }),
         Err(RuntimeResponseError::UnknownRequest)
     );
-    pool.execute(
+    inspect(
+        &pool,
         runtime,
-        "verify-command-cancellation.js",
         "if (globalThis.cancelledCommandResumed || !globalThis.abortListenerRan || globalThis.abortReplay) throw new Error('cancelled command or listener replay')",
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
+    );
     pool.shutdown();
 }
 
@@ -120,7 +116,6 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
 fn cancelling_one_command_leaves_the_others_and_reaches_one_not_started_yet() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(215);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let registration = CommandRegistrationId::new(86);
     let setup = pool
         .execute_fixture_module(
@@ -181,16 +176,11 @@ await commands.register("cancel-one", async () => {
     .unwrap();
     assert_eq!(second.wait().unwrap(), CommandOutcome::Completed);
     assert_eq!(
-        &*pool
-            .execute(
-                runtime,
-                "verify-cancel-one.js",
-                "`${globalThis.started} ${globalThis.finished}`"
-            )
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(
+            &pool,
+            runtime,
+            "`${globalThis.started} ${globalThis.finished}`"
+        ),
         "2 1"
     );
     pool.shutdown();
@@ -201,8 +191,6 @@ fn command_cancellation_consumes_an_already_queued_response_without_ending_the_l
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(213);
     let blocker = key(214);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    pool.load(blocker, IsolateConfig::default()).unwrap();
     let registration = CommandRegistrationId::new(85);
     let setup = pool
         .execute_fixture_module(
@@ -242,14 +230,7 @@ await commands.register("cancel-response", async () => {
         .unwrap();
     let pending = pool.receive_request().unwrap();
     wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
-    let gate = Arc::new(TestGate::default());
-    pool.capsule(blocker)
-        .unwrap()
-        .install_test_barrier(Arc::clone(&gate));
-    let blocked = pool
-        .execute(blocker, "block-worker.js", "__knotTestBarrier()")
-        .unwrap();
-    gate.wait_until_entered();
+    let (gate, blocked) = block_the_worker(&pool, blocker);
     pool.cancel_command(runtime, invocation).unwrap();
     pool.respond(HostResponse {
         key: runtime,
@@ -271,35 +252,30 @@ await commands.register("cancel-response", async () => {
     })
     .unwrap();
     assert_eq!(execution.wait().unwrap(), CommandOutcome::Cancelled);
-    assert_eq!(
-        &*pool
-            .execute(runtime, "check-lifecycle.js", "cancelledCode")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "Cancelled"
-    );
+    assert_eq!(inspect(&pool, runtime, "cancelledCode"), "Cancelled");
     pool.shutdown();
 }
 
-/// Starts a fixture invocation parked on a host request and a script parked
-/// on a promise nothing settles, and waits until the isolate is idle.
+/// Loads an extension and parks the evaluation of its first module, `setup`,
+/// on a host request, and that of its second on a promise nothing settles.
+/// `answer` responds to what `setup` itself requests.
 fn park_two_invocations(
     pool: &RuntimePool,
     runtime: ExtensionKey,
+    setup: &str,
+    answer: impl FnOnce(),
 ) -> (RuntimeExecution, RuntimeExecution) {
-    let waiting = pool
-        .execute_fixture_module(
-            runtime,
-            "file:///fixtures/awaited.js",
-            "import * as knot from 'knot'; const { workbench } = knot; await workbench.writeClipboardText('wait');",
-        )
-        .unwrap();
-    pool.receive_request().unwrap();
-    let parked = pool
-        .execute(runtime, "parked.js", "new Promise(() => {})")
-        .unwrap();
+    let setup = format!(
+        "{setup}\nimport {{ workbench as parking }} from 'knot'; await parking.writeClipboardText('wait');"
+    );
+    load_phases(pool, runtime, &[&setup, "await new Promise(() => {});"]);
+    let waiting = evaluate(pool, runtime, ConfigPhase::PreInit);
+    answer();
+    assert_eq!(
+        pool.receive_request().unwrap().operation,
+        clipboard_operation("wait")
+    );
+    let parked = evaluate(pool, runtime, ConfigPhase::PostInit);
     wait_for_state(pool, runtime, ExtensionState::AwaitingHostWork);
     (waiting, parked)
 }
@@ -310,14 +286,12 @@ fn block_the_worker(
     pool: &RuntimePool,
     blocker: ExtensionKey,
 ) -> (Arc<TestGate>, RuntimeExecution) {
-    pool.load(blocker, IsolateConfig::default()).unwrap();
+    load_phases(pool, blocker, &["__knotTestBarrier()"]);
     let gate = Arc::new(TestGate::default());
     pool.capsule(blocker)
         .unwrap()
         .install_test_barrier(Arc::clone(&gate));
-    let blocked = pool
-        .execute(blocker, "block-worker.js", "__knotTestBarrier()")
-        .unwrap();
+    let blocked = evaluate(pool, blocker, ConfigPhase::PreInit);
     gate.wait_until_entered();
     (gate, blocked)
 }
@@ -327,11 +301,11 @@ fn queued_executions_that_never_started_report_unload_and_fatal_failure() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let unloaded = key(1);
     let terminated = key(2);
-    pool.load(unloaded, IsolateConfig::default()).unwrap();
-    pool.load(terminated, IsolateConfig::default()).unwrap();
+    load_phases(&pool, unloaded, &["42"]);
+    load_phases(&pool, terminated, &["42"]);
     let (gate, blocked) = block_the_worker(&pool, key(3));
-    let cancelled = pool.execute(unloaded, "queued-unload.js", "42").unwrap();
-    let failed = pool.execute(terminated, "queued-fatal.js", "42").unwrap();
+    let cancelled = evaluate(&pool, unloaded, ConfigPhase::PreInit);
+    let failed = evaluate(&pool, terminated, ConfigPhase::PreInit);
     pool.unload(unloaded).unwrap();
     assert!(pool.termination_handle(terminated).unwrap().terminate());
     gate.wait();
@@ -351,8 +325,7 @@ fn queued_executions_that_never_started_report_unload_and_fatal_failure() {
 fn awaited_outstanding_executions_report_shutdown_and_fatal_failure() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    let (waiting, parked) = park_two_invocations(&pool, runtime);
+    let (waiting, parked) = park_two_invocations(&pool, runtime, "", || {});
     pool.shutdown();
     for execution in [waiting, parked] {
         assert_eq!(
@@ -363,8 +336,7 @@ fn awaited_outstanding_executions_report_shutdown_and_fatal_failure() {
 
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(2);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    let (waiting, parked) = park_two_invocations(&pool, runtime);
+    let (waiting, parked) = park_two_invocations(&pool, runtime, "", || {});
     assert!(pool.termination_handle(runtime).unwrap().terminate());
     for execution in [waiting, parked] {
         assert_eq!(
@@ -381,31 +353,27 @@ fn awaited_outstanding_executions_report_unload_cancellation() {
     let runtime = key(1);
     let tree_registration = TreeProviderRegistrationId::new(1);
     let registration = CommandRegistrationId::new(2);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    install_semantic_providers(
-        &pool,
-        runtime,
-        tree_registration,
-        ProviderRegistrationId::new(3),
+    let setup = format!(
+        r#"{SEMANTIC_PROVIDERS}
+import {{ commands }} from "knot";
+await commands.register("wait", async () => {{ await workbench.writeClipboardText("command wait"); }});
+"#
     );
-    let setup = pool
-        .execute_fixture_module(
+    let (waiting, parked) = park_two_invocations(&pool, runtime, &setup, || {
+        answer_semantic_providers(
+            &pool,
             runtime,
-            "file:///fixtures/awaited-command.js",
-            r#"
-import { commands, workbench } from "knot";
-await commands.register("wait", async () => { await workbench.writeClipboardText("command wait"); });
-"#,
-        )
+            tree_registration,
+            ProviderRegistrationId::new(3),
+        );
+        let request = pool.receive_request().unwrap();
+        pool.respond(HostResponse {
+            key: runtime,
+            id: request.id,
+            result: Ok(success::<operations::register_command>(registration)),
+        })
         .unwrap();
-    let request = pool.receive_request().unwrap();
-    pool.respond(HostResponse {
-        key: runtime,
-        id: request.id,
-        result: Ok(success::<operations::register_command>(registration)),
-    })
-    .unwrap();
-    setup.wait().unwrap();
+    });
 
     let command = pool
         .invoke_command(runtime, command_invocation(runtime, 1, registration), None)
@@ -433,7 +401,7 @@ await commands.register("wait", async () => { await workbench.writeClipboardText
         pool.receive_request().unwrap().operation,
         clipboard_operation("tree wait")
     );
-    let (waiting, parked) = park_two_invocations(&pool, runtime);
+    wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
 
     pool.unload(runtime).unwrap();
     for execution in [waiting, parked] {

@@ -116,25 +116,6 @@ impl ExtensionPool {
         (Arc::new(Self { engine }), ExtensionEventInbox(inbox))
     }
 
-    #[cfg(test)]
-    pub fn load(
-        &self,
-        key: ExtensionKey,
-        config: ExtensionConfig,
-    ) -> Result<(), ExtensionPoolError> {
-        self.engine.load(key, config.0)
-    }
-
-    #[cfg(test)]
-    pub fn execute_fixture_module(
-        &self,
-        key: ExtensionKey,
-        specifier: impl Into<Arc<str>>,
-        source: impl Into<Arc<str>>,
-    ) -> Result<ExtensionExecution, ExtensionPoolError> {
-        self.engine.execute_fixture_module(key, specifier, source)
-    }
-
     pub fn load_package(
         &self,
         key: ExtensionKey,
@@ -393,6 +374,19 @@ mod tests {
         ExtensionPool::over(engine::runtime_pool(config))
     }
 
+    /// Loads an extension whose only module, `source`, [`evaluate`] then runs.
+    fn load(pool: &ExtensionPool, key: ExtensionKey, config: ExtensionConfig, source: &str) {
+        let graph = engine::fixture_graph("file:///fixtures/post-init.js", source);
+        pool.load_personal_config(key, config, graph).unwrap();
+    }
+
+    fn evaluate(pool: &ExtensionPool, key: ExtensionKey) -> Result<(), RuntimeError> {
+        pool.evaluate_personal_config_phase(key, ConfigPhase::PostInit)
+            .unwrap()
+            .wait()
+            .map(drop)
+    }
+
     #[test]
     fn pool_owner_exposes_async_events_diagnostics_and_exact_once_unload() {
         let (pool, mut inbox) = extension_pool(PoolConfig::with_manual_timers(
@@ -400,21 +394,19 @@ mod tests {
         ));
         let first = key(1, 1);
         let second = key(2, 1);
-        pool.load(first, ExtensionConfig::default()).unwrap();
-        pool.load(second, ExtensionConfig::default()).unwrap();
+        load(
+            &pool,
+            first,
+            ExtensionConfig::default(),
+            "globalThis.poolOwnerProbe = 42;",
+        );
+        load(&pool, second, ExtensionConfig::default(), "");
 
         let diagnostics = pool.diagnostics();
         assert_eq!(diagnostics.worker_count, 2);
         assert_eq!(diagnostics.extensions.len(), 2);
 
-        let execution = pool
-            .execute_fixture_module(
-                first,
-                "file:///fixtures/pool-owner.js",
-                "globalThis.poolOwnerProbe = 42;",
-            )
-            .unwrap();
-        execution.wait().unwrap();
+        evaluate(&pool, first).unwrap();
 
         pool.unload(first).unwrap();
         assert!(matches!(
@@ -441,16 +433,14 @@ mod tests {
         let (pool, mut inbox) = extension_pool(PoolConfig::single_worker());
         let first = key(1, 1);
         let second = key(2, 1);
-        pool.load(first, ExtensionConfig::default()).unwrap();
-        pool.load(second, ExtensionConfig::default()).unwrap();
-        pool.execute_fixture_module(
+        load(&pool, first, ExtensionConfig::default(), "");
+        load(
+            &pool,
             second,
-            "file:///fixtures/heap-usage.js",
+            ExtensionConfig::default(),
             "globalThis.retained = new Array(100000).fill(1);",
-        )
-        .unwrap()
-        .wait()
-        .unwrap();
+        );
+        evaluate(&pool, second).unwrap();
 
         let mut usage = pool.heap_usage();
         usage.sort_by_key(|(key, _)| key.extension.value());
@@ -490,8 +480,12 @@ mod tests {
     fn watchdog_is_lifecycle_scoped_and_v8_free_to_call() {
         let (pool, _inbox) = extension_pool(PoolConfig::single_worker());
         let runtime = key(1, 1);
-        pool.load(runtime, ExtensionConfig::with_heap_limit(32 * 1024 * 1024))
-            .unwrap();
+        load(
+            &pool,
+            runtime,
+            ExtensionConfig::with_heap_limit(32 * 1024 * 1024),
+            "",
+        );
         let watchdog = pool.watchdog(runtime).unwrap();
         assert!(watchdog.terminate());
         assert!(!watchdog.terminate());
@@ -507,13 +501,15 @@ mod tests {
             failed,
             PoolConfig::single_worker(),
         ));
-        pool.load(failed, ExtensionConfig::default()).unwrap();
-        pool.load(neighbor, ExtensionConfig::default()).unwrap();
+        load(&pool, failed, ExtensionConfig::default(), "");
+        load(
+            &pool,
+            neighbor,
+            ExtensionConfig::default(),
+            "globalThis.neighborSurvived = true;",
+        );
 
-        let execution = pool
-            .execute_fixture_module(failed, "file:///fixtures/panicking.js", "")
-            .unwrap();
-        assert!(execution.wait().is_err());
+        assert!(evaluate(&pool, failed).is_err());
         assert!(matches!(
             inbox.receive_timeout(Duration::from_secs(1)),
             Some(ExtensionEvent::LifecycleEnded {
@@ -523,14 +519,7 @@ mod tests {
         ));
         assert!(pool.watchdog(failed).is_err());
 
-        pool.execute_fixture_module(
-            neighbor,
-            "file:///fixtures/panic-neighbor.js",
-            "globalThis.neighborSurvived = true;",
-        )
-        .unwrap()
-        .wait()
-        .unwrap();
+        evaluate(&pool, neighbor).unwrap();
         pool.unload(neighbor).unwrap();
     }
 }

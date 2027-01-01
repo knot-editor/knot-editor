@@ -5,7 +5,6 @@ use knot_protocol::IconRef;
 fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(194);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/self-disposal.js", r#"
       import { completionContract, editor, workbench } from "knot";
       globalThis.treeCalls = 0;
@@ -77,16 +76,7 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
     })
     .unwrap();
     assert_eq!(
-        &*pool
-            .execute(
-                runtime,
-                "verify-tree-self-disposal.js",
-                "`${treeReleased}:${treeCalls}`"
-            )
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "`${treeReleased}:${treeCalls}`"),
         "true:1"
     );
     let completion = pool
@@ -110,16 +100,7 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
     })
     .unwrap();
     assert_eq!(
-        &*pool
-            .execute(
-                runtime,
-                "verify-completion-self-disposal.js",
-                "`${completionReleased}:${completionCalls}`"
-            )
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "`${completionReleased}:${completionCalls}`"),
         "true:1"
     );
     assert!(
@@ -137,7 +118,6 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
 fn a_dropped_completion_call_aborts_its_signal() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(196);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool
         .execute_fixture_module(
             runtime,
@@ -180,36 +160,12 @@ fn a_dropped_completion_call_aborts_its_signal() {
         )
         .unwrap();
     // A call dropped before it starts never runs, so wait for both to start.
-    while &*pool
-        .execute(runtime, "read-started.js", "String(started)")
-        .unwrap()
-        .wait()
-        .unwrap()
-        .value
-        != "2"
-    {}
+    wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
+    assert_eq!(eval(&pool, runtime, "started"), "2");
     drop(superseded);
-    let aborted = || {
-        pool.execute(runtime, "read-aborted.js", "aborted.join()")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value
-            .to_string()
-    };
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        let observed = aborted();
-        if observed == "old" {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the dropped call's signal never aborted\n  expected: old\n  observed: {observed}"
-        );
-    }
     // Only the dropped call aborted; the live one keeps running.
-    assert_eq!(aborted(), "old");
+    wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
+    assert_eq!(eval(&pool, runtime, "aborted.join()"), "old");
     drop(current);
     pool.shutdown();
 }
@@ -220,7 +176,6 @@ fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failu
     let runtime = key(61);
     let tree_registration = TreeProviderRegistrationId::new(91);
     let completion_registration = ProviderRegistrationId::new(92);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     install_semantic_providers(&pool, runtime, tree_registration, completion_registration);
 
     let tree = pool
@@ -310,13 +265,7 @@ fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failu
             .contains("expected completion failure")
     );
 
-    let invalidate = pool
-        .execute(
-            runtime,
-            "invalidate-tree.js",
-            "globalThis.treeProvider.invalidate('root')",
-        )
-        .unwrap();
+    let invalidate = start(&pool, runtime, "globalThis.treeProvider.invalidate('root')");
     let request = pool
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
@@ -335,7 +284,7 @@ fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failu
         result: Ok(success::<operations::invalidate_tree_provider>(())),
     })
     .unwrap();
-    invalidate.wait().unwrap();
+    assert_eq!(invalidate.wait().unwrap(), CommandOutcome::Completed);
     pool.shutdown();
 }
 
@@ -346,8 +295,7 @@ fn a_waiting_provider_callback_does_not_hold_back_the_next_provider_call() {
     let neighbor = key(63);
     let tree_registration = TreeProviderRegistrationId::new(93);
     let completion_registration = ProviderRegistrationId::new(94);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    pool.load(neighbor, IsolateConfig::default()).unwrap();
+    load_neighbor(&pool, neighbor);
     install_semantic_providers(&pool, runtime, tree_registration, completion_registration);
 
     let tree = pool
@@ -372,15 +320,7 @@ fn a_waiting_provider_callback_does_not_hold_back_the_next_provider_call() {
     let completion = pool
         .call_provider(runtime, completion_call(completion_registration, "queued"))
         .unwrap();
-    assert_eq!(
-        &*pool
-            .execute(neighbor, "neighbor.js", "6 * 7")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "42"
-    );
+    assert!(neighbor_answers(&pool, neighbor));
     pool.respond(HostResponse {
         key: runtime,
         id: suspended.id,
@@ -390,16 +330,7 @@ fn a_waiting_provider_callback_does_not_hold_back_the_next_provider_call() {
     tree.wait().unwrap();
     completion.wait().unwrap().unwrap();
     assert_eq!(
-        &*pool
-            .execute(
-                runtime,
-                "provider-order.js",
-                "globalThis.providerEvents.join(',')"
-            )
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "globalThis.providerEvents.join(',')"),
         "tree-await-start,completion-queued,tree-await-end"
     );
     pool.shutdown();
@@ -411,7 +342,6 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
     let runtime = key(64);
     let tree_registration = TreeProviderRegistrationId::new(95);
     let completion_registration = ProviderRegistrationId::new(96);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     install_semantic_providers(&pool, runtime, tree_registration, completion_registration);
 
     let parked = pool
@@ -460,13 +390,11 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
         Err(RuntimeResponseError::UnknownRequest)
     );
 
-    let disposal = pool
-        .execute(
-            runtime,
-            "dispose-providers.js",
-            "Promise.all([globalThis.treeProvider[Symbol.asyncDispose](), globalThis.completionProvider[Symbol.asyncDispose]()])",
-        )
-        .unwrap();
+    let disposal = start(
+        &pool,
+        runtime,
+        "Promise.all([globalThis.treeProvider[Symbol.asyncDispose](), globalThis.completionProvider[Symbol.asyncDispose]()])",
+    );
     for expected in [
         operation::<operations::unregister_tree_provider>(operations::TreeRegistrationArguments {
             registration: tree_registration,
@@ -503,7 +431,7 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
         })
         .unwrap();
     }
-    disposal.wait().unwrap();
+    assert_eq!(disposal.wait().unwrap(), CommandOutcome::Completed);
     let removed = pool
         .request_tree_children(
             runtime,
@@ -533,7 +461,6 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
     let unload_runtime = key(65);
     let unload_tree = TreeProviderRegistrationId::new(97);
     let unload_completion = ProviderRegistrationId::new(98);
-    pool.load(unload_runtime, IsolateConfig::default()).unwrap();
     install_semantic_providers(&pool, unload_runtime, unload_tree, unload_completion);
     let pending_unload = pool
         .call_provider(unload_runtime, completion_call(unload_completion, "await"))
@@ -564,16 +491,8 @@ fn failing_commands_tree_providers_and_provider_calls_are_logged_with_a_stack() 
     captured.install();
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(310);
-    pool.load(
-        runtime,
-        IsolateConfig::named("@scope/logged", "Logged Package"),
-    )
-    .unwrap();
     let setup = pool
-        .execute_fixture_module(
-            runtime,
-            "file:///fixtures/logged-failures.js",
-            r#"
+        .load_package(runtime, IsolateConfig::named("@scope/logged", "Logged Package"), fixture_graph("file:///fixtures/logged-failures.js", r#"
               import { commands, completionContract, workbench } from "knot";
               await commands.register("example.explode", () => { throw new Error("command boom"); });
               await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: {
@@ -582,8 +501,7 @@ fn failing_commands_tree_providers_and_provider_calls_are_logged_with_a_stack() 
               await completionContract.serve({
                 async provideCompletions() { throw new Error("call boom"); },
               });
-            "#,
-        )
+            "#))
         .unwrap();
     let values = [
         success::<operations::register_command>(CommandRegistrationId::new(910)),

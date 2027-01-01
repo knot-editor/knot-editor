@@ -7,7 +7,6 @@ fn editor_notifications_before_their_watch_reply_reach_the_new_listeners() {
     };
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(210);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool
         .execute_fixture_module(
             runtime,
@@ -114,12 +113,7 @@ log.push("bars subscribed");
     }
     setup.wait().unwrap();
     assert_eq!(
-        &*pool
-            .execute(runtime, "verify-editor-events.js", "log.join(', ')")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "log.join(', ')"),
         "selection subscribed, bars subscribed, selection 3, bar find"
     );
     pool.shutdown();
@@ -130,7 +124,6 @@ fn application_observation_installs_before_early_delivery_and_self_disposes() {
     use knot_protocol::{ApplicationSnapshot, WorkbenchObservation};
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(209);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/application-admission.js", r#"
 import { documents, workbench } from "knot";
 globalThis.calls = 0;
@@ -195,16 +188,11 @@ globalThis.activationFinished = true;
     pool.dispatch_application_change(runtime, subscription, event(9))
         .unwrap();
     assert_eq!(
-        &*pool
-            .execute(
-                runtime,
-                "verify-observation.js",
-                "`${activationFinished}:${disposed}:${calls}`"
-            )
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(
+            &pool,
+            runtime,
+            "`${activationFinished}:${disposed}:${calls}`"
+        ),
         "true:true:1"
     );
     pool.shutdown();

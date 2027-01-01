@@ -20,25 +20,18 @@ fn package_modules_support_local_imports_and_top_level_await() {
         .unwrap()
         .wait()
         .unwrap();
-    assert_eq!(
-        &*pool
-            .execute(runtime, "verify.js", "packageValue")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "ready!:function"
+    assert_eq!(inspect(&pool, runtime, "packageValue"), "ready!:function");
+    let replacement = package_graph(
+        "file:///extensions/%40example/tools/",
+        "other.js",
+        &[("other.js", "export {};")],
     );
-    let changed = pool
-        .execute_fixture_module(
-            runtime,
-            "file:///extensions/%40example/tools/other.js",
-            "export {};",
-        )
-        .unwrap()
-        .wait()
-        .unwrap_err();
-    assert!(changed.message().contains("cannot change after load"));
+    assert!(matches!(
+        pool.load_package(runtime, IsolateConfig::default(), replacement),
+        Err(RuntimePoolError::Scheduler(
+            SchedulerError::AlreadyAdmitted(_)
+        ))
+    ));
     pool.unload(runtime).unwrap();
     pool.shutdown();
 }
@@ -75,24 +68,8 @@ fn package_module_sources_are_isolated_per_lifecycle() {
             .wait()
             .unwrap();
     }
-    assert_eq!(
-        &*pool
-            .execute(first, "check.js", "packageValue")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "first"
-    );
-    assert_eq!(
-        &*pool
-            .execute(second, "check.js", "packageValue")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "second"
-    );
+    assert_eq!(inspect(&pool, first, "packageValue"), "first");
+    assert_eq!(inspect(&pool, second, "packageValue"), "second");
     pool.unload(first).unwrap();
     pool.unload(second).unwrap();
     pool.shutdown();

@@ -85,18 +85,6 @@ pub(super) enum EngineWork {
         event: EditorEvent,
     },
     Timer(TimerExpiry),
-    #[cfg(test)]
-    Script {
-        source_name: Arc<str>,
-        source: Arc<str>,
-        result: ResultSender<ExecutionReport>,
-    },
-    #[cfg(test)]
-    FixtureModule {
-        specifier: Arc<str>,
-        source: Arc<str>,
-        result: ResultSender<ExecutionReport>,
-    },
     PackageModule {
         entry: Arc<str>,
         result: ResultSender<ExecutionReport>,

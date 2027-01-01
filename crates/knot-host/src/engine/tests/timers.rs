@@ -4,11 +4,15 @@ fn timer_pool() -> (RuntimePool, crate::timers::ManualTimers, ExtensionKey) {
     let timers = crate::timers::ManualTimers::new();
     let pool = runtime_pool(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
     let runtime = key(300);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    pool.execute(runtime, "file:///timers/log.js", "globalThis.log = [];")
-        .unwrap()
-        .wait()
-        .unwrap();
+    load_with_script_command(
+        &pool,
+        runtime,
+        IsolateConfig::default(),
+        "file:///fixtures/timers.js",
+        "globalThis.log = [];",
+    )
+    .wait()
+    .unwrap();
     (pool, timers, runtime)
 }
 
@@ -44,17 +48,16 @@ fn timers_fire_in_deadline_order_with_node_delay_coercion() {
 #[test]
 fn an_invocation_awaiting_its_own_timer_does_not_block_the_isolate() {
     let (pool, timers, runtime) = timer_pool();
-    let parked = pool
-        .execute(
-            runtime,
-            "file:///timers/parked.js",
-            "(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); log.push('woke'); return 'done'; })()",
-        )
-        .unwrap();
+    let parked = start(
+        &pool,
+        runtime,
+        "(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); log.push('woke'); return 'done'; })()",
+    );
     // Other work runs while the invocation waits for its timer.
     assert_eq!(run(&pool, runtime, "log.push('meanwhile'); 1"), "1");
     timers.advance(Duration::from_millis(10));
-    assert_eq!(&*parked.wait().unwrap().value, "done");
+    assert_eq!(parked.wait().unwrap(), CommandOutcome::Completed);
+    assert_eq!(eval(&pool, runtime, "scriptResult"), "done");
     assert_eq!(take_log(&pool, runtime), "meanwhile woke");
     pool.shutdown();
 }
@@ -64,17 +67,13 @@ fn a_package_awaiting_its_own_timer_at_top_level_lets_other_work_run() {
     let timers = crate::timers::ManualTimers::new();
     let pool = runtime_pool(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
     let runtime = key(301);
-    let graph = package_graph(
-        "file:///extensions/%40example/waits/",
-        "main.js",
-        &[(
-            "main.js",
-            "globalThis.log = ['started']; await new Promise((resolve) => setTimeout(resolve, 10)); log.push('loaded');",
-        )],
+    let loading = load_with_script_command(
+        &pool,
+        runtime,
+        IsolateConfig::default(),
+        "file:///extensions/%40example/waits/main.js",
+        "globalThis.log = ['started']; await new Promise((resolve) => setTimeout(resolve, 10)); log.push('loaded');",
     );
-    let loading = pool
-        .load_package(runtime, IsolateConfig::default(), graph)
-        .unwrap();
     // Other work runs while the evaluation waits for its timer.
     assert_eq!(run(&pool, runtime, "log.push('meanwhile'); 1"), "1");
     timers.advance(Duration::from_millis(10));
@@ -86,13 +85,11 @@ fn a_package_awaiting_its_own_timer_at_top_level_lets_other_work_run() {
 #[test]
 fn a_rejecting_timer_callback_leaves_the_isolate_and_parked_invocations_running() {
     let (pool, timers, runtime) = timer_pool();
-    let parked = pool
-        .execute(
-            runtime,
-            "file:///timers/parked.js",
-            "(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); return 'still here'; })()",
-        )
-        .unwrap();
+    let parked = start(
+        &pool,
+        runtime,
+        "(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); return 'still here'; })()",
+    );
     run(
         &pool,
         runtime,
@@ -101,7 +98,8 @@ fn a_rejecting_timer_callback_leaves_the_isolate_and_parked_invocations_running(
     timers.advance(Duration::from_millis(10));
     assert_eq!(run(&pool, runtime, "'alive'"), "alive");
     timers.advance(Duration::from_millis(10));
-    assert_eq!(&*parked.wait().unwrap().value, "still here");
+    assert_eq!(parked.wait().unwrap(), CommandOutcome::Completed);
+    assert_eq!(eval(&pool, runtime, "scriptResult"), "still here");
     pool.shutdown();
 }
 
@@ -109,12 +107,8 @@ fn a_rejecting_timer_callback_leaves_the_isolate_and_parked_invocations_running(
 fn unloading_cancels_every_outstanding_invocation() {
     let (pool, _timers, runtime) = timer_pool();
     let source = "(async () => { await new Promise((resolve) => setTimeout(resolve, 1000)); })()";
-    let first = pool
-        .execute(runtime, "file:///timers/first.js", source)
-        .unwrap();
-    let second = pool
-        .execute(runtime, "file:///timers/second.js", source)
-        .unwrap();
+    let first = start(&pool, runtime, source);
+    let second = start(&pool, runtime, source);
     assert_eq!(run(&pool, runtime, "1"), "1");
     pool.unload(runtime).unwrap();
     for execution in [first, second] {
@@ -130,12 +124,8 @@ fn unloading_cancels_every_outstanding_invocation() {
 fn termination_fails_every_outstanding_invocation_with_its_cause() {
     let (pool, _timers, runtime) = timer_pool();
     let source = "(async () => { await new Promise((resolve) => setTimeout(resolve, 1000)); })()";
-    let first = pool
-        .execute(runtime, "file:///timers/first.js", source)
-        .unwrap();
-    let second = pool
-        .execute(runtime, "file:///timers/second.js", source)
-        .unwrap();
+    let first = start(&pool, runtime, source);
+    let second = start(&pool, runtime, source);
     assert_eq!(run(&pool, runtime, "1"), "1");
     assert!(pool.termination_handle(runtime).unwrap().terminate());
     for execution in [first, second] {
@@ -296,19 +286,21 @@ fn a_failing_callback_is_logged_with_package_task_position_and_stack() {
         let timers = crate::timers::ManualTimers::new();
         let pool = runtime_pool(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
         let runtime = key(301);
-        pool.load(
+        load_with_script_command(
+            &pool,
             runtime,
             IsolateConfig::named("@scope/failing", "Failing Package"),
+            "file:///fixtures/timers.js",
+            "",
         )
+        .wait()
         .unwrap();
         // The failure is reported while another invocation awaits.
-        let parked = pool
-            .execute(
-                runtime,
-                "file:///timers/parked.js",
-                "(async () => { await new Promise((resolve) => setTimeout(resolve, 2)); return 'parked'; })()",
-            )
-            .unwrap();
+        let parked = start(
+            &pool,
+            runtime,
+            "(async () => { await new Promise((resolve) => setTimeout(resolve, 2)); return 'parked'; })()",
+        );
         run(
             &pool,
             runtime,
@@ -318,7 +310,8 @@ fn a_failing_callback_is_logged_with_package_task_position_and_stack() {
         // A later root queues behind the failed callback.
         run(&pool, runtime, "0");
         timers.advance(Duration::from_millis(1));
-        assert_eq!(&*parked.wait().unwrap().value, "parked");
+        assert_eq!(parked.wait().unwrap(), CommandOutcome::Completed);
+        assert_eq!(eval(&pool, runtime, "scriptResult"), "parked");
         pool.shutdown();
     }
     let text = captured.text();
@@ -329,5 +322,5 @@ fn a_failing_callback_is_logged_with_package_task_position_and_stack() {
         "{text}"
     );
     assert!(text.contains("timer callback failed"), "{text}");
-    assert!(text.contains(".explode (file:///timers/run.js"), "{text}");
+    assert!(text.contains(".explode (file:///fixtures/run.js"), "{text}");
 }

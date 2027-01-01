@@ -16,10 +16,7 @@ fn heap_exhaustion_at_host_boundaries_child() {
     let neighbor = key(323);
     let limit = IsolateConfig::with_heap_limit(16 * 1024 * 1024);
 
-    pool.load(call_exhausted, limit.clone()).unwrap();
-    pool.load(response_exhausted, limit.clone()).unwrap();
-    pool.load(return_exhausted, limit).unwrap();
-    pool.load(neighbor, IsolateConfig::default()).unwrap();
+    load_neighbor(&pool, neighbor);
     let mut inbox = pool.take_event_inbox().unwrap();
 
     let mut oom_ended = HashSet::new();
@@ -49,10 +46,12 @@ fn heap_exhaustion_at_host_boundaries_child() {
 
     // 1. Heap exhaustion while host calls are in flight and issuing new ones.
     let call_execution = pool
-        .execute_fixture_module(
+        .load_package(
             call_exhausted,
-            "file:///fixtures/call-oom.js",
-            r#"
+            limit.clone(),
+            fixture_graph(
+                "file:///fixtures/call-oom.js",
+                r#"
                 import { workbench } from "knot";
                 const pending = [workbench.readClipboardText()];
                 const chunks = [];
@@ -62,6 +61,7 @@ fn heap_exhaustion_at_host_boundaries_child() {
                   pending.push(workbench.readClipboardText());
                 }
             "#,
+            ),
         )
         .unwrap();
     assert_eq!(
@@ -71,14 +71,17 @@ fn heap_exhaustion_at_host_boundaries_child() {
 
     // 2. Heap exhaustion while marshalling a host response back into V8.
     let response_execution = pool
-        .execute_fixture_module(
+        .load_package(
             response_exhausted,
-            "file:///fixtures/response-oom.js",
-            r#"
+            limit.clone(),
+            fixture_graph(
+                "file:///fixtures/response-oom.js",
+                r#"
                 import { workbench } from "knot";
                 const text = await workbench.readClipboardText();
                 globalThis.length = text.length;
             "#,
+            ),
         )
         .unwrap();
     let mut response_request = None;
@@ -109,13 +112,8 @@ fn heap_exhaustion_at_host_boundaries_child() {
         RuntimeErrorKind::HeapLimitExceeded
     );
 
-    // 3. Heap exhaustion during synchronous non-promise script evaluation/return.
-    let return_execution = pool
-        .execute(
-            return_exhausted,
-            "return-oom.js",
-            "Array.from({ length: 1_000_000 }, (_, index) => ({ index, label: `item-${index}` })).length",
-        )
+    // 3. Heap exhaustion during synchronous module evaluation.
+    let return_execution = pool.load_package(return_exhausted, limit, fixture_graph("file:///fixtures/return-oom.js", "globalThis.count = Array.from({ length: 1_000_000 }, (_, index) => ({ index, label: `item-${index}` })).length;"))
         .unwrap();
     assert_eq!(
         return_execution.wait().unwrap_err().kind(),
@@ -133,9 +131,9 @@ fn heap_exhaustion_at_host_boundaries_child() {
         HashSet::from([call_exhausted, response_exhausted, return_exhausted])
     );
 
-    assert_eq!(run(&pool, neighbor, "6 * 7"), "42");
+    assert!(neighbor_answers(&pool, neighbor));
 
-    // Non-promise return wrapping and status mapping preserve the lifecycle cause.
+    // Status mapping preserves the lifecycle cause.
     let neighbor_capsule = pool.capsule(neighbor).unwrap();
     assert_eq!(
         neighbor_capsule.status_error().kind(),
@@ -186,7 +184,6 @@ fn oversized_host_response_and_failure_strings_reject_only_the_offending_call() 
 
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(324);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
 
     let execution = pool
         .execute_fixture_module(
@@ -273,7 +270,7 @@ fn oversized_host_response_and_failure_strings_reject_only_the_offending_call() 
 
     execution.wait().unwrap();
     assert_eq!(
-        run(&pool, runtime, "outcomes"),
+        inspect(&pool, runtime, "outcomes"),
         "RangeError:host response exceeds JavaScript string limit\
          |KnotHostError:ProbeFailed:ProbeFailed:true\
          |KnotHostError:ProbeFailed:short message:false\
@@ -296,25 +293,22 @@ fn heap_exhaustion_probe_child() {
     // A limit near V8's minimum working set can fail a background compiler's
     // allocation, which is fatal for the process rather than reaching the
     // near-heap-limit callback.
-    pool.load(exhausted, IsolateConfig::with_heap_limit(16 * 1024 * 1024))
-        .unwrap();
-    pool.load(neighbor, IsolateConfig::default()).unwrap();
-    pool.load(
-        command_exhausted,
-        IsolateConfig::with_heap_limit(16 * 1024 * 1024),
-    )
-    .unwrap();
+    let limit = IsolateConfig::with_heap_limit(16 * 1024 * 1024);
+    load_neighbor(&pool, neighbor);
     let registration = CommandRegistrationId::new(89);
     let setup = pool
-        .execute_fixture_module(
+        .load_package(
             command_exhausted,
-            "file:///fixtures/heap-command.js",
-            r#"
+            limit.clone(),
+            fixture_graph(
+                "file:///fixtures/heap-command.js",
+                r#"
                 import * as knot from "knot"; const { commands } = knot;
                 await commands.register("knot.fixture.heap", () => {
                   let value = ""; while (true) { value += "0123456789abcdef"; }
                 });
             "#,
+            ),
         )
         .unwrap();
     let request = pool
@@ -330,10 +324,13 @@ fn heap_exhaustion_probe_child() {
     let mut inbox = pool.take_event_inbox().unwrap();
 
     let error = pool
-        .execute(
+        .load_package(
             exhausted,
-            "heap.js",
-            "let value = ''; while (true) { value += '0123456789abcdef'; }",
+            limit,
+            fixture_graph(
+                "file:///fixtures/heap.js",
+                "let value = ''; while (true) { value += '0123456789abcdef'; }",
+            ),
         )
         .unwrap()
         .wait()
@@ -345,9 +342,12 @@ fn heap_exhaustion_probe_child() {
             if ended == exhausted
                 && failure.cause() == FailureCause::OutOfMemory
                 && failure.message() == "extension exceeded its JavaScript heap limit of 16 MiB"
-                && failure.task() == Some("entry module heap.js")
+                && failure.task() == Some("entry module file:///fixtures/heap.js")
     ));
-    assert!(pool.execute(exhausted, "late.js", "1").is_err());
+    assert!(
+        pool.evaluate_personal_config_phase(exhausted, ConfigPhase::PreInit)
+            .is_err()
+    );
 
     let error = pool
         .invoke_command(
@@ -367,15 +367,7 @@ fn heap_exhaustion_probe_child() {
                 && failure.task() == Some("command test.command")
     ));
 
-    assert_eq!(
-        &*pool
-            .execute(neighbor, "neighbor.js", "6 * 7")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "42"
-    );
+    assert!(neighbor_answers(&pool, neighbor));
     pool.shutdown();
 }
 

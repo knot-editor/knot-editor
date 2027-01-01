@@ -4,8 +4,7 @@ use super::*;
 fn native_dispatch_callbacks_are_not_available_to_extension_code() {
     let capsule = RuntimeCapsule::new(key(201), IsolateConfig::default()).unwrap();
     let report = capsule
-        .execute(
-            "private-dispatch.js",
+        .eval_script(
             r#"
         ["__knotNativeBindings", "__knotDispatchBufferChange", "__knotInvokeCommand",
          "__knotCancelCommand", "__knotRequestTreeChildren",
@@ -25,67 +24,62 @@ fn process_initialization_is_idempotent() {
 
 #[test]
 fn capsule_preserves_globals_and_drains_microtasks() {
-    let capsule = RuntimeCapsule::new(key(1), IsolateConfig::default()).unwrap();
-    capsule
-        .execute(
-            "first.js",
+    let pool = runtime_pool(PoolConfig::single_worker());
+    let runtime = key(1);
+    load_phases(
+        &pool,
+        runtime,
+        &[
             "globalThis.count = 41; Promise.resolve().then(() => count++);",
-        )
+            "globalThis.seen = count;",
+        ],
+    );
+    evaluate(&pool, runtime, ConfigPhase::PreInit)
+        .wait()
         .unwrap();
-    let report = capsule.execute("second.js", "count").unwrap();
-    assert_eq!(&*report.value, "42");
+    evaluate(&pool, runtime, ConfigPhase::PostInit)
+        .wait()
+        .unwrap();
+    assert_eq!(inspect(&pool, runtime, "seen"), "42");
+    pool.shutdown();
 }
 
 #[test]
-fn scheduled_fixture_modules_resolve_static_imports_and_preserve_state() {
+fn scheduled_modules_resolve_static_imports_and_preserve_state() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-
-    pool.execute_fixture_module(
-        runtime,
-        "file:///fixtures/counter.js",
-        "export let count = 0; export function increment() { count++; }",
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
-    pool.execute_fixture_module(
-        runtime,
-        "file:///fixtures/first.js",
-        r#"
-            import { count, increment } from "./counter.js";
-            increment();
-            globalThis.firstModuleCount = count;
-        "#,
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
-    pool.execute_fixture_module(
-        runtime,
-        "file:///fixtures/second.js",
-        r#"
-            import { count, increment } from "./counter.js";
-            increment();
-            globalThis.secondModuleCount = count;
-        "#,
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
-
+    let graph = config_graph(
+        &["pre-init.js", "post-init.js"],
+        &[
+            (
+                "counter.js",
+                "export let count = 0; export function increment() { count++; }",
+            ),
+            (
+                "pre-init.js",
+                r#"
+                    import { count, increment } from "./counter.js";
+                    increment();
+                    globalThis.firstModuleCount = count;
+                "#,
+            ),
+            (
+                "post-init.js",
+                r#"
+                    import { count, increment } from "./counter.js";
+                    increment();
+                    globalThis.secondModuleCount = count;
+                "#,
+            ),
+        ],
+    );
+    pool.load_personal_config(runtime, IsolateConfig::default(), graph)
+        .unwrap();
+    for phase in [ConfigPhase::PreInit, ConfigPhase::PostInit] {
+        evaluate(&pool, runtime, phase).wait().unwrap();
+    }
     assert_eq!(
-        &*pool
-            .execute(
-                runtime,
-                "verify.js",
-                "`${firstModuleCount}:${secondModuleCount}`"
-            )
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "`${firstModuleCount}:${secondModuleCount}`"),
         "1:2"
     );
     pool.shutdown();
@@ -118,129 +112,117 @@ fn stale_lifecycle_cannot_dispatch_a_buffer_change() {
 }
 
 #[test]
-fn fixture_module_failures_are_scoped_and_classified() {
-    let capsule = RuntimeCapsule::new(key(1), IsolateConfig::default()).unwrap();
+fn module_failures_are_scoped_and_classified() {
+    assert!(ModuleGraph::new("not a URL", "main.js", Default::default()).is_err());
 
-    let invalid = capsule.execute_fixture_module("not a URL", "").unwrap_err();
-    assert_eq!(invalid.kind(), RuntimeErrorKind::InvalidModuleSpecifier);
-
-    let invalid_import = capsule
-        .execute_fixture_module(
-            "file:///fixtures/invalid-import.js",
+    let pool = runtime_pool(PoolConfig::single_worker());
+    for (index, (source, kind, message)) in [
+        (
             "import 'bare-specifier';",
-        )
-        .unwrap_err();
-    assert_eq!(invalid_import.kind(), RuntimeErrorKind::ModuleResolution);
-    assert!(
-        invalid_import
-            .message()
-            .contains("invalid fixture module specifier")
-    );
-
-    let missing = capsule
-        .execute_fixture_module(
-            "file:///fixtures/missing-import.js",
+            RuntimeErrorKind::ModuleResolution,
+            "extension import must be relative",
+        ),
+        (
             "import './missing.js';",
-        )
-        .unwrap_err();
-    assert_eq!(missing.kind(), RuntimeErrorKind::ModuleResolution);
-    assert!(missing.message().contains("fixture module not found"));
-
-    let private = capsule
-        .execute_fixture_module(
-            "file:///fixtures/private-import.js",
+            RuntimeErrorKind::ModuleResolution,
+            "package module not found",
+        ),
+        (
             "import { activeBuffer } from 'knot:bootstrap'; void activeBuffer;",
-        )
-        .unwrap_err();
-    assert_eq!(private.kind(), RuntimeErrorKind::ModuleResolution);
-    assert!(private.message().contains("not importable by extensions"));
-
-    let removed = capsule
-        .execute_fixture_module(
-            "file:///fixtures/removed-import.js",
+            RuntimeErrorKind::ModuleResolution,
+            "not importable by extensions",
+        ),
+        (
             "import 'knot:editor';",
-        )
-        .unwrap_err();
-    assert_eq!(removed.kind(), RuntimeErrorKind::ModuleResolution);
-    assert!(removed.message().contains("module not found"));
-
-    let syntax = capsule
-        .execute_fixture_module("file:///fixtures/syntax.js", "export const = 1;")
-        .unwrap_err();
-    assert_eq!(syntax.kind(), RuntimeErrorKind::Compilation);
-    assert_eq!(syntax.source(), Some("file:///fixtures/syntax.js"));
-
-    let thrown = capsule
-        .execute_fixture_module(
-            "file:///fixtures/thrown.js",
+            RuntimeErrorKind::ModuleResolution,
+            "extension import must be relative",
+        ),
+        (
+            "export const = 1;",
+            RuntimeErrorKind::Compilation,
+            "SyntaxError",
+        ),
+        (
             "throw new Error('expected module throw');",
-        )
-        .unwrap_err();
-    assert_eq!(thrown.kind(), RuntimeErrorKind::Rejection);
-    assert!(thrown.message().contains("expected module throw"));
-
-    let rejected = capsule
-        .execute_fixture_module(
-            "file:///fixtures/rejected.js",
+            RuntimeErrorKind::Rejection,
+            "expected module throw",
+        ),
+        (
             "await Promise.reject(new Error('expected module rejection'));",
-        )
-        .unwrap_err();
-    assert_eq!(rejected.kind(), RuntimeErrorKind::Rejection);
-    assert!(rejected.message().contains("expected module rejection"));
-
-    assert_eq!(
-        &*capsule.execute("recover.js", "6 * 7").unwrap().value,
-        "42"
-    );
+            RuntimeErrorKind::Rejection,
+            "expected module rejection",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let runtime = key(1 + index as u64);
+        load_phases(&pool, runtime, &[source, "globalThis.recovered = true;"]);
+        let error = evaluate(&pool, runtime, ConfigPhase::PreInit)
+            .wait()
+            .unwrap_err();
+        assert_eq!(error.kind(), kind, "{source}");
+        assert!(error.message().contains(message), "{source}: {error}");
+        assert_eq!(error.source(), Some("file:///config/knot/pre-init.js"));
+        evaluate(&pool, runtime, ConfigPhase::PostInit)
+            .wait()
+            .unwrap();
+        assert_eq!(inspect(&pool, runtime, "recovered"), "true");
+    }
+    pool.shutdown();
 }
 
 #[test]
 fn exceptions_and_rejections_are_scoped_to_a_turn() {
-    let capsule = RuntimeCapsule::new(key(1), IsolateConfig::default()).unwrap();
-    let compilation = capsule.execute("syntax.js", "const =").unwrap_err();
-    assert_eq!(compilation.kind(), RuntimeErrorKind::Compilation);
-    assert_eq!(compilation.source(), Some("syntax.js"));
+    const SOURCE: &str = "file:///config/knot/pre-init.js";
+    let pool = runtime_pool(PoolConfig::single_worker());
 
-    let thrown = capsule
-        .execute(
-            "throw.js",
+    let runtime = key(1);
+    load_phases(
+        &pool,
+        runtime,
+        &[
             "globalThis.afterThrow = 0; Promise.resolve().then(() => afterThrow = 1); throw new Error('expected throw')",
-        )
+            "globalThis.seen = afterThrow;",
+        ],
+    );
+    let thrown = evaluate(&pool, runtime, ConfigPhase::PreInit)
+        .wait()
         .unwrap_err();
-    assert_eq!(thrown.kind(), RuntimeErrorKind::Exception);
+    assert_eq!(thrown.kind(), RuntimeErrorKind::Rejection);
     assert!(thrown.message().contains("expected throw"));
-    assert_eq!(thrown.source(), Some("throw.js"));
+    assert_eq!(thrown.source(), Some(SOURCE));
     assert_eq!(thrown.line(), Some(1));
-    assert_eq!(thrown.column(), Some(74));
-    assert!(
-        thrown
-            .stack()
-            .is_some_and(|stack| stack.contains("throw.js"))
-    );
-    assert_eq!(
-        &*capsule
-            .execute("after-throw.js", "afterThrow")
-            .unwrap()
-            .value,
-        "1"
-    );
+    // Where the error was created, which is what a rejection reports.
+    assert_eq!(thrown.column(), Some(80));
+    assert!(thrown.stack().is_some_and(|stack| stack.contains(SOURCE)));
+    evaluate(&pool, runtime, ConfigPhase::PostInit)
+        .wait()
+        .unwrap();
+    assert_eq!(inspect(&pool, runtime, "seen"), "1");
 
-    let rejected = capsule
-        .execute(
-            "reject.js",
+    let runtime = key(2);
+    load_phases(
+        &pool,
+        runtime,
+        &[
             "Promise.reject(new Error('expected rejection one')); Promise.reject(new Error('expected rejection two'))",
-        )
+            "globalThis.recovered = true;",
+        ],
+    );
+    let rejected = evaluate(&pool, runtime, ConfigPhase::PreInit)
+        .wait()
         .unwrap_err();
     assert_eq!(rejected.kind(), RuntimeErrorKind::Rejection);
     assert!(rejected.message().contains("expected rejection one"));
     assert!(rejected.message().contains("expected rejection two"));
-    assert_eq!(rejected.source(), Some("reject.js"));
+    assert_eq!(rejected.source(), Some(SOURCE));
     assert_eq!(rejected.line(), Some(1));
-
-    assert_eq!(
-        &*capsule.execute("recover.js", "6 * 7").unwrap().value,
-        "42"
-    );
+    evaluate(&pool, runtime, ConfigPhase::PostInit)
+        .wait()
+        .unwrap();
+    assert_eq!(inspect(&pool, runtime, "recovered"), "true");
+    pool.shutdown();
 }
 
 #[test]
@@ -257,7 +239,7 @@ fn external_utf16_storage_is_retained_until_isolate_disposal() {
         .unwrap();
     drop(text);
     assert_eq!(weak.strong_count(), 2);
-    assert_eq!(&*first.execute("read.js", "held").unwrap().value, "héllo");
+    assert_eq!(&*first.eval_script("held").unwrap().value, "héllo");
     first.dispose();
     assert_eq!(weak.strong_count(), 1);
     second.dispose();
@@ -287,9 +269,7 @@ fn pooled_capsule_moves_between_workers_and_retains_state() {
                 source,
                 result,
             } => {
-                result
-                    .send(capsule.execute("movement.js", source).unwrap())
-                    .unwrap();
+                result.send(capsule.eval_script(source).unwrap()).unwrap();
                 TurnOutcome::Completed {
                     settled: turn.root.into_iter().collect(),
                 }
@@ -398,7 +378,7 @@ fn movement_stress_alternates_workers_before_disposal() {
     type Command = Option<(&'static str, mpsc::Sender<ExecutionReport>)>;
 
     let capsule = Arc::new(RuntimeCapsule::new(key(1), IsolateConfig::default()).unwrap());
-    capsule.execute("init.js", "globalThis.count = 0").unwrap();
+    capsule.eval_script("globalThis.count = 0").unwrap();
     let mut workers = Vec::new();
     for index in 0..2 {
         let (sender, receiver) = mpsc::channel::<Command>();
@@ -407,9 +387,7 @@ fn movement_stress_alternates_workers_before_disposal() {
             .name(format!("knot-movement-stress-{index}"))
             .spawn(move || {
                 while let Some((source, result)) = receiver.recv_timeout(TEST_WAIT).unwrap() {
-                    result
-                        .send(capsule.execute("movement-stress.js", source).unwrap())
-                        .unwrap();
+                    result.send(capsule.eval_script(source).unwrap()).unwrap();
                 }
             })
             .unwrap();
@@ -426,17 +404,14 @@ fn movement_stress_alternates_workers_before_disposal() {
         worker_ids.insert(result.recv_timeout(TEST_WAIT).unwrap().worker);
     }
     assert_eq!(worker_ids.len(), 2);
-    assert_eq!(
-        &*capsule.execute("result.js", "count").unwrap().value,
-        "500"
-    );
+    assert_eq!(&*capsule.eval_script("count").unwrap().value, "500");
     for (sender, worker) in workers {
         sender.send(None).unwrap();
         worker.join().unwrap();
     }
     capsule.dispose();
     assert_eq!(
-        capsule.execute("disposed.js", "count").unwrap_err().kind(),
+        capsule.eval_script("count").unwrap_err().kind(),
         RuntimeErrorKind::Disposed
     );
 }
@@ -448,8 +423,16 @@ fn independent_isolates_execute_javascript_concurrently() {
     ));
     let first = key(1);
     let second = key(2);
-    pool.load(first, IsolateConfig::default()).unwrap();
-    pool.load(second, IsolateConfig::default()).unwrap();
+    load_phases(
+        &pool,
+        first,
+        &["__knotTestBarrier(); globalThis.done = true;"],
+    );
+    load_phases(
+        &pool,
+        second,
+        &["__knotTestBarrier(); globalThis.done = true;"],
+    );
     let barrier = Arc::new(TestGate::default());
     pool.capsule(first)
         .unwrap()
@@ -458,16 +441,13 @@ fn independent_isolates_execute_javascript_concurrently() {
         .unwrap()
         .install_test_barrier(Arc::clone(&barrier));
 
-    let first_execution = pool
-        .execute(first, "first.js", "__knotTestBarrier(); 1")
-        .unwrap();
-    let second_execution = pool
-        .execute(second, "second.js", "__knotTestBarrier(); 2")
-        .unwrap();
+    let first_execution = evaluate(&pool, first, ConfigPhase::PreInit);
+    let second_execution = evaluate(&pool, second, ConfigPhase::PreInit);
     let first_report = first_execution.wait().unwrap();
     let second_report = second_execution.wait().unwrap();
     assert_ne!(first_report.worker, second_report.worker);
-    assert_eq!((&*first_report.value, &*second_report.value), ("1", "2"));
+    assert_eq!(inspect(&pool, first, "done"), "true");
+    assert_eq!(inspect(&pool, second, "done"), "true");
     assert!(!barrier.timed_out.load(Ordering::Acquire));
     pool.shutdown();
 }
@@ -476,7 +456,6 @@ fn independent_isolates_execute_javascript_concurrently() {
 fn command_arguments_reject_non_json_values_before_dispatch() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(58);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     pool.execute_fixture_module(
         runtime,
         "file:///fixtures/invalid-command-arguments.js",
@@ -512,8 +491,8 @@ fn forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
     ));
     let runaway = key(1);
     let neighbor = key(2);
-    pool.load(runaway, IsolateConfig::default()).unwrap();
-    pool.load(neighbor, IsolateConfig::default()).unwrap();
+    load_phases(&pool, runaway, &["__knotTestEntered(); while (true) {}"]);
+    load_neighbor(&pool, neighbor);
     let (entered_sender, entered) = mpsc::channel();
     pool.capsule(runaway)
         .unwrap()
@@ -525,28 +504,17 @@ fn forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
         .hold_external_utf16("held", retained)
         .unwrap();
     let termination = pool.termination_handle(runaway).unwrap();
-    let execution = pool
-        .execute(
-            runaway,
-            "runaway.js",
-            "__knotTestEntered(); while (true) {}",
-        )
-        .unwrap();
+    let execution = evaluate(&pool, runaway, ConfigPhase::PreInit);
     entered.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(termination.terminate());
     let error = execution.wait().unwrap_err();
     assert_eq!(error.kind(), RuntimeErrorKind::Terminated);
     assert!(retained_weak.upgrade().is_none());
-    assert_eq!(
-        &*pool
-            .execute(neighbor, "neighbor.js", "6 * 7")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "42"
+    assert!(neighbor_answers(&pool, neighbor));
+    assert!(
+        pool.evaluate_personal_config_phase(runaway, ConfigPhase::PreInit)
+            .is_err()
     );
-    assert!(pool.execute(runaway, "late.js", "1").is_err());
     pool.shutdown();
 }
 
@@ -554,19 +522,17 @@ fn forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
 fn unload_terminates_running_javascript_before_disposal() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
+    load_phases(
+        &pool,
+        runtime,
+        &["__knotTestEntered(); while (true) {}", "1"],
+    );
     let (entered_sender, entered) = mpsc::channel();
     pool.capsule(runtime)
         .unwrap()
         .install_test_entered_signal(entered_sender);
-    let execution = pool
-        .execute(
-            runtime,
-            "runaway.js",
-            "__knotTestEntered(); while (true) {}",
-        )
-        .unwrap();
-    let queued = pool.execute(runtime, "queued.js", "1").unwrap();
+    let execution = evaluate(&pool, runtime, ConfigPhase::PreInit);
+    let queued = evaluate(&pool, runtime, ConfigPhase::PostInit);
     entered.recv_timeout(Duration::from_secs(1)).unwrap();
     let started = Instant::now();
     pool.unload(runtime).unwrap();
@@ -577,7 +543,10 @@ fn unload_terminates_running_javascript_before_disposal() {
         queued.wait().unwrap_err().kind(),
         RuntimeErrorKind::Cancelled
     );
-    assert!(pool.execute(runtime, "late.js", "1").is_err());
+    assert!(
+        pool.evaluate_personal_config_phase(runtime, ConfigPhase::PostInit)
+            .is_err()
+    );
     pool.shutdown();
 }
 
@@ -606,7 +575,7 @@ fn stale_unload_cannot_dispose_a_replacement_lifecycle() {
     let replacement = ExtensionKey::new(old.extension, ExtensionLifecycleId::new(2));
     pool.load(old, IsolateConfig::default()).unwrap();
     pool.unload(old).unwrap();
-    pool.load(replacement, IsolateConfig::default()).unwrap();
+    load_neighbor(&pool, replacement);
 
     assert!(matches!(
         pool.unload(old),
@@ -614,15 +583,7 @@ fn stale_unload_cannot_dispose_a_replacement_lifecycle() {
             SchedulerError::StaleLifecycle { .. }
         ))
     ));
-    assert_eq!(
-        &*pool
-            .execute(replacement, "replacement.js", "6 * 7")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "42"
-    );
+    assert!(neighbor_answers(&pool, replacement));
     pool.shutdown();
 }
 
@@ -653,15 +614,7 @@ fn startup_garbage_is_released_once_the_package_settles() {
         .unwrap();
     // The burst allocates about 9 MiB that no turn would otherwise collect.
     assert!(used_heap(&pool, runtime) < 2 * 1024 * 1024);
-    assert_eq!(
-        &*pool
-            .execute(runtime, "kept.js", "kept")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "kept"
-    );
+    assert_eq!(inspect(&pool, runtime, "kept"), "kept");
     pool.shutdown();
 }
 
@@ -669,32 +622,28 @@ fn startup_garbage_is_released_once_the_package_settles() {
 fn a_long_allocating_turn_runs_normally_and_its_garbage_is_released() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    let report = pool
-        .execute(
-            runtime,
-            "long.js",
-            "const start = Date.now(); let rounds = 0;
+    load_with_script_command(
+        &pool,
+        runtime,
+        IsolateConfig::default(),
+        "file:///fixtures/long.js",
+        "",
+    )
+    .wait()
+    .unwrap();
+    let rounds = run(
+        &pool,
+        runtime,
+        "const start = Date.now(); let rounds = 0;
              while (Date.now() - start < 150) {
                const a = []; for (let i = 0; i < 20000; i++) a.push({ i, s: 'x' + i });
                rounds++;
              }
              globalThis.rounds = rounds; rounds > 0 ? 'done' : 'none'",
-        )
-        .unwrap()
-        .wait()
-        .unwrap();
-    assert_eq!(&*report.value, "done");
-    assert!(used_heap(&pool, runtime) < 2 * 1024 * 1024);
-    assert_eq!(
-        &*pool
-            .execute(runtime, "rounds.js", "rounds > 0")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "true"
     );
+    assert_eq!(rounds, "done");
+    assert!(used_heap(&pool, runtime) < 2 * 1024 * 1024);
+    assert_eq!(inspect(&pool, runtime, "rounds > 0"), "true");
     pool.shutdown();
 }
 
@@ -764,9 +713,17 @@ fn panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor() {
         failed,
         PoolConfig::new(NonZeroUsize::new(2).unwrap(), Arc::new(timers.clone())),
     );
+    load_phases(&pool, failed, &["1"]);
+    load_with_script_command(
+        &pool,
+        neighbor,
+        IsolateConfig::default(),
+        "file:///fixtures/neighbor.js",
+        "",
+    )
+    .wait()
+    .unwrap();
     let mut inbox = pool.take_event_inbox().unwrap();
-    pool.load(failed, IsolateConfig::default()).unwrap();
-    pool.load(neighbor, IsolateConfig::default()).unwrap();
 
     run(
         &pool,
@@ -787,7 +744,7 @@ fn panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor() {
     }));
     assert!(panicked.is_err());
 
-    let execution = pool.execute(failed, "panicking.js", "1").unwrap();
+    let execution = evaluate(&pool, failed, ConfigPhase::PreInit);
     assert!(execution.wait().is_err());
     assert!(matches!(
         inbox.receive_timeout(Duration::from_secs(1)),
@@ -809,7 +766,6 @@ fn panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor() {
 fn public_facade_is_semantic_and_private_bindings_are_hidden() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     pool.execute_fixture_module(
         runtime,
         "file:///fixtures/facade.js",
@@ -871,9 +827,10 @@ fn public_facade_is_semantic_and_private_bindings_are_hidden() {
     .wait()
     .unwrap();
 
+    let unsupported_runtime = key(2);
     let unsupported = pool
         .execute_fixture_module(
-            runtime,
+            unsupported_runtime,
             "file:///fixtures/unsupported.js",
             r#"
                 import * as knot from "knot"; const { workbench } = knot;
@@ -883,7 +840,7 @@ fn public_facade_is_semantic_and_private_bindings_are_hidden() {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        key: runtime,
+        key: unsupported_runtime,
         id: request.id,
         result: Err(test_failure("UnsupportedOperation")),
     })

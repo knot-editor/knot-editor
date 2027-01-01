@@ -2,36 +2,6 @@
 
 use super::*;
 
-#[cfg(test)]
-pub(super) fn validate_root_module_specifier(specifier: &str) -> Result<String, RuntimeError> {
-    let parsed = Url::parse(specifier).map_err(|_| RuntimeError {
-        kind: RuntimeErrorKind::InvalidModuleSpecifier,
-        message: format!("invalid fixture module specifier: {specifier}").into(),
-        source: Some(specifier.into()),
-        line: None,
-        column: None,
-        stack: None,
-    })?;
-    let canonical = parsed.to_string();
-    if [
-        PRIVATE_BOOTSTRAP_SPECIFIER,
-        PUBLIC_FACADE_SPECIFIER,
-        CONTRACT_SPECIFIER,
-    ]
-    .contains(&canonical.as_str())
-    {
-        return Err(RuntimeError {
-            kind: RuntimeErrorKind::InvalidModuleSpecifier,
-            message: format!("fixture module specifier is reserved: {canonical}").into(),
-            source: Some(canonical.into()),
-            line: None,
-            column: None,
-            stack: None,
-        });
-    }
-    Ok(canonical)
-}
-
 pub(super) fn evaluate_fixture_module(
     scope: &mut v8::PinScope<'_, '_>,
     state: &Arc<RuntimeLocalState>,

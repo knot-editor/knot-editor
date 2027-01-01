@@ -103,7 +103,7 @@ impl std::io::Write for CapturedLog {
 }
 
 fn wait_for_state(pool: &RuntimePool, key: ExtensionKey, expected: ExtensionState) {
-    let deadline = Instant::now() + Duration::from_secs(2);
+    let deadline = Instant::now() + TEST_WAIT;
     loop {
         let state = pool.scheduler_handle.state(key).unwrap();
         if state == expected {
@@ -114,14 +114,103 @@ fn wait_for_state(pool: &RuntimePool, key: ExtensionKey, expected: ExtensionStat
     }
 }
 
-/// Runs `source` as a root queued after every expiry delivered so far.
-fn run(pool: &RuntimePool, runtime: ExtensionKey, source: &str) -> String {
-    pool.execute(runtime, "file:///timers/run.js", source)
-        .unwrap()
+/// Loads an extension of one or two modules, `pre-init.js` and `post-init.js`,
+/// without evaluating them: each runs as a root of its own by [`evaluate`].
+fn load_phases(pool: &RuntimePool, runtime: ExtensionKey, sources: &[&str]) {
+    let entries = &["pre-init.js", "post-init.js"][..sources.len()];
+    let files: Vec<_> = entries
+        .iter()
+        .copied()
+        .zip(sources.iter().copied())
+        .collect();
+    let graph = config_graph(entries, &files);
+    pool.load_personal_config(runtime, IsolateConfig::default(), graph)
+        .unwrap();
+}
+
+/// Queues the evaluation of one module of [`load_phases`].
+fn evaluate(pool: &RuntimePool, runtime: ExtensionKey, phase: ConfigPhase) -> RuntimeExecution {
+    pool.evaluate_personal_config_phase(runtime, phase).unwrap()
+}
+
+/// Once every turn of `runtime` is over and nothing is outstanding, the value
+/// of the expression `source`.
+fn inspect(pool: &RuntimePool, runtime: ExtensionKey, source: &str) -> String {
+    wait_for_state(pool, runtime, ExtensionState::Idle);
+    eval(pool, runtime, source)
+}
+
+/// The value of the expression `source`, read between turns of `runtime`.
+fn eval(pool: &RuntimePool, runtime: ExtensionKey, source: &str) -> String {
+    let report = pool.capsule(runtime).unwrap().eval_script(source).unwrap();
+    report.value.to_string()
+}
+
+/// Loads an extension that [`neighbor_answers`] then runs.
+fn load_neighbor(pool: &RuntimePool, neighbor: ExtensionKey) {
+    load_phases(pool, neighbor, &["globalThis.answer = 6 * 7;"]);
+}
+
+/// Whether a turn of `neighbor` runs to completion.
+fn neighbor_answers(pool: &RuntimePool, neighbor: ExtensionKey) -> bool {
+    evaluate(pool, neighbor, ConfigPhase::PreInit)
         .wait()
-        .unwrap()
-        .value
-        .to_string()
+        .unwrap();
+    inspect(pool, neighbor, "answer") == "42"
+}
+
+/// Registers the command that [`start`] and [`run`] invoke: it runs its
+/// argument as a script, in the command's turn.
+const SCRIPT_COMMAND: &str = r#"
+    import { commands as scriptCommands } from "knot";
+    await scriptCommands.register("fixture.script", async (context) => {
+      globalThis.scriptResult = await (0, eval)(context.arguments);
+    });
+"#;
+
+const SCRIPT_REGISTRATION: CommandRegistrationId = CommandRegistrationId::new(899);
+
+/// Loads `source` after [`SCRIPT_COMMAND`], and returns its evaluation once
+/// the command is registered.
+fn load_with_script_command(
+    pool: &RuntimePool,
+    runtime: ExtensionKey,
+    config: IsolateConfig,
+    specifier: &str,
+    source: &str,
+) -> RuntimeExecution {
+    let source = format!("{SCRIPT_COMMAND}{source}");
+    let graph = fixture_graph(specifier, &source);
+    let loading = pool.load_package(runtime, config, graph).unwrap();
+    let request = pool.receive_request().unwrap();
+    pool.respond(HostResponse {
+        key: runtime,
+        id: request.id,
+        result: Ok(success::<operations::register_command>(SCRIPT_REGISTRATION)),
+    })
+    .unwrap();
+    loading
+}
+
+/// Queues a command root that runs `source` as the script
+/// `file:///fixtures/run.js`, and awaits its value.
+fn start(pool: &RuntimePool, runtime: ExtensionKey, source: &str) -> RuntimeCommandExecution {
+    let source = format!("{source}\n//# sourceURL=file:///fixtures/run.js");
+    let invocation = CommandInvocation {
+        arguments: CommandArgumentValue::String(source),
+        ..command_invocation(runtime, 899, SCRIPT_REGISTRATION)
+    };
+    pool.invoke_command(runtime, invocation, None).unwrap()
+}
+
+/// The value of `source`, run by a command root queued after every expiry
+/// delivered so far.
+fn run(pool: &RuntimePool, runtime: ExtensionKey, source: &str) -> String {
+    assert_eq!(
+        start(pool, runtime, source).wait().unwrap(),
+        CommandOutcome::Completed
+    );
+    eval(pool, runtime, "scriptResult")
 }
 
 fn test_failure(code: &'static str) -> HostFailure {
@@ -159,9 +248,13 @@ fn execute_captured_fixture(
     let source = format!(
         "import * as knot from 'knot'; const {{ editor, commands }} = knot; await commands.register('fixture.setup', async () => {{\n{source}\n}});"
     );
-    let setup = pool
-        .execute_fixture_module(runtime, module.as_ref(), source.as_str())
-        .unwrap();
+    let setup = load_with_script_command(
+        pool,
+        runtime,
+        IsolateConfig::default(),
+        module.as_ref(),
+        &source,
+    );
     let registration_request = pool.receive_request().unwrap();
     let registration = CommandRegistrationId::new(900);
     assert!(
@@ -218,62 +311,76 @@ fn command_invocation(
     }
 }
 
+/// Registers a tree provider and a completion provider.
+const SEMANTIC_PROVIDERS: &str = r#"
+    import * as knot from "knot"; const { editor, workbench } = knot;
+    for (const name of ["__knotRequestTreeChildren", "__knotRequestCompletions"]) {
+      if (Object.hasOwn(globalThis, name)) throw new Error("private provider dispatch exposed");
+      globalThis[name] = () => { throw new Error("untrusted provider dispatch replacement"); };
+    }
+    globalThis.providerEvents = [];
+    globalThis.treeProvider = await workbench.registerView({
+      id: "example.outline",
+      title: "Outline",
+      content: { kind: "tree", provider: {
+        async getChildren(parentId) {
+          globalThis.providerEvents.push(`tree-${parentId ?? "root"}-start`);
+          if (parentId === "await") await workbench.writeClipboardText("tree wait");
+          if (parentId === "failure") throw new Error("expected tree failure");
+          globalThis.providerEvents.push(`tree-${parentId ?? "root"}-end`);
+          return [{
+            id: parentId === null ? "root" : `${parentId}.child`,
+            label: "Tree item",
+            description: "fixture",
+            icon: "symbol",
+            actions: [
+              { label: "Open", icon: "action.open", command: "example.open" },
+              { label: "Source", icon: { folder: "src" }, command: "example.open" },
+              { label: "Main", icon: { file: "main.rs" }, command: "example.open" },
+            ],
+            collapsibleState: parentId === null ? "expanded" : "none",
+          }];
+        },
+      }, density: "comfortable", columns: [{ width: 120 }, { width: 80.5 }] },
+    });
+    globalThis.completionProvider = await knot.completionContract.serve(
+      {
+        async provideCompletions(request) {
+          globalThis.providerEvents.push(`completion-${request.prefix}`);
+          if (request.prefix === "await") await workbench.writeClipboardText("completion wait");
+          if (request.prefix === "failure") {
+            throw new Error("expected completion failure");
+          }
+          return { items: [{ label: `${request.prefix}Item`, insertText: "inserted" }] };
+        },
+      },
+    );
+"#;
+
 fn install_semantic_providers(
     pool: &RuntimePool,
     runtime: ExtensionKey,
     tree_registration: TreeProviderRegistrationId,
     completion_registration: ProviderRegistrationId,
 ) {
-    let setup = pool
-        .execute_fixture_module(
-            runtime,
-            "file:///fixtures/semantic-providers.js",
-            r#"
-                import * as knot from "knot"; const { editor, workbench } = knot;
-                for (const name of ["__knotRequestTreeChildren", "__knotRequestCompletions"]) {
-                  if (Object.hasOwn(globalThis, name)) throw new Error("private provider dispatch exposed");
-                  globalThis[name] = () => { throw new Error("untrusted provider dispatch replacement"); };
-                }
-                globalThis.providerEvents = [];
-                globalThis.treeProvider = await workbench.registerView({
-                  id: "example.outline",
-                  title: "Outline",
-                  content: { kind: "tree", provider: {
-                    async getChildren(parentId) {
-                      globalThis.providerEvents.push(`tree-${parentId ?? "root"}-start`);
-                      if (parentId === "await") await workbench.writeClipboardText("tree wait");
-                      if (parentId === "failure") throw new Error("expected tree failure");
-                      globalThis.providerEvents.push(`tree-${parentId ?? "root"}-end`);
-                      return [{
-                        id: parentId === null ? "root" : `${parentId}.child`,
-                        label: "Tree item",
-                        description: "fixture",
-                        icon: "symbol",
-                        actions: [
-                          { label: "Open", icon: "action.open", command: "example.open" },
-                          { label: "Source", icon: { folder: "src" }, command: "example.open" },
-                          { label: "Main", icon: { file: "main.rs" }, command: "example.open" },
-                        ],
-                        collapsibleState: parentId === null ? "expanded" : "none",
-                      }];
-                    },
-                  }, density: "comfortable", columns: [{ width: 120 }, { width: 80.5 }] },
-                });
-                globalThis.completionProvider = await knot.completionContract.serve(
-                  {
-                    async provideCompletions(request) {
-                      globalThis.providerEvents.push(`completion-${request.prefix}`);
-                      if (request.prefix === "await") await workbench.writeClipboardText("completion wait");
-                      if (request.prefix === "failure") {
-                        throw new Error("expected completion failure");
-                      }
-                      return { items: [{ label: `${request.prefix}Item`, insertText: "inserted" }] };
-                    },
-                  },
-                );
-            "#,
-        )
-        .unwrap();
+    let setup = load_with_script_command(
+        pool,
+        runtime,
+        IsolateConfig::default(),
+        "file:///fixtures/semantic-providers.js",
+        SEMANTIC_PROVIDERS,
+    );
+    answer_semantic_providers(pool, runtime, tree_registration, completion_registration);
+    setup.wait().unwrap();
+}
+
+/// Responds to the registrations [`SEMANTIC_PROVIDERS`] requests.
+fn answer_semantic_providers(
+    pool: &RuntimePool,
+    runtime: ExtensionKey,
+    tree_registration: TreeProviderRegistrationId,
+    completion_registration: ProviderRegistrationId,
+) {
     let tree = pool
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap_or_else(|| panic!("no registerView request: {:?}", pool.diagnostics()));
@@ -324,5 +431,4 @@ fn install_semantic_providers(
         )),
     })
     .unwrap();
-    setup.wait().unwrap();
 }

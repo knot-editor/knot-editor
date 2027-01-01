@@ -1,6 +1,6 @@
 //! Controls through which tests hold and observe running JavaScript.
 
-use std::sync::mpsc;
+use std::{collections::BTreeMap, sync::mpsc};
 
 use parking_lot::Condvar;
 
@@ -61,13 +61,66 @@ pub fn runtime_pool_panicking_in(failing: ExtensionKey, config: PoolConfig) -> R
     })
 }
 
+/// A graph of one module, whose URL is `specifier`.
+pub fn fixture_graph(specifier: &str, source: &str) -> ModuleGraph {
+    let entry = specifier.rfind('/').expect("a fixture has a file URL") + 1;
+    let (root, entry) = specifier.split_at(entry);
+    let files = BTreeMap::from([(entry.to_owned(), Arc::from(source))]);
+    ModuleGraph::new(root, entry, files).unwrap()
+}
+
+impl RuntimePool {
+    /// Loads an extension that runs no code of its own.
+    pub fn load(&self, key: ExtensionKey, config: IsolateConfig) -> Result<(), RuntimePoolError> {
+        let graph = fixture_graph("file:///fixtures/post-init.js", "");
+        self.load_personal_config(key, config, graph)
+    }
+
+    /// Loads an extension whose only module is `source`, at the URL `specifier`.
+    pub fn execute_fixture_module(
+        &self,
+        key: ExtensionKey,
+        specifier: &str,
+        source: &str,
+    ) -> Result<RuntimeExecution, RuntimePoolError> {
+        let graph = fixture_graph(specifier, source);
+        self.load_package(key, IsolateConfig::default(), graph)
+    }
+}
+
 type TestFunction = Box<dyn Fn() + Send + Sync>;
 
 impl RuntimeCapsule {
     /// A capsule outside any pool.
     pub fn new(key: ExtensionKey, config: IsolateConfig) -> Result<Self, RuntimeError> {
         initialize_unprotected();
-        Self::new_with_graph(key, config, None)
+        let graph = fixture_graph("file:///fixtures/main.js", "");
+        Self::new_with_graph(key, config, Some(&graph))
+    }
+
+    /// Runs `source` as a script on the calling thread, outside any turn, and
+    /// returns its value as text. It is for inspecting the state turns leave
+    /// behind: it runs no microtasks, and what it starts belongs to no root.
+    pub fn eval_script(&self, source: &str) -> Result<ExecutionReport, RuntimeError> {
+        const NAME: &str = "eval_script.js";
+        let data = self.data.lock();
+        let data = data.as_ref().ok_or_else(RuntimeError::disposed)?;
+        let mut locker = data.isolate.lock();
+        let scope = pin!(v8::HandleScope::new(&mut *locker));
+        let mut scope = scope.init();
+        let context = v8::Local::new(&scope, &data.context);
+        let scope = &mut v8::ContextScope::new(&mut scope, context);
+        v8::tc_scope!(let try_catch, scope);
+        let source = v8::String::new(try_catch, source).unwrap();
+        let value = v8::Script::compile(try_catch, source, None)
+            .and_then(|script| script.run(try_catch))
+            .ok_or_else(|| {
+                runtime_error_from_try_catch(try_catch, RuntimeErrorKind::Exception, NAME)
+            })?;
+        Ok(ExecutionReport {
+            value: value.to_rust_string_lossy(try_catch).into(),
+            worker: std::thread::current().id(),
+        })
     }
 
     /// Defines `__knotTestBarrier()`, which holds the calling turn at `gate`.

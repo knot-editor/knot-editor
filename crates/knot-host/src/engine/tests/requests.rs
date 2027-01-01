@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 fn native_json_transport_preserves_deep_plain_data_without_custom_conversion() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(199);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = execute_captured_fixture(
         &pool,
         runtime,
@@ -69,7 +68,6 @@ fn native_json_transport_preserves_deep_plain_data_without_custom_conversion() {
 fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_requests() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(202);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let first = execute_captured_fixture(
         &pool,
         runtime,
@@ -95,15 +93,7 @@ fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_reque
         )
         .unwrap();
     assert_eq!(second.wait().unwrap(), CommandOutcome::Completed);
-    assert_eq!(
-        &*pool
-            .execute(runtime, "verify-private-dispatch.js", "commandCalls")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "2"
-    );
+    assert_eq!(inspect(&pool, runtime, "commandCalls"), "2");
     pool.shutdown();
 
     let capsule = RuntimeCapsule::new(key(203), IsolateConfig::default()).unwrap();
@@ -140,7 +130,6 @@ fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_reque
 fn extensions_import_the_pure_helpers() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     pool.execute_fixture_module(
         runtime,
         "file:///fixtures/helpers.js",
@@ -157,12 +146,7 @@ fn extensions_import_the_pure_helpers() {
     .wait()
     .unwrap();
     assert_eq!(
-        &*pool
-            .execute(runtime, "verify-helpers.js", "helpers")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "helpers"),
         "BufferClosed true 2 file:/// a b"
     );
 }
@@ -171,7 +155,6 @@ fn extensions_import_the_pure_helpers() {
 fn host_response_resumes_a_pending_root_and_drains_microtasks() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -196,15 +179,7 @@ fn host_response_resumes_a_pending_root_and_drains_microtasks() {
     })
     .unwrap();
     execution.wait().unwrap();
-    assert_eq!(
-        &*pool
-            .execute(runtime, "verify-response.js", "responseValue")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "true"
-    );
+    assert_eq!(inspect(&pool, runtime, "responseValue"), "true");
     pool.shutdown();
 }
 
@@ -257,14 +232,12 @@ fn declared_responses_preserve_structured_errors_precision_and_operation_pairing
         ),
     ];
     let pool = runtime_pool(PoolConfig::single_worker());
-    let runtime = key(719);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    for (name, response, check) in cases {
+    for (index, (name, response, check)) in cases.into_iter().enumerate() {
         let execution = pool
             .execute_fixture_module(
-                runtime,
-                format!("file:///fixtures/declared-{name}.js"),
-                format!(
+                key(719 + index as u64),
+                &format!("file:///fixtures/declared-{name}.js"),
+                &format!(
                     r#"
             import {{ workbench }} from "knot";
             let rejected = false;
@@ -291,7 +264,6 @@ fn declared_responses_preserve_structured_errors_precision_and_operation_pairing
 fn multiple_host_requests_settle_out_of_order_exactly_once() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -332,15 +304,7 @@ fn multiple_host_requests_settle_out_of_order_exactly_once() {
     })
     .unwrap();
     execution.wait().unwrap();
-    assert_eq!(
-        &*pool
-            .execute(runtime, "verify-order.js", "responsesAreDistinct")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "true"
-    );
+    assert_eq!(inspect(&pool, runtime, "responsesAreDistinct"), "true");
     assert_eq!(
         pool.respond(HostResponse {
             key: runtime,
@@ -356,7 +320,6 @@ fn multiple_host_requests_settle_out_of_order_exactly_once() {
 fn root_rejection_rejects_and_removes_sibling_request_resolvers() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -394,7 +357,6 @@ fn root_rejection_rejects_and_removes_sibling_request_resolvers() {
 fn response_identity_is_validated_without_consuming_the_request() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -437,8 +399,7 @@ fn single_worker_progresses_while_another_extension_awaits_host_work() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let waiting = key(1);
     let neighbor = key(2);
-    pool.load(waiting, IsolateConfig::default()).unwrap();
-    pool.load(neighbor, IsolateConfig::default()).unwrap();
+    load_neighbor(&pool, neighbor);
     let delayed = pool
         .execute_fixture_module(
             waiting,
@@ -447,15 +408,7 @@ fn single_worker_progresses_while_another_extension_awaits_host_work() {
         )
         .unwrap();
     let request = pool.receive_request().unwrap();
-    assert_eq!(
-        &*pool
-            .execute(neighbor, "neighbor.js", "6 * 7")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "42"
-    );
+    assert!(neighbor_answers(&pool, neighbor));
     pool.respond(HostResponse {
         key: waiting,
         id: request.id,
@@ -470,7 +423,6 @@ fn single_worker_progresses_while_another_extension_awaits_host_work() {
 fn sequential_host_requests_keep_the_root_active_until_the_last_response() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -503,16 +455,7 @@ fn sequential_host_requests_keep_the_root_active_until_the_last_response() {
     .unwrap();
     execution.wait().unwrap();
     assert_eq!(
-        &*pool
-            .execute(
-                runtime,
-                "verify-sequential.js",
-                "`${firstResponse}:${secondResponse}`"
-            )
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
+        inspect(&pool, runtime, "`${firstResponse}:${secondResponse}`"),
         "true:true"
     );
     pool.shutdown();
@@ -522,7 +465,6 @@ fn sequential_host_requests_keep_the_root_active_until_the_last_response() {
 fn mismatched_typed_response_rejects_the_javascript_request() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -547,7 +489,6 @@ fn mismatched_typed_response_rejects_the_javascript_request() {
 fn unload_settles_waiting_execution_and_rejects_stale_responses() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let first = key(1);
-    pool.load(first, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             first,
@@ -574,7 +515,6 @@ fn unload_settles_waiting_execution_and_rejects_stale_responses() {
     );
 
     let replacement = ExtensionKey::new(first.extension, ExtensionLifecycleId::new(2));
-    pool.load(replacement, IsolateConfig::default()).unwrap();
     let replacement_execution = pool
         .execute_fixture_module(
             replacement,
@@ -606,7 +546,6 @@ fn unload_settles_waiting_execution_and_rejects_stale_responses() {
 fn shutdown_and_forced_termination_settle_pending_executions() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -624,7 +563,6 @@ fn shutdown_and_forced_termination_settle_pending_executions() {
 
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(2);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -654,14 +592,15 @@ fn shutdown_and_forced_termination_settle_pending_executions() {
 fn host_error_response_rejects_the_request_and_propagates_from_the_root() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    let execution = pool
-        .execute_fixture_module(
-            runtime,
-            "file:///fixtures/request-error.js",
+    load_phases(
+        &pool,
+        runtime,
+        &[
             "import * as knot from 'knot'; const { workbench } = knot; await workbench.writeClipboardText('wait');",
-        )
-        .unwrap();
+            "globalThis.recovered = true;",
+        ],
+    );
+    let execution = evaluate(&pool, runtime, ConfigPhase::PreInit);
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
         key: runtime,
@@ -672,16 +611,11 @@ fn host_error_response_rejects_the_request_and_propagates_from_the_root() {
     let error = execution.wait().unwrap_err();
     assert_eq!(error.kind(), RuntimeErrorKind::Rejection);
     assert!(error.message().contains("RevisionConflict"));
-    assert_eq!(error.source(), Some("file:///fixtures/request-error.js"));
-    assert_eq!(
-        &*pool
-            .execute(runtime, "recover-after-host-error.js", "6 * 7")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value,
-        "42"
-    );
+    assert_eq!(error.source(), Some("file:///config/knot/pre-init.js"));
+    evaluate(&pool, runtime, ConfigPhase::PostInit)
+        .wait()
+        .unwrap();
+    assert_eq!(inspect(&pool, runtime, "recovered"), "true");
     pool.shutdown();
 }
 
@@ -689,7 +623,6 @@ fn host_error_response_rejects_the_request_and_propagates_from_the_root() {
 fn a_host_error_reaches_javascript_with_a_stable_name_and_its_code() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(2);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -713,7 +646,7 @@ fn a_host_error_reaches_javascript_with_a_stable_name_and_its_code() {
     .unwrap();
     execution.wait().unwrap();
     assert_eq!(
-        run(&pool, runtime, "hostError"),
+        inspect(&pool, runtime, "hostError"),
         "KnotHostError:ProbeFailed"
     );
     pool.shutdown();

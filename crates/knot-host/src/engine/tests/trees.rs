@@ -5,7 +5,6 @@ use knot_protocol::{FontFace, StyledRange, TextStyle};
 fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(195);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/provider-data.js", r#"
       import { editor, workbench } from "knot";
       await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: {
@@ -65,14 +64,11 @@ fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
             "{parent}: {result:?}"
         );
     }
-    pool.execute(
+    inspect(
+        &pool,
         runtime,
-        "restore-prototype.js",
         "delete Object.prototype.toJSON; delete Object.prototype.error",
-    )
-    .unwrap()
-    .wait()
-    .unwrap();
+    );
     pool.shutdown();
 }
 
@@ -80,7 +76,6 @@ fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
 fn a_tree_provider_answers_in_pages() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(198);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/pages.js", r#"
       import { workbench } from "knot";
       const row = (label) => ({ id: "id", label, collapsibleState: "none" });
@@ -158,7 +153,6 @@ fn a_tree_provider_answers_in_pages() {
 fn tree_item_tooltip_reaches_native_and_must_be_text() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(197);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/tooltip.js", r#"
       import { workbench } from "knot";
       await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: {
@@ -215,7 +209,6 @@ fn tree_item_tooltip_reaches_native_and_must_be_text() {
 fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(198);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/pieces.js", r#"
       import { workbench } from "knot";
       await workbench.registerView({ id: "example.outline", title: "Outline", content: { kind: "tree", provider: {
@@ -323,7 +316,6 @@ fn tree_items_carry_a_graph_and_the_cells_their_view_has_columns_for() {
 
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(197);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/graph.js", r#"
       import { workbench } from "knot";
       const line = (from, to) => ({ from, to, color: "graph.color1" });

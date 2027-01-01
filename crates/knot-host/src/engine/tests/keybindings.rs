@@ -4,7 +4,6 @@ use super::*;
 fn keybinding_calls_are_void_and_one_turn_sends_one_ordered_batch() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(180);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -69,7 +68,6 @@ fn keybinding_calls_are_void_and_one_turn_sends_one_ordered_batch() {
 fn keybinding_batch_settles_before_await_continuation_and_rejects_turn_errors() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(181);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
         .execute_fixture_module(
             runtime,
@@ -136,18 +134,22 @@ fn keybinding_batch_settles_before_await_continuation_and_rejects_turn_errors() 
 fn invalid_keybinding_input_is_queued_for_batch_diagnostics() {
     let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(182);
-    pool.load(runtime, IsolateConfig::default()).unwrap();
-    let execution = pool
-        .execute_fixture_module(
-            runtime,
-            "file:///fixtures/invalid-keybinding.js",
+    load_phases(
+        &pool,
+        runtime,
+        &[
             r#"
                 import * as knot from "knot";
                 knot.keymaps.bind("cmd-r", "file.open");
                 if (knot.keymaps.bind("cmd-n", 42) !== undefined) throw new Error("invalid call returned a value");
             "#,
-        )
-        .unwrap();
+            r#"
+                import * as knot from "knot";
+                knot.keymaps.bind("cmd-r", { name: "file.open", arguments: { marker: Infinity } });
+            "#,
+        ],
+    );
+    let execution = evaluate(&pool, runtime, ConfigPhase::PreInit);
     let request = pool
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
@@ -165,21 +167,9 @@ fn invalid_keybinding_input_is_queued_for_batch_diagnostics() {
     })
     .unwrap();
     let error = execution.wait().unwrap_err();
-    assert_eq!(
-        error.source(),
-        Some("file:///fixtures/invalid-keybinding.js")
-    );
+    assert_eq!(error.source(), Some("file:///config/knot/pre-init.js"));
     assert!(error.message().contains("operation 2"));
-    let execution = pool
-        .execute_fixture_module(
-            runtime,
-            "file:///fixtures/invalid-binding-arguments.js",
-            r#"
-                import * as knot from "knot";
-                knot.keymaps.bind("cmd-r", { name: "file.open", arguments: { marker: Infinity } });
-            "#,
-        )
-        .unwrap();
+    let execution = evaluate(&pool, runtime, ConfigPhase::PostInit);
     let request = pool
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();

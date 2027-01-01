@@ -493,16 +493,6 @@ struct BufferChangeQueueState {
     queued: usize,
 }
 
-enum RootEvaluation {
-    #[cfg(test)]
-    Script {
-        source: Arc<str>,
-    },
-    Module {
-        source: Option<Arc<str>>,
-    },
-}
-
 enum ProviderCall {
     Tree {
         request: TreeChildrenRequest,

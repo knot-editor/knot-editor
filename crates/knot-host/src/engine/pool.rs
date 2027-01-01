@@ -140,11 +140,6 @@ impl RuntimePool {
             .map(|receiver| EngineEventInbox { receiver })
     }
 
-    #[cfg(test)]
-    pub fn load(&self, key: ExtensionKey, config: IsolateConfig) -> Result<(), RuntimePoolError> {
-        self.load_with_graph(key, config, None)
-    }
-
     fn load_with_graph(
         &self,
         key: ExtensionKey,
@@ -293,68 +288,6 @@ impl RuntimePool {
                 },
             },
         )?;
-        Ok(RuntimeExecution {
-            result: Some(result),
-            completion,
-        })
-    }
-
-    #[cfg(test)]
-    pub fn execute(
-        &self,
-        key: ExtensionKey,
-        source_name: impl Into<Arc<str>>,
-        source: impl Into<Arc<str>>,
-    ) -> Result<RuntimeExecution, RuntimePoolError> {
-        let capsule = self.capsule(key)?;
-        let (result_sender, result) = tokio::sync::oneshot::channel();
-        let (_, completion) = self
-            .scheduler
-            .as_ref()
-            .expect("runtime pool is active")
-            .handle()
-            .enqueue_root(
-                key,
-                EngineTurn {
-                    capsule,
-                    work: EngineWork::Script {
-                        source_name: source_name.into(),
-                        source: source.into(),
-                        result: result_sender,
-                    },
-                },
-            )?;
-        Ok(RuntimeExecution {
-            result: Some(result),
-            completion,
-        })
-    }
-
-    #[cfg(test)]
-    pub fn execute_fixture_module(
-        &self,
-        key: ExtensionKey,
-        specifier: impl Into<Arc<str>>,
-        source: impl Into<Arc<str>>,
-    ) -> Result<RuntimeExecution, RuntimePoolError> {
-        let capsule = self.capsule(key)?;
-        let (result_sender, result) = tokio::sync::oneshot::channel();
-        let (_, completion) = self
-            .scheduler
-            .as_ref()
-            .expect("runtime pool is active")
-            .handle()
-            .enqueue_root(
-                key,
-                EngineTurn {
-                    capsule,
-                    work: EngineWork::FixtureModule {
-                        specifier: specifier.into(),
-                        source: source.into(),
-                        result: result_sender,
-                    },
-                },
-            )?;
         Ok(RuntimeExecution {
             result: Some(result),
             completion,

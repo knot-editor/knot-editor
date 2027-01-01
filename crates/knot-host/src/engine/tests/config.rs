@@ -123,15 +123,7 @@ fn personal_config_imports_the_contract_of_a_package_added_after_validation() {
         .unwrap()
         .wait()
         .unwrap();
-    assert_eq!(
-        pool.execute(runtime, "verify.js", "contract")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value
-            .as_ref(),
-        "rows"
-    );
+    assert_eq!(inspect(&pool, runtime, "contract"), "rows");
     pool.unload(runtime).unwrap();
     pool.shutdown();
 }
@@ -157,15 +149,7 @@ fn personal_config_can_have_only_post_init() {
         .unwrap()
         .wait()
         .unwrap();
-    assert_eq!(
-        pool.execute(runtime, "verify.js", "postOnly")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value
-            .as_ref(),
-        "true"
-    );
+    assert_eq!(inspect(&pool, runtime, "postOnly"), "true");
     pool.unload(runtime).unwrap();
     pool.shutdown();
 }
@@ -230,15 +214,7 @@ fn personal_config_phases_share_one_awaited_lifecycle() {
         .unwrap()
         .wait()
         .unwrap();
-    assert_eq!(
-        pool.execute(runtime, "verify.js", "phaseOrder.join(',')")
-            .unwrap()
-            .wait()
-            .unwrap()
-            .value
-            .as_ref(),
-        "pre,post"
-    );
+    assert_eq!(inspect(&pool, runtime, "phaseOrder.join(',')"), "pre,post");
     pool.unload(runtime).unwrap();
     assert!(matches!(
         inbox.receive_timeout(Duration::from_secs(1)),

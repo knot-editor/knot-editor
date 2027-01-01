@@ -108,7 +108,7 @@ Gates are V8 callbacks in `engine/testing.rs`, `RuntimePool::new` takes a hook
 run at the start of each turn, and only the tests of `knot-host` pass the
 unprotected platform.
 
-### 10. Engine tests load real modules
+### 10. Engine tests load real modules 🚧
 
 **Implementation context**
 - Delete `EngineWork::Script`, `EngineWork::FixtureModule`,
