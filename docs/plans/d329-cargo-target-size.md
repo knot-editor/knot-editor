@@ -90,36 +90,12 @@ cycles, affecting CI, or imposing local Cargo settings on other contributors.
 
 ## Checkpoints
 
-### 1. 🚧 Profile diet and test binary trim
+### 1. ✅ Profile diet and test binary trim
 
-**Deliverables**
-- Drop debuginfo on third-party crates and `knot-grammars` in `dev`.
-- Stop building `harness = false` benchmarks during `nextest` runs.
-- Fold `tests/handler_linking.rs` into `crates/knot-app/tests/app/`.
-
-**Implementation context**
-- `Cargo.toml`: add `[profile.dev.package."*"]` with `debug = 0`, and add
-  `debug = 0` under the existing `[profile.dev.package.knot-grammars]`.
-- Remove `--benches` from `justfile` (`test`), `.github/workflows/ci.yml`
-  (`rust` job), `.github/workflows/nightly.yml`,
-  `.github/workflows/nightly-windows.yml`, `scripts/test-timings.py`, and
-  `docs/development.md`.
-- Move `tests/handler_linking.rs` to `crates/knot-app/tests/app/handler_linking.rs`,
-  wire `mod handler_linking;` in `crates/knot-app/tests/app/main.rs`, update
-  the bootstrap path from `concat!(env!("CARGO_MANIFEST_DIR"), "/crates/knot-host/src/js/bootstrap")`
-  to `concat!(env!("CARGO_MANIFEST_DIR"), "/../knot-host/src/js/bootstrap")`,
-  and delete `tests/handler_linking.rs`.
-- Update `.github/workflows/ci.yml` (`platforms` job) from
-  `cargo test --locked --test handler_linking` to
-  `cargo test --locked -p knot-app --test app product_library_links_every_facade_capability`.
-
-**Tests:** `just check` (verifies `clippy --all-targets` still compiles all
-benches, `nextest --workspace --tests` runs the moved `handler_linking` test,
-and `actionlint` accepts the workflow edits).
-
-**Review gate:** `just check`.
-
-**Model:** Sonnet; small, mechanical profile, test-move, and workflow edits.
+Dependencies and `knot-grammars` build without debuginfo in `dev`, `nextest`
+runs no longer link the benches, and the handler linking test lives in the
+`knot-app` test binary. See [development](../development.md). The `platforms`
+CI job's new test command has only been run on macOS locally, not on Windows.
 
 ### 2. Layout-aware build-directory sweeper and unit tests
 
