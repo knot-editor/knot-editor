@@ -1,10 +1,9 @@
 use super::*;
+use knot_protocol::ExtensionId;
+use knot_protocol::ExtensionLifecycleId;
 
-fn owner(lifecycle: u64) -> DecorationOwner {
-    DecorationOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(lifecycle),
-    }
+fn owner(lifecycle: u64) -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle))
 }
 
 fn uri(text: &str) -> ResourceUri {
@@ -277,31 +276,23 @@ fn removing_a_source_or_lifecycle_removes_its_decorations() {
         .unwrap();
     assert_eq!(color_of(&registry, "file:///a").unwrap(), "vcs.modified");
     assert!(registry.remove_lifecycle(
-        ExtensionId::new(1),
-        ExtensionLifecycleId::new(2),
+        ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(2)),
         &OwnerScope::default()
     ));
     assert_eq!(color_of(&registry, "file:///a").unwrap(), "vcs.added");
     assert!(registry.remove_source(owner(1), first, &OwnerScope::default()));
     assert!(registry.lookup(&uri("file:///a")).is_none());
     assert!(!registry.remove_lifecycle(
-        ExtensionId::new(1),
-        ExtensionLifecycleId::new(1),
+        ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
         &OwnerScope::default()
     ));
 }
 
 #[test]
 fn a_folder_configurations_decorations_stop_at_its_root() {
-    let owner = DecorationOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(1),
-    };
+    let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
     let mut owners = OwnerScope::default();
-    owners.admit(
-        ExtensionKey::new(owner.extension, owner.lifecycle),
-        &uri("file:///work/a"),
-    );
+    owners.admit(owner, &uri("file:///work/a"));
     let mut registry = DecorationRegistry::default();
     let source = registry.create_source(owner);
     let error = ResourceDecoration {

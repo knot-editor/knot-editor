@@ -8,18 +8,13 @@ use std::{
 };
 
 use super::condition::{Condition, ContextScope};
-use knot_protocol::{
-    CommandName, CommandRegistrationId, ExtensionId, ExtensionKey, ExtensionLifecycleId, ViewId,
-};
+use knot_protocol::{CommandName, CommandRegistrationId, ExtensionKey, ViewId};
 
 /// The application owner of a discoverable command definition.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CommandOwner {
     Native,
-    Extension {
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    },
+    Extension(ExtensionKey),
 }
 
 impl CommandOwner {
@@ -27,10 +22,7 @@ impl CommandOwner {
     pub fn key(self) -> Option<ExtensionKey> {
         match self {
             Self::Native => None,
-            Self::Extension {
-                extension,
-                lifecycle,
-            } => Some(ExtensionKey::new(extension, lifecycle)),
+            Self::Extension(owner) => Some(owner),
         }
     }
 }
@@ -132,8 +124,7 @@ pub type SharedCommandCatalog = Rc<RefCell<CommandCatalog>>;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CommandTarget {
     pub registration: CommandRegistrationId,
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub owner: ExtensionKey,
 }
 
 /// The authoritative dispatch target for one globally owned command name.
@@ -167,8 +158,7 @@ impl CommandCatalog {
         &mut self,
         name: CommandName,
         metadata: CommandMetadata,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
     ) -> Result<CommandRegistrationId, CommandCatalogError> {
         if self.by_name.contains_key(&name) {
             return Err(CommandCatalogError::NameInUse);
@@ -184,10 +174,7 @@ impl CommandCatalog {
                 definition: CommandDefinition::new(
                     name.clone(),
                     metadata,
-                    CommandOwner::Extension {
-                        extension,
-                        lifecycle,
-                    },
+                    CommandOwner::Extension(owner),
                 ),
                 extension_registration: Some(id),
             },
@@ -237,8 +224,7 @@ impl CommandCatalog {
         &mut self,
         kind: String,
         name: CommandName,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
     ) -> Result<CommandRegistrationId, CommandCatalogError> {
         if !self.declared_view_kinds.contains(&kind) {
             return Err(CommandCatalogError::ViewNotFound);
@@ -257,8 +243,7 @@ impl CommandCatalog {
             .expect("command registration space exhausted");
         let target = CommandTarget {
             registration,
-            extension,
-            lifecycle,
+            owner,
         };
         for (view, kind) in &self.view_kinds {
             if kind == &key.0 {
@@ -327,15 +312,11 @@ impl CommandCatalog {
             .ok_or(CommandCatalogError::NotFound)?;
         match entry.definition.owner {
             CommandOwner::Native => Ok(CommandTargetKind::Native),
-            CommandOwner::Extension {
-                extension,
-                lifecycle,
-            } => Ok(CommandTargetKind::Extension(CommandTarget {
+            CommandOwner::Extension(owner) => Ok(CommandTargetKind::Extension(CommandTarget {
                 registration: entry
                     .extension_registration
                     .expect("extension definitions have registrations"),
-                extension,
-                lifecycle,
+                owner,
             })),
         }
     }
@@ -351,18 +332,12 @@ impl CommandCatalog {
     pub fn unregister(
         &mut self,
         id: CommandRegistrationId,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
     ) -> Result<(), CommandCatalogError> {
         match self.by_id.get(&id).ok_or(CommandCatalogError::NotFound)? {
             CommandRegistrationScope::Global(name) => {
                 let entry = self.by_name.get(name).expect("command indexes agree");
-                if entry.definition.owner
-                    != (CommandOwner::Extension {
-                        extension,
-                        lifecycle,
-                    })
-                {
+                if entry.definition.owner != CommandOwner::Extension(owner) {
                     return Err(CommandCatalogError::NotFound);
                 }
                 let name = name.clone();
@@ -372,9 +347,11 @@ impl CommandCatalog {
             }
             CommandRegistrationScope::View(kind, name) => {
                 let key = (kind.clone(), name.clone());
-                if self.view_handlers.get(&key).is_none_or(|target| {
-                    (target.extension, target.lifecycle) != (extension, lifecycle)
-                }) {
+                if self
+                    .view_handlers
+                    .get(&key)
+                    .is_none_or(|target| target.owner != owner)
+                {
                     return Err(CommandCatalogError::NotFound);
                 }
                 self.by_id.remove(&id);
@@ -385,17 +362,12 @@ impl CommandCatalog {
         Ok(())
     }
 
-    pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) {
         let registrations: Vec<_> = self
             .by_name
             .iter()
             .filter_map(|(name, entry)| {
-                if entry.definition.owner
-                    != (CommandOwner::Extension {
-                        extension,
-                        lifecycle,
-                    })
-                {
+                if entry.definition.owner != CommandOwner::Extension(owner) {
                     return None;
                 }
                 Some((
@@ -412,15 +384,14 @@ impl CommandCatalog {
             self.remove_view_handlers_for_command(&name);
         }
         self.view_handlers.retain(|_, target| {
-            if (target.extension, target.lifecycle) == (extension, lifecycle) {
+            if target.owner == owner {
                 self.by_id.remove(&target.registration);
                 false
             } else {
                 true
             }
         });
-        self.by_view
-            .retain(|_, target| (target.extension, target.lifecycle) != (extension, lifecycle));
+        self.by_view.retain(|_, target| target.owner != owner);
     }
 
     fn remove_view_handlers_for_command(&mut self, name: &CommandName) {
@@ -446,12 +417,12 @@ impl Default for CommandCatalog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
     #[test]
     fn command_names_belong_to_one_extension_lifetime() {
         let mut catalog = CommandCatalog::new();
-        let extension = ExtensionId::new(7);
-        let lifecycle = ExtensionLifecycleId::new(3);
+        let owner = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3));
         assert_eq!(
             catalog.resolve_extension("knot.fixture.missing"),
             Err(CommandCatalogError::NotFound)
@@ -464,8 +435,7 @@ mod tests {
                     icon: Some("pencil".into()),
                     ..CommandMetadata::from("Edit fixture")
                 },
-                extension,
-                lifecycle,
+                owner,
             )
             .unwrap();
 
@@ -480,60 +450,50 @@ mod tests {
                 icon: Some("pencil".into()),
                 when: Condition::default(),
                 opens: false,
-                owner: CommandOwner::Extension {
-                    extension,
-                    lifecycle,
-                },
+                owner: CommandOwner::Extension(owner),
             }]
         );
         assert_eq!(
             catalog.resolve_extension("knot.fixture.edit").unwrap(),
             CommandTarget {
                 registration,
-                extension,
-                lifecycle,
+                owner,
             }
         );
         assert_eq!(
             catalog.resolve("knot.fixture.edit"),
             Ok(CommandTargetKind::Extension(CommandTarget {
                 registration,
-                extension,
-                lifecycle,
+                owner,
             }))
         );
         assert_eq!(
             catalog.register_extension(
                 "knot.fixture.edit".into(),
                 "Other edit".into(),
-                ExtensionId::new(8),
-                ExtensionLifecycleId::new(4),
+                ExtensionKey::new(ExtensionId::new(8), ExtensionLifecycleId::new(4)),
             ),
             Err(CommandCatalogError::NameInUse)
         );
         assert_eq!(
-            catalog.unregister(registration, extension, ExtensionLifecycleId::new(4)),
+            catalog.unregister(
+                registration,
+                ExtensionKey::new(owner.extension, ExtensionLifecycleId::new(4))
+            ),
             Err(CommandCatalogError::NotFound)
         );
-        catalog
-            .unregister(registration, extension, lifecycle)
-            .unwrap();
+        catalog.unregister(registration, owner).unwrap();
         assert_eq!(
             catalog.resolve_extension("knot.fixture.edit"),
             Err(CommandCatalogError::NotFound)
         );
 
         let replacement = catalog
-            .register_extension(
-                "knot.fixture.edit".into(),
-                "Edit fixture".into(),
-                extension,
-                lifecycle,
-            )
+            .register_extension("knot.fixture.edit".into(), "Edit fixture".into(), owner)
             .unwrap();
-        catalog.remove_lifecycle(extension, lifecycle);
+        catalog.remove_lifecycle(owner);
         assert_eq!(
-            catalog.unregister(replacement, extension, lifecycle),
+            catalog.unregister(replacement, owner),
             Err(CommandCatalogError::NotFound)
         );
     }
@@ -541,8 +501,7 @@ mod tests {
     #[test]
     fn native_command_names_remain_reserved_across_extension_cleanup() {
         let mut catalog = CommandCatalog::new();
-        let extension = ExtensionId::new(7);
-        let lifecycle = ExtensionLifecycleId::new(3);
+        let owner = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3));
 
         catalog
             .register_native("fixture.copy".into(), "Copy".into())
@@ -560,12 +519,7 @@ mod tests {
             Err(CommandCatalogError::NameInUse)
         );
         assert_eq!(
-            catalog.register_extension(
-                "fixture.copy".into(),
-                "Replacement copy".into(),
-                extension,
-                lifecycle,
-            ),
+            catalog.register_extension("fixture.copy".into(), "Replacement copy".into(), owner),
             Err(CommandCatalogError::NameInUse)
         );
 
@@ -573,15 +527,14 @@ mod tests {
             .register_extension(
                 "example.transform".into(),
                 "Transform Selection".into(),
-                extension,
-                lifecycle,
+                owner,
             )
             .unwrap();
         assert_eq!(
             catalog.register_native("example.transform".into(), "Native transform".into()),
             Err(CommandCatalogError::NameInUse)
         );
-        catalog.remove_lifecycle(extension, lifecycle);
+        catalog.remove_lifecycle(owner);
 
         assert_eq!(
             catalog.definitions().cloned().collect::<Vec<_>>(),
@@ -601,8 +554,7 @@ mod tests {
             catalog.register_extension(
                 "fixture.copy".into(),
                 "Replacement copy".into(),
-                extension,
-                ExtensionLifecycleId::new(4),
+                ExtensionKey::new(owner.extension, ExtensionLifecycleId::new(4)),
             ),
             Err(CommandCatalogError::NameInUse)
         );
@@ -613,8 +565,7 @@ mod tests {
         let mut catalog = CommandCatalog::new();
         let first_view = ViewId::new(11);
         let second_view = ViewId::new(12);
-        let extension = ExtensionId::new(7);
-        let lifecycle = ExtensionLifecycleId::new(3);
+        let owner = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3));
         catalog
             .register_native("copy".into(), "Copy".into())
             .unwrap();
@@ -622,15 +573,15 @@ mod tests {
         catalog.bind_view("outline", first_view).unwrap();
 
         assert_eq!(
-            catalog.register_view_handler("outline".into(), "missing".into(), extension, lifecycle),
+            catalog.register_view_handler("outline".into(), "missing".into(), owner),
             Err(CommandCatalogError::NotFound)
         );
         let first = catalog
-            .register_view_handler("outline".into(), "copy".into(), extension, lifecycle)
+            .register_view_handler("outline".into(), "copy".into(), owner)
             .unwrap();
         catalog.bind_view("outline", second_view).unwrap();
         assert_eq!(
-            catalog.register_view_handler("outline".into(), "copy".into(), extension, lifecycle),
+            catalog.register_view_handler("outline".into(), "copy".into(), owner),
             Err(CommandCatalogError::NameInUse)
         );
         assert_eq!(catalog.definitions().count(), 1);
@@ -650,7 +601,10 @@ mod tests {
             first
         );
         assert_eq!(
-            catalog.unregister(first, extension, ExtensionLifecycleId::new(4)),
+            catalog.unregister(
+                first,
+                ExtensionKey::new(owner.extension, ExtensionLifecycleId::new(4))
+            ),
             Err(CommandCatalogError::NotFound)
         );
         catalog.remove_view(first_view);
@@ -662,15 +616,15 @@ mod tests {
                 .registration,
             first
         );
-        assert_eq!(catalog.unregister(first, extension, lifecycle), Ok(()));
+        assert_eq!(catalog.unregister(first, owner), Ok(()));
         assert_eq!(catalog.resolve_view(second_view, "copy"), None);
         let replacement = catalog
-            .register_view_handler("outline".into(), "copy".into(), extension, lifecycle)
+            .register_view_handler("outline".into(), "copy".into(), owner)
             .unwrap();
-        catalog.remove_lifecycle(extension, lifecycle);
+        catalog.remove_lifecycle(owner);
         assert_eq!(catalog.resolve_view(second_view, "copy"), None);
         assert_eq!(
-            catalog.unregister(replacement, extension, lifecycle),
+            catalog.unregister(replacement, owner),
             Err(CommandCatalogError::NotFound)
         );
         assert_eq!(catalog.resolve("copy"), Ok(CommandTargetKind::Native));
@@ -691,15 +645,13 @@ mod tests {
                 },
             )
             .unwrap();
-        let (extension, lifecycle) = (ExtensionId::new(1), ExtensionLifecycleId::new(1));
+        let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
         catalog
-            .register_extension("folder".into(), "Folder".into(), extension, lifecycle)
+            .register_extension("folder".into(), "Folder".into(), owner)
             .unwrap();
         let root = crate::resource::ResourceUri::parse("file:///work").unwrap();
         let mut scope = ContextScope::default();
-        scope
-            .owners
-            .admit(ExtensionKey::new(extension, lifecycle), &root);
+        scope.owners.admit(owner, &root);
         assert!(catalog.available("plain", &scope));
         assert!(catalog.available("missing", &scope));
         assert!(!catalog.available("gated", &scope));
@@ -732,10 +684,10 @@ mod tests {
             icon: None,
             when: Condition::default(),
             opens: false,
-            owner: CommandOwner::Extension {
-                extension: ExtensionId::new(7),
-                lifecycle: ExtensionLifecycleId::new(3),
-            },
+            owner: CommandOwner::Extension(ExtensionKey::new(
+                ExtensionId::new(7),
+                ExtensionLifecycleId::new(3),
+            )),
         };
 
         assert_eq!(native.name.as_ref(), "fixture.copy");
@@ -744,10 +696,10 @@ mod tests {
         assert_eq!(extension.name.as_ref(), "example.transform");
         assert_eq!(
             extension.owner,
-            CommandOwner::Extension {
-                extension: ExtensionId::new(7),
-                lifecycle: ExtensionLifecycleId::new(3),
-            }
+            CommandOwner::Extension(ExtensionKey::new(
+                ExtensionId::new(7),
+                ExtensionLifecycleId::new(3)
+            ))
         );
     }
 }

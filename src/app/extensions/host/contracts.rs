@@ -67,10 +67,9 @@ impl ProductExtensionHost {
             .map(
                 |provider| crate::app::completion::CompletionProviderRegistration {
                     id: provider.id,
-                    extension: provider.extension,
-                    lifecycle: provider.lifecycle,
+                    owner: provider.owner,
                     label: self
-                        .lifecycle_label(ExtensionKey::new(provider.extension, provider.lifecycle))
+                        .lifecycle_label(provider.owner)
                         .unwrap_or_else(|| provider.contract.name.clone()),
                     trigger_characters: provider.trigger_characters.clone(),
                 },
@@ -198,7 +197,7 @@ impl ProductExtensionHost {
                     let execution = self
                         .pool
                         .call_provider(
-                            ExtensionKey::new(provider.extension, provider.lifecycle),
+                            provider.owner,
                             knot_protocol::ProviderCallRequest {
                                 registration: request.registration,
                                 method: method.into(),
@@ -279,7 +278,7 @@ impl ProductExtensionHost {
             .providers()
             .contracts(KNOT_CONTRACTS, &name)
             .filter(|provider| {
-                let owner = ExtensionKey::new(provider.extension, provider.lifecycle);
+                let owner = provider.owner;
                 owners.applies_to(owner, document.resource_uri())
             })
             .last()?;
@@ -288,7 +287,7 @@ impl ProductExtensionHost {
         let execution = self
             .pool
             .call_provider(
-                ExtensionKey::new(provider.extension, provider.lifecycle),
+                provider.owner,
                 knot_protocol::ProviderCallRequest {
                     registration: provider.id,
                     method: method.into(),
@@ -314,7 +313,7 @@ impl ProductExtensionHost {
         let owners = crate::app::folder_config::owner_scope(cx);
         let mut providers = self.completion_providers();
         providers.retain(|provider| {
-            let owner = ExtensionKey::new(provider.extension, provider.lifecycle);
+            let owner = provider.owner;
             owners.applies_to(owner, resource)
         });
         providers

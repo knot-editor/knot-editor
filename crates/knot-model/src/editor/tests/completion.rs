@@ -1,7 +1,7 @@
 //! Completion sessions: following edits in their word, refiltering, closing,
 //! and accepting with Enter's and Tab's ranges.
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
 
 use super::*;
 use crate::completion::{
@@ -12,8 +12,7 @@ use crate::completion::{
 fn providers() -> Vec<CompletionProviderRegistration> {
     vec![CompletionProviderRegistration {
         id: ProviderRegistrationId::new(1),
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(1),
+        owner: ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
         label: "fixture".into(),
         trigger_characters: Vec::new(),
     }]

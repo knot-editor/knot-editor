@@ -19,7 +19,7 @@ fn recovered_text_is_dirty_against_its_baseline_without_undo_history() {
 fn reset_to_text_leaves_a_fresh_buffer_over_the_same_identity() {
     let mut model = BufferModel::from_text("one\ntwo");
     model.set_language(Some("rust".into()), true);
-    let source = ContributionSource::fixture();
+    let source = fixture_owner();
     let mark = model.create_mark(source, 1).unwrap();
     model.replace(0..3, "ONE").unwrap();
     assert!(model.take_pending_change().is_some());
@@ -267,7 +267,7 @@ fn read_only_models_keep_non_text_operations_available() {
 
     model
         .replace_contributions(
-            ContributionSource::fixture(),
+            fixture_owner(),
             &[EditorContribution {
                 range: ByteRange {
                     start_byte_offset: 0,
@@ -296,10 +296,7 @@ fn read_only_models_keep_non_text_operations_available() {
 #[test]
 fn contribution_sets_stabilize_and_replace_atomically() {
     let mut model = BufferModel::from_text("abc def");
-    let source = ContributionSource {
-        extension: ExtensionId::new(7),
-        lifecycle: ExtensionLifecycleId::new(3),
-    };
+    let source = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3));
     model
         .replace_contributions(
             source,
@@ -369,12 +366,9 @@ fn contribution_sets_stabilize_and_replace_atomically() {
 #[test]
 fn replacing_one_contribution_source_preserves_other_sources() {
     let mut model = BufferModel::from_text("abcdef");
-    let extension_source = ContributionSource {
-        extension: ExtensionId::new(7),
-        lifecycle: ExtensionLifecycleId::new(3),
-    };
+    let extension_source = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3));
     for (source, range, decoration) in [
-        (ContributionSource::fixture(), 0..2, "info"),
+        (fixture_owner(), 0..2, "info"),
         (extension_source, 2..4, "warning"),
     ] {
         model
@@ -425,7 +419,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
                     start_byte_offset: 0,
                     end_byte_offset: 2,
                 },
-                source: ContributionSource::fixture(),
+                source: fixture_owner(),
                 decoration: Some(Decoration::new("info", DecorationStyle::Wavy)),
                 gutter: None,
                 command: None,
@@ -451,7 +445,7 @@ fn replacing_one_contribution_source_preserves_other_sources() {
 #[test]
 fn empty_buffer_contributions_are_rejected_recoverably() {
     let mut model = BufferModel::from_text("");
-    let source = ContributionSource::fixture();
+    let source = fixture_owner();
 
     assert_eq!(
         model.replace_contributions(
@@ -480,14 +474,8 @@ fn empty_buffer_contributions_are_rejected_recoverably() {
 fn contribution_ownership_rejects_stale_lifecycles_and_cleans_up() {
     let mut model = BufferModel::from_text("abc");
     let extension = ExtensionId::new(7);
-    let source = ContributionSource {
-        extension,
-        lifecycle: ExtensionLifecycleId::new(3),
-    };
-    let stale_source = ContributionSource {
-        extension,
-        lifecycle: ExtensionLifecycleId::new(2),
-    };
+    let source = ExtensionKey::new(extension, ExtensionLifecycleId::new(3));
+    let stale_source = ExtensionKey::new(extension, ExtensionLifecycleId::new(2));
     model
         .replace_contributions(
             source,
@@ -511,15 +499,15 @@ fn contribution_ownership_rejects_stale_lifecycles_and_cleans_up() {
         Err(ContributionError::NotFound)
     );
     assert_eq!(model.resolved_contributions().len(), 1);
-    assert!(!model.remove_lifecycle_state(extension, ExtensionLifecycleId::new(2)));
-    assert!(model.remove_lifecycle_state(extension, ExtensionLifecycleId::new(3)));
+    assert!(!model.remove_lifecycle_state(stale_source));
+    assert!(model.remove_lifecycle_state(source));
     assert!(model.resolved_contributions().is_empty());
 }
 
 #[test]
 fn stabilization_prunes_consumed_contribution_metadata() {
     let mut model = BufferModel::from_text("abc def");
-    let source = ContributionSource::fixture();
+    let source = fixture_owner();
     model
         .replace_contributions(
             source,
@@ -550,19 +538,13 @@ fn stabilization_prunes_consumed_contribution_metadata() {
 fn decoration_precedence_is_application_owned_and_deterministic() {
     let mut model = BufferModel::from_text("abc");
     for (source, decoration) in [
-        (ContributionSource::fixture(), "warning"),
+        (fixture_owner(), "warning"),
         (
-            ContributionSource {
-                extension: ExtensionId::new(7),
-                lifecycle: ExtensionLifecycleId::new(3),
-            },
+            ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3)),
             "info",
         ),
         (
-            ContributionSource {
-                extension: ExtensionId::new(8),
-                lifecycle: ExtensionLifecycleId::new(1),
-            },
+            ExtensionKey::new(ExtensionId::new(8), ExtensionLifecycleId::new(1)),
             "diff.add",
         ),
     ] {
@@ -1236,11 +1218,8 @@ fn undo_group_rules_for_ownership_emptiness_and_replay() {
 #[test]
 fn marks_follow_edits_and_vanish_with_their_text() {
     let mut model = BufferModel::from_text("hello world");
-    let source = ContributionSource::fixture();
-    let other = ContributionSource {
-        extension: ExtensionId::new(2),
-        lifecycle: ExtensionLifecycleId::new(1),
-    };
+    let source = fixture_owner();
+    let other = ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1));
     let mark = model.create_mark(source, 6).unwrap();
     assert_eq!(model.mark_position(source, mark), Some(6));
     // Another lifecycle cannot read or remove it.
@@ -1273,7 +1252,7 @@ fn marks_follow_edits_and_vanish_with_their_text() {
 #[test]
 fn marks_validate_offsets_and_end_with_disposal_or_their_lifecycle() {
     let mut model = BufferModel::from_text("aé");
-    let source = ContributionSource::fixture();
+    let source = fixture_owner();
     assert_eq!(
         model.create_mark(source, 2),
         Err(ContributionError::InvalidRange)
@@ -1288,7 +1267,7 @@ fn marks_validate_offsets_and_end_with_disposal_or_their_lifecycle() {
     assert_eq!(model.mark_position(source, first), None);
     model.dispose_mark(source, first);
     assert_eq!(model.mark_position(source, second), Some(3));
-    assert!(!model.remove_lifecycle_state(source.extension, source.lifecycle));
+    assert!(!model.remove_lifecycle_state(source));
     assert_eq!(model.mark_position(source, second), None);
 
     // An empty buffer has no text to mark.
@@ -1357,18 +1336,19 @@ fn line_at_offset_requires_a_character_boundary_within_the_text() {
 
 #[test]
 fn subscriptions_belong_to_their_lifecycle_and_buffer() {
-    let (extension, other) = (ExtensionId::new(1), ExtensionId::new(2));
-    let lifecycle = ExtensionLifecycleId::new(1);
+    let [owner, other] = [1, 2].map(|extension| {
+        ExtensionKey::new(ExtensionId::new(extension), ExtensionLifecycleId::new(1))
+    });
     let (first, second) = (BufferHandle::new(1), BufferHandle::new(2));
     let mut registry = BufferSubscriptionRegistry::new();
-    let a = registry.subscribe(first, extension, lifecycle);
-    let b = registry.subscribe(second, other, lifecycle);
-    assert!(!registry.unsubscribe(a, other, lifecycle));
+    let a = registry.subscribe(first, owner);
+    let b = registry.subscribe(second, other);
+    assert!(!registry.unsubscribe(a, other));
     assert_eq!(registry.for_buffer(first).count(), 1);
     registry.remove_buffer(first);
     assert_eq!(registry.for_buffer(first).count(), 0);
-    registry.remove_lifecycle(other, lifecycle);
-    assert!(!registry.unsubscribe(b, other, lifecycle));
+    registry.remove_lifecycle(other);
+    assert!(!registry.unsubscribe(b, other));
 }
 
 fn found(model: &BufferModel, query: &str, options: FindOptions) -> Vec<Range<usize>> {

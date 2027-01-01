@@ -71,10 +71,7 @@ async fn define_setting(
     let request = context.request;
     context.foreground(|host, cx| {
         let key = definition.key.clone();
-        let owner = SettingOwner::Extension {
-            extension: request.key.extension,
-            lifecycle: request.key.lifecycle,
-        };
+        let owner = SettingOwner::Extension(request.key);
         let value_type = definition.value_type;
         let dropped = cx
             .default_global::<ApplicationSettings>()

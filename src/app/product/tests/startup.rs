@@ -1,6 +1,7 @@
 //! Launch gating, personal config phases, and installed-extension startup.
 use super::*;
 use crate::test_support::settle;
+use knot_protocol::ExtensionKey;
 
 #[test]
 fn launch_gate_keeps_requests_ordered_and_discards_them_on_failure() {
@@ -1553,7 +1554,7 @@ fn declarative_validation_and_hybrid_failures_roll_back_atomically_and_block_dep
     use crate::app::extensions::load::LoadResult;
     use crate::app::icons::defined_icon;
     use crate::app::theme::{ColorDefault, ColorDefinition};
-    use crate::app::themes::{ApplicationThemes, ThemeOwner};
+    use crate::app::themes::ApplicationThemes;
 
     let root = tempfile::tempdir().unwrap();
     let blocked_main = "throw new Error('dependent of failed declarative package must not run');";
@@ -1845,10 +1846,7 @@ fn declarative_validation_and_hybrid_failures_roll_back_atomically_and_block_dep
                 .is_err()
         );
 
-        let probe_owner = ThemeOwner {
-            extension: ExtensionId::new(9999),
-            lifecycle: ExtensionLifecycleId::new(1),
-        };
+        let probe_owner = ExtensionKey::new(ExtensionId::new(9999), ExtensionLifecycleId::new(1));
         for color_key in [
             "bad.query.color",
             "dup.color.first",

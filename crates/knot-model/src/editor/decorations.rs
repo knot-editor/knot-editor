@@ -91,10 +91,7 @@ impl EditorState {
     pub(super) fn project_contributions(&mut self, model: &BufferModel) {
         let mut contributions = model.resolved_contributions();
         for set in &self.view_decorations {
-            let source = ContributionSource {
-                extension: set.owner.extension,
-                lifecycle: set.owner.lifecycle,
-            };
+            let source = set.owner;
             // A deletion that consumed a range's text removed its anchor.
             contributions.extend(set.items.iter().filter_map(|(id, item)| {
                 let range = model.resolve_view_position(Some(*id))?;

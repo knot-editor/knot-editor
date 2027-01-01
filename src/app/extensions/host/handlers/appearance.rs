@@ -25,11 +25,8 @@ pub(crate) enum ThemeError {
     RegistrationNotFound,
 }
 
-fn theme_owner(context: &HostContext) -> ThemeOwner {
-    ThemeOwner {
-        extension: context.request.key.extension,
-        lifecycle: context.request.key.lifecycle,
-    }
+fn theme_owner(context: &HostContext) -> ExtensionKey {
+    context.request.key
 }
 
 /// A [`ThemeDefinition`] as an author gives it.
@@ -127,11 +124,8 @@ pub(crate) enum IconError {
     RegistrationNotFound,
 }
 
-fn icon_owner(context: &HostContext) -> IconOwner {
-    IconOwner {
-        extension: context.request.key.extension,
-        lifecycle: context.request.key.lifecycle,
-    }
+fn icon_owner(context: &HostContext) -> ExtensionKey {
+    context.request.key
 }
 
 /// The name of an icon.

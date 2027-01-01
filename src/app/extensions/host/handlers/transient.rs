@@ -111,8 +111,7 @@ pub(crate) struct ConfirmationArguments {
 
 fn transient_owner(request: &knot_protocol::RequestContext) -> TransientOwner {
     TransientOwner {
-        extension: request.key.extension,
-        lifecycle: request.key.lifecycle,
+        key: request.key,
         invocation: request.invocation,
         root: None,
     }

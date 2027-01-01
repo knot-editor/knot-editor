@@ -3024,8 +3024,7 @@ impl KnotWindow {
     pub(crate) fn cancel_transient(&mut self, owner: TransientOwner, cx: &mut Context<Self>) {
         let owned = |active: &ActiveTransient| {
             active.owner.is_some_and(|active| {
-                active.extension == owner.extension
-                    && active.lifecycle == owner.lifecycle
+                active.key == owner.key
                     && (owner.invocation.is_none() || active.invocation == owner.invocation)
             })
         };

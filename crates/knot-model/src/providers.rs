@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use knot_protocol::{ContractClientId, ExtensionId, ExtensionLifecycleId, ProviderRegistrationId};
+use knot_protocol::{ContractClientId, ExtensionKey, ProviderRegistrationId};
 
 use crate::contracts::{CallbackHandle, ContractBinding, ContractSchema};
 
@@ -36,8 +36,7 @@ impl ServedContract {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProviderRegistration {
     pub id: ProviderRegistrationId,
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub owner: ExtensionKey,
     pub contract: ServedContract,
     /// The characters that open a completion from this provider alone, for a
     /// `completion` provider; empty for others.
@@ -49,8 +48,7 @@ pub struct ProviderRegistration {
 #[derive(Clone, Debug)]
 pub struct ContractClient {
     pub id: ContractClientId,
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub owner: ExtensionKey,
     pub registration: ProviderRegistrationId,
     consumer: Arc<ContractSchema>,
     pub binding: ContractBinding,
@@ -61,8 +59,7 @@ pub struct ContractClient {
 struct Grant {
     callback: ProviderRegistrationId,
     disposable: bool,
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
+    owner: ExtensionKey,
 }
 
 #[derive(Debug, Default)]
@@ -83,8 +80,7 @@ impl ProviderRegistry {
 
     pub fn serve(
         &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
         contract: ServedContract,
         trigger_characters: Vec<char>,
     ) -> ProviderRegistrationId {
@@ -92,8 +88,7 @@ impl ProviderRegistry {
         let id = ProviderRegistrationId::new(self.next_registration);
         self.registrations.push(ProviderRegistration {
             id,
-            extension,
-            lifecycle,
+            owner,
             contract,
             trigger_characters,
         });
@@ -102,18 +97,10 @@ impl ProviderRegistry {
 
     /// Removes a registration the lifecycle owns, with the clients bound to
     /// it; false when it owns none under that identity.
-    pub fn unregister(
-        &mut self,
-        id: ProviderRegistrationId,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> bool {
+    pub fn unregister(&mut self, id: ProviderRegistrationId, owner: ExtensionKey) -> bool {
         let before = self.registrations.len();
-        self.registrations.retain(|registration| {
-            !(registration.id == id
-                && registration.extension == extension
-                && registration.lifecycle == lifecycle)
-        });
+        self.registrations
+            .retain(|registration| !(registration.id == id && registration.owner == owner));
         self.clients.retain(|client| client.registration != id);
         self.grants.retain(|grant| grant.callback != id);
         self.registrations.len() != before
@@ -148,15 +135,13 @@ impl ProviderRegistry {
     /// is gone.
     pub fn bind(
         &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
         registration: ProviderRegistrationId,
         consumer: ContractSchema,
     ) -> Option<ContractClientId> {
         let provider = &self.registration(registration)?.contract;
         if let Some(existing) = self.clients.iter().find(|client| {
-            (client.extension, client.lifecycle, client.registration)
-                == (extension, lifecycle, registration)
+            (client.owner, client.registration) == (owner, registration)
                 && *client.consumer == consumer
         }) {
             return Some(existing.id);
@@ -167,8 +152,7 @@ impl ProviderRegistry {
         let id = ContractClientId::new(self.next_client);
         self.clients.push(ContractClient {
             id,
-            extension,
-            lifecycle,
+            owner,
             registration,
             consumer,
             binding,
@@ -176,33 +160,27 @@ impl ProviderRegistry {
         Some(id)
     }
 
-    /// A client of `extension`'s and the registration it is bound to, while
+    /// A client of `consumer`'s and the registration it is bound to, while
     /// both are live.
     pub fn client(
         &self,
         id: ContractClientId,
-        extension: ExtensionId,
+        consumer: ExtensionKey,
     ) -> Option<(&ContractClient, &ProviderRegistration)> {
         let client = self
             .clients
             .iter()
-            .find(|client| client.id == id && client.extension == extension)?;
+            .find(|client| client.id == id && client.owner == consumer)?;
         Some((client, self.registration(client.registration)?))
     }
 
     /// Lets a lifecycle call the callbacks whose handles it received.
-    pub fn grant(
-        &mut self,
-        handles: &[CallbackHandle],
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) {
+    pub fn grant(&mut self, handles: &[CallbackHandle], owner: ExtensionKey) {
         for handle in handles {
             let grant = Grant {
                 callback: ProviderRegistrationId::new(handle.id),
                 disposable: handle.disposable,
-                extension,
-                lifecycle,
+                owner,
             };
             if !self.grants.contains(&grant) {
                 self.grants.push(grant);
@@ -211,16 +189,13 @@ impl ProviderRegistry {
     }
 
     /// The callback a lifecycle may call under `handle`, while it is live.
-    pub fn callback(
-        &self,
-        handle: u64,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> Option<&ProviderRegistration> {
+    pub fn callback(&self, handle: u64, owner: ExtensionKey) -> Option<&ProviderRegistration> {
         let id = ProviderRegistrationId::new(handle);
-        if !self.grants.iter().any(|grant| {
-            (grant.callback, grant.extension, grant.lifecycle) == (id, extension, lifecycle)
-        }) {
+        if !self
+            .grants
+            .iter()
+            .any(|grant| (grant.callback, grant.owner) == (id, owner))
+        {
             return None;
         }
         self.registration(id).filter(|registration| {
@@ -244,18 +219,13 @@ impl ProviderRegistry {
     /// Drops what a lifecycle registered and was granted, and returns the
     /// disposables of other lifecycles that it was the last to hold.
     #[must_use]
-    pub fn remove_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> Vec<ProviderRegistration> {
-        self.registrations.retain(|registration| {
-            (registration.extension, registration.lifecycle) != (extension, lifecycle)
-        });
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) -> Vec<ProviderRegistration> {
+        self.registrations
+            .retain(|registration| registration.owner != owner);
         let registrations = &self.registrations;
         let mut held = Vec::new();
         self.grants.retain(|grant| {
-            if (grant.extension, grant.lifecycle) == (extension, lifecycle) {
+            if grant.owner == owner {
                 held.push(CallbackHandle {
                     id: grant.callback.value(),
                     disposable: grant.disposable,
@@ -267,7 +237,7 @@ impl ProviderRegistry {
                 .any(|registration| registration.id == grant.callback)
         });
         self.clients.retain(|client| {
-            (client.extension, client.lifecycle) != (extension, lifecycle)
+            client.owner != owner
                 && registrations
                     .iter()
                     .any(|registration| registration.id == client.registration)
@@ -279,9 +249,10 @@ impl ProviderRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
-    fn owner(value: u64) -> (ExtensionId, ExtensionLifecycleId) {
-        (ExtensionId::new(value), ExtensionLifecycleId::new(1))
+    fn owner(value: u64) -> ExtensionKey {
+        ExtensionKey::new(ExtensionId::new(value), ExtensionLifecycleId::new(1))
     }
 
     fn schema(result: &str) -> ContractSchema {
@@ -293,12 +264,11 @@ mod tests {
 
     fn serve(
         registry: &mut ProviderRegistry,
-        owner: (ExtensionId, ExtensionLifecycleId),
+        owner: ExtensionKey,
         name: &str,
     ) -> ProviderRegistrationId {
         registry.serve(
-            owner.0,
-            owner.1,
+            owner,
             ServedContract {
                 owner: "@example/provider".into(),
                 name: name.into(),
@@ -314,14 +284,12 @@ mod tests {
         let first = serve(&mut registry, owner(1), "rows");
         let second = serve(&mut registry, owner(2), "rows");
 
-        let (extension, lifecycle) = owner(1);
         assert!(
-            !registry.unregister(second, extension, lifecycle),
+            !registry.unregister(second, owner(1)),
             "only the owner unregisters"
         );
-        let (extension, lifecycle) = owner(2);
-        assert!(registry.unregister(second, extension, lifecycle));
-        assert!(!registry.unregister(second, extension, lifecycle));
+        assert!(registry.unregister(second, owner(2)));
+        assert!(!registry.unregister(second, owner(2)));
 
         assert_eq!(
             registry
@@ -339,8 +307,7 @@ mod tests {
         serve(&mut registry, owner(2), "rows");
         serve(&mut registry, owner(2), "other");
 
-        let (extension, lifecycle) = owner(2);
-        assert!(registry.remove_lifecycle(extension, lifecycle).is_empty());
+        assert!(registry.remove_lifecycle(owner(2)).is_empty());
 
         assert_eq!(
             registry
@@ -354,8 +321,7 @@ mod tests {
                 .is_none()
         );
         let restarted = registry.serve(
-            extension,
-            ExtensionLifecycleId::new(2),
+            ExtensionKey::new(owner(2).extension, ExtensionLifecycleId::new(2)),
             ServedContract {
                 owner: "@example/provider".into(),
                 name: "rows".into(),
@@ -372,11 +338,10 @@ mod tests {
     #[test]
     fn a_callback_is_called_only_by_a_lifecycle_it_was_sent_to() {
         let mut registry = ProviderRegistry::new();
-        let (sender, sender_lifecycle) = owner(1);
-        let (receiver, receiver_lifecycle) = owner(2);
+        let sender = owner(1);
+        let receiver = owner(2);
         let callback = registry.serve(
             sender,
-            sender_lifecycle,
             ServedContract {
                 owner: CALLBACK_OWNER.into(),
                 name: CALLBACK_NAME.into(),
@@ -387,44 +352,25 @@ mod tests {
         let plain = serve(&mut registry, owner(1), "rows");
         let handle = callback.value();
 
-        assert!(
-            registry
-                .callback(handle, receiver, receiver_lifecycle)
-                .is_none()
-        );
-        registry.grant(
-            &[function(callback), function(plain)],
-            receiver,
-            receiver_lifecycle,
-        );
+        assert!(registry.callback(handle, receiver).is_none());
+        registry.grant(&[function(callback), function(plain)], receiver);
         assert_eq!(
-            registry
-                .callback(handle, receiver, receiver_lifecycle)
-                .map(|found| found.id),
+            registry.callback(handle, receiver).map(|found| found.id),
             Some(callback)
         );
         assert!(
-            registry
-                .callback(handle, ExtensionId::new(3), receiver_lifecycle)
-                .is_none(),
+            registry.callback(handle, owner(3)).is_none(),
             "another package may not call it"
         );
         assert!(
-            registry
-                .callback(plain.value(), receiver, receiver_lifecycle)
-                .is_none(),
+            registry.callback(plain.value(), receiver).is_none(),
             "only callbacks are called through handles"
         );
 
-        registry.unregister(callback, sender, sender_lifecycle);
-        assert!(
-            registry
-                .callback(handle, receiver, receiver_lifecycle)
-                .is_none()
-        );
+        registry.unregister(callback, sender);
+        assert!(registry.callback(handle, receiver).is_none());
         let again = registry.serve(
             sender,
-            sender_lifecycle,
             ServedContract {
                 owner: CALLBACK_OWNER.into(),
                 name: CALLBACK_NAME.into(),
@@ -432,18 +378,12 @@ mod tests {
             },
             Vec::new(),
         );
-        registry.grant(&[function(again)], receiver, receiver_lifecycle);
+        registry.grant(&[function(again)], receiver);
         assert!(
-            registry
-                .remove_lifecycle(receiver, receiver_lifecycle)
-                .is_empty(),
+            registry.remove_lifecycle(receiver).is_empty(),
             "a plain callback is not disposed"
         );
-        assert!(
-            registry
-                .callback(again.value(), receiver, receiver_lifecycle)
-                .is_none()
-        );
+        assert!(registry.callback(again.value(), receiver).is_none());
     }
 
     fn function(callback: ProviderRegistrationId) -> CallbackHandle {
@@ -466,13 +406,13 @@ mod tests {
         let shared = serve(&mut registry, owner(1), "shared");
         let disposed = serve(&mut registry, owner(1), "disposed");
         for holder in [owner(2), owner(3)] {
-            registry.grant(&[disposable(shared)], holder.0, holder.1);
+            registry.grant(&[disposable(shared)], holder);
         }
-        registry.grant(&[disposable(disposed)], owner(2).0, owner(2).1);
-        registry.unregister(disposed, owner(1).0, owner(1).1);
+        registry.grant(&[disposable(disposed)], owner(2));
+        registry.unregister(disposed, owner(1));
 
         assert!(
-            registry.remove_lifecycle(owner(2).0, owner(2).1).is_empty(),
+            registry.remove_lifecycle(owner(2)).is_empty(),
             "one is held elsewhere and the other is already disposed"
         );
         assert!(
@@ -480,7 +420,7 @@ mod tests {
                 .unheld_disposables(&[disposable(shared)])
                 .is_empty()
         );
-        let last = registry.remove_lifecycle(owner(3).0, owner(3).1);
+        let last = registry.remove_lifecycle(owner(3));
         assert_eq!(
             last.iter().map(|found| found.id).collect::<Vec<_>>(),
             [shared]
@@ -493,9 +433,9 @@ mod tests {
     fn a_disposable_whose_sender_ended_is_not_reported() {
         let mut registry = ProviderRegistry::new();
         let callback = serve(&mut registry, owner(1), "rows");
-        registry.grant(&[disposable(callback)], owner(2).0, owner(2).1);
-        assert!(registry.remove_lifecycle(owner(1).0, owner(1).1).is_empty());
-        assert!(registry.remove_lifecycle(owner(2).0, owner(2).1).is_empty());
+        registry.grant(&[disposable(callback)], owner(2));
+        assert!(registry.remove_lifecycle(owner(1)).is_empty());
+        assert!(registry.remove_lifecycle(owner(2)).is_empty());
     }
 
     #[test]
@@ -518,8 +458,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![first, second]
         );
-        let (extension, lifecycle) = owner(2);
-        registry.unregister(second, extension, lifecycle);
+        registry.unregister(second, owner(2));
         assert_eq!(
             registry
                 .latest_contract("@example/provider", "rows")
@@ -531,32 +470,23 @@ mod tests {
     #[test]
     fn a_client_lives_as_long_as_its_consumer_and_its_registration() {
         let mut registry = ProviderRegistry::new();
-        let (provider, provider_lifecycle) = owner(1);
-        let (consumer, consumer_lifecycle) = owner(2);
+        let provider = owner(1);
+        let consumer = owner(2);
         let served = serve(&mut registry, owner(1), "rows");
         assert!(
             registry
-                .bind(
-                    consumer,
-                    consumer_lifecycle,
-                    ProviderRegistrationId::new(99),
-                    schema("string")
-                )
+                .bind(consumer, ProviderRegistrationId::new(99), schema("string"))
                 .is_none(),
             "a registration that is gone binds no client"
         );
 
-        let client = registry
-            .bind(consumer, consumer_lifecycle, served, schema("string"))
-            .unwrap();
+        let client = registry.bind(consumer, served, schema("string")).unwrap();
         assert_eq!(
-            registry.bind(consumer, consumer_lifecycle, served, schema("string")),
+            registry.bind(consumer, served, schema("string")),
             Some(client),
             "the same consumer schema reuses its binding"
         );
-        let stale = registry
-            .bind(consumer, consumer_lifecycle, served, schema("int"))
-            .unwrap();
+        let stale = registry.bind(consumer, served, schema("int")).unwrap();
         assert_ne!(stale, client);
         let (found, registration) = registry.client(client, consumer).unwrap();
         assert!(!found.binding.checks_both());
@@ -574,24 +504,21 @@ mod tests {
             "a client belongs to its consumer"
         );
 
-        registry.unregister(served, provider, provider_lifecycle);
+        registry.unregister(served, provider);
         assert!(registry.client(client, consumer).is_none());
 
         let served = serve(&mut registry, owner(1), "rows");
-        let client = registry
-            .bind(consumer, consumer_lifecycle, served, schema("string"))
-            .unwrap();
-        let _ = registry.remove_lifecycle(consumer, consumer_lifecycle);
+        let client = registry.bind(consumer, served, schema("string")).unwrap();
+        let _ = registry.remove_lifecycle(consumer);
         assert!(registry.client(client, consumer).is_none());
         let client = registry
             .bind(
-                consumer,
-                ExtensionLifecycleId::new(2),
+                ExtensionKey::new(consumer.extension, ExtensionLifecycleId::new(2)),
                 served,
                 schema("string"),
             )
             .unwrap();
-        let _ = registry.remove_lifecycle(provider, provider_lifecycle);
+        let _ = registry.remove_lifecycle(provider);
         assert!(registry.client(client, consumer).is_none());
     }
 }

@@ -109,7 +109,7 @@ fn contributed_items_join_native_groups_follow_them_and_run_with_their_arguments
     let execution = dispatch_product_command(&window, native_window, "bar.drop", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     assert!(!titles("View", cx).unwrap().contains(&"Dropped".to_owned()));
-    cx.update(|cx| crate::app::menus::remove_lifecycle(key.extension, key.lifecycle, cx));
+    cx.update(|cx| crate::app::menus::remove_lifecycle(key, cx));
     assert_eq!(titles("Go", cx), None);
     assert!(!titles("File", cx).unwrap().contains(&"Bar Save".to_owned()));
 }

@@ -10,7 +10,7 @@ use std::{
     sync::Arc,
 };
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId, ProviderRegistrationId};
+use knot_protocol::{ExtensionKey, ProviderRegistrationId};
 
 use crate::matching::{MatchStyle, Matcher, Query};
 
@@ -675,8 +675,7 @@ impl CompletionController {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CompletionProviderRegistration {
     pub id: ProviderRegistrationId,
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub owner: ExtensionKey,
     pub label: String,
     /// The characters that open a completion asking this provider alone.
     pub trigger_characters: Vec<char>,
@@ -695,13 +694,12 @@ mod tests {
         CompletionResultItem, CompletionTrigger,
     };
     use crate::matching::{DEFAULT_STYLES, MatchStyle};
-    use knot_protocol::{ExtensionId, ExtensionLifecycleId, ProviderRegistrationId};
+    use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId, ProviderRegistrationId};
 
     fn provider(id: u64, label: &str) -> CompletionProviderRegistration {
         CompletionProviderRegistration {
             id: ProviderRegistrationId::new(id),
-            extension: ExtensionId::new(id),
-            lifecycle: ExtensionLifecycleId::new(1),
+            owner: ExtensionKey::new(ExtensionId::new(id), ExtensionLifecycleId::new(1)),
             label: label.into(),
             trigger_characters: Vec::new(),
         }

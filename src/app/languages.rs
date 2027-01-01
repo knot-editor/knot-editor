@@ -19,7 +19,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use gpui::{App, Entity, EntityId, Global, WeakEntity};
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId, LanguageInfo};
+use knot_protocol::{ExtensionKey, LanguageInfo};
 
 pub(crate) use knot_model::editing;
 pub(crate) use knot_model::languages::*;
@@ -47,7 +47,7 @@ impl Global for ApplicationLanguages {}
 
 /// Register a language and supply its setting defaults. The caller has
 /// checked them against the store with `check_language_defaults`.
-pub(crate) fn register(owner: LanguageOwner, language: CompiledLanguage, cx: &mut App) -> u64 {
+pub(crate) fn register(owner: ExtensionKey, language: CompiledLanguage, cx: &mut App) -> u64 {
     let definition = language.definition();
     let (language_id, settings) = (
         definition.info.id.clone(),
@@ -60,7 +60,7 @@ pub(crate) fn register(owner: LanguageOwner, language: CompiledLanguage, cx: &mu
     if !settings.is_empty() {
         cx.default_global::<ApplicationSettings>()
             .0
-            .add_language_defaults(owner.extension, owner.lifecycle, id, &language_id, settings)
+            .add_language_defaults(owner, id, &language_id, settings)
             .expect("language settings were checked");
         settings_changed(cx);
     }
@@ -75,7 +75,7 @@ fn settings_changed(cx: &mut App) {
 }
 
 pub(crate) fn associate(
-    owner: LanguageOwner,
+    owner: ExtensionKey,
     association: LanguageAssociation,
     cx: &mut App,
 ) -> u64 {
@@ -87,38 +87,27 @@ pub(crate) fn associate(
     id
 }
 
-pub(crate) fn unregister(
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
-    id: u64,
-    cx: &mut App,
-) -> bool {
+pub(crate) fn unregister(owner: ExtensionKey, id: u64, cx: &mut App) -> bool {
     let removed = cx
         .default_global::<ApplicationLanguages>()
         .registry
-        .unregister(extension, lifecycle, id);
+        .unregister(owner, id);
     if removed {
-        remove_defaults(cx, |settings| {
-            settings.remove_language_defaults(extension, lifecycle, id)
-        });
+        remove_defaults(cx, |settings| settings.remove_language_defaults(owner, id));
         refresh(cx);
     }
     removed
 }
 
-pub(crate) fn remove_lifecycle(
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
-    cx: &mut App,
-) {
+pub(crate) fn remove_lifecycle(owner: ExtensionKey, cx: &mut App) {
     if cx.has_global::<ApplicationLanguages>()
         && cx
             .global_mut::<ApplicationLanguages>()
             .registry
-            .remove_lifecycle(extension, lifecycle)
+            .remove_lifecycle(owner)
     {
         remove_defaults(cx, |settings| {
-            settings.remove_lifecycle_language_defaults(extension, lifecycle)
+            settings.remove_lifecycle_language_defaults(owner)
         });
         refresh(cx);
     }

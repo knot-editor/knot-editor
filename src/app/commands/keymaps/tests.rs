@@ -1,7 +1,9 @@
 use super::*;
 use crate::app::commands::dispatch::*;
 use gpui::{KeyContext, TestAppContext};
-use knot_protocol::{Command, CommandArgumentValue, ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{
+    Command, CommandArgumentValue, ExtensionId, ExtensionKey, ExtensionLifecycleId,
+};
 use std::collections::HashSet;
 
 fn command(name: &str) -> Command {
@@ -517,7 +519,10 @@ fn rebuilt_map_retains_fixed_consent_binding(cx: &mut TestAppContext) {
     cx.update(install);
     let quit_key = "secondary-q";
     cx.update(|cx| {
-        let owner = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+        let owner = BindingOwner::Extension(ExtensionKey::new(
+            ExtensionId::new(0),
+            ExtensionLifecycleId::new(1),
+        ));
         assert!(
             cx.global_mut::<ApplicationKeymaps>()
                 .0
@@ -582,7 +587,10 @@ fn menu_shortcuts_follow_the_effective_global_keymap(cx: &mut TestAppContext) {
         assert_eq!(menu_key(cx, MOVE_LEFT_COMMAND), None);
     });
 
-    let personal = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(0),
+        ExtensionLifecycleId::new(1),
+    ));
     cx.update(|cx| {
         let registry = &mut cx.global_mut::<ApplicationKeymaps>().0;
         registry

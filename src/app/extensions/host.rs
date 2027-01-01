@@ -121,7 +121,7 @@ impl ApplicationExtensionHost {
     /// application has an extension host.
     pub(crate) fn package_label(handler: CommandTarget, cx: &App) -> Option<String> {
         let host = cx.try_global::<Self>()?._host.read(cx);
-        let key = ExtensionKey::new(handler.extension, handler.lifecycle);
+        let key = handler.owner;
         if host.personal_config_key == Some(key) {
             return Some("Personal configuration".to_owned());
         }
@@ -145,14 +145,8 @@ pub(crate) fn entity(cx: &App) -> Option<Entity<ProductExtensionHost>> {
 }
 
 /// The package name of a live lifecycle, or "personal config".
-pub(crate) fn lifecycle_label(
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
-    cx: &App,
-) -> Option<String> {
-    entity(cx)?
-        .read(cx)
-        .lifecycle_label(ExtensionKey::new(extension, lifecycle))
+pub(crate) fn lifecycle_label(owner: ExtensionKey, cx: &App) -> Option<String> {
+    entity(cx)?.read(cx).lifecycle_label(owner)
 }
 
 /// Extension timers wait on gpui's background executor, whose clock
@@ -443,9 +437,9 @@ impl ProductExtensionHost {
 
     fn admit_lifecycle(&mut self, key: ExtensionKey) {
         if self.lifecycles.insert(key) {
-            self.buffers.admit_lifecycle(key.extension, key.lifecycle);
-            self.commands.admit_lifecycle(key.extension, key.lifecycle);
-            self.semantics.admit_lifecycle(key.extension, key.lifecycle);
+            self.buffers.admit_lifecycle(key);
+            self.commands.admit_lifecycle(key);
+            self.semantics.admit_lifecycle(key);
         }
     }
 
@@ -572,7 +566,7 @@ impl ProductExtensionHost {
         cx: &mut Context<Self>,
     ) {
         for disposable in disposables {
-            let sender = ExtensionKey::new(disposable.extension, disposable.lifecycle);
+            let sender = disposable.owner;
             // A sender that stopped took what it would dispose with it.
             let Ok(execution) = self.pool.call_provider(
                 sender,
@@ -617,7 +611,7 @@ impl ProductExtensionHost {
         self.package_assets.remove(&key);
         self.processes.kill_owned_by(key);
         self.text_searches.remove_owned_by(key);
-        self.cancel_transients(key.extension, key.lifecycle, None, cx);
+        self.cancel_transients(key, None, cx);
         self.refresh_storage_callers();
         self.storage_owners.remove(&key);
         self.application_observation.remove_lifecycle(key);
@@ -625,10 +619,7 @@ impl ProductExtensionHost {
         self.file_watches.retain(|_, watch| watch.owner != key);
         self.symbol_watches.retain(|_, watch| watch.owner != key);
         if cx.has_global::<crate::app::commands::keymaps::ApplicationKeymaps>() {
-            let owner = crate::app::commands::keymaps::BindingOwner::Extension(
-                key.extension,
-                key.lifecycle,
-            );
+            let owner = crate::app::commands::keymaps::BindingOwner::Extension(key);
             if cx
                 .global_mut::<crate::app::commands::keymaps::ApplicationKeymaps>()
                 .0
@@ -652,30 +643,27 @@ impl ProductExtensionHost {
             self.personal_config_key = None;
         }
         self.remove_folder_config_lifecycle(key, cx);
-        self.commands.remove_lifecycle(key.extension, key.lifecycle);
-        crate::app::languages::remove_lifecycle(key.extension, key.lifecycle, cx);
-        crate::app::settings::remove_lifecycle(key.extension, key.lifecycle, cx);
-        crate::app::themes::remove_lifecycle(key.extension, key.lifecycle, cx);
-        crate::app::icons::remove_lifecycle(key.extension, key.lifecycle, cx);
-        crate::app::status_bar::remove_lifecycle(key.extension, key.lifecycle, cx);
-        crate::app::window_titles::remove_lifecycle(key.extension, key.lifecycle, cx);
-        crate::app::resource_decorations::remove_lifecycle(key.extension, key.lifecycle, cx);
-        crate::app::menus::remove_lifecycle(key.extension, key.lifecycle, cx);
-        crate::app::commands::keymaps::remove_lifecycle(key.extension, key.lifecycle, cx);
+        self.commands.remove_lifecycle(key);
+        crate::app::languages::remove_lifecycle(key, cx);
+        crate::app::settings::remove_lifecycle(key, cx);
+        crate::app::themes::remove_lifecycle(key, cx);
+        crate::app::icons::remove_lifecycle(key, cx);
+        crate::app::status_bar::remove_lifecycle(key, cx);
+        crate::app::window_titles::remove_lifecycle(key, cx);
+        crate::app::resource_decorations::remove_lifecycle(key, cx);
+        crate::app::menus::remove_lifecycle(key, cx);
+        crate::app::commands::keymaps::remove_lifecycle(key, cx);
         self.command_targets
             .retain(|root, _| self.commands.contains_invocation(*root));
         self.view_command_handlers
             .retain(|root, _| self.commands.contains_invocation(*root));
-        self.buffers
-            .remove_lifecycle(key.extension, key.lifecycle, cx);
+        self.buffers.remove_lifecycle(key, cx);
         for provider in self.completion_providers() {
-            if (provider.extension, provider.lifecycle) == (key.extension, key.lifecycle) {
+            if provider.owner == key {
                 self.cancel_completion_provider(provider.id, cx);
             }
         }
-        let removed = self
-            .semantics
-            .remove_lifecycle(key.extension, key.lifecycle, cx);
+        let removed = self.semantics.remove_lifecycle(key, cx);
         for id in removed.view_kinds {
             self.remove_view_kind(&id, cx);
         }

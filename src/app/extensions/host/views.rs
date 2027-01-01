@@ -229,7 +229,7 @@ impl ProductExtensionHost {
     pub(super) fn handle_tree_event(&mut self, event: &TreeViewEvent, cx: &mut Context<Self>) {
         match event {
             TreeViewEvent::RequestChildren { provider, request } => {
-                let key = ExtensionKey::new(provider.extension, provider.lifecycle);
+                let key = provider.owner;
                 let fallback = request.clone();
                 match self.pool.request_tree_children(key, request.clone()) {
                     Ok(execution) => {
@@ -278,10 +278,7 @@ impl ProductExtensionHost {
                 resource,
                 started,
             } => {
-                if !self
-                    .lifecycles
-                    .contains(&ExtensionKey::new(provider.extension, provider.lifecycle))
-                {
+                if !self.lifecycles.contains(&provider.owner) {
                     return;
                 }
                 // The tree must still have focus in its session.
@@ -328,7 +325,7 @@ impl ProductExtensionHost {
                     .tree_selection_changed(provider.registration, change)
                 {
                     let _ = self.pool.dispatch_editor_event(
-                        ExtensionKey::new(provider.extension, provider.lifecycle),
+                        provider.owner,
                         provider.registration.value(),
                         knot_protocol::EditorEvent::TreeSelectionChanged,
                     );

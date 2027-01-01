@@ -21,8 +21,8 @@ use super::{
     theme::{color, theme},
 };
 use knot_model::icons::{IconColor, IconDefinition, IconRegistry, IconSource};
+use knot_protocol::ExtensionKey;
 use knot_protocol::IconRef;
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
 #[derive(Default)]
 pub(crate) struct ApplicationIcons(pub(crate) IconRegistry);
@@ -48,15 +48,11 @@ pub(crate) fn refresh_icons(cx: &mut App) {
 }
 
 /// Drop what a torn-down lifecycle registered.
-pub(crate) fn remove_lifecycle(
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
-    cx: &mut App,
-) {
+pub(crate) fn remove_lifecycle(owner: ExtensionKey, cx: &mut App) {
     if cx.has_global::<ApplicationIcons>() {
         cx.global_mut::<ApplicationIcons>()
             .0
-            .remove_lifecycle(extension, lifecycle);
+            .remove_lifecycle(owner);
         refresh_icons(cx);
     }
 }

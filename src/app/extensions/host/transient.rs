@@ -38,14 +38,12 @@ impl ProductExtensionHost {
     /// lifetime, optionally narrowed to one command invocation.
     pub(super) fn cancel_transients(
         &self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        key: ExtensionKey,
         invocation: Option<CommandInvocationId>,
         cx: &mut App,
     ) {
         let owner = TransientOwner {
-            extension,
-            lifecycle,
+            key,
             invocation,
             root: None,
         };

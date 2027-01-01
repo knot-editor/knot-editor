@@ -1,3 +1,5 @@
+use knot_protocol::ExtensionId;
+use knot_protocol::ExtensionLifecycleId;
 use serde_json::json;
 
 use super::*;
@@ -19,10 +21,10 @@ fn rust_editor() -> SettingsScope {
 }
 
 fn extension(lifecycle: u64) -> SettingOwner {
-    SettingOwner::Extension {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(lifecycle),
-    }
+    SettingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(lifecycle),
+    ))
 }
 
 fn definition(value_type: SettingType, default: Value) -> SettingDefinition {
@@ -323,8 +325,14 @@ fn duplicate_definitions_are_rejected() {
 fn teardown_removes_definitions_and_keeps_values() {
     let mut store = store_with_integer();
     store.set(KEY, json!(3), SettingsScope::default()).unwrap();
-    assert!(!store.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(2)));
-    assert!(store.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1)));
+    assert!(!store.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(2)
+    )));
+    assert!(store.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1)
+    )));
     assert!(store.definition(KEY).is_none());
     assert_eq!(store.get(KEY, &rust_editor()), None);
     assert!(store.definition(EDITOR_TAB_SIZE).is_some());
@@ -567,8 +575,7 @@ fn language_scope(language: &str) -> SettingsScope {
 fn add_default(store: &mut SettingsStore, lifecycle: u64, registration: u64, value: i64) {
     store
         .add_language_defaults(
-            ExtensionId::new(1),
-            ExtensionLifecycleId::new(lifecycle),
+            ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle)),
             registration,
             "make",
             vec![(KEY.into(), json!(value))],
@@ -619,7 +626,10 @@ fn the_latest_registration_decides_a_language_default() {
     add_default(&mut store, 2, 1, 20);
     add_default(&mut store, 3, 2, 21);
     assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(21)));
-    store.remove_language_defaults(ExtensionId::new(1), ExtensionLifecycleId::new(3), 2);
+    store.remove_language_defaults(
+        ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(3)),
+        2,
+    );
     assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(20)));
 }
 
@@ -629,18 +639,27 @@ fn language_defaults_end_with_their_registration_or_lifecycle() {
     add_default(&mut store, 2, 1, 20);
     add_default(&mut store, 2, 2, 21);
     assert_eq!(
-        store.remove_language_defaults(ExtensionId::new(1), ExtensionLifecycleId::new(2), 2),
+        store.remove_language_defaults(
+            ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(2)),
+            2
+        ),
         vec![KEY.to_owned()]
     );
     assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(20)));
     assert_eq!(
-        store.remove_lifecycle_language_defaults(ExtensionId::new(1), ExtensionLifecycleId::new(2)),
+        store.remove_lifecycle_language_defaults(ExtensionKey::new(
+            ExtensionId::new(1),
+            ExtensionLifecycleId::new(2)
+        )),
         vec![KEY.to_owned()]
     );
     assert_eq!(store.get(KEY, &language_scope("make")), Some(&json!(10)));
     assert!(
         store
-            .remove_lifecycle_language_defaults(ExtensionId::new(1), ExtensionLifecycleId::new(2))
+            .remove_lifecycle_language_defaults(ExtensionKey::new(
+                ExtensionId::new(1),
+                ExtensionLifecycleId::new(2)
+            ))
             .is_empty()
     );
 }
@@ -650,8 +669,7 @@ fn language_defaults_reject_undefined_keys_and_mismatched_values() {
     let mut store = store_with_integer();
     let add = |store: &mut SettingsStore, values| {
         store.add_language_defaults(
-            ExtensionId::new(1),
-            ExtensionLifecycleId::new(2),
+            ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(2)),
             1,
             "make",
             values,

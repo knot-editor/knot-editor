@@ -1,5 +1,8 @@
 use super::*;
 use crate::keys::Modifiers;
+use knot_protocol::ExtensionId;
+use knot_protocol::ExtensionKey;
+use knot_protocol::ExtensionLifecycleId;
 
 fn command(name: &str) -> Command {
     Command {
@@ -19,7 +22,10 @@ fn resolved(registry: &BindingRegistry, key: &str, view: Option<&str>) -> Option
 #[test]
 fn extension_global_beats_editor_default_and_editor_unbind_leaves_terminal_binding() {
     let mut registry = BindingRegistry::new();
-    let personal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(
             BindingOwner::Preset,
@@ -60,8 +66,14 @@ fn extension_global_beats_editor_default_and_editor_unbind_leaves_terminal_bindi
 #[test]
 fn owner_replacement_removal_and_lifecycle_cleanup_reveal_earlier_writes() {
     let mut registry = BindingRegistry::new();
-    let extension = BindingOwner::Extension(ExtensionId::new(2), ExtensionLifecycleId::new(1));
-    let personal = BindingOwner::Extension(ExtensionId::new(3), ExtensionLifecycleId::new(1));
+    let extension = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(2),
+        ExtensionLifecycleId::new(1),
+    ));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(3),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(BindingOwner::Preset, "cmd-a", None, Some(command("native")))
         .unwrap();
@@ -96,8 +108,14 @@ fn owner_replacement_removal_and_lifecycle_cleanup_reveal_earlier_writes() {
 #[test]
 fn shadowed_writes_update_the_one_active_map_only_when_visible() {
     let mut registry = BindingRegistry::new();
-    let extension = BindingOwner::Extension(ExtensionId::new(2), ExtensionLifecycleId::new(1));
-    let personal = BindingOwner::Extension(ExtensionId::new(3), ExtensionLifecycleId::new(1));
+    let extension = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(2),
+        ExtensionLifecycleId::new(1),
+    ));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(3),
+        ExtensionLifecycleId::new(1),
+    ));
     assert!(
         registry
             .set(extension, "cmd-a", None, Some(command("extension")))
@@ -141,8 +159,14 @@ fn shadowed_writes_update_the_one_active_map_only_when_visible() {
 #[test]
 fn later_extension_and_same_source_conflicts_follow_registration_order() {
     let mut registry = BindingRegistry::new();
-    let first = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
-    let second = BindingOwner::Extension(ExtensionId::new(2), ExtensionLifecycleId::new(1));
+    let first = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
+    let second = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(2),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(first, "cmd-z", None, Some(command("first")))
         .unwrap();
@@ -226,7 +250,10 @@ fn bar_is_a_native_view_kind_whose_keys_skip_editor_bindings() {
         registry.declare_extension_kind("bar"),
         Err(BindingError::View)
     );
-    let find = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let find = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     let preset = BindingOwner::Preset;
     registry
         .set(
@@ -342,7 +369,10 @@ fn typed_keys_match_prefixes_only_where_a_binding_of_them_resolves() {
     );
 
     // A sequence bound in a context begins only where the context is on.
-    let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let modal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set_in_context(
             modal,
@@ -366,7 +396,10 @@ fn typed_keys_match_prefixes_only_where_a_binding_of_them_resolves() {
 #[test]
 fn unbound_keys_match_nothing_in_their_scope() {
     let mut registry = BindingRegistry::new();
-    let personal = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(0),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(BindingOwner::Preset, "cmd-n", None, Some(command("new")))
         .unwrap();
@@ -390,7 +423,10 @@ fn unbound_keys_match_nothing_in_their_scope() {
 #[test]
 fn a_typed_character_matches_the_binding_of_that_character() {
     let mut registry = BindingRegistry::new();
-    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let owner = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(owner, "?", None, Some(command("help")))
         .unwrap();
@@ -418,7 +454,10 @@ fn a_typed_character_matches_the_binding_of_that_character() {
 #[test]
 fn batch_is_ordered_atomic_and_reports_only_effective_changes() {
     let mut registry = BindingRegistry::new();
-    let owner = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+    let owner = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(0),
+        ExtensionLifecycleId::new(1),
+    ));
     let set = |name: &str| KeybindingMutation::Set {
         key: "cmd-c".into(),
         view: None,
@@ -476,7 +515,10 @@ fn batch_is_ordered_atomic_and_reports_only_effective_changes() {
 #[test]
 fn shown_bindings_prefer_short_view_scoped_and_latest_bindings() {
     let mut registry = BindingRegistry::new();
-    let personal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     for (owner, key, view, name) in [
         (BindingOwner::Preset, "ctrl-k ctrl-s", None, "file.save"),
         (BindingOwner::Preset, "ctrl-s", None, "file.save"),
@@ -556,11 +598,8 @@ fn preset(name: &str, bindings: &[(&str, Option<&str>, Option<&str>)]) -> Keymap
     }
 }
 
-fn preset_owner(lifecycle: u64) -> PresetOwner {
-    PresetOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(lifecycle),
-    }
+fn preset_owner(lifecycle: u64) -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle))
 }
 
 #[test]
@@ -681,7 +720,10 @@ fn a_preset_argument_names_the_binding_that_is_wrong() {
 #[test]
 fn replacing_the_preset_keeps_extension_bindings_on_top_and_skips_unknown_views() {
     let mut registry = BindingRegistry::new();
-    let personal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry.replace_preset(
         &preset(
             "a",
@@ -732,7 +774,10 @@ fn replacing_the_preset_keeps_extension_bindings_on_top_and_skips_unknown_views(
 #[test]
 fn listing_names_each_slot_and_the_owner_that_overrides_it() {
     let mut registry = BindingRegistry::new();
-    let package = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let package = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry.replace_preset(
         &preset(
             "p",
@@ -821,7 +866,10 @@ fn resolved_in(
 #[test]
 fn an_extensions_context_slot_beats_the_presets_of_the_same_scope() {
     let mut registry = BindingRegistry::new();
-    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let owner = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set_in_context(
             owner,
@@ -850,7 +898,10 @@ fn an_extensions_context_slot_beats_the_presets_of_the_same_scope() {
 #[test]
 fn the_completion_context_outranks_an_extensions_context_while_it_shows() {
     let mut registry = BindingRegistry::new();
-    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let owner = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set_in_context(
             BindingOwner::Preset,
@@ -888,7 +939,10 @@ fn the_completion_context_outranks_an_extensions_context_while_it_shows() {
 #[test]
 fn the_line_action_context_outranks_an_extensions_context_but_not_completion() {
     let mut registry = BindingRegistry::new();
-    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let owner = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     for (owner, context, name) in [
         (BindingOwner::Preset, "lineAction", "run"),
         (BindingOwner::Preset, "completion", "accept"),
@@ -919,8 +973,14 @@ fn the_line_action_context_outranks_an_extensions_context_but_not_completion() {
 #[test]
 fn context_slots_win_by_fact_count_then_latest_write() {
     let mut registry = BindingRegistry::new();
-    let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
-    let other = BindingOwner::Extension(ExtensionId::new(2), ExtensionLifecycleId::new(1));
+    let modal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
+    let other = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(2),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(
             BindingOwner::Preset,
@@ -1015,7 +1075,10 @@ fn context_slots_win_by_fact_count_then_latest_write() {
 #[test]
 fn a_context_needs_a_view_and_a_name() {
     let mut registry = BindingRegistry::new();
-    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let owner = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     for (view, context) in [(None, "normal"), (Some("editor"), "")] {
         assert_eq!(
             registry.set_in_context(owner, "h", view, Some(context), Some(command("left"))),
@@ -1039,7 +1102,10 @@ fn a_context_needs_a_view_and_a_name() {
 #[test]
 fn context_slots_beat_an_unbinding_of_their_view_and_list_unshadowed() {
     let mut registry = BindingRegistry::new();
-    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let owner = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set_in_context(
             owner,
@@ -1079,8 +1145,14 @@ fn context_slots_beat_an_unbinding_of_their_view_and_list_unshadowed() {
 #[test]
 fn text_bindings_win_by_fact_count_then_latest_write_and_mask_with_null() {
     let mut registry = BindingRegistry::new();
-    let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
-    let other = BindingOwner::Extension(ExtensionId::new(2), ExtensionLifecycleId::new(1));
+    let modal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
+    let other = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(2),
+        ExtensionLifecycleId::new(1),
+    ));
     let name = |command: Option<CommandName>| command.map(|name| name.to_string());
     assert_eq!(
         registry.resolve_text("editor", &["normal"], &|_| true),
@@ -1138,7 +1210,10 @@ fn text_bindings_win_by_fact_count_then_latest_write_and_mask_with_null() {
 #[test]
 fn text_binding_batches_validate_scope_and_command() {
     let mut registry = BindingRegistry::new();
-    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let owner = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     for (view, context, command, expected) in [
         (None, Some("normal"), Some("t"), "needs a view"),
         (Some("unknown"), None, Some("t"), "unknown view kind"),
@@ -1216,8 +1291,14 @@ fn matched_unless(
 #[test]
 fn a_binding_of_an_unavailable_command_falls_through_to_the_next_ranked_one() {
     let mut registry = BindingRegistry::new();
-    let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
-    let personal = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+    let modal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(0),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(BindingOwner::Preset, "cmd-j", None, Some(command("global")))
         .unwrap();
@@ -1264,7 +1345,10 @@ fn a_binding_of_an_unavailable_command_falls_through_to_the_next_ranked_one() {
 fn an_unavailable_command_does_not_begin_a_sequence_and_a_lower_one_does() {
     let mut registry = BindingRegistry::new();
     let preset = BindingOwner::Preset;
-    let personal = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(0),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(preset, "cmd-k a", None, Some(command("long")))
         .unwrap();
@@ -1308,7 +1392,10 @@ fn an_unavailable_command_does_not_begin_a_sequence_and_a_lower_one_does() {
 fn scoped_matching_falls_through_among_scoped_bindings_only() {
     let mut registry = BindingRegistry::new();
     let preset = BindingOwner::Preset;
-    let personal = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+    let personal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(0),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(preset, "tab", Some("picker"), Some(command("preset-tab")))
         .unwrap();
@@ -1338,7 +1425,10 @@ fn scoped_matching_falls_through_among_scoped_bindings_only() {
 #[test]
 fn text_bindings_fall_through_past_unavailable_commands() {
     let mut registry = BindingRegistry::new();
-    let modal = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let modal = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set_text(modal, Some("editor"), None, Some("editor.text".into()))
         .unwrap();
@@ -1681,10 +1771,7 @@ fn preset_spec_validates_base_null_commands_keys_and_required_fields() {
         }"#,
     )
     .unwrap();
-    let owner = PresetOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(1),
-    };
+    let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
     registry.register_spec(owner, &derived);
     assert_eq!(registry.get("derived").unwrap().bindings.len(), 2);
     assert!(registry.select("derived".into(), false).is_some());

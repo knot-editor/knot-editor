@@ -90,7 +90,7 @@ use gpui::{
 
 use super::super::commands::keymaps::{ApplicationKeymaps, BindingOwner, BindingResolution};
 use knot_protocol::{
-    Command, CommandArgumentValue, CommandOutcome, ExtensionId, ExtensionLifecycleId,
+    Command, CommandArgumentValue, CommandOutcome, ExtensionId, ExtensionKey, ExtensionLifecycleId,
 };
 
 use super::commands::SHOW_EXTENSION_REPORT_COMMAND;

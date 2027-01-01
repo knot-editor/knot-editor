@@ -169,7 +169,7 @@ impl ProductExtensionHost {
     ) {
         for dispatch in self.buffers.drain_model_changes(model, cx) {
             let _ = self.pool.dispatch_buffer_change(
-                ExtensionKey::new(dispatch.extension, dispatch.lifecycle),
+                dispatch.owner,
                 dispatch.subscription,
                 dispatch.change,
             );

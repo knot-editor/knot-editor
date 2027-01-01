@@ -1,5 +1,6 @@
 use crate::test_support::settle;
 use gpui::{AppContext, TestAppContext};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
 
 use super::*;
 use crate::app::{
@@ -15,11 +16,8 @@ const MARKDOWN_INJECTIONS: &str = r#"
   (code_fence_content) @injection.content)
 "#;
 
-fn owner(extension: u64) -> LanguageOwner {
-    LanguageOwner {
-        extension: ExtensionId::new(extension),
-        lifecycle: ExtensionLifecycleId::new(1),
-    }
+fn owner(extension: u64) -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(extension), ExtensionLifecycleId::new(1))
 }
 
 fn definition(id: &str, name: &str) -> LanguageDefinition {
@@ -75,7 +73,7 @@ fn install(cx: &mut TestAppContext) -> Entity<DocumentCollection> {
     documents
 }
 
-fn register(cx: &mut TestAppContext, owner: LanguageOwner, definition: LanguageDefinition) -> u64 {
+fn register(cx: &mut TestAppContext, owner: ExtensionKey, definition: LanguageDefinition) -> u64 {
     let language = definition.compile().unwrap();
     cx.update(|cx| super::register(owner, language, cx))
 }
@@ -136,8 +134,7 @@ fn documents_detect_on_open_and_follow_registration_changes(cx: &mut TestAppCont
     // unregistered explicit language.
     cx.update(|cx| {
         assert!(unregister(
-            ExtensionId::new(2),
-            ExtensionLifecycleId::new(1),
+            ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1)),
             other,
             cx
         ))
@@ -149,7 +146,12 @@ fn documents_detect_on_open_and_follow_registration_changes(cx: &mut TestAppCont
     cx.update(|cx| set_document_language(&before, Some(&uri), None, cx));
     assert_eq!(state(&before, cx), (Some("rust".into()), false, true));
 
-    cx.update(|cx| remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1), cx));
+    cx.update(|cx| {
+        remove_lifecycle(
+            ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
+            cx,
+        )
+    });
     assert_eq!(state(&before, cx), (None, false, false));
     assert_eq!(state(&after, cx), (None, false, false));
     let _ = rust;
@@ -297,8 +299,7 @@ fn associations_redetect_open_documents(cx: &mut TestAppContext) {
     for (id, expected) in [(cobol, "python"), (python, "rust")] {
         cx.update(|cx| {
             assert!(unregister(
-                ExtensionId::new(2),
-                ExtensionLifecycleId::new(1),
+                ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1)),
                 id,
                 cx
             ))
@@ -333,8 +334,19 @@ fn language_settings_default_for_their_documents_until_removed(cx: &mut TestAppC
     assert!(!insert_spaces(&make, cx));
     assert!(insert_spaces(&other, cx));
 
-    cx.update(|cx| unregister(ExtensionId::new(1), ExtensionLifecycleId::new(1), first, cx));
+    cx.update(|cx| {
+        unregister(
+            ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
+            first,
+            cx,
+        )
+    });
     assert!(!insert_spaces(&make, cx), "the other registration remains");
-    cx.update(|cx| remove_lifecycle(ExtensionId::new(2), ExtensionLifecycleId::new(1), cx));
+    cx.update(|cx| {
+        remove_lifecycle(
+            ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1)),
+            cx,
+        )
+    });
     assert!(insert_spaces(&make, cx));
 }

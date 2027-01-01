@@ -8,8 +8,7 @@ use knot_protocol::{CommandInvocationId, PickerItem};
 
 fn owner(invocation: Option<u64>) -> TransientOwner {
     TransientOwner {
-        extension: ExtensionId::new(7),
-        lifecycle: ExtensionLifecycleId::new(3),
+        key: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3)),
         invocation: invocation.map(CommandInvocationId::new),
         root: None,
     }
@@ -302,8 +301,7 @@ fn cancellation_matches_the_owner_and_two_windows_stay_independent(cx: &mut Test
 
     // Another lifecycle cannot cancel this window's interaction.
     let other = TransientOwner {
-        extension: ExtensionId::new(7),
-        lifecycle: ExtensionLifecycleId::new(9),
+        key: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(9)),
         invocation: None,
         root: None,
     };
@@ -544,7 +542,7 @@ fn start_preview(
     cx: &mut TestAppContext,
 ) -> (
     Entity<crate::app::extensions::host::ProductExtensionHost>,
-    knot_protocol::ExtensionKey,
+    ExtensionKey,
     Entity<KnotWindow>,
     gpui::AnyWindowHandle,
     crate::app::CommandExecution,
@@ -1231,7 +1229,7 @@ fn start_live_input(
     cx: &mut TestAppContext,
 ) -> (
     Entity<crate::app::extensions::host::ProductExtensionHost>,
-    knot_protocol::ExtensionKey,
+    ExtensionKey,
     Entity<KnotWindow>,
     gpui::AnyWindowHandle,
     crate::app::CommandExecution,
@@ -1250,7 +1248,7 @@ fn live_window(
     cx: &mut TestAppContext,
 ) -> (
     Entity<crate::app::extensions::host::ProductExtensionHost>,
-    knot_protocol::ExtensionKey,
+    ExtensionKey,
     Entity<KnotWindow>,
     gpui::AnyWindowHandle,
 ) {

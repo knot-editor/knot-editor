@@ -1,12 +1,11 @@
 use super::*;
 use crate::folder_config::OwnerScope;
 use crate::resource::ResourceUri;
+use knot_protocol::ExtensionId;
+use knot_protocol::ExtensionLifecycleId;
 
-fn owner(lifecycle: u64) -> StatusOwner {
-    StatusOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(lifecycle),
-    }
+fn owner(lifecycle: u64) -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle))
 }
 
 fn view(window: &'static str) -> WindowView<'static> {
@@ -66,7 +65,10 @@ fn the_latest_registration_of_an_id_wins_and_removal_reveals_the_previous() {
     assert!(!registry.unregister(owner(1), second));
     assert!(registry.unregister(owner(2), second));
     assert_eq!(texts(&registry.items(&view("w"), &[]).left), ["first"]);
-    registry.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    registry.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     assert_eq!(registry.items(&view("w"), &[]), BarItems::default());
 }
 
@@ -216,7 +218,7 @@ fn toolbar_items_are_kept_apart_and_may_have_only_an_icon() {
 fn a_folder_configurations_items_show_only_in_windows_holding_its_root() {
     let root = ResourceUri::parse("file:///work/app").unwrap();
     let mut owners = OwnerScope::default();
-    owners.admit(owner(2).key(), &root);
+    owners.admit(owner(2), &root);
     let mut registry = StatusRegistry::default();
     registry.register(owner(1), "base".into(), item("base", StatusSide::Left, 0));
     registry.register(owner(2), "base".into(), item("folder", StatusSide::Left, 0));

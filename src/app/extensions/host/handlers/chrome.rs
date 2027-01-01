@@ -63,11 +63,8 @@ pub(crate) enum StatusItemError {
     RegistrationNotFound,
 }
 
-fn status_owner(context: &HostContext) -> StatusOwner {
-    StatusOwner {
-        extension: context.request.key.extension,
-        lifecycle: context.request.key.lifecycle,
-    }
+fn status_owner(context: &HostContext) -> ExtensionKey {
+    context.request.key
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]
@@ -187,11 +184,8 @@ pub(crate) enum DecorationError {
     SourceNotFound,
 }
 
-fn decoration_owner(context: &HostContext) -> DecorationOwner {
-    DecorationOwner {
-        extension: context.request.key.extension,
-        lifecycle: context.request.key.lifecycle,
-    }
+fn decoration_owner(context: &HostContext) -> ExtensionKey {
+    context.request.key
 }
 
 #[host_operation("createDecorationSource")]
@@ -306,11 +300,8 @@ pub(crate) enum MenuItemError {
     RegistrationNotFound,
 }
 
-fn menu_owner(context: &HostContext) -> MenuOwner {
-    MenuOwner {
-        extension: context.request.key.extension,
-        lifecycle: context.request.key.lifecycle,
-    }
+fn menu_owner(context: &HostContext) -> ExtensionKey {
+    context.request.key
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]

@@ -1,6 +1,7 @@
 //! Typing, deletion, movement, undo across editors, composition,
 //! selection reveals, view state, and contribution projection.
 
+use crate::buffer::fixture_owner;
 use knot_protocol::{Decoration, ExtensionId, ExtensionKey, ExtensionLifecycleId, GutterMark};
 
 use super::*;
@@ -702,7 +703,7 @@ fn contribution_projection_indexes_multiline_ranges() {
                 start_byte_offset: 1,
                 end_byte_offset: 9,
             },
-            source: ContributionSource::fixture(),
+            source: fixture_owner(),
             decoration: Some(Decoration::new("warning", DecorationStyle::Wavy)),
             gutter: None,
             command: Some("fixture.action".into()),
@@ -749,7 +750,7 @@ fn a_gutter_contribution_command_is_not_a_text_click_action() {
                 start_byte_offset: 0,
                 end_byte_offset: 7,
             },
-            source: ContributionSource::fixture(),
+            source: fixture_owner(),
             decoration: None,
             gutter: Some(GutterMark::new("warning", GutterStyle::Dot)),
             command: Some("fixture.action".into()),
@@ -769,7 +770,7 @@ fn each_line_keeps_its_most_severe_marker() {
             start_byte_offset: start,
             end_byte_offset: start + 1,
         },
-        source: ContributionSource::fixture(),
+        source: fixture_owner(),
         decoration: None,
         gutter: Some(GutterMark::new(key, GutterStyle::Dot)),
         command: Some(command.into()),

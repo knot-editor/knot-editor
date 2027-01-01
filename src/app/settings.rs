@@ -6,7 +6,7 @@ use gpui::{App, Global};
 use serde_json::Value;
 
 use knot_model::editor::TrimTrailingWhitespace;
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::ExtensionKey;
 
 pub(crate) use knot_model::settings::*;
 
@@ -22,20 +22,13 @@ static NATIVE_DEFAULTS: std::sync::LazyLock<SettingsStore> =
 
 impl Global for ApplicationSettings {}
 
-pub(crate) fn remove_lifecycle(
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
-    cx: &mut App,
-) {
+pub(crate) fn remove_lifecycle(owner: ExtensionKey, cx: &mut App) {
     if cx.has_global::<ApplicationSettings>()
-        && cx
-            .global::<ApplicationSettings>()
-            .0
-            .has_lifecycle(extension, lifecycle)
+        && cx.global::<ApplicationSettings>().0.has_lifecycle(owner)
     {
         cx.global_mut::<ApplicationSettings>()
             .0
-            .remove_lifecycle(extension, lifecycle);
+            .remove_lifecycle(owner);
     }
 }
 

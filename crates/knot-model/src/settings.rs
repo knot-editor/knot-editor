@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use knot_protocol::{
-    ExtensionId, ExtensionKey, ExtensionLifecycleId,
+    ExtensionKey,
     arguments::{
         ArgumentValue, NamedTypes, ValueReader, decode_field, expect_record, field_type,
         object_type,
@@ -215,10 +215,7 @@ pub struct SettingDefinition {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingOwner {
     Native,
-    Extension {
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    },
+    Extension(ExtensionKey),
 }
 
 /// Facts about where a value applies, or about the context reading it. An
@@ -346,8 +343,7 @@ impl Entry {
 
 /// A value a language registration supplies for its language.
 struct LanguageDefault {
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
+    owner: ExtensionKey,
     /// The language registration that supplied it; a later one wins.
     registration: u64,
     language: String,
@@ -779,16 +775,9 @@ impl SettingsStore {
     }
 
     /// Remove every definition one lifecycle made, keeping their values.
-    pub fn remove_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> bool {
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) -> bool {
         let before = self.definitions.len();
-        let owner = SettingOwner::Extension {
-            extension,
-            lifecycle,
-        };
+        let owner = SettingOwner::Extension(owner);
         self.definitions
             .retain(|_, definition| definition.owner != owner);
         self.definitions.len() != before
@@ -803,8 +792,7 @@ impl SettingsStore {
     /// definition rejects the call, naming the key.
     pub fn add_language_defaults(
         &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
         registration: u64,
         language: &str,
         values: Vec<(String, Value)>,
@@ -815,8 +803,7 @@ impl SettingsStore {
                 .entry(key)
                 .or_default()
                 .push(LanguageDefault {
-                    extension,
-                    lifecycle,
+                    owner,
                     registration,
                     language: language.to_owned(),
                     value,
@@ -844,27 +831,18 @@ impl SettingsStore {
     /// keys they set.
     pub fn remove_language_defaults(
         &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
         registration: u64,
     ) -> Vec<String> {
         self.drop_language_defaults(|default| {
-            default.extension == extension
-                && default.lifecycle == lifecycle
-                && default.registration == registration
+            default.owner == owner && default.registration == registration
         })
     }
 
     /// Remove the defaults every registration of one lifecycle supplied.
     /// Returns the keys they set.
-    pub fn remove_lifecycle_language_defaults(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> Vec<String> {
-        self.drop_language_defaults(|default| {
-            default.extension == extension && default.lifecycle == lifecycle
-        })
+    pub fn remove_lifecycle_language_defaults(&mut self, owner: ExtensionKey) -> Vec<String> {
+        self.drop_language_defaults(|default| default.owner == owner)
     }
 
     fn drop_language_defaults(
@@ -890,11 +868,8 @@ impl SettingsStore {
     }
 
     /// Whether one lifecycle owns any definition.
-    pub fn has_lifecycle(&self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) -> bool {
-        let owner = SettingOwner::Extension {
-            extension,
-            lifecycle,
-        };
+    pub fn has_lifecycle(&self, owner: ExtensionKey) -> bool {
+        let owner = SettingOwner::Extension(owner);
         self.definitions
             .values()
             .any(|definition| definition.owner == owner)
@@ -1031,7 +1006,7 @@ impl SettingsStore {
                 .flatten()
                 .filter(|default| default.language == language)
                 .filter(|default| {
-                    let owner = ExtensionKey::new(default.extension, default.lifecycle);
+                    let owner = default.owner;
                     self.owners.applies_to(owner, context.resource.as_ref())
                 })
                 .max_by_key(|default| default.registration)

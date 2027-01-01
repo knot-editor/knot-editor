@@ -8,10 +8,7 @@
 
 use std::collections::HashMap;
 
-use knot_protocol::{
-    CommandArgumentValue, ExtensionId, ExtensionKey, ExtensionLifecycleId,
-    declarations::HostArguments,
-};
+use knot_protocol::{CommandArgumentValue, ExtensionKey, declarations::HostArguments};
 
 use crate::folder_config::WindowView;
 
@@ -69,26 +66,13 @@ pub struct StatusItem {
     pub priority: i64,
 }
 
-/// The extension lifecycle that owns a registration.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct StatusOwner {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
-}
-
 struct Registration {
     id: u64,
-    owner: StatusOwner,
+    owner: ExtensionKey,
     item_id: String,
     value: StatusItem,
     /// Replacements for single windows, by window ID.
     windows: HashMap<String, StatusItem>,
-}
-
-impl StatusOwner {
-    pub fn key(self) -> ExtensionKey {
-        ExtensionKey::new(self.extension, self.lifecycle)
-    }
 }
 
 /// An item the bar shows.
@@ -114,7 +98,7 @@ pub struct StatusRegistry {
 impl StatusRegistry {
     /// Register `item_id` with its application-wide value, returning the
     /// registration's ID.
-    pub fn register(&mut self, owner: StatusOwner, item_id: String, value: StatusItem) -> u64 {
+    pub fn register(&mut self, owner: ExtensionKey, item_id: String, value: StatusItem) -> u64 {
         self.next_id += 1;
         self.registrations.push(Registration {
             id: self.next_id,
@@ -131,7 +115,7 @@ impl StatusRegistry {
     /// owner has no such registration.
     pub fn update(
         &mut self,
-        owner: StatusOwner,
+        owner: ExtensionKey,
         id: u64,
         window: Option<String>,
         value: Option<StatusItem>,
@@ -160,7 +144,7 @@ impl StatusRegistry {
     /// as it is: the owner has it and already holds `value` there.
     pub fn holds(
         &self,
-        owner: StatusOwner,
+        owner: ExtensionKey,
         id: u64,
         window: Option<&str>,
         value: Option<&StatusItem>,
@@ -180,18 +164,14 @@ impl StatusRegistry {
     }
 
     /// Remove an owned registration; false when it is not live.
-    pub fn unregister(&mut self, owner: StatusOwner, id: u64) -> bool {
+    pub fn unregister(&mut self, owner: ExtensionKey, id: u64) -> bool {
         let before = self.registrations.len();
         self.registrations
             .retain(|registration| registration.id != id || registration.owner != owner);
         self.registrations.len() != before
     }
 
-    pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
-        let owner = StatusOwner {
-            extension,
-            lifecycle,
-        };
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) {
         self.registrations
             .retain(|registration| registration.owner != owner);
     }
@@ -219,7 +199,7 @@ impl StatusRegistry {
         let window = view.window;
         let mut effective = Vec::<&Registration>::new();
         for registration in &self.registrations {
-            if !view.shows(registration.owner.key()) {
+            if !view.shows(registration.owner) {
                 continue;
             }
             match effective

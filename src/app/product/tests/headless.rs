@@ -3,7 +3,7 @@
 //! and text to that surface's input.
 use super::*;
 use crate::app::transient::{InputSpec, TransientOutcome, TransientOwner};
-use knot_protocol::{ExtensionId, ExtensionLifecycleId, PickerItem};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId, PickerItem};
 
 fn headless_window(
     documents: &Entity<DocumentCollection>,
@@ -21,8 +21,7 @@ fn headless_window(
 
 fn owner() -> TransientOwner {
     TransientOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(1),
+        key: ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
         invocation: None,
         root: None,
     }

@@ -2,6 +2,7 @@
 use super::*;
 use crate::test_support::settle;
 use gpui::VisualTestContext;
+use knot_protocol::ExtensionKey;
 
 fn painted(visual: &mut VisualTestContext, name: &str, tab: u64) -> bool {
     visual
@@ -46,7 +47,7 @@ fn a_tab_shows_its_dirty_and_pinned_indicators(cx: &mut TestAppContext) {
 fn a_decorated_document_tab_keeps_its_indicators_and_follows_the_registry(cx: &mut TestAppContext) {
     use crate::app::resource::ResourceUri;
     use crate::app::resource_decorations::{
-        ApplicationResourceDecorations, DecorationOwner, ResourceDecoration, decoration_of,
+        ApplicationResourceDecorations, ResourceDecoration, decoration_of,
     };
     use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
@@ -72,10 +73,7 @@ fn a_decorated_document_tab_keeps_its_indicators_and_follows_the_registry(cx: &m
             workbench.focused_pane().unwrap().active_tab_id(),
         )
     });
-    let owner = DecorationOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(1),
-    };
+    let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
     let source = cx.update(|cx| {
         let registry = &mut cx.global_mut::<ApplicationResourceDecorations>().0;
         let source = registry.create_source(owner);

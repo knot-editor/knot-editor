@@ -1,9 +1,10 @@
 use crate::app::driver::window_view;
 use crate::test_support::settle;
 use gpui::{AppContext, Entity, Pixels, TestAppContext, VisualTestContext, point, px, size};
+use knot_model::buffer::fixture_owner;
 use knot_protocol::{ByteRange, EditorContribution, VirtualText, VirtualTextPlacement};
 
-use super::super::{Buffer, BufferModel, ContributionSource, EditorView};
+use super::super::{Buffer, BufferModel, EditorView};
 use crate::app::settings::{ApplicationSettings, EDITOR_SOFT_WRAP, SettingsScope};
 
 /// Inline text `label` at the bytes `at`, with a hover.
@@ -34,7 +35,7 @@ fn hint(
 fn contribute(model: &Entity<Buffer>, hints: &[EditorContribution], cx: &mut VisualTestContext) {
     model.update(cx, |model, cx| {
         model
-            .replace_contributions(ContributionSource::fixture(), hints, 0)
+            .replace_contributions(fixture_owner(), hints, 0)
             .unwrap();
         cx.notify();
     });

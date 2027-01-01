@@ -8,6 +8,7 @@ use crate::app::product::KnotWindow;
 use crate::app::scrollbar::{self, Axis};
 use crate::app::terminal::links::FileLocation;
 use knot_model::file_links::{FileLink, find_file_links};
+use knot_protocol::ExtensionKey;
 
 impl EditorView {
     /// Mouse-down hit-tests the click onto a (line, byte_col) caret and moves
@@ -175,7 +176,7 @@ impl EditorView {
     fn emit_contribution_action(
         &mut self,
         command: ContributionCommand,
-        source: ContributionSource,
+        source: ExtensionKey,
         range: ByteRange,
         window: &mut Window,
         cx: &mut Context<Self>,

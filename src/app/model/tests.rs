@@ -1,5 +1,6 @@
 use super::*;
 use crate::test_support::settle;
+use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
 #[gpui::test]
 fn handles_are_monotonic_and_invalidated_buffers_stay_invalid(cx: &mut gpui::TestAppContext) {
@@ -33,24 +34,28 @@ fn buffer_subscriptions_are_scoped_by_buffer_and_lifecycle() {
     let mut registry = BufferSubscriptionRegistry::new();
     let first_buffer = BufferHandle::new(1);
     let second_buffer = BufferHandle::new(2);
-    let extension = ExtensionId::new(7);
-    let first_lifecycle = ExtensionLifecycleId::new(3);
-    let second_lifecycle = ExtensionLifecycleId::new(4);
-    let first = registry.subscribe(first_buffer, extension, first_lifecycle);
-    let second = registry.subscribe(first_buffer, extension, second_lifecycle);
-    registry.subscribe(second_buffer, ExtensionId::new(8), first_lifecycle);
+    let owner = |extension, lifecycle| {
+        ExtensionKey::new(
+            ExtensionId::new(extension),
+            ExtensionLifecycleId::new(lifecycle),
+        )
+    };
+    let first_owner = owner(7, 3);
+    let second_owner = owner(7, 4);
+    let first = registry.subscribe(first_buffer, first_owner);
+    let second = registry.subscribe(first_buffer, second_owner);
+    registry.subscribe(second_buffer, owner(8, 3));
 
-    assert!(!registry.unsubscribe(first, extension, second_lifecycle));
+    assert!(!registry.unsubscribe(first, second_owner));
     assert_eq!(registry.for_buffer(first_buffer).count(), 2);
 
-    registry.remove_lifecycle(extension, first_lifecycle);
+    registry.remove_lifecycle(first_owner);
     assert_eq!(
         registry.for_buffer(first_buffer).collect::<Vec<_>>(),
         [BufferSubscription {
             id: second,
             buffer: first_buffer,
-            extension,
-            lifecycle: second_lifecycle,
+            owner: second_owner,
         }]
     );
     assert_eq!(registry.for_buffer(second_buffer).count(), 1);

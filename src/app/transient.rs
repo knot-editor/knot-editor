@@ -13,7 +13,7 @@ use gpui::{prelude::*, *};
 
 use super::keys::Keystroke;
 
-use knot_protocol::{CommandInvocationId, ExtensionId, ExtensionLifecycleId, InputCompletion};
+use knot_protocol::{CommandInvocationId, ExtensionKey, InputCompletion};
 
 use super::picker::{self, Picker, PickerEntry, PickerRowContent, picker_row};
 use super::text_input::{TextInput, TextInputEvent};
@@ -30,8 +30,7 @@ const MAX_VISIBLE_ROWS: usize = 8;
 /// Identity of the extension operation that owns one active interaction.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct TransientOwner {
-    pub(crate) extension: ExtensionId,
-    pub(crate) lifecycle: ExtensionLifecycleId,
+    pub(crate) key: ExtensionKey,
     pub(crate) invocation: Option<CommandInvocationId>,
     /// The root command `invocation` descends from, for a picker; a picker
     /// waiting for a row's list gives way to a picker of the same root.

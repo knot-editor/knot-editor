@@ -1,6 +1,7 @@
 use crate::app::driver::window_view;
 use crate::test_support::settle;
 use gpui::{Context, TestAppContext, px};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
 
 use super::*;
 use crate::app::settings::SettingsScope;
@@ -79,10 +80,7 @@ fn tinted_and_full_color_icons_paint_at_the_text_size(cx: &mut TestAppContext) {
 fn the_pack_setting_selects_the_pack_and_follows_changes(cx: &mut TestAppContext) {
     cx.update(|cx| {
         cx.set_global(ApplicationSettings::default());
-        let owner = knot_model::icons::IconOwner {
-            extension: ExtensionId::new(1),
-            lifecycle: ExtensionLifecycleId::new(1),
-        };
+        let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
         let svg = IconDefinition {
             source: IconSource::Svg(RED_SQUARE.into()),
             color: IconColor::Original,

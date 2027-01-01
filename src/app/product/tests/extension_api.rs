@@ -788,7 +788,7 @@ await commands.register("test.dispose-view-copy", async () => viewCopy[Symbol.as
             cx.global_mut::<ApplicationKeymaps>()
                 .0
                 .set(
-                    BindingOwner::Extension(key.extension, key.lifecycle),
+                    BindingOwner::Extension(key),
                     "cmd-alt-y",
                     Some("example.outline"),
                     Some(Command {

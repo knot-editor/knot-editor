@@ -38,8 +38,8 @@ use gpui::{prelude::*, *};
 use unicode_segmentation::UnicodeSegmentation;
 
 use knot_protocol::{
-    ByteRange, ContributionCommand, DecorationStyle, FontFace, GutterStyle, ProviderRegistrationId,
-    VirtualTextPlacement,
+    ByteRange, ContributionCommand, DecorationStyle, ExtensionKey, FontFace, GutterStyle,
+    ProviderRegistrationId, VirtualTextPlacement,
 };
 
 pub(crate) use knot_model::editor::*;
@@ -51,7 +51,7 @@ use super::{
     completion::{
         CompletionProviderRegistration, CompletionRequest, CompletionResponse, CompletionTrigger,
     },
-    model::{Buffer, BufferModel, ContributionSource},
+    model::{Buffer, BufferModel},
     settings::{self, ApplicationSettings, SettingsScope},
     theme::{Highlight, Theme, color, theme},
 };
@@ -88,7 +88,7 @@ impl SyntaxCache {
 #[derive(Clone, PartialEq)]
 pub(crate) struct EditorContributionAction {
     pub command: ContributionCommand,
-    pub source: ContributionSource,
+    pub source: ExtensionKey,
     pub range: ByteRange,
     pub model: Entity<Buffer>,
     pub window: AnyWindowHandle,
@@ -183,7 +183,7 @@ pub(crate) struct BlockRows {
 /// The block rows one lifecycle shows, with the observers that keep them
 /// current as their sources change.
 struct OwnedBlocks {
-    owner: knot_protocol::ExtensionKey,
+    owner: ExtensionKey,
     rows: Vec<BlockRows>,
     _observers: Vec<Subscription>,
 }
@@ -517,7 +517,7 @@ impl Editor {
     /// previous lifecycle's.
     pub(crate) fn set_caret_shape(
         &mut self,
-        owner: knot_protocol::ExtensionKey,
+        owner: ExtensionKey,
         shape: Option<CaretShape>,
         cx: &mut Context<Self>,
     ) {
@@ -570,11 +570,7 @@ impl Editor {
     }
 
     /// Clear every key context, caret shape, bar, and decoration `owner` set.
-    pub(crate) fn remove_owner_state(
-        &mut self,
-        owner: knot_protocol::ExtensionKey,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn remove_owner_state(&mut self, owner: ExtensionKey, cx: &mut Context<Self>) {
         let model = self.model.clone();
         model.update(cx, |buffer, _| self.state.remove_owner_state(owner, buffer));
         self.sync_bar_inputs(cx);
@@ -590,7 +586,7 @@ impl Editor {
     /// `if_revision`.
     pub(crate) fn set_decorations(
         &mut self,
-        owner: knot_protocol::ExtensionKey,
+        owner: ExtensionKey,
         items: &[ViewDecoration],
         if_revision: u64,
         cx: &mut Context<Self>,
@@ -607,7 +603,7 @@ impl Editor {
     /// Replace `owner`'s annotations on this view.
     pub(crate) fn set_annotations(
         &mut self,
-        owner: knot_protocol::ExtensionKey,
+        owner: ExtensionKey,
         items: Vec<Annotation>,
         cx: &mut Context<Self>,
     ) {
@@ -1102,7 +1098,7 @@ impl Editor {
     /// text or syntax changes, and a source that ends leaves its last lines.
     pub(crate) fn set_block_rows(
         &mut self,
-        owner: knot_protocol::ExtensionKey,
+        owner: ExtensionKey,
         rows: Vec<BlockRows>,
         cx: &mut Context<Self>,
     ) {

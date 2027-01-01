@@ -1,5 +1,6 @@
 use crate::app::driver::window_view;
 use crate::test_support::settle;
+use knot_model::buffer::fixture_owner;
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
@@ -8,8 +9,7 @@ use gpui::{
 };
 
 use super::super::{
-    Buffer, BufferModel, ContributionSource, EditorContributionAction, EditorView, GutterLayout,
-    gutter::GutterLane,
+    Buffer, BufferModel, EditorContributionAction, EditorView, GutterLayout, gutter::GutterLane,
 };
 use crate::app::settings::{
     ApplicationSettings, EDITOR_FOLDING, EDITOR_LINE_NUMBERS, EDITOR_SHOW_FOLDING_CONTROLS,
@@ -298,7 +298,7 @@ fn the_marker_lane_runs_the_top_marker_command_and_selects_nothing(cx: &mut Test
         };
         model
             .replace_contributions(
-                ContributionSource::fixture(),
+                fixture_owner(),
                 &[
                     marker(0, "error", Some("fixture.error")),
                     marker(1, "info", Some("fixture.info")),
@@ -493,7 +493,7 @@ fn bar(start: usize, end: usize, style: GutterStyle, command: Option<&str>) -> E
 fn marked_model(text: &str, marks: &[EditorContribution]) -> BufferModel {
     let mut model = BufferModel::from_text(text);
     model
-        .replace_contributions(ContributionSource::fixture(), marks, 0)
+        .replace_contributions(fixture_owner(), marks, 0)
         .unwrap();
     model
 }

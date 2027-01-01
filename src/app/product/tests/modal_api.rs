@@ -76,7 +76,7 @@ fn setup(
     Entity<KnotWindow>,
     gpui::AnyWindowHandle,
     Entity<crate::app::extensions::host::ProductExtensionHost>,
-    knot_protocol::ExtensionKey,
+    ExtensionKey,
 ) {
     use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
     let documents = install_globals(cx);

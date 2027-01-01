@@ -9,7 +9,7 @@
 //! only where that holds.
 
 use knot_protocol::{
-    CommandArgumentValue, ExtensionId, ExtensionLifecycleId,
+    CommandArgumentValue, ExtensionKey,
     arguments::{ArgumentValue, NamedTypes, ValueReader, check_not_empty},
     declarations::{DecodeError, HostArguments},
 };
@@ -112,13 +112,6 @@ impl MenuItem {
     }
 }
 
-/// The lifecycle that owns an item.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct MenuOwner {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
-}
-
 /// A surface a menu opens on: its view kind and live key contexts, and what
 /// items' conditions are evaluated against, without which an item with a
 /// condition does not show. When given, it also decides whose items show.
@@ -131,7 +124,7 @@ pub struct MenuScope<'a> {
 
 struct Registration {
     id: u64,
-    owner: MenuOwner,
+    owner: ExtensionKey,
     location: MenuLocation,
     item: MenuItem,
 }
@@ -162,7 +155,7 @@ impl MenuRegistry {
     /// Add `item` at `location`, returning the registration's ID.
     pub fn add(
         &mut self,
-        owner: MenuOwner,
+        owner: ExtensionKey,
         location: MenuLocation,
         item: MenuItem,
     ) -> Result<u64, DecodeError> {
@@ -178,18 +171,14 @@ impl MenuRegistry {
     }
 
     /// Remove an owned item; false when it is not live.
-    pub fn remove(&mut self, owner: MenuOwner, id: u64) -> bool {
+    pub fn remove(&mut self, owner: ExtensionKey, id: u64) -> bool {
         let before = self.registrations.len();
         self.registrations
             .retain(|registration| registration.id != id || registration.owner != owner);
         self.registrations.len() != before
     }
 
-    pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
-        let owner = MenuOwner {
-            extension,
-            lifecycle,
-        };
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) {
         self.registrations
             .retain(|registration| registration.owner != owner);
     }
@@ -227,12 +216,9 @@ impl MenuRegistry {
             .filter(|registration| {
                 registration.location == location
                     && applies(&registration.item, scope)
-                    && scope.condition.is_none_or(|context| {
-                        context.admits(Some(knot_protocol::ExtensionKey::new(
-                            registration.owner.extension,
-                            registration.owner.lifecycle,
-                        )))
-                    })
+                    && scope
+                        .condition
+                        .is_none_or(|context| context.admits(Some(registration.owner)))
             })
             .map(|registration| {
                 let item = &registration.item;

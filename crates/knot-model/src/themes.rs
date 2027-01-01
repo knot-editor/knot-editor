@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde::{Deserialize, Serialize};
 
 use knot_protocol::{
-    ExtensionId, ExtensionLifecycleId,
+    ExtensionKey,
     arguments::{ArgumentValue, NamedTypes, ValueReader, check_not_empty},
     contributions::FontWeight,
     declarations::{DecodeError, HostArguments},
@@ -29,13 +29,6 @@ use crate::{
         native_color_definitions,
     },
 };
-
-/// The extension lifecycle that owns a registration or color definition.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ThemeOwner {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
-}
 
 /// How a theme styles one capture name.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, HostArguments)]
@@ -202,7 +195,7 @@ pub struct ThemeInfo {
 
 struct Registration {
     id: u64,
-    owner: ThemeOwner,
+    owner: ExtensionKey,
     definition: ThemeDefinition,
 }
 
@@ -217,7 +210,7 @@ pub struct Selection {
 pub struct ThemeRegistry {
     /// In registration order, so a later index wins.
     registrations: Vec<Registration>,
-    colors: Vec<(ThemeOwner, ColorDefinition)>,
+    colors: Vec<(ExtensionKey, ColorDefinition)>,
     next_id: u64,
     /// The selection the installed theme was resolved from.
     applied: Option<Selection>,
@@ -225,7 +218,7 @@ pub struct ThemeRegistry {
 
 impl ThemeRegistry {
     /// Add a validated registration, returning its ID.
-    pub fn register(&mut self, owner: ThemeOwner, definition: ThemeDefinition) -> u64 {
+    pub fn register(&mut self, owner: ExtensionKey, definition: ThemeDefinition) -> u64 {
         self.next_id += 1;
         self.registrations.push(Registration {
             id: self.next_id,
@@ -236,7 +229,7 @@ impl ThemeRegistry {
     }
 
     /// Remove an owned registration; false when it is not live.
-    pub fn unregister(&mut self, owner: ThemeOwner, id: u64) -> bool {
+    pub fn unregister(&mut self, owner: ExtensionKey, id: u64) -> bool {
         let before = self.registrations.len();
         self.registrations
             .retain(|registration| registration.id != id || registration.owner != owner);
@@ -246,7 +239,7 @@ impl ThemeRegistry {
     /// Define a color key, which must not already be defined.
     pub fn define_color(
         &mut self,
-        owner: ThemeOwner,
+        owner: ExtensionKey,
         definition: ColorDefinition,
     ) -> Result<(), DuplicateColor> {
         if self
@@ -260,11 +253,7 @@ impl ThemeRegistry {
         Ok(())
     }
 
-    pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
-        let owner = ThemeOwner {
-            extension,
-            lifecycle,
-        };
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) {
         self.registrations
             .retain(|registration| registration.owner != owner);
         self.colors.retain(|(color_owner, _)| *color_owner != owner);

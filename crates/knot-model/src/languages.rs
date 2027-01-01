@@ -22,9 +22,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use serde::Serialize;
 
-use knot_protocol::{
-    ExtensionId, ExtensionKey, ExtensionLifecycleId, LanguageInfo, declarations::HostArguments,
-};
+use knot_protocol::{ExtensionKey, LanguageInfo, declarations::HostArguments};
 
 use crate::{
     buffer::BufferModel,
@@ -40,13 +38,6 @@ pub const PLAIN_TEXT: &str = "plaintext";
 
 /// How far detection reads into a first line for a shebang.
 const SHEBANG_LIMIT: usize = 256;
-
-/// The extension lifecycle that owns a registration.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct LanguageOwner {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
-}
 
 /// A language as an extension registers it and `languages.get` returns it.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -125,7 +116,7 @@ pub struct LanguageAssociation {
 /// `info.id` and has no name, grammar, or language of its own.
 struct Registration {
     id: u64,
-    owner: LanguageOwner,
+    owner: ExtensionKey,
     info: LanguageInfo,
     language: Option<CompiledLanguage>,
 }
@@ -191,7 +182,7 @@ pub struct LanguageRegistry {
 
 impl LanguageRegistry {
     /// Add a registration, returning its ID.
-    pub fn register(&mut self, owner: LanguageOwner, language: CompiledLanguage) -> u64 {
+    pub fn register(&mut self, owner: ExtensionKey, language: CompiledLanguage) -> u64 {
         self.next_id += 1;
         self.registrations.push(Registration {
             id: self.next_id,
@@ -205,7 +196,7 @@ impl LanguageRegistry {
 
     /// Add an association, returning its ID. It shares registration IDs and
     /// order, so the latest claim of a pattern wins either way.
-    pub fn associate(&mut self, owner: LanguageOwner, association: LanguageAssociation) -> u64 {
+    pub fn associate(&mut self, owner: ExtensionKey, association: LanguageAssociation) -> u64 {
         self.next_id += 1;
         self.registrations.push(Registration {
             id: self.next_id,
@@ -226,28 +217,13 @@ impl LanguageRegistry {
 
     /// Remove registration `id` of one extension lifecycle. Returns false when
     /// it owns none.
-    pub fn unregister(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-        id: u64,
-    ) -> bool {
-        self.remove(|registration| {
-            registration.id == id
-                && registration.owner.extension == extension
-                && registration.owner.lifecycle == lifecycle
-        })
+    pub fn unregister(&mut self, owner: ExtensionKey, id: u64) -> bool {
+        self.remove(|registration| registration.id == id && registration.owner == owner)
     }
 
     /// Remove every registration of one extension lifecycle.
-    pub fn remove_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> bool {
-        self.remove(|registration| {
-            registration.owner.extension == extension && registration.owner.lifecycle == lifecycle
-        })
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) -> bool {
+        self.remove(|registration| registration.owner == owner)
     }
 
     fn remove(&mut self, matches: impl Fn(&Registration) -> bool) -> bool {
@@ -277,8 +253,7 @@ impl LanguageRegistry {
             .iter()
             .filter(|registration| {
                 let owner = registration.owner;
-                let key = ExtensionKey::new(owner.extension, owner.lifecycle);
-                owners.applies_to(key, resource)
+                owners.applies_to(owner, resource)
             })
             .collect();
         let table = if registrations.len() == self.registrations.len() {

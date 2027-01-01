@@ -8,7 +8,8 @@ use crate::test_support::settle;
 use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, VisualTestContext, point};
 use knot_model::tree::TreeProviderIdentity;
 use knot_protocol::{
-    CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeProviderRegistrationId,
+    CommandArgumentValue, ExtensionId, ExtensionKey, ExtensionLifecycleId, TreeAction,
+    TreeProviderRegistrationId,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -69,8 +70,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
         tree.register_provider(
             crate::app::product::tools::TEST_TOOL_ID,
             TreeProviderIdentity {
-                extension: ExtensionId::new(7),
-                lifecycle: ExtensionLifecycleId::new(1),
+                owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1)),
                 registration: TreeProviderRegistrationId::new(1),
             },
             vec![TreeAction {
@@ -268,8 +268,7 @@ fn a_tree_frame_action_ignores_clicks_while_its_commands_condition_is_false(
         tree.register_provider(
             crate::app::product::tools::TEST_TOOL_ID,
             TreeProviderIdentity {
-                extension: ExtensionId::new(7),
-                lifecycle: ExtensionLifecycleId::new(1),
+                owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1)),
                 registration: TreeProviderRegistrationId::new(1),
             },
             vec![TreeAction {
@@ -570,8 +569,7 @@ fn menu_only_frame_actions_lead_the_options_menu(cx: &mut TestAppContext) {
         tree.register_provider(
             crate::app::product::tools::TEST_TOOL_ID,
             TreeProviderIdentity {
-                extension: ExtensionId::new(7),
-                lifecycle: ExtensionLifecycleId::new(1),
+                owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1)),
                 registration: TreeProviderRegistrationId::new(1),
             },
             vec![
@@ -715,8 +713,7 @@ fn the_show_tool_options_command_opens_the_focused_windows_menu(cx: &mut TestApp
         tree.register_provider(
             crate::app::product::tools::TEST_TOOL_ID,
             TreeProviderIdentity {
-                extension: ExtensionId::new(7),
-                lifecycle: ExtensionLifecycleId::new(1),
+                owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1)),
                 registration: TreeProviderRegistrationId::new(1),
             },
             vec![frame_action("Toggle", "example.toggle", true, false)],

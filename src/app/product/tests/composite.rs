@@ -654,7 +654,7 @@ fn load(
     cx: &mut TestAppContext,
 ) -> (
     Entity<crate::app::extensions::host::ProductExtensionHost>,
-    knot_protocol::ExtensionKey,
+    ExtensionKey,
 ) {
     use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
     let host = cx.update(crate::app::extensions::host::install);
@@ -788,7 +788,7 @@ fn window_with_extension(
     Entity<KnotWindow>,
     gpui::AnyWindowHandle,
     Entity<crate::app::extensions::host::ProductExtensionHost>,
-    knot_protocol::ExtensionKey,
+    ExtensionKey,
 ) {
     let documents = install_globals(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));

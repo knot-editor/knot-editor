@@ -1,10 +1,10 @@
 use super::*;
+use knot_protocol::ExtensionId;
+use knot_protocol::ExtensionKey;
+use knot_protocol::ExtensionLifecycleId;
 
-fn owner(lifecycle: u64) -> MenuOwner {
-    MenuOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(lifecycle),
-    }
+fn owner(lifecycle: u64) -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle))
 }
 
 fn item(command: &str) -> MenuItem {
@@ -175,7 +175,10 @@ fn removing_an_item_or_a_lifecycle_removes_its_items() {
     assert!(!registry.remove(owner(2), first));
     assert!(registry.remove(owner(1), first));
     assert!(!registry.remove(owner(1), first));
-    registry.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(2));
+    registry.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(2),
+    ));
     assert!(show(&registry, None, &[]).is_empty());
 }
 

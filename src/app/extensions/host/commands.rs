@@ -47,11 +47,7 @@ impl ProductExtensionHost {
             .catalog()
             .borrow()
             .resolve_view(view, command.name.as_ref());
-        if active != Some(handler)
-            || !self
-                .lifecycles
-                .contains(&ExtensionKey::new(handler.extension, handler.lifecycle))
-        {
+        if active != Some(handler) || !self.lifecycles.contains(&handler.owner) {
             return Err(knot_protocol::CommandOutcome::InvalidTarget);
         }
         let buffer = self.open_target_buffer(&target, cx);
@@ -76,10 +72,7 @@ impl ProductExtensionHost {
                 // was detached first; a live lifecycle with an invalid
                 // target is a distinct InvalidTarget result.
                 let host = host.read(cx);
-                if !host
-                    .lifecycles
-                    .contains(&ExtensionKey::new(handler.extension, handler.lifecycle))
-                {
+                if !host.lifecycles.contains(&handler.owner) {
                     return knot_protocol::CommandOutcome::Cancelled;
                 }
                 if let Err(invalid) = target.validate_view(cx) {
@@ -134,9 +127,7 @@ impl ProductExtensionHost {
         let name = command.name.clone();
         if self.commands.catalog().borrow().resolve(name.as_ref())
             != Ok(CommandTargetKind::Extension(handler))
-            || !self
-                .lifecycles
-                .contains(&ExtensionKey::new(handler.extension, handler.lifecycle))
+            || !self.lifecycles.contains(&handler.owner)
         {
             return Err(CommandOutcome::Cancelled);
         }
@@ -165,9 +156,7 @@ impl ProductExtensionHost {
                     return CommandOutcome::Cancelled;
                 };
                 let host = host.read(cx);
-                if !host
-                    .lifecycles
-                    .contains(&ExtensionKey::new(handler.extension, handler.lifecycle))
+                if !host.lifecycles.contains(&handler.owner)
                     || host.commands.catalog().borrow().resolve(name.as_ref())
                         != Ok(CommandTargetKind::Extension(handler))
                 {
@@ -206,11 +195,7 @@ pub(super) fn route_nested_command(
 
     let Some(host) = entity(cx) else { return };
     let parent = request.invocation.expect("nested invocation");
-    if let Err(outcome) = host
-        .read(cx)
-        .commands
-        .admit_child(parent, (request.key.extension, request.key.lifecycle))
-    {
+    if let Err(outcome) = host.read(cx).commands.admit_child(parent, request.key) {
         let _ = reply
             .take()
             .unwrap()
@@ -366,15 +351,9 @@ impl ProductExtensionHost {
             }
             for event in events {
                 match event {
-                    ExtensionCommandEvent::CancelExtension {
-                        extension,
-                        lifecycle,
-                        invocation,
-                    } => {
-                        self.cancel_transients(extension, lifecycle, Some(invocation), cx);
-                        let _ = self
-                            .pool
-                            .cancel_command(ExtensionKey::new(extension, lifecycle), invocation);
+                    ExtensionCommandEvent::CancelExtension { owner, invocation } => {
+                        self.cancel_transients(owner, Some(invocation), cx);
+                        let _ = self.pool.cancel_command(owner, invocation);
                     }
                     ExtensionCommandEvent::DispatchExtension {
                         root,
@@ -481,9 +460,7 @@ impl ProductExtensionHost {
         if let Err(invalid) = target.validate(cx) {
             return invalid;
         }
-        if !self
-            .lifecycles
-            .contains(&ExtensionKey::new(handler.extension, handler.lifecycle))
+        if !self.lifecycles.contains(&handler.owner)
             || target.view.is_none_or(|view| {
                 self.commands
                     .catalog()

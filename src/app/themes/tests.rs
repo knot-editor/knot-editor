@@ -1,5 +1,6 @@
 use crate::test_support::settle;
 use gpui::{TestAppContext, WindowAppearance};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
 
 use super::*;
 use crate::app::{
@@ -7,11 +8,8 @@ use crate::app::{
     theme::{color, theme},
 };
 
-fn owner(lifecycle: u64) -> ThemeOwner {
-    ThemeOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(lifecycle),
-    }
+fn owner(lifecycle: u64) -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle))
 }
 
 fn definition(name: &str, appearance: Appearance, background: &str) -> ThemeDefinition {

@@ -4,9 +4,10 @@ use gpui::{
     AppContext, EntityInputHandler, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
     ScrollDelta, ScrollEvent, TestAppContext, point, px,
 };
+use knot_model::buffer::fixture_owner;
 
 use super::{
-    Buffer, BufferModel, ContributionSource, Editor, EditorView, EditorViewState, Reveal,
+    Buffer, BufferModel, Editor, EditorView, EditorViewState, Reveal,
     layout::{HighlightSpan, runs_for, shape_editor_line, x_for_index_dir},
 };
 use crate::app::convert::ThemePaint as _;
@@ -15,7 +16,7 @@ use crate::app::style::{Color, FontStyle, HighlightStyle};
 use std::sync::Arc;
 
 use crate::app::{
-    languages::{self, LanguageDefinition, LanguageOwner},
+    languages::{self, LanguageDefinition},
     settings::{
         ApplicationSettings, EDITOR_TAB_SIZE, FONT_FAMILY, FONT_FEATURES, FONT_LINE_HEIGHT,
         FONT_SIZE, SettingsScope,
@@ -24,8 +25,8 @@ use crate::app::{
     theme::{Appearance, Highlight, Theme, color, native_color_definitions, theme},
 };
 use knot_protocol::{
-    ByteRange, Decoration, DecorationStyle, EditorContribution, ExtensionId, ExtensionLifecycleId,
-    FontFace, GutterMark, GutterStyle, LanguageInfo,
+    ByteRange, Decoration, DecorationStyle, EditorContribution, ExtensionId, ExtensionKey,
+    ExtensionLifecycleId, FontFace, GutterMark, GutterStyle, LanguageInfo,
 };
 
 #[gpui::test]
@@ -234,10 +235,7 @@ fn tab_stops_follow_the_settings_for_each_open_view(cx: &mut TestAppContext) {
             editing: Default::default(),
             settings: Default::default(),
         };
-        let owner = LanguageOwner {
-            extension: ExtensionId::new(1),
-            lifecycle: ExtensionLifecycleId::new(1),
-        };
+        let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
         languages::register(owner, rust.compile().unwrap(), cx);
     });
     let text = "\tab\tc";
@@ -518,7 +516,7 @@ fn virtual_text_paints_after_the_content_and_at_the_right_edge(cx: &mut TestAppC
             }),
         });
         model
-            .replace_contributions(ContributionSource::fixture(), &contributions, 0)
+            .replace_contributions(fixture_owner(), &contributions, 0)
             .unwrap();
         Buffer::new(model)
     });
@@ -575,7 +573,7 @@ fn virtual_text_shows_its_hover_and_a_click_runs_its_command(cx: &mut TestAppCon
                 }),
             });
         model
-            .replace_contributions(ContributionSource::fixture(), &contributions, 0)
+            .replace_contributions(fixture_owner(), &contributions, 0)
             .unwrap();
         Buffer::new(model)
     });
@@ -644,7 +642,7 @@ fn action_click_pointer_jitter_does_not_start_text_selection(cx: &mut TestAppCon
         let mut model = BufferModel::from_read_only_text("result");
         model
             .replace_contributions(
-                ContributionSource::fixture(),
+                fixture_owner(),
                 &[EditorContribution {
                     range: ByteRange {
                         start_byte_offset: 0,
@@ -789,7 +787,7 @@ fn views_share_model_state_and_keep_presentation_state_independent(cx: &mut Test
         let revision = model.revision();
         model
             .replace_contributions(
-                ContributionSource::fixture(),
+                fixture_owner(),
                 &[EditorContribution {
                     range: ByteRange {
                         start_byte_offset: 0,
@@ -1034,7 +1032,7 @@ fn overlapping_decorations_underline_with_the_most_severe(cx: &mut TestAppContex
         let revision = model.revision();
         model
             .replace_contributions(
-                ContributionSource::fixture(),
+                fixture_owner(),
                 &[
                     decoration(0..4, "warning"),
                     decoration(1..3, "warning"),
@@ -1081,7 +1079,7 @@ fn underline_styles_paint_as_separate_layers(cx: &mut TestAppContext) {
         let revision = model.revision();
         model
             .replace_contributions(
-                ContributionSource::fixture(),
+                fixture_owner(),
                 &[
                     decoration(0..4, "diff.add", DecorationStyle::Underline),
                     decoration(2..6, "diff.add", DecorationStyle::Wavy),
@@ -1146,7 +1144,7 @@ fn text_decorations_color_the_characters_in_their_font_face(cx: &mut TestAppCont
         let revision = model.revision();
         model
             .replace_contributions(
-                ContributionSource::fixture(),
+                fixture_owner(),
                 &[
                     decoration(0..3, DecorationStyle::Text, bold),
                     decoration(2..6, DecorationStyle::Underline, italic),
@@ -1257,7 +1255,7 @@ fn syntax_highlights_paint_beneath_decorations(cx: &mut TestAppContext) {
         };
         let revision = model.revision();
         model
-            .replace_contributions(ContributionSource::fixture(), &[warning], revision)
+            .replace_contributions(fixture_owner(), &[warning], revision)
             .unwrap();
         cx.notify();
     });
@@ -1550,7 +1548,7 @@ fn reset_state_starts_over_on_the_same_buffer(cx: &mut TestAppContext) {
         .to_owned();
     let model = cx.new(|_| Buffer::new(BufferModel::from_text(text)));
     let editor = cx.new(|cx| Editor::new(model.clone(), crate::app::EDITOR_KEY_CONTEXT, cx));
-    let owner = knot_protocol::ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
     editor.update(cx, |editor, cx| {
         editor.set_key_context(owner, "vim.normal", true);
         editor.lay_out_for_test(5., 100, cx);

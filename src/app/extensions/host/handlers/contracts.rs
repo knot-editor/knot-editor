@@ -137,8 +137,7 @@ pub(crate) async fn call_contract(
     context: HostContext,
     arguments: CallContractArguments,
 ) -> Result<String, ContractCallError> {
-    let caller = context.request.key.extension;
-    let caller_lifecycle = context.request.key.lifecycle;
+    let caller = context.request.key;
     let method = arguments.method.clone();
     let (execution, binding, label) = context.foreground(move |host, _| {
         let (client, provider) = host
@@ -146,13 +145,12 @@ pub(crate) async fn call_contract(
             .providers()
             .client(arguments.client, caller)
             .ok_or(ContractCallError::NotFound)?;
-        if provider.extension == caller {
+        if provider.owner.extension == caller.extension {
             return Err(ContractCallError::OwnContract);
         }
         let label = provider.contract.label();
         let binding = client.binding.clone();
-        let (registration, extension, lifecycle) =
-            (provider.id, provider.extension, provider.lifecycle);
+        let (registration, owner) = (provider.id, provider.owner);
         let argument = serde_json::from_str(&arguments.argument).map_err(|error| {
             ContractCallError::Failure {
                 message: error.to_string(),
@@ -166,7 +164,7 @@ pub(crate) async fn call_contract(
         let execution = host
             .pool
             .call_provider(
-                ExtensionKey::new(extension, lifecycle),
+                owner,
                 knot_protocol::ProviderCallRequest {
                     registration,
                     method: arguments.method,
@@ -175,20 +173,10 @@ pub(crate) async fn call_contract(
                 },
             )
             .map_err(|_| ContractCallError::NotFound)?;
-        host.semantics
-            .grant_callbacks(&handles, extension, lifecycle);
+        host.semantics.grant_callbacks(&handles, owner);
         Ok((execution, binding, label))
     })??;
-    settle_call(
-        &context,
-        execution,
-        &binding,
-        &method,
-        &label,
-        caller,
-        caller_lifecycle,
-    )
-    .await
+    settle_call(&context, execution, &binding, &method, &label, caller).await
 }
 
 /// Awaits a provider's answer, checks it against `binding`, and lets the
@@ -200,8 +188,7 @@ async fn settle_call(
     binding: &knot_model::contracts::ContractBinding,
     method: &str,
     label: &str,
-    caller: ExtensionId,
-    caller_lifecycle: ExtensionLifecycleId,
+    caller: ExtensionKey,
 ) -> Result<String, ContractCallError> {
     let result = match execution.await {
         Ok(Ok(result)) => result,
@@ -221,8 +208,7 @@ async fn settle_call(
             message: format!("{label}: {violation}"),
         })?;
     let granted = context.foreground(|host, _| {
-        host.semantics
-            .grant_callbacks(&handles, caller, caller_lifecycle);
+        host.semantics.grant_callbacks(&handles, caller);
     });
     if let Err(error) = granted {
         let _ = context
@@ -250,21 +236,16 @@ pub(crate) async fn call_callback(
     context: HostContext,
     arguments: CallCallbackArguments,
 ) -> Result<String, ContractCallError> {
-    let caller = context.request.key.extension;
-    let caller_lifecycle = context.request.key.lifecycle;
+    let caller = context.request.key;
     let (execution, binding) = context.foreground(move |host, _| {
         let registration = host
             .semantics
             .providers()
-            .callback(arguments.handle, caller, caller_lifecycle)
+            .callback(arguments.handle, caller)
             .ok_or(ContractCallError::NotFound)?;
         let binding =
             knot_model::contracts::ContractBinding::new(registration.contract.schema.clone(), None);
-        let (id, extension, lifecycle) = (
-            registration.id,
-            registration.extension,
-            registration.lifecycle,
-        );
+        let (id, owner) = (registration.id, registration.owner);
         let argument = serde_json::from_str(&arguments.argument).map_err(|error| {
             ContractCallError::Failure {
                 message: error.to_string(),
@@ -278,7 +259,7 @@ pub(crate) async fn call_callback(
         let execution = host
             .pool
             .call_provider(
-                ExtensionKey::new(extension, lifecycle),
+                owner,
                 knot_protocol::ProviderCallRequest {
                     registration: id,
                     method: CALLBACK_METHOD.into(),
@@ -287,8 +268,7 @@ pub(crate) async fn call_callback(
                 },
             )
             .map_err(|_| ContractCallError::NotFound)?;
-        host.semantics
-            .grant_callbacks(&handles, extension, lifecycle);
+        host.semantics.grant_callbacks(&handles, owner);
         Ok::<_, ContractCallError>((execution, binding))
     })??;
     settle_call(
@@ -298,7 +278,6 @@ pub(crate) async fn call_callback(
         CALLBACK_METHOD,
         "callback",
         caller,
-        caller_lifecycle,
     )
     .await
 }

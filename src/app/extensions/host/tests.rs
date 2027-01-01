@@ -80,8 +80,7 @@ fn nested_view_result_rejects_a_detached_captured_target(cx: &mut TestAppContext
                 (
                     CommandTarget {
                         registration: CommandRegistrationId::new(1),
-                        extension: ExtensionId::new(1),
-                        lifecycle: ExtensionLifecycleId::new(1),
+                        owner: ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
                     },
                     "copy".into(),
                 ),

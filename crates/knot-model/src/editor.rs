@@ -50,6 +50,7 @@ pub use wrap::{
     shows_on_row,
 };
 
+use knot_protocol::ExtensionKey;
 use knot_protocol::{
     arguments::{ArgumentValue, NamedTypes, ValueReader},
     declarations::{DecodeError, HostArguments},
@@ -70,7 +71,7 @@ use knot_protocol::{
 };
 
 use crate::{
-    buffer::{BufferModel, ContributionSource, ResolvedEditorContribution, decoration_precedence},
+    buffer::{BufferModel, ResolvedEditorContribution, decoration_precedence},
     completion::{
         CompletionController, CompletionItemId, CompletionOpening, CompletionProviderRegistration,
         CompletionRequest, CompletionResponse, CompletionSurface, CompletionTrigger,
@@ -197,7 +198,7 @@ pub struct RenderedGutterMarker {
     pub key: String,
     pub hover: Option<String>,
     pub command: Option<ContributionCommand>,
-    pub source: ContributionSource,
+    pub source: ExtensionKey,
     pub range: ByteRange,
 }
 
@@ -207,7 +208,7 @@ pub struct RenderedContributionAction {
     pub start: usize,
     pub end: usize,
     pub command: ContributionCommand,
-    pub source: ContributionSource,
+    pub source: ExtensionKey,
     pub range: ByteRange,
 }
 
@@ -224,7 +225,7 @@ pub struct RenderedVirtualText {
     pub styles: Vec<StyledRange>,
     pub hover: Option<String>,
     pub command: Option<ContributionCommand>,
-    pub source: ContributionSource,
+    pub source: ExtensionKey,
     pub range: ByteRange,
 }
 
@@ -426,10 +427,10 @@ pub struct EditorState {
     expansions: Option<structure::Expansions>,
     /// Named key contexts keybindings can require, each owned by the
     /// extension lifecycle that set it. Presentation state, never recorded.
-    key_contexts: Vec<(knot_protocol::ExtensionKey, Arc<str>)>,
+    key_contexts: Vec<(ExtensionKey, Arc<str>)>,
     /// Caret shapes lifecycles have set; the latest one wins and each belongs
     /// to its lifecycle. Presentation state, never recorded.
-    caret_shapes: Vec<(knot_protocol::ExtensionKey, CaretShape)>,
+    caret_shapes: Vec<(ExtensionKey, CaretShape)>,
     /// Bars lifecycles have opened above the text, and the field among them
     /// that has the editor's focus. Presentation state, never recorded.
     bars: bars::EditorBars,
@@ -840,12 +841,7 @@ impl EditorState {
 
     /// Set or clear `owner`'s key context `name`. Lifecycles own their
     /// contexts independently, so one clearing a name leaves another's.
-    pub fn set_key_context(
-        &mut self,
-        owner: knot_protocol::ExtensionKey,
-        name: &str,
-        active: bool,
-    ) {
+    pub fn set_key_context(&mut self, owner: ExtensionKey, name: &str, active: bool) {
         self.key_contexts
             .retain(|(key, context)| *key != owner || context.as_ref() != name);
         if active {
@@ -862,11 +858,7 @@ impl EditorState {
 
     /// Set `owner`'s caret shape, or clear it with `None` to reveal the
     /// previous lifecycle's.
-    pub fn set_caret_shape(
-        &mut self,
-        owner: knot_protocol::ExtensionKey,
-        shape: Option<CaretShape>,
-    ) {
+    pub fn set_caret_shape(&mut self, owner: ExtensionKey, shape: Option<CaretShape>) {
         self.caret_shapes.retain(|(key, _)| *key != owner);
         if let Some(shape) = shape {
             self.caret_shapes.push((owner, shape));
@@ -889,11 +881,7 @@ impl EditorState {
 
     /// Clear every key context, caret shape, bar, decoration, and annotation
     /// `owner` set.
-    pub fn remove_owner_state(
-        &mut self,
-        owner: knot_protocol::ExtensionKey,
-        buffer: &mut BufferModel,
-    ) {
+    pub fn remove_owner_state(&mut self, owner: ExtensionKey, buffer: &mut BufferModel) {
         self.key_contexts.retain(|(key, _)| *key != owner);
         self.caret_shapes.retain(|(key, _)| *key != owner);
         self.bars.remove_owner(owner);
@@ -1313,7 +1301,7 @@ impl EditorState {
     /// until [`Self::set_zone_rows`] gives it some. Returns its key.
     pub fn open_zone(
         &mut self,
-        owner: knot_protocol::ExtensionKey,
+        owner: ExtensionKey,
         id: &str,
         spec: zones::ZoneSpec,
         model: &BufferModel,
@@ -1348,12 +1336,7 @@ impl EditorState {
     }
 
     /// Close `owner`'s zone `id`; false when it has none.
-    pub fn close_zone(
-        &mut self,
-        owner: knot_protocol::ExtensionKey,
-        id: &str,
-        model: &BufferModel,
-    ) -> bool {
+    pub fn close_zone(&mut self, owner: ExtensionKey, id: &str, model: &BufferModel) -> bool {
         let Some(key) = self.zones.close(owner, id) else {
             return false;
         };
@@ -1376,7 +1359,7 @@ impl EditorState {
         self.zones.take_closed()
     }
 
-    fn remove_zones(&mut self, owner: knot_protocol::ExtensionKey, model: &BufferModel) {
+    fn remove_zones(&mut self, owner: ExtensionKey, model: &BufferModel) {
         for key in self.zones.remove_owner(owner) {
             self.change_rows(model, |wrap| wrap.remove_zone(key));
         }

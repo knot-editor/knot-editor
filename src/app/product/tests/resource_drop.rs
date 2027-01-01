@@ -11,8 +11,8 @@ use gpui::{
 };
 use knot_model::tree::TreeProviderIdentity;
 use knot_protocol::{
-    ExtensionId, ExtensionLifecycleId, TreeChildrenResponse, TreeCollapsibleState, TreeItem,
-    TreeItemKind, TreeProviderRegistrationId,
+    ExtensionId, ExtensionKey, ExtensionLifecycleId, TreeChildrenResponse, TreeCollapsibleState,
+    TreeItem, TreeItemKind, TreeProviderRegistrationId,
 };
 
 fn row(id: &str, resource: Option<&str>) -> TreeItem {
@@ -77,8 +77,7 @@ fn fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandl
             tree.register_provider(
                 "test.tool",
                 TreeProviderIdentity {
-                    extension: ExtensionId::new(1),
-                    lifecycle: ExtensionLifecycleId::new(1),
+                    owner: ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
                     registration,
                 },
                 Vec::new(),

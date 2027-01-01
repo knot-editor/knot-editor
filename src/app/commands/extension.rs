@@ -8,8 +8,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use knot_protocol::{
     BufferHandle, Command, CommandInvocation, CommandInvocationId, CommandInvokeDispatch,
-    CommandName, CommandOutcome, CommandRegistrationId, ExtensionId, ExtensionKey,
-    ExtensionLifecycleId, RequestContext,
+    CommandName, CommandOutcome, CommandRegistrationId, ExtensionKey, RequestContext,
 };
 
 #[cfg(test)]
@@ -26,8 +25,6 @@ use crate::app::{
     },
 };
 
-type Lifecycle = (ExtensionId, ExtensionLifecycleId);
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum InvocationTarget {
     Window,
@@ -41,8 +38,7 @@ pub(crate) enum RoutedCommandTarget {
 }
 
 struct PendingCommandReply {
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
+    owner: ExtensionKey,
     reply: CommandReply,
 }
 
@@ -83,8 +79,7 @@ pub(crate) enum ExtensionCommandEvent {
         buffer: Option<BufferHandle>,
     },
     CancelExtension {
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
         invocation: CommandInvocationId,
     },
 }
@@ -93,7 +88,7 @@ pub(crate) enum ExtensionCommandEvent {
 /// invocation starts when it is enqueued; trees overlap freely.
 pub(crate) struct ExtensionCommandBridge {
     catalog: SharedCommandCatalog,
-    lifecycles: HashSet<Lifecycle>,
+    lifecycles: HashSet<ExtensionKey>,
     next_invocation: u64,
     invocations: HashMap<CommandInvocationId, InvocationNode>,
     /// Invocations that settled after a cancel, so work they left in flight
@@ -127,12 +122,8 @@ impl ExtensionCommandBridge {
         }
     }
 
-    pub(crate) fn admit_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) {
-        self.lifecycles.insert((extension, lifecycle));
+    pub(crate) fn admit_lifecycle(&mut self, owner: ExtensionKey) {
+        self.lifecycles.insert(owner);
     }
 
     #[cfg(test)]
@@ -155,10 +146,7 @@ impl ExtensionCommandBridge {
     }
 
     fn validate_request(&self, request: &RequestContext) -> Result<(), AccessError> {
-        if self
-            .lifecycles
-            .contains(&(request.key.extension, request.key.lifecycle))
-        {
+        if self.lifecycles.contains(&request.key) {
             Ok(())
         } else {
             Err(AccessError::Cancelled)
@@ -174,7 +162,7 @@ impl ExtensionCommandBridge {
         self.validate_request(request)?;
         self.catalog
             .borrow_mut()
-            .register_extension(name, metadata, request.key.extension, request.key.lifecycle)
+            .register_extension(name, metadata, request.key)
             .map_err(map_catalog_error)
     }
 
@@ -187,12 +175,7 @@ impl ExtensionCommandBridge {
         self.validate_request(request)?;
         self.catalog
             .borrow_mut()
-            .register_view_handler(
-                view_kind,
-                name,
-                request.key.extension,
-                request.key.lifecycle,
-            )
+            .register_view_handler(view_kind, name, request.key)
             .map_err(map_catalog_error)
     }
 
@@ -204,7 +187,7 @@ impl ExtensionCommandBridge {
         self.validate_request(request)?;
         self.catalog
             .borrow_mut()
-            .unregister(registration, request.key.extension, request.key.lifecycle)
+            .unregister(registration, request.key)
             .map_err(map_catalog_error)
     }
 
@@ -215,9 +198,9 @@ impl ExtensionCommandBridge {
         outcome: CommandOutcome,
     ) -> Result<(), AccessError> {
         self.validate_request(request)?;
-        let identity = (request.key.extension, request.key.lifecycle);
+        let identity = request.key;
         let authorized = request.invocation == Some(invocation) && self.invocations.get(&invocation).is_some_and(|node| {
-            matches!(node.target, InvocationTarget::Extension(target) if (target.extension, target.lifecycle) == identity)
+            matches!(node.target, InvocationTarget::Extension(target) if target.owner == identity)
         });
         if !authorized {
             return Err(AccessError::Cancelled);
@@ -251,7 +234,7 @@ impl ExtensionCommandBridge {
         match self.enqueue_child_with_target(
             parent,
             command,
-            (request.key.extension, request.key.lifecycle),
+            request.key,
             reply,
             target,
             already_started,
@@ -311,16 +294,9 @@ impl ExtensionCommandBridge {
         }
     }
 
-    pub(crate) fn remove_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) {
-        let identity = (extension, lifecycle);
-        self.lifecycles.remove(&identity);
-        self.catalog
-            .borrow_mut()
-            .remove_lifecycle(extension, lifecycle);
+    pub(crate) fn remove_lifecycle(&mut self, owner: ExtensionKey) {
+        self.lifecycles.remove(&owner);
+        self.catalog.borrow_mut().remove_lifecycle(owner);
         let affected = self
             .invocations
             .iter()
@@ -328,11 +304,11 @@ impl ExtensionCommandBridge {
                 (matches!(
                     node.target,
                     InvocationTarget::Extension(target)
-                        if (target.extension, target.lifecycle) == identity
+                        if target.owner == owner
                 ) || node
                     .command_reply
                     .as_ref()
-                    .is_some_and(|pending| (pending.extension, pending.lifecycle) == identity))
+                    .is_some_and(|pending| pending.owner == owner))
                 .then_some(*id)
             })
             .collect::<Vec<_>>();
@@ -376,7 +352,7 @@ impl ExtensionCommandBridge {
     pub(crate) fn admit_child(
         &self,
         parent: CommandInvocationId,
-        caller: (ExtensionId, ExtensionLifecycleId),
+        caller: ExtensionKey,
     ) -> Result<(), CommandOutcome> {
         let Some(parent_node) = self.invocations.get(&parent) else {
             return Err(CommandOutcome::Unavailable);
@@ -388,7 +364,7 @@ impl ExtensionCommandBridge {
             || !matches!(
                 parent_node.target,
                 InvocationTarget::Extension(target)
-                    if (target.extension, target.lifecycle) == caller
+                    if target.owner == caller
             )
         {
             return Err(CommandOutcome::Unavailable);
@@ -417,7 +393,7 @@ impl ExtensionCommandBridge {
             .get(&invocation)
             .ok_or(AccessError::InvalidTarget)?;
         if !matches!(node.target, InvocationTarget::Extension(handler)
-            if (handler.extension, handler.lifecycle) == (request.key.extension, request.key.lifecycle))
+            if handler.owner == request.key)
         {
             return Err(AccessError::InvalidTarget);
         }
@@ -482,7 +458,7 @@ impl ExtensionCommandBridge {
         &mut self,
         parent: CommandInvocationId,
         command: Command,
-        caller: Lifecycle,
+        caller: ExtensionKey,
         reply: &mut Option<CommandReply>,
         target: InvocationTarget,
         already_started: bool,
@@ -491,7 +467,7 @@ impl ExtensionCommandBridge {
         let same_runtime = matches!(
             target,
             InvocationTarget::Extension(target)
-                if (target.extension, target.lifecycle) == caller
+                if target.owner == caller
         );
         // A registration never runs again inside its own ancestry; a
         // `CommandTarget` names exactly one registration of one lifecycle.
@@ -526,8 +502,7 @@ impl ExtensionCommandBridge {
                     None
                 } else {
                     reply.take().map(|reply| PendingCommandReply {
-                        extension: caller.0,
-                        lifecycle: caller.1,
+                        owner: caller,
                         reply,
                     })
                 },
@@ -572,10 +547,7 @@ impl ExtensionCommandBridge {
         match node.target {
             InvocationTarget::Window => {}
             InvocationTarget::Extension(target) => {
-                if !self
-                    .lifecycles
-                    .contains(&(target.extension, target.lifecycle))
-                {
+                if !self.lifecycles.contains(&target.owner) {
                     self.complete(invocation, CommandOutcome::Unavailable);
                     return;
                 }
@@ -586,7 +558,7 @@ impl ExtensionCommandBridge {
                             id: invocation,
                             name: node.command.name.clone(),
                             registration: target.registration,
-                            key: ExtensionKey::new(target.extension, target.lifecycle),
+                            key: target.owner,
                             arguments: node.command.arguments.clone(),
                             capture: None,
                         },
@@ -618,8 +590,7 @@ impl ExtensionCommandBridge {
         {
             self.events
                 .push_back(ExtensionCommandEvent::CancelExtension {
-                    extension: target.extension,
-                    lifecycle: target.lifecycle,
+                    owner: target.owner,
                     invocation,
                 });
         }

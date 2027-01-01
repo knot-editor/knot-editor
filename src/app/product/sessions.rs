@@ -918,11 +918,10 @@ pub(crate) fn focus_window(target: &WindowTarget, cx: &mut App) -> Result<(), Ac
     Ok(())
 }
 
-/// Set or clear the title prefix `lifecycle` shows in `target`.
+/// Set or clear the title prefix `owner` shows in `target`.
 pub(crate) fn set_window_title(
     target: &WindowTarget,
-    extension: knot_protocol::ExtensionId,
-    lifecycle: knot_protocol::ExtensionLifecycleId,
+    owner: knot_protocol::ExtensionKey,
     text: Option<String>,
     cx: &mut App,
 ) -> Result<(), AccessError> {
@@ -931,22 +930,21 @@ pub(crate) fn set_window_title(
     // observe the window hear nothing.
     cx.default_global::<crate::app::window_titles::ApplicationWindowTitles>()
         .0
-        .set(extension, lifecycle, &target.window, text);
+        .set(owner, &target.window, text);
     Ok(())
 }
 
-/// Set or clear the toolbar accent color key `lifecycle` gives `target`.
+/// Set or clear the toolbar accent color key `owner` gives `target`.
 pub(crate) fn set_window_accent(
     target: &WindowTarget,
-    extension: knot_protocol::ExtensionId,
-    lifecycle: knot_protocol::ExtensionLifecycleId,
+    owner: knot_protocol::ExtensionKey,
     key: Option<String>,
     cx: &mut App,
 ) -> Result<(), AccessError> {
     operations::capture_window(target, cx)?;
     cx.default_global::<crate::app::window_titles::ApplicationWindowTitles>()
         .0
-        .set_accent(extension, lifecycle, &target.window, key);
+        .set_accent(owner, &target.window, key);
     Ok(())
 }
 

@@ -7,11 +7,11 @@
 
 use gpui::{App, Global};
 
-use super::{ApplicationKeymaps, Platform, PresetBinding, PresetOwner, PresetRegistry, rebuild};
+use super::{ApplicationKeymaps, Platform, PresetBinding, PresetRegistry, rebuild};
 use crate::app::commands::dispatch::*;
 use crate::app::product::surface_menu::{SHOW_CONTEXT_MENU_COMMAND, SHOW_TOOL_OPTIONS_COMMAND};
 use crate::app::settings::{self, ApplicationSettings, KEYMAP_PRESET};
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::ExtensionKey;
 
 /// Commands of bundled packages that the Knot preset binds. A key bound to one
 /// reports it unavailable while its package is not running.
@@ -86,18 +86,11 @@ fn apply(cx: &mut App, force: bool) {
     }
 }
 
-pub(crate) fn remove_lifecycle(
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
-    cx: &mut App,
-) {
+pub(crate) fn remove_lifecycle(owner: ExtensionKey, cx: &mut App) {
     if cx.has_global::<ApplicationKeymapPresets>() {
         cx.global_mut::<ApplicationKeymapPresets>()
             .0
-            .remove_lifecycle(PresetOwner {
-                extension,
-                lifecycle,
-            });
+            .remove_lifecycle(owner);
     }
 }
 

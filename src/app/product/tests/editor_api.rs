@@ -623,7 +623,7 @@ fn load_handle_extension(
     cx: &mut TestAppContext,
 ) -> (
     Entity<crate::app::extensions::host::ProductExtensionHost>,
-    knot_protocol::ExtensionKey,
+    ExtensionKey,
 ) {
     use knot_protocol::ExtensionKey;
     let host = cx.update(super::super::super::extensions::host::install);
@@ -1456,7 +1456,7 @@ fn undo_group_fixture(
     cx: &mut TestAppContext,
 ) -> (
     Entity<crate::app::extensions::host::ProductExtensionHost>,
-    knot_protocol::ExtensionKey,
+    ExtensionKey,
     Entity<KnotWindow>,
     Headless,
     Entity<crate::app::editor::Editor>,
@@ -1616,7 +1616,7 @@ fn recording_fixture(
     cx: &mut TestAppContext,
 ) -> (
     Entity<crate::app::extensions::host::ProductExtensionHost>,
-    knot_protocol::ExtensionKey,
+    ExtensionKey,
     Entity<KnotWindow>,
     Entity<crate::app::editor::Editor>,
     Entity<Buffer>,
@@ -1773,8 +1773,7 @@ fn replaying_an_accepted_completion_inserts_its_text(cx: &mut TestAppContext) {
     run_recording_command(&window, "rec.start", Some("a"), cx);
     let providers = vec![CompletionProviderRegistration {
         id: knot_protocol::ProviderRegistrationId::new(1),
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(1),
+        owner: ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
         label: "fixture".into(),
         trigger_characters: Vec::new(),
     }];

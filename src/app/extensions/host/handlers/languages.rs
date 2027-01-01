@@ -167,10 +167,7 @@ async fn register_language(
         .spawn(async move { definition.compile() })
         .await
         .map_err(|error| LanguageError::from_syntax(error, grammar))?;
-    let owner = crate::app::languages::LanguageOwner {
-        extension: request.key.extension,
-        lifecycle: request.key.lifecycle,
-    };
+    let owner = request.key;
     context
         .foreground(|_, cx| {
             cx.default_global::<ApplicationSettings>()
@@ -214,10 +211,7 @@ async fn associate_language(
         file_names: arguments.file_names,
         interpreters: arguments.interpreters,
     };
-    let owner = crate::app::languages::LanguageOwner {
-        extension: context.request.key.extension,
-        lifecycle: context.request.key.lifecycle,
-    };
+    let owner = context.request.key;
     context.foreground(|_, cx| crate::app::languages::associate(owner, association, cx))
 }
 
@@ -233,12 +227,7 @@ async fn unregister_language(
 ) -> Result<(), LanguageError> {
     let request = context.request;
     context.foreground(|_, cx| {
-        if crate::app::languages::unregister(
-            request.key.extension,
-            request.key.lifecycle,
-            arguments.registration,
-            cx,
-        ) {
+        if crate::app::languages::unregister(request.key, arguments.registration, cx) {
             Ok(())
         } else {
             Err(LanguageError::RegistrationNotFound)

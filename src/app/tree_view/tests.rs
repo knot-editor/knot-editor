@@ -7,9 +7,9 @@ use gpui::{AppContext, Subscription, TestAppContext};
 use super::{DropCommands, EditSession, TreeView, TreeViewEvent};
 use knot_model::tree::{EditTarget, TreeProviderIdentity};
 use knot_protocol::{
-    CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeChildrenPage,
-    TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderError,
-    TreeProviderRegistrationId, TreeResource, TreeResourceKind,
+    CommandArgumentValue, ExtensionId, ExtensionKey, ExtensionLifecycleId, TreeAction,
+    TreeChildrenPage, TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind,
+    TreeProviderError, TreeProviderRegistrationId, TreeResource, TreeResourceKind,
 };
 
 type CommandLog = Rc<RefCell<Vec<(String, CommandArgumentValue)>>>;
@@ -83,8 +83,7 @@ fn item(id: &str, label: &str, kind: TreeItemKind, actions: Vec<TreeAction>) -> 
 
 fn owner(registration: TreeProviderRegistrationId) -> TreeProviderIdentity {
     TreeProviderIdentity {
-        extension: ExtensionId::new(7),
-        lifecycle: ExtensionLifecycleId::new(2),
+        owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(2)),
         registration,
     }
 }

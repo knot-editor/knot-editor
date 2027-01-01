@@ -9,7 +9,7 @@ use std::{
 
 use gpui::{AppContext, Context, Entity, Subscription, WeakEntity};
 use knot_model::line_actions::LineActions;
-use knot_protocol::{BufferHandle, ContributionCommand, ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{BufferHandle, ContributionCommand, ExtensionKey};
 
 pub use knot_model::buffer::*;
 
@@ -213,13 +213,12 @@ impl BufferRegistry {
 
     pub(crate) fn remove_contribution_lifecycle<C: AppContext>(
         &self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
         cx: &mut C,
     ) {
         for model in self.buffers.values().filter_map(WeakEntity::upgrade) {
             model.update(cx, |model, cx| {
-                if model.remove_lifecycle_state(extension, lifecycle) {
+                if model.remove_lifecycle_state(owner) {
                     cx.notify();
                 }
             });

@@ -6,7 +6,7 @@ use super::TreeView;
 use crate::app::keys::Keystroke;
 use knot_model::tree::TreeProviderIdentity;
 use knot_protocol::{
-    CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeChildrenResponse,
+    CommandArgumentValue, ExtensionId, ExtensionKey, ExtensionLifecycleId, TreeChildrenResponse,
     TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderRegistrationId,
 };
 
@@ -24,8 +24,7 @@ impl LongTree {
         window
             .update(&mut cx, |tree, _, cx| {
                 let provider = TreeProviderIdentity {
-                    extension: ExtensionId::new(1),
-                    lifecycle: ExtensionLifecycleId::new(1),
+                    owner: ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
                     registration,
                 };
                 tree.register_provider("example.long", provider, Vec::new(), cx)

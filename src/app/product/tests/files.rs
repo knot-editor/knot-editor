@@ -1225,7 +1225,7 @@ impl FileSystemProvider for SteppedSearchProvider {
 /// files, `a`, `b`, and `c`, to the clipboard.
 struct SteppedSearch {
     host: Entity<extensions::host::ProductExtensionHost>,
-    key: knot_protocol::ExtensionKey,
+    key: ExtensionKey,
     window: Entity<KnotWindow>,
     native_window: Headless,
     steps: tokio::sync::mpsc::UnboundedSender<()>,

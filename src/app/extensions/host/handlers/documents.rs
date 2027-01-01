@@ -727,15 +727,9 @@ async fn set_window_title(
     context: HostContext,
     arguments: WindowTitleUpdate,
 ) -> Result<(), AccessError> {
-    let (extension, lifecycle) = (context.request.key.extension, context.request.key.lifecycle);
+    let owner = context.request.key;
     context.foreground(|_, cx| {
-        product::sessions::set_window_title(
-            &arguments.target,
-            extension,
-            lifecycle,
-            arguments.text,
-            cx,
-        )
+        product::sessions::set_window_title(&arguments.target, owner, arguments.text, cx)
     })?
 }
 
@@ -744,15 +738,9 @@ async fn set_window_accent(
     context: HostContext,
     arguments: WindowAccentUpdate,
 ) -> Result<(), AccessError> {
-    let (extension, lifecycle) = (context.request.key.extension, context.request.key.lifecycle);
+    let owner = context.request.key;
     context.foreground(|_, cx| {
-        product::sessions::set_window_accent(
-            &arguments.target,
-            extension,
-            lifecycle,
-            arguments.color,
-            cx,
-        )
+        product::sessions::set_window_accent(&arguments.target, owner, arguments.color, cx)
     })?
 }
 

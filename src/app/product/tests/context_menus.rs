@@ -2,15 +2,13 @@
 //! tab, whichever tab has focus.
 use super::*;
 use crate::app::documents::DocumentId;
-use crate::app::menus::{ApplicationMenus, MenuItem, MenuLocation, MenuOwner};
+use crate::app::menus::{ApplicationMenus, MenuItem, MenuLocation};
 use crate::app::product::Focus;
 use crate::test_support::settle;
+use knot_protocol::ExtensionKey;
 
-fn owner() -> MenuOwner {
-    MenuOwner {
-        extension: ExtensionId::new(991),
-        lifecycle: ExtensionLifecycleId::new(1),
-    }
+fn owner() -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(991), ExtensionLifecycleId::new(1))
 }
 
 fn add(command: &str, group: &str, view: Option<&str>, cx: &mut TestAppContext) {
@@ -344,7 +342,10 @@ fn a_menu_row_shows_the_commands_icon_and_key_caps(cx: &mut TestAppContext) {
         cx.global_mut::<ApplicationKeymaps>()
             .0
             .set(
-                BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1)),
+                BindingOwner::Extension(ExtensionKey::new(
+                    ExtensionId::new(0),
+                    ExtensionLifecycleId::new(1),
+                )),
                 "cmd-w",
                 None,
                 Some(Command {

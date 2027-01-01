@@ -3,7 +3,7 @@
 
 use gpui::{App, Global, WindowAppearance};
 
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::ExtensionKey;
 
 use super::{
     settings::{self, ApplicationSettings, THEME_DARK, THEME_LIGHT, THEME_MODE},
@@ -68,15 +68,11 @@ fn apply(cx: &mut App, force: bool) {
     }
 }
 
-pub(crate) fn remove_lifecycle(
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
-    cx: &mut App,
-) {
+pub(crate) fn remove_lifecycle(owner: ExtensionKey, cx: &mut App) {
     if cx.has_global::<ApplicationThemes>() {
         cx.global_mut::<ApplicationThemes>()
             .0
-            .remove_lifecycle(extension, lifecycle);
+            .remove_lifecycle(owner);
     }
 }
 

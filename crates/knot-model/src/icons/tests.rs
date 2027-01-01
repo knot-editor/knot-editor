@@ -1,10 +1,10 @@
 use super::*;
+use knot_protocol::ExtensionId;
+use knot_protocol::ExtensionKey;
+use knot_protocol::ExtensionLifecycleId;
 
-fn owner(lifecycle: u64) -> IconOwner {
-    IconOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(lifecycle),
-    }
+fn owner(lifecycle: u64) -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle))
 }
 
 fn svg(text: &str) -> IconDefinition {
@@ -109,7 +109,10 @@ fn removing_a_lifecycle_removes_its_registrations_only() {
     registry.register_override(owner(1), "file", svg("o"));
     registry.register_pack(owner(1), "A", pack(&[]));
     registry.register_override(owner(2), "folder", svg("kept"));
-    registry.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    registry.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     assert_eq!(registry.lookup("x"), None);
     assert_eq!(registry.icon("file"), IconDefinition::lucide("file"));
     assert!(registry.pack_names().is_empty());
@@ -203,7 +206,7 @@ fn associations_pick_names_by_file_name_then_longest_extension_then_language() {
         registry.file_icon(Some("a.ts"), None, false),
         svg("file.ts")
     );
-    registry.remove_lifecycle(owner(1).extension, owner(1).lifecycle);
+    registry.remove_lifecycle(owner(1));
     assert_eq!(
         registry.file_icon(Some("a.ts"), None, false),
         IconDefinition::lucide("file")

@@ -14,8 +14,8 @@ use knot_model::providers::{ProviderRegistry, ServedContract};
 use knot_model::tree::{TreeProviderIdentity, TreeRegistrationError};
 use knot_protocol::{ContractClientId, ExtensionKey, ProviderRegistrationId};
 use knot_protocol::{
-    ExtensionId, ExtensionLifecycleId, RequestContext, TreeAction, TreeChildrenResponse,
-    TreeProviderRegistrationId, ViewContentKind, ViewId,
+    RequestContext, TreeAction, TreeChildrenResponse, TreeProviderRegistrationId, ViewContentKind,
+    ViewId,
 };
 
 use crate::app::extensions::host::handlers::{
@@ -56,8 +56,6 @@ pub(crate) enum SemanticError {
     #[error(code = "ContentKindMismatch", message = "ContentKindMismatch")]
     ContentKindMismatch,
 }
-type Lifecycle = (ExtensionId, ExtensionLifecycleId);
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ViewPresentation {
     Show,
@@ -180,7 +178,7 @@ pub(crate) struct RetainedLayout {
 
 /// Foreground registries and native view surfaces exposed to extension requests.
 pub(crate) struct ExtensionSemanticBridge {
-    lifecycles: HashSet<Lifecycle>,
+    lifecycles: HashSet<ExtensionKey>,
     tree_views: HashMap<String, Vec<(String, WeakEntity<TreeView>)>>,
     layout_views: HashMap<String, Vec<(String, WeakEntity<LayoutView>)>>,
     tree_registrations: HashMap<TreeProviderRegistrationId, TreeRegistration>,
@@ -202,12 +200,8 @@ impl ExtensionSemanticBridge {
         }
     }
 
-    pub(crate) fn admit_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) {
-        self.lifecycles.insert((extension, lifecycle));
+    pub(crate) fn admit_lifecycle(&mut self, owner: ExtensionKey) {
+        self.lifecycles.insert(owner);
     }
 
     /// Attach a native view instance to its definition's provider. A definition
@@ -280,10 +274,7 @@ impl ExtensionSemanticBridge {
     }
 
     fn validate(&self, request: &RequestContext) -> Result<(), SemanticError> {
-        if self
-            .lifecycles
-            .contains(&(request.key.extension, request.key.lifecycle))
-        {
+        if self.lifecycles.contains(&request.key) {
             Ok(())
         } else {
             Err(AccessError::Cancelled.into())
@@ -331,8 +322,7 @@ impl ExtensionSemanticBridge {
         }
         let registration = TreeProviderRegistrationId::new(self.next_tree_registration);
         let identity = TreeProviderIdentity {
-            extension: request.key.extension,
-            lifecycle: request.key.lifecycle,
+            owner: request.key,
             registration,
         };
         let order = placement.order.unwrap_or_else(|| {
@@ -443,10 +433,7 @@ impl ExtensionSemanticBridge {
             .values()
             .find(|entry| entry.definition.id == kind)
             .filter(|entry| entry.definition.content == ViewContentKind::Layout)?;
-        Some((
-            ExtensionKey::new(entry.identity.extension, entry.identity.lifecycle),
-            entry.layout.clone(),
-        ))
+        Some((entry.identity.owner, entry.layout.clone()))
     }
 
     /// Set the dot on a view's stripe button in every window.
@@ -729,11 +716,7 @@ impl ExtensionSemanticBridge {
         self.tree_registrations
             .values()
             .find(|entry| entry.definition.id == id)
-            .filter(|entry| {
-                entry.definition.embedded
-                    && (entry.identity.extension, entry.identity.lifecycle)
-                        == (owner.extension, owner.lifecycle)
-            })
+            .filter(|entry| entry.definition.embedded && entry.identity.owner == owner)
             .map(|entry| entry.definition.content)
     }
 
@@ -752,9 +735,7 @@ impl ExtensionSemanticBridge {
             .tree_registrations
             .get(&registration)
             .ok_or(SemanticError::ViewRegistrationNotFound)?;
-        if (entry.identity.extension, entry.identity.lifecycle)
-            != (request.key.extension, request.key.lifecycle)
-        {
+        if entry.identity.owner != request.key {
             return Err(SemanticError::ViewRegistrationNotFound);
         }
         Ok(entry.definition.id.clone())
@@ -767,12 +748,9 @@ impl ExtensionSemanticBridge {
         trigger_characters: Vec<char>,
     ) -> Result<ProviderRegistrationId, SemanticError> {
         self.validate(request)?;
-        Ok(self.providers.serve(
-            request.key.extension,
-            request.key.lifecycle,
-            contract,
-            trigger_characters,
-        ))
+        Ok(self
+            .providers
+            .serve(request.key, contract, trigger_characters))
     }
 
     /// Binds the requesting lifecycle to the latest registration serving
@@ -792,12 +770,7 @@ impl ExtensionSemanticBridge {
         else {
             return Ok(None);
         };
-        Ok(self.providers.bind(
-            request.key.extension,
-            request.key.lifecycle,
-            registration,
-            consumer,
-        ))
+        Ok(self.providers.bind(request.key, registration, consumer))
     }
 
     pub(crate) fn unregister_provider(
@@ -806,10 +779,7 @@ impl ExtensionSemanticBridge {
         registration: ProviderRegistrationId,
     ) -> Result<(), SemanticError> {
         self.validate(request)?;
-        if !self
-            .providers
-            .unregister(registration, request.key.extension, request.key.lifecycle)
-        {
+        if !self.providers.unregister(registration, request.key) {
             return Err(SemanticError::ProviderRegistrationNotFound);
         }
         Ok(())
@@ -819,10 +789,9 @@ impl ExtensionSemanticBridge {
     pub(crate) fn grant_callbacks(
         &mut self,
         handles: &[knot_model::contracts::CallbackHandle],
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
     ) {
-        self.providers.grant(handles, extension, lifecycle);
+        self.providers.grant(handles, owner);
     }
 
     pub(crate) fn providers(&self) -> &ProviderRegistry {
@@ -876,25 +845,22 @@ impl ExtensionSemanticBridge {
 
     pub(crate) fn remove_lifecycle(
         &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
         cx: &mut App,
     ) -> RemovedLifecycle {
-        self.lifecycles.remove(&(extension, lifecycle));
+        self.lifecycles.remove(&owner);
         let removed = self
             .tree_registrations
             .iter()
             .filter_map(|(registration, entry)| {
-                ((entry.identity.extension, entry.identity.lifecycle) == (extension, lifecycle))
+                (entry.identity.owner == owner)
                     .then_some((*registration, entry.definition.id.clone()))
             })
             .collect::<Vec<_>>();
         let mut ids = Vec::new();
         for (registration, kind) in removed {
             for view in self.live_tree_views(&kind, None) {
-                view.update(cx, |tree, cx| {
-                    tree.remove_lifecycle(extension, lifecycle, cx)
-                });
+                view.update(cx, |tree, cx| tree.remove_lifecycle(owner, cx));
             }
             for (_, view) in self.live_layout_views(&kind, None) {
                 view.update(cx, |view, cx| view.clear(cx));
@@ -904,7 +870,7 @@ impl ExtensionSemanticBridge {
         }
         RemovedLifecycle {
             view_kinds: ids,
-            unheld_disposables: self.providers.remove_lifecycle(extension, lifecycle),
+            unheld_disposables: self.providers.remove_lifecycle(owner),
         }
     }
 }
@@ -935,11 +901,14 @@ fn map_tree_error(error: TreeRegistrationError) -> SemanticError {
 mod tests {
     use super::*;
     use gpui::{AppContext, TestAppContext};
-    use knot_protocol::{RequestId, TreeCollapsibleState, TreeItem, TreeProviderError};
+    use knot_protocol::{
+        ExtensionId, ExtensionLifecycleId, RequestId, TreeCollapsibleState, TreeItem,
+        TreeProviderError,
+    };
 
-    fn request(extension: ExtensionId, lifecycle: ExtensionLifecycleId, id: u64) -> RequestContext {
+    fn request(owner: ExtensionKey, id: u64) -> RequestContext {
         RequestContext {
-            key: ExtensionKey::new(extension, lifecycle),
+            key: owner,
             id: RequestId::new(id),
             invocation: None,
         }
@@ -967,26 +936,25 @@ mod tests {
     fn registrations_route_to_native_owners_and_cleanup_with_the_lifecycle(
         cx: &mut TestAppContext,
     ) {
-        let extension = ExtensionId::new(7);
-        let lifecycle = ExtensionLifecycleId::new(3);
+        let owner = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3));
         let tree = cx.new(|cx| TreeView::new("example.outline", "1", cx));
         cx.update(|cx| {
             let mut bridge = ExtensionSemanticBridge::new();
             bridge
                 .add_tree_view("example.outline", "1", tree.clone(), cx)
                 .unwrap();
-            bridge.admit_lifecycle(extension, lifecycle);
+            bridge.admit_lifecycle(owner);
 
             let registration = bridge
                 .register_tree_provider(
-                    &request(extension, lifecycle, 1),
+                    &request(owner, 1),
                     arguments("example.outline"),
                     cx,
                 )
                 .unwrap();
             assert!(
                 tree.read(cx)
-                    .owns_provider(registration, extension, lifecycle)
+                    .owns_provider(registration, owner)
             );
             assert_eq!(bridge.definitions()[0].id, "example.outline");
             let generation = tree.read(cx).root_generation();
@@ -1036,7 +1004,7 @@ mod tests {
 
             let provider = bridge
                 .serve_contract(
-                    &request(extension, lifecycle, 2),
+                    &request(owner, 2),
                     ServedContract {
                         owner: "knot".into(),
                         name: "completion".into(),
@@ -1052,7 +1020,7 @@ mod tests {
                 .unwrap();
             assert!(bridge.providers().registration(provider).is_some());
 
-            bridge.remove_lifecycle(extension, lifecycle, cx);
+            bridge.remove_lifecycle(owner, cx);
             assert_eq!(tree.read(cx).lifecycle_state(), (false, 0, false, 0));
             assert!(bridge.providers().registration(provider).is_none());
             assert!(bridge.definitions().is_empty());
@@ -1074,17 +1042,12 @@ mod tests {
 
     #[gpui::test]
     fn targeted_invalidation_touches_only_the_requested_window(cx: &mut TestAppContext) {
-        let extension = ExtensionId::new(11);
-        let lifecycle = ExtensionLifecycleId::new(5);
+        let owner = ExtensionKey::new(ExtensionId::new(11), ExtensionLifecycleId::new(5));
         cx.update(|cx| {
             let mut bridge = ExtensionSemanticBridge::new();
-            bridge.admit_lifecycle(extension, lifecycle);
+            bridge.admit_lifecycle(owner);
             let registration = bridge
-                .register_tree_provider(
-                    &request(extension, lifecycle, 1),
-                    arguments("example.outline"),
-                    cx,
-                )
+                .register_tree_provider(&request(owner, 1), arguments("example.outline"), cx)
                 .unwrap();
             let first = cx.new(|cx| TreeView::new("example.outline", "1", cx));
             let second = cx.new(|cx| TreeView::new("example.outline", "2", cx));
@@ -1104,25 +1067,17 @@ mod tests {
             let first_before = first.read(cx).root_generation();
             let second_before = second.read(cx).root_generation();
             bridge
-                .invalidate_tree_provider(
-                    &request(extension, lifecycle, 2),
-                    arguments(Some("1")),
-                    cx,
-                )
+                .invalidate_tree_provider(&request(owner, 2), arguments(Some("1")), cx)
                 .unwrap();
             assert!(first.read(cx).root_generation() > first_before);
             assert_eq!(second.read(cx).root_generation(), second_before);
 
             bridge
-                .invalidate_tree_provider(&request(extension, lifecycle, 3), arguments(None), cx)
+                .invalidate_tree_provider(&request(owner, 3), arguments(None), cx)
                 .unwrap();
             assert!(second.read(cx).root_generation() > second_before);
             assert_eq!(
-                bridge.invalidate_tree_provider(
-                    &request(extension, lifecycle, 4),
-                    arguments(Some("missing")),
-                    cx
-                ),
+                bridge.invalidate_tree_provider(&request(owner, 4), arguments(Some("missing")), cx),
                 Err(SemanticError::ViewNotFound)
             );
         });
@@ -1130,31 +1085,19 @@ mod tests {
 
     #[gpui::test]
     fn duplicate_ids_are_rejected(cx: &mut TestAppContext) {
-        let extension = ExtensionId::new(9);
-        let lifecycle = ExtensionLifecycleId::new(4);
+        let owner = ExtensionKey::new(ExtensionId::new(9), ExtensionLifecycleId::new(4));
         cx.update(|cx| {
             let mut bridge = ExtensionSemanticBridge::new();
-            bridge.admit_lifecycle(extension, lifecycle);
+            bridge.admit_lifecycle(owner);
             bridge
-                .register_tree_provider(
-                    &request(extension, lifecycle, 2),
-                    arguments("example.outline"),
-                    cx,
-                )
+                .register_tree_provider(&request(owner, 2), arguments("example.outline"), cx)
                 .unwrap();
             assert_eq!(
-                bridge.register_tree_provider(
-                    &request(extension, lifecycle, 3),
-                    arguments("example.outline"),
-                    cx
-                ),
+                bridge.register_tree_provider(&request(owner, 3), arguments("example.outline"), cx),
                 Err(SemanticError::ViewIdInUse)
             );
             assert_eq!(
-                bridge.unregister_provider(
-                    &request(extension, lifecycle, 4),
-                    ProviderRegistrationId::new(99),
-                ),
+                bridge.unregister_provider(&request(owner, 4), ProviderRegistrationId::new(99),),
                 Err(SemanticError::ProviderRegistrationNotFound)
             );
         });

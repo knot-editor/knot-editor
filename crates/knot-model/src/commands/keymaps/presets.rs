@@ -15,7 +15,7 @@ use super::canonical_key;
 use crate::editor::commands::{COPY_COMMAND, PASTE_COMMAND};
 use crate::keys::{Keystroke, Modifiers};
 use knot_protocol::{
-    Command, CommandArgumentValue, ExtensionId, ExtensionLifecycleId,
+    Command, CommandArgumentValue, ExtensionKey,
     arguments::{
         ArgumentValue, NamedTypes, ValueReader, check_not_empty, decode_field, expect_record,
         field_type, object_type,
@@ -338,16 +338,9 @@ pub struct KeymapPresetInfo {
     pub title: String,
 }
 
-/// The extension lifecycle that owns a registration.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PresetOwner {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
-}
-
 struct Registration {
     id: u64,
-    owner: PresetOwner,
+    owner: ExtensionKey,
     preset: KeymapPreset,
 }
 
@@ -375,7 +368,7 @@ impl PresetRegistry {
     }
 
     /// Add a validated registration, returning its ID.
-    pub fn register(&mut self, owner: PresetOwner, preset: KeymapPreset) -> u64 {
+    pub fn register(&mut self, owner: ExtensionKey, preset: KeymapPreset) -> u64 {
         self.next_id += 1;
         self.registrations.push(Registration {
             id: self.next_id,
@@ -387,20 +380,20 @@ impl PresetRegistry {
 
     /// Resolve `spec` against this registry's native Knot preset and platform,
     /// and register it.
-    pub fn register_spec(&mut self, owner: PresetOwner, spec: &KeymapPresetSpec) -> u64 {
+    pub fn register_spec(&mut self, owner: ExtensionKey, spec: &KeymapPresetSpec) -> u64 {
         let preset = spec.resolve(&self.knot, self.platform);
         self.register(owner, preset)
     }
 
     /// Remove an owned registration; false when it is not live.
-    pub fn unregister(&mut self, owner: PresetOwner, id: u64) -> bool {
+    pub fn unregister(&mut self, owner: ExtensionKey, id: u64) -> bool {
         let before = self.registrations.len();
         self.registrations
             .retain(|registration| registration.id != id || registration.owner != owner);
         self.registrations.len() != before
     }
 
-    pub fn remove_lifecycle(&mut self, owner: PresetOwner) {
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) {
         self.registrations
             .retain(|registration| registration.owner != owner);
     }

@@ -1,11 +1,11 @@
 use super::*;
 use crate::theme::{Chrome, color};
+use knot_protocol::ExtensionId;
+use knot_protocol::ExtensionKey;
+use knot_protocol::ExtensionLifecycleId;
 
-fn owner(lifecycle: u64) -> ThemeOwner {
-    ThemeOwner {
-        extension: ExtensionId::new(1),
-        lifecycle: ExtensionLifecycleId::new(lifecycle),
-    }
+fn owner(lifecycle: u64) -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle))
 }
 
 fn definition(name: &str, appearance: Appearance, background: &str) -> ThemeDefinition {
@@ -70,7 +70,10 @@ fn the_latest_registration_of_a_name_wins_and_removal_reveals_the_previous() {
         registry.get("Night").unwrap().colors[color::BACKGROUND],
         "#111111"
     );
-    registry.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    registry.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     assert!(registry.get("Night").is_none());
     assert_eq!(registry.list().len(), 1);
 }
@@ -137,7 +140,10 @@ fn extension_color_definitions_resolve_and_leave_with_their_lifecycle() {
         Color::rgb(0x123456)
     );
 
-    registry.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    registry.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     let theme = registry.theme(&dark("Night"));
     assert_eq!(theme.color("diff.add"), theme.color(color::TEXT));
     registry.define_color(owner(3), added("#abcdef")).unwrap();

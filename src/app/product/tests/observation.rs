@@ -1468,7 +1468,7 @@ fn load_tracking_fixture(
     source: &'static str,
     ready: &'static str,
     cx: &mut TestAppContext,
-) -> knot_protocol::ExtensionKey {
+) -> ExtensionKey {
     use knot_protocol::ExtensionKey;
     let key = ExtensionKey::new(ExtensionId::new(id), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {

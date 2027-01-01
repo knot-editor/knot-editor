@@ -743,23 +743,15 @@ impl ProductExtensionHost {
         compiled_languages: Vec<crate::app::languages::CompiledLanguage>,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
-        let theme_owner = crate::app::themes::ThemeOwner {
-            extension: key.extension,
-            lifecycle: key.lifecycle,
-        };
         for color in &contributions.colors {
             let color_key = color.key.clone();
             cx.default_global::<crate::app::themes::ApplicationThemes>()
                 .0
-                .define_color(theme_owner, color.clone())
+                .define_color(key, color.clone())
                 .map_err(|_| format!("color {color_key} is already defined"))?;
         }
 
         if !contributions.icons.is_empty() {
-            let icon_owner = knot_model::icons::IconOwner {
-                extension: key.extension,
-                lifecycle: key.lifecycle,
-            };
             for (name, definition) in &contributions.icons {
                 if let knot_model::icons::IconSource::Lucide(glyph) = &definition.source
                     && !crate::app::icons::glyph_exists(glyph)
@@ -768,16 +760,12 @@ impl ProductExtensionHost {
                 }
                 cx.default_global::<crate::app::icons::ApplicationIcons>()
                     .0
-                    .define(icon_owner, name, definition.clone())
+                    .define(key, name, definition.clone())
                     .map_err(|_| format!("icon {name} already has a default icon"))?;
             }
             crate::app::icons::refresh_icons(cx);
         }
 
-        let language_owner = crate::app::languages::LanguageOwner {
-            extension: key.extension,
-            lifecycle: key.lifecycle,
-        };
         for language in compiled_languages {
             let definition = language.definition();
             let id = definition.info.id.clone();
@@ -794,25 +782,21 @@ impl ProductExtensionHost {
                         "language {id}: language settings name {setting_key}, which no package or native code defines"
                     ),
                 })?;
-            crate::app::languages::register(language_owner, language, cx);
+            crate::app::languages::register(key, language, cx);
         }
 
         for theme in &contributions.themes {
             cx.default_global::<crate::app::themes::ApplicationThemes>()
                 .0
-                .register(theme_owner, theme.clone());
+                .register(key, theme.clone());
         }
 
         if !contributions.keymap_presets.is_empty() {
-            let preset_owner = crate::app::commands::keymaps::PresetOwner {
-                extension: key.extension,
-                lifecycle: key.lifecycle,
-            };
             let presets = &mut cx
                 .default_global::<crate::app::commands::keymaps::ApplicationKeymapPresets>()
                 .0;
             for spec in &contributions.keymap_presets {
-                presets.register_spec(preset_owner, spec);
+                presets.register_spec(key, spec);
             }
         }
 

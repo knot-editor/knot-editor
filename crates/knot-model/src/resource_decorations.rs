@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 pub use knot_protocol::{Badge, ResolvedDecoration};
-use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId, declarations::HostArguments};
+use knot_protocol::{ExtensionKey, declarations::HostArguments};
 
 use crate::{buffer::decoration_precedence, folder_config::OwnerScope, resource::ResourceUri};
 
@@ -28,22 +28,9 @@ pub struct ResourceDecoration {
     pub propagate: bool,
 }
 
-/// The extension lifecycle that owns a source.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct DecorationOwner {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
-}
-
-impl DecorationOwner {
-    fn key(self) -> ExtensionKey {
-        ExtensionKey::new(self.extension, self.lifecycle)
-    }
-}
-
 struct Source {
     id: u64,
-    owner: DecorationOwner,
+    owner: ExtensionKey,
     entries: HashMap<ResourceUri, ResourceDecoration>,
 }
 
@@ -61,7 +48,7 @@ pub struct DecorationRegistry {
 
 impl DecorationRegistry {
     /// A new, empty source owned by `owner`, returning its ID.
-    pub fn create_source(&mut self, owner: DecorationOwner) -> u64 {
+    pub fn create_source(&mut self, owner: ExtensionKey) -> u64 {
         self.next_id += 1;
         self.sources.push(Source {
             id: self.next_id,
@@ -76,7 +63,7 @@ impl DecorationRegistry {
     /// owner has no such source.
     pub fn set(
         &mut self,
-        owner: DecorationOwner,
+        owner: ExtensionKey,
         id: u64,
         changes: Vec<(ResourceUri, Option<ResourceDecoration>)>,
         owners: &OwnerScope,
@@ -102,7 +89,7 @@ impl DecorationRegistry {
 
     /// Remove every decoration of a source. Returns whether anything
     /// changed, or `None` when the owner has no such source.
-    pub fn clear(&mut self, owner: DecorationOwner, id: u64, owners: &OwnerScope) -> Option<bool> {
+    pub fn clear(&mut self, owner: ExtensionKey, id: u64, owners: &OwnerScope) -> Option<bool> {
         let source = self
             .sources
             .iter_mut()
@@ -117,7 +104,7 @@ impl DecorationRegistry {
 
     /// Remove an owned source with its decorations; false when it is not
     /// live.
-    pub fn remove_source(&mut self, owner: DecorationOwner, id: u64, owners: &OwnerScope) -> bool {
+    pub fn remove_source(&mut self, owner: ExtensionKey, id: u64, owners: &OwnerScope) -> bool {
         let before = self.sources.len();
         self.sources
             .retain(|source| source.id != id || source.owner != owner);
@@ -129,16 +116,7 @@ impl DecorationRegistry {
     }
 
     /// Remove a lifecycle's sources. Returns whether any decoration went.
-    pub fn remove_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-        owners: &OwnerScope,
-    ) -> bool {
-        let owner = DecorationOwner {
-            extension,
-            lifecycle,
-        };
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey, owners: &OwnerScope) -> bool {
         let had_entries = self
             .sources
             .iter()
@@ -179,7 +157,7 @@ impl DecorationRegistry {
         };
         // Sources are in creation order, so tooltips join in that order.
         for source in &self.sources {
-            let applies = |uri: &ResourceUri| owners.applies_to(source.owner.key(), Some(uri));
+            let applies = |uri: &ResourceUri| owners.applies_to(source.owner, Some(uri));
             for (uri, decoration) in source.entries.iter().filter(|(uri, _)| applies(uri)) {
                 let rank = (
                     decoration.color.as_deref().map_or(0, decoration_precedence),

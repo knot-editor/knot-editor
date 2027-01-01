@@ -9,10 +9,10 @@ use gpui::{AppContext, Entity, TestAppContext};
 
 use super::{Buffer, BufferModel, Editor, Reveal};
 use crate::app::languages::{
-    self, LanguageDefinition, LanguageOwner, LanguageQueries, editing::EditingDefinition,
+    self, LanguageDefinition, LanguageQueries, editing::EditingDefinition,
 };
 use crate::app::settings::{self, ApplicationSettings};
-use knot_protocol::{ExtensionId, ExtensionLifecycleId, LanguageInfo};
+use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId, LanguageInfo};
 
 const BLOCKS: &str = "(block) @indent.begin\n\"}\" @indent.branch";
 
@@ -212,10 +212,7 @@ fn enter_indents_once_a_background_parse_covers_it(cx: &mut TestAppContext) {
             editing: EditingDefinition::default(),
             settings: Default::default(),
         };
-        let owner = LanguageOwner {
-            extension: ExtensionId::new(1),
-            lifecycle: ExtensionLifecycleId::new(1),
-        };
+        let owner = ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1));
         languages::register(owner, rust.compile().unwrap(), cx);
     });
     // Large enough that a parse never finishes inside a zero budget.

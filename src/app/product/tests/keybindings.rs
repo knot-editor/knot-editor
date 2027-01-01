@@ -553,7 +553,10 @@ fn personal_global_binding_overrides_editor_default_in_every_window(cx: &mut Tes
             .global_mut::<ApplicationKeymaps>()
             .0
             .set(
-                BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1)),
+                BindingOwner::Extension(ExtensionKey::new(
+                    ExtensionId::new(0),
+                    ExtensionLifecycleId::new(1),
+                )),
                 "Enter",
                 None,
                 Some(Command {
@@ -589,7 +592,10 @@ fn unbinding_an_unmapped_letter_preserves_editor_input(cx: &mut TestAppContext) 
         window.update(cx, |window, cx| window.focus_active_editor(cx))
     });
     cx.update(|cx| {
-        let owner = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+        let owner = BindingOwner::Extension(ExtensionKey::new(
+            ExtensionId::new(0),
+            ExtensionLifecycleId::new(1),
+        ));
         assert!(
             cx.global_mut::<ApplicationKeymaps>()
                 .0
@@ -618,7 +624,10 @@ async fn editor_unbind_leaves_global_binding_available_in_terminal(cx: &mut Test
     // printable character to the window.
     cx.update(|cx| {
         let registry = &mut cx.global_mut::<ApplicationKeymaps>().0;
-        let owner = BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1));
+        let owner = BindingOwner::Extension(ExtensionKey::new(
+            ExtensionId::new(0),
+            ExtensionLifecycleId::new(1),
+        ));
         registry
             .set(
                 owner,
@@ -731,7 +740,10 @@ fn shift_shift_runs_its_command_unless_a_tap_is_late_or_clicked(cx: &mut TestApp
         cx.global_mut::<ApplicationKeymaps>()
             .0
             .set(
-                BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1)),
+                BindingOwner::Extension(ExtensionKey::new(
+                    ExtensionId::new(0),
+                    ExtensionLifecycleId::new(1),
+                )),
                 "shift shift",
                 None,
                 Some(Command {
@@ -785,7 +797,10 @@ fn unavailable_high_priority_binding_does_not_invoke_native_default(cx: &mut Tes
             cx.global_mut::<ApplicationKeymaps>()
                 .0
                 .set(
-                    BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1)),
+                    BindingOwner::Extension(ExtensionKey::new(
+                        ExtensionId::new(0),
+                        ExtensionLifecycleId::new(1)
+                    )),
                     "secondary-n",
                     None,
                     Some(Command {
@@ -1033,7 +1048,10 @@ fn show_keybindings_lists_owners_and_overrides_and_runs_the_accepted_command(
         cx.global_mut::<ApplicationKeymaps>()
             .0
             .set(
-                BindingOwner::Extension(ExtensionId::new(0), ExtensionLifecycleId::new(1)),
+                BindingOwner::Extension(ExtensionKey::new(
+                    ExtensionId::new(0),
+                    ExtensionLifecycleId::new(1),
+                )),
                 &save,
                 None,
                 Some(Command {

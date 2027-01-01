@@ -4,10 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::keys::Keystroke;
 
-use knot_protocol::{
-    Command, CommandArgumentValue, CommandName, ExtensionId, ExtensionLifecycleId,
-    KeybindingMutation,
-};
+use knot_protocol::{Command, CommandArgumentValue, CommandName, ExtensionKey, KeybindingMutation};
 
 use crate::commands::key_router::TypedMatch;
 
@@ -17,7 +14,7 @@ use crate::commands::key_router::TypedMatch;
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BindingOwner {
     Preset,
-    Extension(ExtensionId, ExtensionLifecycleId),
+    Extension(ExtensionKey),
 }
 
 impl BindingOwner {

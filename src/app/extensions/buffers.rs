@@ -5,8 +5,8 @@ use gpui::{App, Entity};
 
 use knot_model::buffer::FindError;
 use knot_protocol::{
-    BufferChange, BufferHandle, BufferSubscriptionId, ExtensionId, ExtensionLifecycleId,
-    ReplaceResult, RequestContext, TextSnapshot, arguments::Count,
+    BufferChange, BufferHandle, BufferSubscriptionId, ExtensionKey, ReplaceResult, RequestContext,
+    TextSnapshot, arguments::Count,
 };
 
 use crate::app::extensions::host::handlers::AccessError;
@@ -14,7 +14,7 @@ use knot_protocol::declarations::HostError;
 
 use crate::app::model::{
     Buffer, BufferAccessError, BufferClosed, BufferModel, BufferRegistry,
-    BufferSubscriptionRegistry, ContributionError, ContributionSource,
+    BufferSubscriptionRegistry, ContributionError,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq, HostError)]
@@ -49,8 +49,7 @@ use crate::app::extensions::host::handlers::{
 /// One committed change routed to a lifecycle-owned JavaScript subscription.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct BufferChangeDispatch {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub owner: ExtensionKey,
     pub subscription: BufferSubscriptionId,
     pub change: BufferChange,
 }
@@ -63,7 +62,7 @@ pub(crate) struct BufferChangeDispatch {
 pub(crate) struct ExtensionBufferBridge {
     buffers: BufferRegistry,
     subscriptions: BufferSubscriptionRegistry,
-    lifecycles: HashSet<(ExtensionId, ExtensionLifecycleId)>,
+    lifecycles: HashSet<ExtensionKey>,
 }
 
 impl ExtensionBufferBridge {
@@ -75,12 +74,8 @@ impl ExtensionBufferBridge {
         }
     }
 
-    pub(crate) fn admit_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) {
-        self.lifecycles.insert((extension, lifecycle));
+    pub(crate) fn admit_lifecycle(&mut self, owner: ExtensionKey) {
+        self.lifecycles.insert(owner);
     }
 
     pub(crate) fn open_buffer(&mut self, model: &Entity<Buffer>) -> BufferHandle {
@@ -98,16 +93,10 @@ impl ExtensionBufferBridge {
     }
 
     /// Remove every foreground resource owned by one extension lifetime.
-    pub(crate) fn remove_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-        cx: &mut App,
-    ) {
-        self.lifecycles.remove(&(extension, lifecycle));
-        self.subscriptions.remove_lifecycle(extension, lifecycle);
-        self.buffers
-            .remove_contribution_lifecycle(extension, lifecycle, cx);
+    pub(crate) fn remove_lifecycle(&mut self, owner: ExtensionKey, cx: &mut App) {
+        self.lifecycles.remove(&owner);
+        self.subscriptions.remove_lifecycle(owner);
+        self.buffers.remove_contribution_lifecycle(owner, cx);
     }
 
     fn validate(
@@ -115,11 +104,7 @@ impl ExtensionBufferBridge {
         request: &RequestContext,
         is_cancelled: &mut impl FnMut() -> bool,
     ) -> Result<(), BufferError> {
-        if !self
-            .lifecycles
-            .contains(&(request.key.extension, request.key.lifecycle))
-            || is_cancelled()
-        {
+        if !self.lifecycles.contains(&request.key) || is_cancelled() {
             Err(AccessError::Cancelled.into())
         } else {
             Ok(())
@@ -254,15 +239,7 @@ impl ExtensionBufferBridge {
             .resolve(buffer, cx)
             .map_err(|_| BufferError::BufferClosed)?;
         model
-            .update(cx, |model, _| {
-                model.create_mark(
-                    ContributionSource {
-                        extension: request.key.extension,
-                        lifecycle: request.key.lifecycle,
-                    },
-                    offset,
-                )
-            })
+            .update(cx, |model, _| model.create_mark(request.key, offset))
             .map_err(map_contribution_error)
     }
 
@@ -280,13 +257,7 @@ impl ExtensionBufferBridge {
             .resolve(buffer, cx)
             .map_err(|_| BufferError::BufferClosed)?;
         model.update(cx, |model, _| {
-            model.dispose_mark(
-                ContributionSource {
-                    extension: request.key.extension,
-                    lifecycle: request.key.lifecycle,
-                },
-                mark,
-            );
+            model.dispose_mark(request.key, mark);
         });
         Ok(())
     }
@@ -302,11 +273,7 @@ impl ExtensionBufferBridge {
         self.buffers
             .resolve(arguments.buffer, cx)
             .map_err(|_| BufferError::BufferClosed)?;
-        Ok(self.subscriptions.subscribe(
-            arguments.buffer,
-            request.key.extension,
-            request.key.lifecycle,
-        ))
+        Ok(self.subscriptions.subscribe(arguments.buffer, request.key))
     }
 
     pub(crate) fn unsubscribe_buffer_changes(
@@ -318,11 +285,8 @@ impl ExtensionBufferBridge {
     ) -> Result<(), BufferError> {
         self.validate(request, &mut cancelled)?;
         // A subscription the host already released is as good as disposed.
-        self.subscriptions.unsubscribe(
-            arguments.subscription,
-            request.key.extension,
-            request.key.lifecycle,
-        );
+        self.subscriptions
+            .unsubscribe(arguments.subscription, request.key);
         Ok(())
     }
 
@@ -343,14 +307,7 @@ impl ExtensionBufferBridge {
                 return Err(AccessError::Cancelled.into());
             }
             model
-                .replace_contributions(
-                    ContributionSource {
-                        extension: request.key.extension,
-                        lifecycle: request.key.lifecycle,
-                    },
-                    &arguments.items,
-                    arguments.if_revision,
-                )
+                .replace_contributions(request.key, &arguments.items, arguments.if_revision)
                 .map_err(map_contribution_error)?;
             cx.notify();
             Ok(())
@@ -373,10 +330,7 @@ impl ExtensionBufferBridge {
             if cancelled() {
                 return Err(AccessError::Cancelled.into());
             }
-            match model.dispose_contributions(ContributionSource {
-                extension: request.key.extension,
-                lifecycle: request.key.lifecycle,
-            }) {
+            match model.dispose_contributions(request.key) {
                 Ok(()) => cx.notify(),
                 Err(ContributionError::NotFound) => {}
                 Err(error) => return Err(map_contribution_error(error)),
@@ -408,8 +362,7 @@ impl ExtensionBufferBridge {
             };
             dispatches.extend(self.subscriptions.for_buffer(buffer).map(|subscription| {
                 BufferChangeDispatch {
-                    extension: subscription.extension,
-                    lifecycle: subscription.lifecycle,
+                    owner: subscription.owner,
                     subscription: subscription.id,
                     change: change.clone(),
                 }
@@ -461,15 +414,15 @@ mod tests {
     use gpui::{AppContext, TestAppContext};
 
     use knot_protocol::{
-        ByteRange, Decoration, DecorationStyle, EditorContribution, ExtensionKey, GutterMark,
-        GutterStyle, RequestId, TextEdit,
+        ByteRange, Decoration, DecorationStyle, EditorContribution, ExtensionId, ExtensionKey,
+        ExtensionLifecycleId, GutterMark, GutterStyle, RequestId, TextEdit,
     };
 
     use super::*;
 
-    fn request(extension: ExtensionId, lifecycle: ExtensionLifecycleId, id: u64) -> RequestContext {
+    fn request(owner: ExtensionKey, id: u64) -> RequestContext {
         RequestContext {
-            key: ExtensionKey::new(extension, lifecycle),
+            key: owner,
             id: RequestId::new(id),
             invocation: None,
         }
@@ -477,16 +430,15 @@ mod tests {
 
     #[gpui::test]
     fn snapshots_edits_and_late_cancellation_stay_revisioned(cx: &mut TestAppContext) {
-        let extension = ExtensionId::new(7);
-        let lifecycle = ExtensionLifecycleId::new(3);
+        let owner = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3));
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("aé中z")));
         cx.update(|cx| {
             let mut bridge = ExtensionBufferBridge::new();
-            bridge.admit_lifecycle(extension, lifecycle);
+            bridge.admit_lifecycle(owner);
             let buffer = bridge.open_buffer(&model);
 
             let snapshot = bridge.snapshot(
-                &request(extension, lifecycle, 1),
+                &request(owner, 1),
                 SnapshotArguments {
                     buffer,
                     range: Some(ByteRange {
@@ -503,7 +455,7 @@ mod tests {
 
             let checks = Cell::new(0);
             let cancelled = bridge.apply_edits(
-                &request(extension, lifecycle, 2),
+                &request(owner, 2),
                 EditArguments {
                     buffer,
                     edits: vec![TextEdit {
@@ -527,7 +479,7 @@ mod tests {
             assert_eq!(model.read_with(cx, |model, _| model.text()), "aé中z");
 
             let applied = bridge.apply_edits(
-                &request(extension, lifecycle, 3),
+                &request(owner, 3),
                 EditArguments {
                     buffer,
                     edits: vec![TextEdit {
@@ -544,7 +496,7 @@ mod tests {
             );
             assert_eq!(applied, Ok(1));
             let stale = bridge.apply_edits(
-                &request(extension, lifecycle, 4),
+                &request(owner, 4),
                 EditArguments {
                     buffer,
                     edits: Vec::new(),
@@ -555,10 +507,10 @@ mod tests {
             );
             assert_eq!(stale, Err(BufferError::RevisionConflict));
             assert_eq!(model.read(cx).text(), "aE中z");
-            bridge.remove_lifecycle(extension, lifecycle, cx);
+            bridge.remove_lifecycle(owner, cx);
             assert_eq!(model.read(cx).text(), "aE中z");
             let cancelled = bridge.snapshot(
-                &request(extension, lifecycle, 5),
+                &request(owner, 5),
                 SnapshotArguments {
                     buffer,
                     range: None,
@@ -574,8 +526,7 @@ mod tests {
     fn replacement_commits_once_and_fails_by_revision_policy_or_pattern(cx: &mut TestAppContext) {
         use std::{cell::RefCell, rc::Rc};
 
-        let extension = ExtensionId::new(7);
-        let lifecycle = ExtensionLifecycleId::new(3);
+        let owner = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3));
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("a a a")));
         let notified = Rc::new(RefCell::new(0));
         let counter = notified.clone();
@@ -585,11 +536,11 @@ mod tests {
         });
         cx.update(|cx| {
             let mut bridge = ExtensionBufferBridge::new();
-            bridge.admit_lifecycle(extension, lifecycle);
+            bridge.admit_lifecycle(owner);
             let buffer = bridge.open_buffer(&model);
             let mut replace = |query: &str, regex: bool, if_revision: Option<u64>, cx: &mut App| {
                 bridge.replace_matches(
-                    &request(extension, lifecycle, 1),
+                    &request(owner, 1),
                     ReplaceArguments {
                         buffer,
                         query: query.into(),
@@ -627,10 +578,10 @@ mod tests {
         let generated = cx.new(|_| Buffer::new(BufferModel::from_read_only_text("a")));
         cx.update(|cx| {
             let mut bridge = ExtensionBufferBridge::new();
-            bridge.admit_lifecycle(extension, lifecycle);
+            bridge.admit_lifecycle(owner);
             let buffer = bridge.open_buffer(&generated);
             let result = bridge.replace_matches(
-                &request(extension, lifecycle, 1),
+                &request(owner, 1),
                 ReplaceArguments {
                     buffer,
                     query: "a".into(),
@@ -653,15 +604,14 @@ mod tests {
 
     #[gpui::test]
     fn buffer_policy_and_stale_subscription_failures_are_distinct(cx: &mut TestAppContext) {
-        let extension = ExtensionId::new(7);
-        let lifecycle = ExtensionLifecycleId::new(3);
+        let owner = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3));
         let model = cx.new(|_| Buffer::new(BufferModel::from_read_only_text("generated")));
         cx.update(|cx| {
             let mut bridge = ExtensionBufferBridge::new();
-            bridge.admit_lifecycle(extension, lifecycle);
+            bridge.admit_lifecycle(owner);
             let buffer = bridge.open_buffer(&model);
             let result = bridge.apply_edits(
-                &request(extension, lifecycle, 1),
+                &request(owner, 1),
                 EditArguments {
                     buffer,
                     edits: vec![TextEdit {
@@ -678,7 +628,7 @@ mod tests {
             );
             assert_eq!(result, Err(BufferError::BufferReadOnly));
             let result = bridge.unsubscribe_buffer_changes(
-                &request(extension, lifecycle, 2),
+                &request(owner, 2),
                 SubscriptionArguments {
                     subscription: BufferSubscriptionId::new(999),
                 },
@@ -699,19 +649,18 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         use crate::app::documents::DocumentCollection;
-        let extension = ExtensionId::new(11);
-        let lifecycle = ExtensionLifecycleId::new(5);
+        let owner = ExtensionKey::new(ExtensionId::new(11), ExtensionLifecycleId::new(5));
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("owned")));
         cx.update(|cx| {
             let mut documents = DocumentCollection::new();
             let document = documents.create_untitled("owned", model.clone(), cx);
             let mut bridge = ExtensionBufferBridge::new();
-            bridge.admit_lifecycle(extension, lifecycle);
+            bridge.admit_lifecycle(owner);
             let buffer = bridge.open_buffer(&model);
             assert!(
                 bridge
                     .subscribe_buffer_changes(
-                        &request(extension, lifecycle, 1),
+                        &request(owner, 1),
                         BufferArguments { buffer },
                         || false,
                         cx
@@ -721,7 +670,7 @@ mod tests {
             assert!(
                 bridge
                     .replace_editor_contributions(
-                        &request(extension, lifecycle, 2),
+                        &request(owner, 2),
                         ContributionArguments {
                             buffer,
                             items: vec![EditorContribution {
@@ -750,7 +699,7 @@ mod tests {
             // Access fails immediately, before the model observer has drained cleanup.
             assert_eq!(
                 bridge.snapshot(
-                    &request(extension, lifecycle, 3),
+                    &request(owner, 3),
                     SnapshotArguments {
                         buffer,
                         range: None
@@ -762,7 +711,7 @@ mod tests {
             );
             assert_eq!(
                 bridge.subscribe_buffer_changes(
-                    &request(extension, lifecycle, 3),
+                    &request(owner, 3),
                     BufferArguments { buffer },
                     || false,
                     cx
@@ -782,16 +731,15 @@ mod tests {
 
     #[gpui::test]
     fn subscriptions_contributions_and_lifecycle_cleanup_share_one_owner(cx: &mut TestAppContext) {
-        let extension = ExtensionId::new(11);
-        let lifecycle = ExtensionLifecycleId::new(5);
+        let owner = ExtensionKey::new(ExtensionId::new(11), ExtensionLifecycleId::new(5));
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("abcdef")));
         cx.update(|cx| {
             let mut bridge = ExtensionBufferBridge::new();
-            bridge.admit_lifecycle(extension, lifecycle);
+            bridge.admit_lifecycle(owner);
             let buffer = bridge.open_buffer(&model);
 
             let subscribed = bridge.subscribe_buffer_changes(
-                &request(extension, lifecycle, 1),
+                &request(owner, 1),
                 BufferArguments { buffer },
                 || false,
                 cx,
@@ -799,7 +747,7 @@ mod tests {
             let subscription = subscribed.unwrap();
 
             let replaced = bridge.replace_editor_contributions(
-                &request(extension, lifecycle, 2),
+                &request(owner, 2),
                 ContributionArguments {
                     buffer,
                     items: vec![EditorContribution {
@@ -834,7 +782,7 @@ mod tests {
             assert_eq!(dispatches[0].change.revision, 1);
 
             let unsubscribed = bridge.unsubscribe_buffer_changes(
-                &request(extension, lifecycle, 3),
+                &request(owner, 3),
                 SubscriptionArguments { subscription },
                 || false,
                 cx,
@@ -846,7 +794,7 @@ mod tests {
             assert!(bridge.drain_model_changes(&model, cx).is_empty());
 
             let resubscribed = bridge.subscribe_buffer_changes(
-                &request(extension, lifecycle, 4),
+                &request(owner, 4),
                 BufferArguments { buffer },
                 || false,
                 cx,
@@ -866,7 +814,7 @@ mod tests {
                 virtual_text: None,
             };
             let replaced = bridge.replace_editor_contributions(
-                &request(extension, lifecycle, 5),
+                &request(owner, 5),
                 ContributionArguments {
                     buffer,
                     items: vec![replacement.clone()],
@@ -885,7 +833,7 @@ mod tests {
 
             for id in 6..=7 {
                 let disposed = bridge.dispose_editor_contributions(
-                    &request(extension, lifecycle, id),
+                    &request(owner, id),
                     BufferArguments { buffer },
                     || false,
                     cx,
@@ -895,7 +843,7 @@ mod tests {
             assert!(model.read_with(cx, |model, _| model.resolved_contributions().is_empty()));
 
             let _ = bridge.replace_editor_contributions(
-                &request(extension, lifecycle, 8),
+                &request(owner, 8),
                 ContributionArguments {
                     buffer,
                     items: vec![replacement],
@@ -904,7 +852,7 @@ mod tests {
                 || false,
                 cx,
             );
-            bridge.remove_lifecycle(extension, lifecycle, cx);
+            bridge.remove_lifecycle(owner, cx);
             assert!(model.read_with(cx, |model, _| model.resolved_contributions().is_empty()));
             model.update(cx, |model, _| {
                 model.replace(0..0, "z").unwrap();
@@ -912,7 +860,7 @@ mod tests {
             assert!(bridge.drain_model_changes(&model, cx).is_empty());
 
             let stale = bridge.snapshot(
-                &request(extension, lifecycle, 9),
+                &request(owner, 9),
                 SnapshotArguments {
                     buffer,
                     range: None,

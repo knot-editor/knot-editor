@@ -20,8 +20,7 @@ pub(crate) fn memory_report(cx: &App) -> String {
         .heap_usage()
         .into_iter()
         .map(|(key, usage)| {
-            let label = lifecycle_label(key.extension, key.lifecycle, cx)
-                .unwrap_or_else(|| format!("{:?}", key.extension));
+            let label = lifecycle_label(key, cx).unwrap_or_else(|| format!("{:?}", key.extension));
             let usage = usage.map_or_else(
                 || "running a turn".into(),
                 |usage| {

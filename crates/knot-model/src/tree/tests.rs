@@ -1,10 +1,13 @@
 use super::*;
 use crate::keys::Keystroke;
-use knot_protocol::{CommandArgumentValue, TreeChildrenPage, TreeGroupStyle, TreeProviderError};
+use knot_protocol::ExtensionLifecycleId;
+use knot_protocol::{
+    CommandArgumentValue, ExtensionId, ExtensionKey, TreeChildrenPage, TreeGroupStyle,
+    TreeProviderError,
+};
 
 const OWNER: TreeProviderIdentity = TreeProviderIdentity {
-    extension: ExtensionId::new(7),
-    lifecycle: ExtensionLifecycleId::new(2),
+    owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(2)),
     registration: TreeProviderRegistrationId::new(3),
 };
 
@@ -188,7 +191,10 @@ fn provider_registration_enforces_view_and_ownership() {
     let missing = Err(TreeRegistrationError::ProviderNotFound);
     assert_eq!(tree.unregister_provider(other.registration), missing);
     assert!(tree.invalidate(other.registration, None).is_err());
-    assert!(!tree.remove_lifecycle(OWNER.extension, ExtensionLifecycleId::new(1)));
+    assert!(!tree.remove_lifecycle(ExtensionKey::new(
+        OWNER.owner.extension,
+        ExtensionLifecycleId::new(1)
+    )));
     assert_eq!(tree.provider(), Some(OWNER));
 }
 
@@ -229,7 +235,7 @@ fn a_provider_takes_what_it_loaded_with_it() {
 
     tree.register_provider("outline", OWNER).unwrap();
     let generation = tree.generation(None);
-    assert!(tree.remove_lifecycle(OWNER.extension, OWNER.lifecycle));
+    assert!(tree.remove_lifecycle(OWNER.owner));
     let late = response(None, generation, Ok(Default::default()));
     assert_eq!(tree.apply_response(late), None);
     assert_eq!(tree.provider(), None);

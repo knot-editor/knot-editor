@@ -32,21 +32,10 @@ use crate::{
     theme::{Highlight, color},
 };
 
-/// The extension lifecycle whose complete contribution set is stored in this buffer.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct ContributionSource {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
-}
-
+/// An extension to own contributions in tests.
 #[cfg(any(test, feature = "test-support"))]
-impl ContributionSource {
-    pub fn fixture() -> Self {
-        Self {
-            extension: ExtensionId::new(1),
-            lifecycle: ExtensionLifecycleId::new(1),
-        }
-    }
+pub fn fixture_owner() -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1))
 }
 
 /// Where a decoration naming color `key` paints among overlapping ones:
@@ -63,7 +52,7 @@ pub fn decoration_precedence(key: &str) -> u8 {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedEditorContribution {
     pub range: ByteRange,
-    pub source: ContributionSource,
+    pub source: ExtensionKey,
     pub decoration: Option<Decoration>,
     pub gutter: Option<GutterMark>,
     pub command: Option<ContributionCommand>,
@@ -81,7 +70,7 @@ pub enum ContributionError {
 
 /// A lifecycle-owned position that follows edits.
 struct Mark {
-    source: ContributionSource,
+    source: ExtensionKey,
     /// A zero-width anchored range; the mark is its start.
     range: AnchoredRangeId,
 }
@@ -99,7 +88,7 @@ struct ContributionSet {
 
 #[derive(Clone)]
 struct ContributionMetadata {
-    source: ContributionSource,
+    source: ExtensionKey,
     decoration: Option<Decoration>,
     gutter: Option<GutterMark>,
     command: Option<ContributionCommand>,
@@ -108,7 +97,7 @@ struct ContributionMetadata {
 }
 
 struct ContributionRegistry {
-    sets: HashMap<ContributionSource, ContributionSet>,
+    sets: HashMap<ExtensionKey, ContributionSet>,
     metadata: HashMap<AnchoredRangeId, ContributionMetadata>,
 }
 
@@ -565,7 +554,7 @@ impl BufferModel {
     /// Atomically replace one source-owned set against the current revision.
     pub fn replace_contributions(
         &mut self,
-        source: ContributionSource,
+        source: ExtensionKey,
         contributions: &[EditorContribution],
         if_revision: u64,
     ) -> Result<(), ContributionError> {
@@ -656,7 +645,7 @@ impl BufferModel {
     /// to mark.
     pub fn create_mark(
         &mut self,
-        source: ContributionSource,
+        source: ExtensionKey,
         offset: usize,
     ) -> Result<u64, ContributionError> {
         let range = self
@@ -682,7 +671,7 @@ impl BufferModel {
 
     /// The offset of `source`'s mark `id`, or `None` once it was disposed or
     /// its text was deleted.
-    pub fn mark_position(&self, source: ContributionSource, id: u64) -> Option<usize> {
+    pub fn mark_position(&self, source: ExtensionKey, id: u64) -> Option<usize> {
         let mark = self.marks.get(&id).filter(|mark| mark.source == source)?;
         self.anchored_ranges
             .resolve(&self.buffer, mark.range)
@@ -690,7 +679,7 @@ impl BufferModel {
     }
 
     /// Remove `source`'s mark `id`; a mark already gone is not an error.
-    pub fn dispose_mark(&mut self, source: ContributionSource, id: u64) {
+    pub fn dispose_mark(&mut self, source: ExtensionKey, id: u64) {
         if self
             .marks
             .get(&id)
@@ -701,10 +690,7 @@ impl BufferModel {
         }
     }
 
-    pub fn dispose_contributions(
-        &mut self,
-        source: ContributionSource,
-    ) -> Result<(), ContributionError> {
+    pub fn dispose_contributions(&mut self, source: ExtensionKey) -> Result<(), ContributionError> {
         if !self.open {
             return Err(ContributionError::Closed);
         }
@@ -717,15 +703,7 @@ impl BufferModel {
 
     /// Remove everything one lifecycle owns in this buffer; true when
     /// contributions were removed, which are the only part painted.
-    pub fn remove_lifecycle_state(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> bool {
-        let owner = ContributionSource {
-            extension,
-            lifecycle,
-        };
+    pub fn remove_lifecycle_state(&mut self, owner: ExtensionKey) -> bool {
         let owned = self
             .marks
             .iter()
@@ -740,13 +718,7 @@ impl BufferModel {
             .sets
             .keys()
             .copied()
-            .filter(|source| {
-                *source
-                    == ContributionSource {
-                        extension,
-                        lifecycle,
-                    }
-            })
+            .filter(|source| *source == owner)
             .collect();
         let changed = !sources.is_empty();
         for source in sources {
@@ -755,7 +727,7 @@ impl BufferModel {
         changed
     }
 
-    fn remove_contribution_set(&mut self, source: ContributionSource) {
+    fn remove_contribution_set(&mut self, source: ExtensionKey) {
         let Some(set) = self.contributions.sets.remove(&source) else {
             return;
         };
@@ -1654,8 +1626,7 @@ pub struct BufferSubscriptionRegistry {
 pub struct BufferSubscription {
     pub id: BufferSubscriptionId,
     pub buffer: BufferHandle,
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub owner: ExtensionKey,
 }
 
 impl BufferSubscriptionRegistry {
@@ -1666,38 +1637,23 @@ impl BufferSubscriptionRegistry {
         }
     }
 
-    pub fn subscribe(
-        &mut self,
-        buffer: BufferHandle,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> BufferSubscriptionId {
+    pub fn subscribe(&mut self, buffer: BufferHandle, owner: ExtensionKey) -> BufferSubscriptionId {
         let id = BufferSubscriptionId::new(self.next_subscription);
         self.next_subscription = self
             .next_subscription
             .checked_add(1)
             .expect("subscription space exhausted");
-        self.subscriptions.insert(
-            id,
-            BufferSubscription {
-                id,
-                buffer,
-                extension,
-                lifecycle,
-            },
-        );
+        self.subscriptions
+            .insert(id, BufferSubscription { id, buffer, owner });
         id
     }
 
-    pub fn unsubscribe(
-        &mut self,
-        id: BufferSubscriptionId,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> bool {
-        if self.subscriptions.get(&id).is_some_and(|subscription| {
-            subscription.extension == extension && subscription.lifecycle == lifecycle
-        }) {
+    pub fn unsubscribe(&mut self, id: BufferSubscriptionId, owner: ExtensionKey) -> bool {
+        if self
+            .subscriptions
+            .get(&id)
+            .is_some_and(|subscription| subscription.owner == owner)
+        {
             self.subscriptions.remove(&id);
             true
         } else {
@@ -1715,10 +1671,9 @@ impl BufferSubscriptionRegistry {
             .filter(move |subscription| subscription.buffer == buffer)
     }
 
-    pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
-        self.subscriptions.retain(|_, subscription| {
-            subscription.extension != extension || subscription.lifecycle != lifecycle
-        });
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) {
+        self.subscriptions
+            .retain(|_, subscription| subscription.owner != owner);
     }
 
     pub fn remove_buffer(&mut self, buffer: BufferHandle) {

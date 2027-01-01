@@ -304,10 +304,7 @@ pub(crate) async fn mutate_keybindings(
     context: HostContext,
     arguments: KeybindingArguments,
 ) -> Result<(), KeymapError> {
-    let owner = crate::app::commands::keymaps::BindingOwner::Extension(
-        context.request.key.extension,
-        context.request.key.lifecycle,
-    );
+    let owner = crate::app::commands::keymaps::BindingOwner::Extension(context.request.key);
     context.foreground(|_, cx| {
         if !cx.has_global::<crate::app::commands::keymaps::ApplicationKeymaps>() {
             return Err(KeymapError::invalid(
@@ -338,11 +335,8 @@ pub(crate) enum KeymapPresetError {
     RegistrationNotFound,
 }
 
-fn preset_owner(context: &HostContext) -> PresetOwner {
-    PresetOwner {
-        extension: context.request.key.extension,
-        lifecycle: context.request.key.lifecycle,
-    }
+fn preset_owner(context: &HostContext) -> ExtensionKey {
+    context.request.key
 }
 
 #[host_operation("registerKeymapPreset")]

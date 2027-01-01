@@ -105,9 +105,7 @@ fn owner_label(owner: BindingOwner, cx: &App) -> String {
                 .unwrap_or_else(|| "Knot".into());
             format!("{title} preset")
         }
-        BindingOwner::Extension(extension, lifecycle) => {
-            crate::app::extensions::host::lifecycle_label(extension, lifecycle, cx)
-                .unwrap_or_else(|| "extension".into())
-        }
+        BindingOwner::Extension(owner) => crate::app::extensions::host::lifecycle_label(owner, cx)
+            .unwrap_or_else(|| "extension".into()),
     }
 }

@@ -21,9 +21,7 @@ use gpui::WeakEntity;
 use super::composites::Surface;
 use crate::app::commands::catalog::CommandMetadata;
 use crate::app::commands::extension::CommandError;
-use crate::app::commands::keymaps::{
-    ApplicationKeymapPresets, KeymapPreset, KeymapPresetInfo, PresetOwner,
-};
+use crate::app::commands::keymaps::{ApplicationKeymapPresets, KeymapPreset, KeymapPresetInfo};
 use crate::app::composite_view::ScrollLink;
 pub(crate) use crate::app::extensions::buffers::BufferError;
 use crate::app::extensions::semantics::{SemanticError, ViewPresentation};
@@ -32,23 +30,21 @@ use crate::app::languages::{
     LanguageDefinition, LanguageQueries,
     editing::{BracketPair, CommentTokens, EditingDefinition},
 };
-use crate::app::menus::{ApplicationMenus, MenuItem, MenuLocation, MenuOwner};
+use crate::app::menus::{ApplicationMenus, MenuItem, MenuLocation};
 use crate::app::picker::{PickerHighlight, PickerRequest};
 use crate::app::product::PickerScope;
-use crate::app::resource_decorations::{
-    ApplicationResourceDecorations, DecorationOwner, ResourceDecoration,
-};
+use crate::app::resource_decorations::{ApplicationResourceDecorations, ResourceDecoration};
 use crate::app::settings::{
     ApplicationSettings, SettingDefinition, SettingOwner, SettingType, SettingsError, SettingsScope,
 };
-use crate::app::status_bar::{ApplicationStatusBar, StatusItem, StatusOwner};
+use crate::app::status_bar::{ApplicationStatusBar, StatusItem};
 use crate::app::syntax::{SyntaxLanguageError, SyntaxQuery};
 use crate::app::theme::ColorDefinition;
-use crate::app::themes::{ApplicationThemes, ThemeDefinition, ThemeInfo, ThemeOwner};
+use crate::app::themes::{ApplicationThemes, ThemeDefinition, ThemeInfo};
 use crate::app::transient::{InputSpec, PromptText, TransientOutcome, TransientOwner};
 use crate::app::view_layout::ToolbarButton;
 use knot_model::commands::condition::Condition;
-use knot_model::icons::{IconAssociation, IconDefinition, IconOwner, IconSpec};
+use knot_model::icons::{IconAssociation, IconDefinition, IconSpec};
 pub(crate) use knot_protocol::KeybindingArguments;
 use knot_protocol::LanguageInfo;
 use knot_protocol::SettingsSubscriptionId;
@@ -423,8 +419,7 @@ mod tests {
                     },
                     CommandTarget {
                         registration,
-                        extension: key.extension,
-                        lifecycle: key.lifecycle,
+                        owner: key,
                     },
                     None,
                 )

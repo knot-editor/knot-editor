@@ -135,7 +135,7 @@ preserved databases.
 
 **Model:** Sonnet; wide but compiler-driven.
 
-### 5. `ExtensionKey` in commands, providers, and buffers
+### ✅ 5. `ExtensionKey` in commands, providers, and buffers
 
 **Implementation context**
 - `crates/knot-model/src`: `commands/catalog.rs`, `commands/keymaps/presets.rs`,
@@ -149,7 +149,7 @@ preserved databases.
 
 **Model:** Sonnet; same change as checkpoint 4.
 
-### 6. `ExtensionKey` in the remaining registries
+### ✅ 6. `ExtensionKey` in the remaining registries
 
 **Implementation context**
 - `crates/knot-model/src`: `icons.rs`, `themes.rs`, `languages.rs`, `menus.rs`,

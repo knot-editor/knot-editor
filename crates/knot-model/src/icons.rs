@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use knot_protocol::{
-    ExtensionId, ExtensionLifecycleId,
+    ExtensionKey,
     declarations::{DecodeError, HostArguments},
 };
 
@@ -121,13 +121,6 @@ fn looks_like_svg(text: &str) -> bool {
         && (text.ends_with("</svg>") || text.ends_with("/>"))
 }
 
-/// The extension lifecycle that owns a registration.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct IconOwner {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
-}
-
 /// The native icon that paints Knot's application icon in its own colors.
 pub const APP_ICON: &str = "knot";
 
@@ -228,14 +221,14 @@ pub struct DuplicateIcon;
 
 struct Override {
     id: u64,
-    owner: IconOwner,
+    owner: ExtensionKey,
     name: String,
     definition: IconDefinition,
 }
 
 struct Pack {
     id: u64,
-    owner: IconOwner,
+    owner: ExtensionKey,
     name: String,
     icons: BTreeMap<String, IconDefinition>,
 }
@@ -251,7 +244,7 @@ pub struct IconAssociation {
 
 struct Association {
     id: u64,
-    owner: IconOwner,
+    owner: ExtensionKey,
     claims: IconAssociation,
 }
 
@@ -260,7 +253,7 @@ pub struct IconRegistry {
     overrides: Vec<Override>,
     associations: Vec<Association>,
     packs: Vec<Pack>,
-    defined: Vec<(IconOwner, String, IconDefinition)>,
+    defined: Vec<(ExtensionKey, String, IconDefinition)>,
     active_pack: String,
     next_id: u64,
 }
@@ -269,7 +262,7 @@ impl IconRegistry {
     /// Define a name at the default level; it must not already have a default.
     pub fn define(
         &mut self,
-        owner: IconOwner,
+        owner: ExtensionKey,
         name: &str,
         definition: IconDefinition,
     ) -> Result<(), DuplicateIcon> {
@@ -283,7 +276,7 @@ impl IconRegistry {
     /// Override a name above every pack, returning the registration's ID.
     pub fn register_override(
         &mut self,
-        owner: IconOwner,
+        owner: ExtensionKey,
         name: &str,
         definition: IconDefinition,
     ) -> u64 {
@@ -298,7 +291,7 @@ impl IconRegistry {
     }
 
     /// Remove an owned override; false when it is not live.
-    pub fn unregister_override(&mut self, owner: IconOwner, id: u64) -> bool {
+    pub fn unregister_override(&mut self, owner: ExtensionKey, id: u64) -> bool {
         let before = self.overrides.len();
         self.overrides
             .retain(|registration| registration.id != id || registration.owner != owner);
@@ -308,7 +301,7 @@ impl IconRegistry {
     /// Register a pack; the latest registration of a name defines it.
     pub fn register_pack(
         &mut self,
-        owner: IconOwner,
+        owner: ExtensionKey,
         name: &str,
         icons: BTreeMap<String, IconDefinition>,
     ) -> u64 {
@@ -323,7 +316,7 @@ impl IconRegistry {
     }
 
     /// Remove an owned pack registration; false when it is not live.
-    pub fn unregister_pack(&mut self, owner: IconOwner, id: u64) -> bool {
+    pub fn unregister_pack(&mut self, owner: ExtensionKey, id: u64) -> bool {
         let before = self.packs.len();
         self.packs
             .retain(|registration| registration.id != id || registration.owner != owner);
@@ -332,7 +325,7 @@ impl IconRegistry {
 
     /// Claim icon names for file and folder patterns, returning the
     /// registration's ID. The latest claim of a pattern wins.
-    pub fn associate(&mut self, owner: IconOwner, claims: IconAssociation) -> u64 {
+    pub fn associate(&mut self, owner: ExtensionKey, claims: IconAssociation) -> u64 {
         self.next_id += 1;
         self.associations.push(Association {
             id: self.next_id,
@@ -343,18 +336,14 @@ impl IconRegistry {
     }
 
     /// Remove an owned association; false when it is not live.
-    pub fn unassociate(&mut self, owner: IconOwner, id: u64) -> bool {
+    pub fn unassociate(&mut self, owner: ExtensionKey, id: u64) -> bool {
         let before = self.associations.len();
         self.associations
             .retain(|registration| registration.id != id || registration.owner != owner);
         self.associations.len() != before
     }
 
-    pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
-        let owner = IconOwner {
-            extension,
-            lifecycle,
-        };
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) {
         self.associations
             .retain(|registration| registration.owner != owner);
         self.overrides

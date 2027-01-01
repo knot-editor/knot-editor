@@ -1,8 +1,9 @@
+use crate::buffer::fixture_owner;
 use std::ops::Range;
 
 use super::super::{
-    BufferModel, ContributionProjection, ContributionSource, ResolvedEditorContribution, Row,
-    decoration_fills, project_contributions,
+    BufferModel, ContributionProjection, ResolvedEditorContribution, Row, decoration_fills,
+    project_contributions,
 };
 use knot_protocol::{ByteRange, Decoration, DecorationStyle, GutterMark, GutterStyle};
 
@@ -33,7 +34,7 @@ fn fills(
                 start_byte_offset: range.start,
                 end_byte_offset: range.end,
             },
-            source: ContributionSource::fixture(),
+            source: fixture_owner(),
             decoration: Some(Decoration::new(key, *style)),
             gutter: None,
             command: None,
@@ -210,7 +211,7 @@ mod view {
         };
         f.buffer
             .replace_contributions(
-                ContributionSource::fixture(),
+                fixture_owner(),
                 &[contribution(0..3, "error"), contribution(0..3, "find")],
                 revision,
             )
@@ -350,7 +351,7 @@ mod virtual_text {
     fn contribute(f: &mut Fixture, items: &[EditorContribution]) {
         let revision = f.buffer.revision();
         f.buffer
-            .replace_contributions(ContributionSource::fixture(), items, revision)
+            .replace_contributions(fixture_owner(), items, revision)
             .unwrap();
         f.editor.buffer_changed(&mut f.buffer);
     }
@@ -385,11 +386,8 @@ mod virtual_text {
         f.editor.buffer_changed(&mut f.buffer);
         assert_eq!(drawn(&f.editor, 3), [(2, "x".into())]);
 
-        let source = ContributionSource::fixture();
-        assert!(
-            f.buffer
-                .remove_lifecycle_state(source.extension, source.lifecycle)
-        );
+        let source = fixture_owner();
+        assert!(f.buffer.remove_lifecycle_state(source));
         f.editor.buffer_changed(&mut f.buffer);
         assert_eq!(drawn(&f.editor, 3), []);
 
@@ -576,7 +574,7 @@ fn lanes(text: &str, marks: &[(Range<usize>, &str, GutterStyle)]) -> (Lanes, Lan
                 start_byte_offset: range.start,
                 end_byte_offset: range.end,
             },
-            source: ContributionSource::fixture(),
+            source: fixture_owner(),
             decoration: None,
             gutter: Some(GutterMark::new(key, *style)),
             command: None,
@@ -687,7 +685,7 @@ fn a_gutter_mark_carries_its_hover_message_to_every_row_it_marks() {
             start_byte_offset: range.start,
             end_byte_offset: range.end,
         },
-        source: ContributionSource::fixture(),
+        source: fixture_owner(),
         decoration: None,
         gutter: Some(gutter),
         command: None,

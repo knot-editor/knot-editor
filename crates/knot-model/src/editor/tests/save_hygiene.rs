@@ -1,6 +1,7 @@
 //! Trimming trailing whitespace and the final newline.
 
 use super::*;
+use crate::buffer::fixture_owner;
 use knot_protocol::{ByteRange, ContributionChange, EditorContribution};
 
 const TRIM: &str = "editor.trim-trailing-whitespace";
@@ -131,7 +132,7 @@ fn modified_fixture(text: &str, changes: &[(Range<usize>, ContributionChange)]) 
     let revision = fixture.buffer.revision();
     fixture
         .buffer
-        .replace_contributions(ContributionSource::fixture(), &contributions, revision)
+        .replace_contributions(fixture_owner(), &contributions, revision)
         .unwrap();
     fixture
 }

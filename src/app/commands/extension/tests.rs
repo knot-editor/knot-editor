@@ -1,3 +1,4 @@
+use knot_protocol::ExtensionId;
 use knot_protocol::{
     CommandArgumentValue, CommandName, CommandRegistrationId, ExtensionKey, ExtensionLifecycleId,
 };
@@ -10,8 +11,8 @@ fn operation<H: Handler>(args: H::Arguments) -> DeclaredRequest {
     DeclaredRequest::new::<H>(args)
 }
 
-fn key(extension: u64) -> Lifecycle {
-    (
+fn key(extension: u64) -> ExtensionKey {
+    ExtensionKey::new(
         ExtensionId::new(extension),
         ExtensionLifecycleId::new(extension * 10),
     )
@@ -25,13 +26,13 @@ fn command(name: &str) -> Command {
 }
 
 fn request(
-    identity: Lifecycle,
+    identity: ExtensionKey,
     id: u64,
     invocation: Option<CommandInvocationId>,
     operation: DeclaredRequest,
 ) -> HostRequest {
     HostRequest {
-        key: ExtensionKey::new(identity.0, identity.1),
+        key: identity,
         id: RequestId::new(id),
         invocation,
         operation,
@@ -40,14 +41,14 @@ fn request(
 
 fn register(
     bridge: &mut ExtensionCommandBridge,
-    identity: Lifecycle,
+    identity: ExtensionKey,
     name: &str,
     id: u64,
 ) -> CommandRegistrationId {
     bridge
         .register_command(
             &RequestContext {
-                key: ExtensionKey::new(identity.0, identity.1),
+                key: identity,
                 id: RequestId::new(id),
                 invocation: None,
             },
@@ -103,13 +104,13 @@ fn registration_is_lifecycle_scoped_and_disposable() {
     let mut bridge = ExtensionCommandBridge::new();
     let owner = key(1);
     let other = key(2);
-    bridge.admit_lifecycle(owner.0, owner.1);
-    bridge.admit_lifecycle(other.0, other.1);
+    bridge.admit_lifecycle(owner);
+    bridge.admit_lifecycle(other);
     let registration = register(&mut bridge, owner, "fixture.command", 1);
     assert!(matches!(
         bridge.register_command(
             &RequestContext {
-                key: ExtensionKey::new(other.0, other.1),
+                key: other,
                 id: RequestId::new(2),
                 invocation: None
             },
@@ -121,7 +122,7 @@ fn registration_is_lifecycle_scoped_and_disposable() {
     assert!(matches!(
         bridge.unregister_command(
             &RequestContext {
-                key: ExtensionKey::new(other.0, other.1),
+                key: other,
                 id: RequestId::new(3),
                 invocation: None
             },
@@ -129,7 +130,7 @@ fn registration_is_lifecycle_scoped_and_disposable() {
         ),
         Err(CommandError::CommandNotFound)
     ));
-    bridge.remove_lifecycle(owner.0, owner.1);
+    bridge.remove_lifecycle(owner);
     register(&mut bridge, other, "fixture.command", 4);
 }
 
@@ -137,7 +138,7 @@ fn registration_is_lifecycle_scoped_and_disposable() {
 fn roots_start_on_enqueue_and_keep_arguments_and_captured_buffer() {
     let mut bridge = ExtensionCommandBridge::new();
     let owner = key(1);
-    bridge.admit_lifecycle(owner.0, owner.1);
+    bridge.admit_lifecycle(owner);
     let registration = register(&mut bridge, owner, "fixture.command", 1);
     let buffer = Some(BufferHandle::new(9));
     let mut first = enqueue_registered_root(&mut bridge, command("fixture.command"), buffer);
@@ -153,7 +154,7 @@ fn roots_start_on_enqueue_and_keep_arguments_and_captured_buffer() {
                     id: first.id,
                     name: "fixture.command".into(),
                     registration,
-                    key: ExtensionKey::new(owner.0, owner.1),
+                    key: owner,
                     arguments: CommandArgumentValue::String("argument".into()),
                     capture: None,
                 },
@@ -165,7 +166,7 @@ fn roots_start_on_enqueue_and_keep_arguments_and_captured_buffer() {
                     id: second.id,
                     name: "fixture.command".into(),
                     registration,
-                    key: ExtensionKey::new(owner.0, owner.1),
+                    key: owner,
                     arguments: CommandArgumentValue::String("argument".into()),
                     capture: None,
                 },
@@ -192,8 +193,8 @@ fn routed_children_compose_and_reject_recursion() {
     let mut bridge = ExtensionCommandBridge::new();
     let first = key(1);
     let second = key(2);
-    bridge.admit_lifecycle(first.0, first.1);
-    bridge.admit_lifecycle(second.0, second.1);
+    bridge.admit_lifecycle(first);
+    bridge.admit_lifecycle(second);
     register(&mut bridge, first, "fixture.outer", 1);
     register(&mut bridge, first, "fixture.inner", 2);
     register(&mut bridge, second, "fixture.other", 3);
@@ -288,7 +289,7 @@ fn routed_children_compose_and_reject_recursion() {
     assert!(
         matches!(bridge.drain_events().next(), Some(ExtensionCommandEvent::DispatchExtension {
         invocation, ..
-    }) if invocation.id == grandchild && invocation.key.extension == first.0)
+    }) if invocation.id == grandchild && invocation.key.extension == first.extension)
     );
     bridge.complete(grandchild, CommandOutcome::Completed);
     assert_eq!(
@@ -310,7 +311,7 @@ fn routed_children_compose_and_reject_recursion() {
 fn window_child_settles_after_routed_dispatch() {
     let mut bridge = ExtensionCommandBridge::new();
     let owner = key(1);
-    bridge.admit_lifecycle(owner.0, owner.1);
+    bridge.admit_lifecycle(owner);
     register(&mut bridge, owner, "fixture.parent", 1);
     let root = enqueue_registered_root(&mut bridge, command("fixture.parent"), None);
     bridge.drain_events().for_each(drop);
@@ -354,7 +355,7 @@ fn window_child_settles_after_routed_dispatch() {
 fn cancellation_and_lifecycle_cleanup_settle_once() {
     let mut bridge = ExtensionCommandBridge::new();
     let owner = key(1);
-    bridge.admit_lifecycle(owner.0, owner.1);
+    bridge.admit_lifecycle(owner);
     register(&mut bridge, owner, "fixture.command", 1);
     let mut first = enqueue_registered_root(&mut bridge, command("fixture.command"), None);
     let mut second = enqueue_registered_root(&mut bridge, command("fixture.command"), None);
@@ -377,7 +378,7 @@ fn cancellation_and_lifecycle_cleanup_settle_once() {
         first.completion.try_recv().unwrap(),
         CommandOutcome::Cancelled
     );
-    bridge.remove_lifecycle(owner.0, owner.1);
+    bridge.remove_lifecycle(owner);
     assert_eq!(
         second.completion.try_recv().unwrap(),
         CommandOutcome::Cancelled
@@ -389,8 +390,8 @@ fn concurrent_children_settle_their_parent_last_and_cancel_together() {
     let mut bridge = ExtensionCommandBridge::new();
     let first = key(1);
     let second = key(2);
-    bridge.admit_lifecycle(first.0, first.1);
-    bridge.admit_lifecycle(second.0, second.1);
+    bridge.admit_lifecycle(first);
+    bridge.admit_lifecycle(second);
     register(&mut bridge, first, "fixture.parent", 1);
     register(&mut bridge, first, "fixture.inner", 2);
     register(&mut bridge, second, "fixture.other", 3);
@@ -451,8 +452,8 @@ fn context_authority_is_owned_by_the_live_invocation_tree() {
     let mut bridge = ExtensionCommandBridge::new();
     let first = key(1);
     let second = key(2);
-    bridge.admit_lifecycle(first.0, first.1);
-    bridge.admit_lifecycle(second.0, second.1);
+    bridge.admit_lifecycle(first);
+    bridge.admit_lifecycle(second);
     register(&mut bridge, first, "fixture.outer", 1);
     register(&mut bridge, first, "fixture.inner", 2);
     register(&mut bridge, second, "fixture.other", 3);
@@ -543,9 +544,9 @@ fn context_authority_is_owned_by_the_live_invocation_tree() {
 fn direct_invocation_requires_command_context() {
     let mut bridge = ExtensionCommandBridge::new();
     let caller = key(1);
-    bridge.admit_lifecycle(caller.0, caller.1);
+    bridge.admit_lifecycle(caller);
     let request = RequestContext {
-        key: ExtensionKey::new(caller.0, caller.1),
+        key: caller,
         id: RequestId::new(1),
         invocation: None,
     };

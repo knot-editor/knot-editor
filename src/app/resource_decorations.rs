@@ -2,7 +2,7 @@
 //! sources and their merge rules live in [`knot_model::resource_decorations`].
 
 use gpui::Global;
-use knot_protocol::{ExtensionId, ExtensionLifecycleId};
+use knot_protocol::ExtensionKey;
 
 pub(crate) use knot_model::resource_decorations::*;
 
@@ -16,17 +16,13 @@ pub(crate) fn refresh(cx: &mut gpui::App) {
     cx.refresh_windows();
 }
 
-pub(crate) fn remove_lifecycle(
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
-    cx: &mut gpui::App,
-) {
+pub(crate) fn remove_lifecycle(owner: ExtensionKey, cx: &mut gpui::App) {
     let owners = crate::app::folder_config::owner_scope(cx);
     if cx.has_global::<ApplicationResourceDecorations>()
         && cx
             .global_mut::<ApplicationResourceDecorations>()
             .0
-            .remove_lifecycle(extension, lifecycle, &owners)
+            .remove_lifecycle(owner, &owners)
     {
         refresh(cx);
     }

@@ -13,9 +13,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use knot_protocol::{
-    CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeChildrenRequest,
-    TreeChildrenResponse, TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderRegistrationId,
-    TreeResource, ViewId,
+    CommandArgumentValue, ExtensionKey, TreeAction, TreeChildrenRequest, TreeChildrenResponse,
+    TreeCollapsibleState, TreeItem, TreeItemKind, TreeProviderRegistrationId, TreeResource, ViewId,
 };
 
 mod edit;
@@ -30,8 +29,7 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TreeProviderIdentity {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub owner: ExtensionKey,
     pub registration: TreeProviderRegistrationId,
 }
 
@@ -191,14 +189,10 @@ impl TreeState {
 
     /// Drop the provider if `lifecycle` of `extension` owns it; false when it
     /// does not.
-    pub fn remove_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-    ) -> bool {
-        let owned = self.provider.is_some_and(|provider| {
-            provider.extension == extension && provider.lifecycle == lifecycle
-        });
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) -> bool {
+        let owned = self
+            .provider
+            .is_some_and(|provider| provider.owner == owner);
         if owned {
             self.clear();
         }

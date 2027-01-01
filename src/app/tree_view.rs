@@ -12,9 +12,9 @@ use gpui::{prelude::FluentBuilder, *};
 use super::keys::Keystroke;
 
 use knot_protocol::{
-    Command, CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction,
-    TreeChildrenRequest, TreeChildrenResponse, TreeCollapsibleState, TreeGroupStyle, TreeItem,
-    TreeItemKind, TreeProviderRegistrationId, ViewId,
+    Command, CommandArgumentValue, ExtensionKey, TreeAction, TreeChildrenRequest,
+    TreeChildrenResponse, TreeCollapsibleState, TreeGroupStyle, TreeItem, TreeItemKind,
+    TreeProviderRegistrationId, ViewId,
 };
 
 #[cfg(any(test, feature = "test-support"))]
@@ -511,13 +511,10 @@ impl TreeView {
     pub(crate) fn owns_provider(
         &self,
         registration: TreeProviderRegistrationId,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
+        owner: ExtensionKey,
     ) -> bool {
         self.state.provider().is_some_and(|provider| {
-            provider.registration == registration
-                && provider.extension == extension
-                && provider.lifecycle == lifecycle
+            provider.registration == registration && provider.owner == owner
         })
     }
 
@@ -612,13 +609,8 @@ impl TreeView {
             .collect()
     }
 
-    pub(crate) fn remove_lifecycle(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-        cx: &mut Context<Self>,
-    ) {
-        if self.state.remove_lifecycle(extension, lifecycle) {
+    pub(crate) fn remove_lifecycle(&mut self, owner: ExtensionKey, cx: &mut Context<Self>) {
+        if self.state.remove_lifecycle(owner) {
             self.provider_cleared(cx);
         }
     }

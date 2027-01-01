@@ -1,6 +1,6 @@
 use super::*;
 use crate::commands::keymaps::{BindingOwner, BindingRegistry};
-use knot_protocol::{CommandArgumentValue, ExtensionId, ExtensionLifecycleId};
+use knot_protocol::{CommandArgumentValue, ExtensionId, ExtensionKey, ExtensionLifecycleId};
 
 fn command(name: &str) -> Command {
     Command {
@@ -17,7 +17,10 @@ fn key(source: &str) -> Keystroke {
 /// the editor's `modal` context, `z b`.
 fn registry() -> BindingRegistry {
     let mut registry = BindingRegistry::new();
-    let owner = BindingOwner::Extension(ExtensionId::new(1), ExtensionLifecycleId::new(1));
+    let owner = BindingOwner::Extension(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1),
+    ));
     registry
         .set(owner, "cmd-k right", None, Some(command("split")))
         .unwrap();

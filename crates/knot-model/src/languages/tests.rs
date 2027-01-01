@@ -1,12 +1,11 @@
 use super::*;
 use crate::editing::{Bracket, BracketPair, CommentTokens, SyntaxFamily};
 use crate::syntax::SyntaxQuery;
+use knot_protocol::ExtensionId;
+use knot_protocol::ExtensionLifecycleId;
 
-fn owner(extension: u64) -> LanguageOwner {
-    LanguageOwner {
-        extension: ExtensionId::new(extension),
-        lifecycle: ExtensionLifecycleId::new(1),
-    }
+fn owner(extension: u64) -> ExtensionKey {
+    ExtensionKey::new(ExtensionId::new(extension), ExtensionLifecycleId::new(1))
 }
 
 fn definition(id: &str, name: &str) -> LanguageDefinition {
@@ -68,14 +67,26 @@ fn the_latest_registration_defines_a_language_and_removal_reveals_the_previous()
     let third = registry.resolve("rust").unwrap();
     assert!(Arc::ptr_eq(&third, &registry.resolve("rust").unwrap()));
 
-    assert!(registry.remove_lifecycle(ExtensionId::new(3), ExtensionLifecycleId::new(1)));
+    assert!(registry.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(3),
+        ExtensionLifecycleId::new(1)
+    )));
     assert_eq!(names(&registry)[1].1, "Second");
     assert!(!Arc::ptr_eq(&third, &registry.resolve("rust").unwrap()));
     // Only the owner can remove a registration.
-    assert!(!registry.unregister(ExtensionId::new(1), ExtensionLifecycleId::new(1), second));
-    assert!(registry.unregister(ExtensionId::new(2), ExtensionLifecycleId::new(1), second));
+    assert!(!registry.unregister(
+        ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(1)),
+        second
+    ));
+    assert!(registry.unregister(
+        ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1)),
+        second
+    ));
     assert_eq!(names(&registry)[1].1, "First");
-    assert!(!registry.unregister(ExtensionId::new(2), ExtensionLifecycleId::new(1), second));
+    assert!(!registry.unregister(
+        ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1)),
+        second
+    ));
 
     // A restarted owner registers again and wins.
     registry.register(owner(4), definition("rust", "Later").compile().unwrap());
@@ -199,10 +210,16 @@ fn editing_configuration_follows_the_defining_registration() {
         &edited("rust", "Second", "#")
     );
 
-    assert!(registry.unregister(ExtensionId::new(2), ExtensionLifecycleId::new(1), second));
+    assert!(registry.unregister(
+        ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1)),
+        second
+    ));
     assert_eq!(registry.editing("rust").unwrap().line_comments, ["//"]);
     assert_eq!(registry.get("rust").unwrap().info.name, "First");
-    assert!(registry.remove_lifecycle(ExtensionId::new(1), ExtensionLifecycleId::new(1)));
+    assert!(registry.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(1),
+        ExtensionLifecycleId::new(1)
+    )));
     assert!(registry.editing("rust").is_none());
     assert!(registry.get("rust").is_none());
 
@@ -277,7 +294,10 @@ fn the_latest_registration_claiming_a_pattern_decides_detection() {
     registry.register(owner(2), claiming("c", &["h"], &[], &[]).compile().unwrap());
     assert_eq!(registry.detect(Some("a.h"), ""), Some("c".into()));
     assert_eq!(registry.detect(Some("a.hpp"), ""), Some("cpp".into()));
-    registry.remove_lifecycle(ExtensionId::new(2), ExtensionLifecycleId::new(1));
+    registry.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(2),
+        ExtensionLifecycleId::new(1),
+    ));
     assert_eq!(registry.detect(Some("a.h"), ""), Some("cpp".into()));
 }
 
@@ -343,11 +363,23 @@ fn associations_claim_patterns_in_registration_order_without_defining_languages(
         claiming("rust", &["rs"], &[], &[]).compile().unwrap(),
     );
     assert_eq!(registry.detect(Some("main.rs"), ""), Some("rust".into()));
-    assert!(registry.unregister(ExtensionId::new(3), ExtensionLifecycleId::new(1), later));
+    assert!(registry.unregister(
+        ExtensionKey::new(ExtensionId::new(3), ExtensionLifecycleId::new(1)),
+        later
+    ));
     assert_eq!(registry.detect(Some("main.rs"), ""), Some("python".into()));
-    assert!(registry.unregister(ExtensionId::new(2), ExtensionLifecycleId::new(1), rs));
+    assert!(registry.unregister(
+        ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1)),
+        rs
+    ));
     assert_eq!(registry.detect(Some("main.rs"), ""), Some("rust".into()));
-    registry.remove_lifecycle(ExtensionId::new(2), ExtensionLifecycleId::new(1));
+    registry.remove_lifecycle(ExtensionKey::new(
+        ExtensionId::new(2),
+        ExtensionLifecycleId::new(1),
+    ));
     assert_eq!(registry.detect(Some("page.mdx"), ""), None);
-    assert!(!registry.unregister(ExtensionId::new(2), ExtensionLifecycleId::new(1), mdx));
+    assert!(!registry.unregister(
+        ExtensionKey::new(ExtensionId::new(2), ExtensionLifecycleId::new(1)),
+        mdx
+    ));
 }

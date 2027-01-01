@@ -5,7 +5,7 @@
 //! set one for the same window, the latest set wins, and removing it reveals
 //! the previous.
 
-use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
+use knot_protocol::ExtensionKey;
 
 use crate::folder_config::WindowView;
 
@@ -15,8 +15,7 @@ pub const DEFAULT_TITLE: &str = "Knot";
 const SEPARATOR: &str = " — ";
 
 struct Prefix {
-    extension: ExtensionId,
-    lifecycle: ExtensionLifecycleId,
+    owner: ExtensionKey,
     window: String,
     text: String,
 }
@@ -30,23 +29,13 @@ pub struct WindowTitles {
 impl WindowTitles {
     /// Set the prefix `lifecycle` shows in `window`, or clear it with `None`.
     /// Returns whether the window's prefix changed.
-    pub fn set(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-        window: &str,
-        text: Option<String>,
-    ) -> bool {
+    pub fn set(&mut self, owner: ExtensionKey, window: &str, text: Option<String>) -> bool {
         let before = self.prefix(window).map(str::to_owned);
-        self.prefixes.retain(|prefix| {
-            !(prefix.extension == extension
-                && prefix.lifecycle == lifecycle
-                && prefix.window == window)
-        });
+        self.prefixes
+            .retain(|prefix| !(prefix.owner == owner && prefix.window == window));
         if let Some(text) = text.filter(|text| !text.is_empty()) {
             self.prefixes.push(Prefix {
-                extension,
-                lifecycle,
+                owner,
                 window: window.to_owned(),
                 text,
             });
@@ -56,23 +45,13 @@ impl WindowTitles {
 
     /// Set the accent color key `lifecycle` gives `window`, or clear it with
     /// `None`. Returns whether the window's accent changed.
-    pub fn set_accent(
-        &mut self,
-        extension: ExtensionId,
-        lifecycle: ExtensionLifecycleId,
-        window: &str,
-        key: Option<String>,
-    ) -> bool {
+    pub fn set_accent(&mut self, owner: ExtensionKey, window: &str, key: Option<String>) -> bool {
         let before = self.accent(window).map(str::to_owned);
-        self.accents.retain(|entry| {
-            !(entry.extension == extension
-                && entry.lifecycle == lifecycle
-                && entry.window == window)
-        });
+        self.accents
+            .retain(|entry| !(entry.owner == owner && entry.window == window));
         if let Some(text) = key.filter(|key| !key.is_empty()) {
             self.accents.push(Prefix {
-                extension,
-                lifecycle,
+                owner,
                 window: window.to_owned(),
                 text,
             });
@@ -96,7 +75,7 @@ impl WindowTitles {
             .iter()
             .rev()
             .filter(|entry| entry.window == view.window)
-            .find(|entry| view.shows(ExtensionKey::new(entry.extension, entry.lifecycle)))
+            .find(|entry| view.shows(entry.owner))
             .map(|entry| entry.text.as_str())
     }
 
@@ -110,8 +89,8 @@ impl WindowTitles {
     }
 
     /// Drop everything `lifecycle` set.
-    pub fn remove_lifecycle(&mut self, extension: ExtensionId, lifecycle: ExtensionLifecycleId) {
-        let owned = |entry: &Prefix| entry.extension == extension && entry.lifecycle == lifecycle;
+    pub fn remove_lifecycle(&mut self, owner: ExtensionKey) {
+        let owned = |entry: &Prefix| entry.owner == owner;
         self.prefixes.retain(|entry| !owned(entry));
         self.accents.retain(|entry| !owned(entry));
     }
@@ -143,9 +122,10 @@ pub fn compose(prefix: Option<&str>, tab: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use knot_protocol::{ExtensionId, ExtensionLifecycleId};
 
-    fn ids(lifecycle: u64) -> (ExtensionId, ExtensionLifecycleId) {
-        (ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle))
+    fn owner(lifecycle: u64) -> ExtensionKey {
+        ExtensionKey::new(ExtensionId::new(1), ExtensionLifecycleId::new(lifecycle))
     }
 
     #[test]
@@ -160,12 +140,12 @@ mod tests {
     #[test]
     fn the_latest_prefix_wins_and_removing_it_reveals_the_previous() {
         let mut titles = WindowTitles::default();
-        let (extension, first) = ids(1);
-        let (_, second) = ids(2);
-        assert!(titles.set(extension, first, "w", Some("one".into())));
-        assert!(titles.set(extension, second, "w", Some("two".into())));
+        let first = owner(1);
+        let second = owner(2);
+        assert!(titles.set(first, "w", Some("one".into())));
+        assert!(titles.set(second, "w", Some("two".into())));
         assert_eq!(titles.prefix("w"), Some("two"));
-        titles.remove_lifecycle(extension, second);
+        titles.remove_lifecycle(second);
         assert_eq!(titles.prefix("w"), Some("one"));
         let owners = crate::folder_config::OwnerScope::default();
         let view = WindowView {
@@ -179,23 +159,23 @@ mod tests {
     #[test]
     fn accents_follow_the_latest_set_and_lifecycle_teardown() {
         let mut titles = WindowTitles::default();
-        let (extension, lifecycle) = ids(1);
-        assert!(titles.set_accent(extension, lifecycle, "w", Some("project.color2".into())));
-        assert!(!titles.set_accent(extension, lifecycle, "w", Some("project.color2".into())));
+        let owner = owner(1);
+        assert!(titles.set_accent(owner, "w", Some("project.color2".into())));
+        assert!(!titles.set_accent(owner, "w", Some("project.color2".into())));
         assert_eq!(titles.accent("w"), Some("project.color2"));
         assert_eq!(titles.accent("other"), None);
-        titles.remove_lifecycle(extension, lifecycle);
+        titles.remove_lifecycle(owner);
         assert_eq!(titles.accent("w"), None);
     }
 
     #[test]
     fn setting_an_equal_prefix_or_clearing_none_changes_nothing() {
         let mut titles = WindowTitles::default();
-        let (extension, lifecycle) = ids(1);
-        assert!(titles.set(extension, lifecycle, "w", Some("one".into())));
-        assert!(!titles.set(extension, lifecycle, "w", Some("one".into())));
-        assert!(titles.set(extension, lifecycle, "w", None));
-        assert!(!titles.set(extension, lifecycle, "w", None));
+        let owner = owner(1);
+        assert!(titles.set(owner, "w", Some("one".into())));
+        assert!(!titles.set(owner, "w", Some("one".into())));
+        assert!(titles.set(owner, "w", None));
+        assert!(!titles.set(owner, "w", None));
         assert_eq!(titles.prefix("w"), None);
     }
 }
