@@ -57,21 +57,11 @@ explorer rows through one path.
 `on_file_drop_exit` misses exits over an element that covers the root. See
 [semantic UI](../architecture/semantic-ui.md).
 
-### 2. Folders open through launch placement 🚧
+### 2. Folders open through launch placement ✅
 
-**Implementation context**
-- `src/app/product/launch.rs`: pass the folders to `place_batch`, which already
-  focuses or creates windows. `knot_model::launch::place` needs no change.
-- `src/app/product/tab_drag.rs`: split the resolved items into folders and
-  files. Folder placement decides the final focus.
-
-**Tests:** in `resource_drop.rs`: a folder already open is focused, a new one
-opens one window, a mixed drop does both, and folders alone never split.
-
-**Review gate:** `just check`, then `cargo run`: drop an open folder, a new
-folder, and a folder together with a file.
-
-**Model:** Sonnet; joins two existing paths.
+`drop_resources` passes dropped folders to `place_batch` before it opens the
+files, so the folder's window ends up focused. See
+[launch placement](../architecture/workbench-and-lifecycle.md#product-application-launch).
 
 ### 3. Paths paste into terminals
 
