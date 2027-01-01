@@ -5,6 +5,9 @@ use super::paint::BlockPaint;
 use super::*;
 use crate::app::convert::ThemePaint as _;
 
+#[cfg(test)]
+mod testing;
+
 /// Pixels a wrapped row leaves free at the right edge, for the caret and the
 /// scrollbar.
 pub(super) const WRAP_MARGIN: f32 = 8.;
@@ -30,11 +33,6 @@ impl EditorView {
     /// The height of a row in window pixels.
     pub(crate) fn line_height(&self) -> f32 {
         self.metrics.line_height
-    }
-
-    #[cfg(test)]
-    pub(crate) fn metrics(&self) -> EditorMetrics {
-        self.metrics
     }
 
     /// Resolve the metrics for the current settings, zoom, and the scale
@@ -272,18 +270,6 @@ impl EditorView {
         runs_for(text, &layers, theme, &self.font)
     }
 
-    /// Text runs for `line`, whose content is `text`.
-    #[cfg(test)]
-    pub(super) fn line_runs(
-        &self,
-        editor: &Editor,
-        line: usize,
-        text: &str,
-        cx: &App,
-    ) -> Vec<TextRun> {
-        self.row_runs(editor, line, 0..text.len(), text, cx)
-    }
-
     /// The text, runs, and band of block row `index`.
     pub(super) fn block_paint(
         &self,
@@ -338,26 +324,6 @@ impl EditorView {
             indent: row.indent,
             band: line.key.as_deref().map(|key| theme.paint_color(key)),
         }
-    }
-
-    /// Shape `line`, whose content is `text`, with its highlight runs.
-    #[cfg(test)]
-    pub(super) fn shape_line(
-        &self,
-        line: usize,
-        text: &str,
-        window: &Window,
-        cx: &App,
-    ) -> ShapedLine {
-        let editor = self.editor.read(cx);
-        let runs = self.line_runs(editor, line, text, cx);
-        shape_editor_line(
-            window,
-            text.to_owned().into(),
-            px(self.metrics.font_size),
-            &runs,
-            editor.tab_size(self.model.read(cx), cx),
-        )
     }
 
     /// Query the syntax highlights of `lines` at once, so painting and the

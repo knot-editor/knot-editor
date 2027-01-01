@@ -16,6 +16,9 @@ use crate::app::view_layout::{GroupSpec, Layout, Sizing, ToolbarButton, toolbar}
 use crate::app::view_tree::{ViewKind, ViewNode};
 use crate::app::workbench::ExtensionView;
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+
 /// Knot closed a popover `owner` opened; see [`PopoverCloseReason`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct PopoverClosed {
@@ -145,22 +148,6 @@ impl PopoverContent {
         }
     }
 
-    /// Treat the `index`th view as the one with focus, as its gaining focus
-    /// does.
-    #[cfg(test)]
-    pub(crate) fn focus_leaf(&mut self, index: usize, cx: &mut Context<Self>) {
-        self.layout.as_ref().unwrap().set_focused_leaf(index);
-        self.inside = true;
-        crate::app::extensions::host::application_changed(cx);
-    }
-
-    /// Treat no view as having focus, as losing focus does.
-    #[cfg(test)]
-    pub(crate) fn unfocus(&mut self, cx: &mut Context<Self>) {
-        self.inside = false;
-        crate::app::extensions::host::application_changed(cx);
-    }
-
     /// The height the content takes in window pixels, with its toolbar and
     /// border.
     pub(super) fn natural_height(&self, cx: &App) -> f32 {
@@ -184,29 +171,7 @@ impl PopoverContent {
         }
     }
 
-    /// The tooltips of the toolbar's buttons.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn toolbar_labels(&self) -> Vec<String> {
-        self.toolbar
-            .iter()
-            .map(|button| button.label.clone())
-            .collect()
-    }
-
-    /// The index of the toolbar button whose command is still running, if any.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn toolbar_running(&self) -> Option<usize> {
-        self.running
-    }
-
-    pub(super) fn leaves_of_layout(&self) -> Vec<crate::app::view_layout::Leaf> {
-        self.layout
-            .as_ref()
-            .map_or_else(Vec::new, |layout| layout.leaves().to_vec())
-    }
-
     /// The views in layout order.
-    #[cfg(any(test, feature = "test-support"))]
     pub(crate) fn leaves(&self) -> Vec<crate::app::view_layout::Leaf> {
         self.layout
             .as_ref()
@@ -445,15 +410,6 @@ impl Editor {
         cx.notify();
     }
 
-    /// The content of the open popovers, bottom to top.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn popover_contents(&self) -> Vec<Entity<PopoverContent>> {
-        self.popover_views
-            .iter()
-            .map(|popover| popover.content.clone())
-            .collect()
-    }
-
     /// The nodes of the open popovers, bottom to top, and the one with focus.
     pub(crate) fn popover_nodes(&self, cx: &App) -> (Vec<ViewNode>, Option<usize>) {
         let nodes = self
@@ -480,7 +436,7 @@ impl Editor {
             .iter()
             .map(|popover| &popover.content)
             .chain(zones)
-            .flat_map(|content| content.read(cx).leaves_of_layout())
+            .flat_map(|content| content.read(cx).leaves())
             .map(|leaf| leaf.focus_handle(cx))
             .collect()
     }

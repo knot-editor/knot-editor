@@ -8,6 +8,9 @@ use crate::app::terminal::links::FileLocation;
 use knot_model::file_links::FileLink;
 use std::rc::Rc;
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+
 /// A link in a document line, as the byte range of the line that spells it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct LinkHover {
@@ -265,11 +268,6 @@ impl EditorView {
         px(column as f32 * self.cell_width - scroll_x)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn placeholder(&self) -> Option<&str> {
-        self.placeholder.as_deref()
-    }
-
     /// Whether the view shows its gutter of markers and line numbers, which
     /// a text field never does.
     pub(crate) fn shows_gutter(&self, cx: &App) -> bool {
@@ -324,11 +322,6 @@ impl EditorView {
         contexts
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn interaction_bounds(&self) -> Bounds<Pixels> {
-        self.bounds
-    }
-
     /// The window y of the top of `line`'s first row as of the last paint,
     /// following the scroll since; a line past the last is at the end.
     pub(crate) fn line_top(&self, line: usize, cx: &App) -> Pixels {
@@ -344,77 +337,6 @@ impl EditorView {
             origin: point(self.bounds.origin.x + gutter, self.bounds.origin.y),
             size: size(self.bounds.size.width - gutter, self.bounds.size.height),
         }
-    }
-
-    /// The caret's x position with the caret moved to `col` on the first line.
-    #[cfg(test)]
-    pub(crate) fn caret_x_at(&mut self, col: usize, window: &Window, cx: &mut App) -> Pixels {
-        self.editor.update(cx, |editor, cx| {
-            editor.place_for_test((0, col), (0, col), cx)
-        });
-        self.caret_x(self.editor.read(cx), window, cx)
-    }
-
-    /// Each text run on `line` as its length and underline color, as the
-    /// view paints them.
-    #[cfg(test)]
-    pub(crate) fn underline_colors_for_test(
-        &self,
-        line: usize,
-        cx: &App,
-    ) -> Vec<(usize, Option<Hsla>)> {
-        let editor = self.editor.read(cx);
-        let text = line_text(self.model.read(cx), line);
-        self.line_runs(editor, line, &text, cx)
-            .into_iter()
-            .map(|run| (run.len, run.underline.and_then(|underline| underline.color)))
-            .collect()
-    }
-
-    /// Where a click lands on `line` in the marker lane, the bar lane, or the
-    /// start of the text.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn click_point_for_test(&self, lane: Option<bool>, line: usize) -> Point<Pixels> {
-        let x = match lane {
-            Some(false) => 4.,
-            Some(true) => self.gutter.bars_start + 2.,
-            None => self.gutter.width + 2.,
-        };
-        point(
-            self.bounds.origin.x + px(x),
-            self.bounds.origin.y + px(line as f32 * self.metrics.line_height + 5.),
-        )
-    }
-
-    /// Each gutter marker's line and color, as the view paints them.
-    #[cfg(test)]
-    pub(crate) fn gutter_colors_for_test(&self, cx: &App) -> Vec<(usize, Hsla)> {
-        use crate::app::convert::ThemePaint as _;
-        self.editor
-            .read(cx)
-            .gutter_markers()
-            .iter()
-            .map(|marker| (marker.line, theme(cx).paint_color(&marker.key)))
-            .collect()
-    }
-
-    #[cfg(test)]
-    /// Select a source byte range, reveal its caret, and transfer focus here.
-    pub(crate) fn select_reveal_and_focus(
-        &mut self,
-        range: ByteRange,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.focus.focus(window, cx);
-        self.editor.update(cx, |editor, cx| {
-            editor.set_selection(
-                range.start_byte_offset,
-                range.end_byte_offset,
-                Reveal::Nearest,
-                cx,
-            )
-        });
     }
 
     /// Restart blinking with the caret shown when the caret, selection, text,

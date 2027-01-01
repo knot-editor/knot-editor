@@ -30,6 +30,32 @@ use knot_protocol::{
     ExtensionLifecycleId, FontFace, GutterMark, GutterStyle, LanguageInfo,
 };
 
+impl Editor {
+    fn text(&self, cx: &gpui::App) -> String {
+        self.model.read(cx).text()
+    }
+}
+
+impl EditorView {
+    /// Select a source byte range, reveal its caret, and transfer focus here.
+    fn select_reveal_and_focus(
+        &mut self,
+        range: ByteRange,
+        window: &mut gpui::Window,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        self.focus.focus(window, cx);
+        self.editor.update(cx, |editor, cx| {
+            editor.set_selection(
+                range.start_byte_offset,
+                range.end_byte_offset,
+                Reveal::Nearest,
+                cx,
+            )
+        });
+    }
+}
+
 #[gpui::test]
 fn font_size_sets_line_height_visible_lines_hit_testing_and_gutter(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));

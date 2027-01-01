@@ -279,30 +279,6 @@ impl Editor {
         }
     }
 
-    /// Replace the state with a fresh one over the same buffer, as a new
-    /// editor would start: no selection, scroll, folds, completion, bars,
-    /// or decorations survive. Lifecycle key contexts and caret shapes are
-    /// kept, so extension presentation stays with the extension state until
-    /// the extension resets it. For reusing an editor in tests.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn reset_state(&mut self, cx: &mut Context<Self>) {
-        let model = self.model.clone();
-        model.update(cx, |buffer, _| {
-            self.state.release(buffer);
-        });
-        let kind: Arc<str> = Arc::from(self.state.view_kind());
-        let settings = editor_settings(&kind, model.read(cx), cx);
-        let mut state = model.update(cx, |buffer, _| EditorState::new(kind, settings, buffer));
-        state.keep_presentation_from(&mut self.state);
-        self.state = state;
-        self.completion_tasks.clear();
-        self.bar_inputs.clear();
-        self.popover_views.clear();
-        self.zone_views.clear();
-        self.content_focus = None;
-        cx.notify();
-    }
-
     pub(crate) fn model(&self) -> &Entity<Buffer> {
         &self.model
     }
@@ -432,25 +408,6 @@ impl Editor {
         }
     }
 
-    /// Select from `anchor` to `caret` directly, for a test; see
-    /// [`EditorState::place_for_test`].
-    #[cfg(test)]
-    fn place_for_test(
-        &mut self,
-        anchor: (usize, usize),
-        caret: (usize, usize),
-        cx: &mut Context<Self>,
-    ) {
-        self.update_state(cx, |editor, buffer| {
-            editor.place_for_test(anchor, caret, buffer)
-        });
-    }
-
-    #[cfg(test)]
-    fn text(&self, cx: &App) -> String {
-        self.model.read(cx).text()
-    }
-
     /// The settings scope of this editor's view kind and its buffer's
     /// language and document.
     pub(super) fn settings_scope(&self, model: &BufferModel, cx: &App) -> SettingsScope {
@@ -486,11 +443,6 @@ impl Editor {
     /// language.
     pub(crate) fn tab_size(&self, model: &BufferModel, cx: &App) -> usize {
         settings::editor_tab_size(&self.settings_scope(model, cx), cx)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn selected_byte_range(&self, cx: &App) -> Option<Range<usize>> {
-        self.state.selected_byte_range(self.model.read(cx))
     }
 
     /// The restorable presentation state: selection ends and the top visible
@@ -612,21 +564,6 @@ impl Editor {
             self.state.set_annotations(owner, items, buffer)
         });
         cx.notify();
-    }
-
-    /// Move the selection to byte offsets on character boundaries within the
-    /// text. Like other caret moves, this ends the current typing undo group.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn set_selection(
-        &mut self,
-        anchor: usize,
-        caret: usize,
-        reveal: Reveal,
-        cx: &mut Context<Self>,
-    ) {
-        self.update_caret(cx, |editor, buffer| {
-            editor.set_selection(anchor, caret, reveal, buffer)
-        });
     }
 
     /// Place the caret at a 1-based line and optional column, revealed
@@ -910,12 +847,6 @@ impl Editor {
         }
     }
 
-    /// Collapse the lines `lines`; see [`EditorState::fold`].
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn fold(&mut self, lines: Range<usize>, cx: &mut Context<Self>) -> bool {
-        self.update_state(cx, |editor, buffer| editor.fold(lines, buffer))
-    }
-
     /// Show again the lines of the hidden fold over `lines` that `reveal`
     /// names, as many from an end as `editor.foldRevealLines` says.
     pub(crate) fn reveal_fold(
@@ -1144,16 +1075,6 @@ impl Editor {
         cx.notify();
     }
 
-    /// Lay out as a view `rows` rows tall and `columns` cells wide would,
-    /// wrapping when `editor.softWrap` is on, for a test without a window.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn lay_out_for_test(&mut self, rows: f32, columns: usize, cx: &App) {
-        let settings = editor_settings(self.settings_kind(), self.model.read(cx), cx);
-        self.state.set_settings(settings);
-        self.state
-            .lay_out_for_test(rows, columns, self.model.read(cx));
-    }
-
     /// The display cells from the start of buffer line `line` to byte `column`
     /// in it, with tabs expanded; see [`EditorState::line_cells_before`].
     pub(crate) fn line_cells_before(&self, line: usize, column: usize, cx: &App) -> Option<usize> {
@@ -1171,12 +1092,6 @@ impl Editor {
     ) -> Option<usize> {
         let model = self.model.read(cx);
         EditorState::line_column_at_cells(line, cells, self.tab_size(model, cx), model)
-    }
-
-    /// The brackets highlighted at the caret.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn matched_brackets_for_test(&self, cx: &App) -> Option<[Range<usize>; 2]> {
-        self.state.matched_brackets(self.model.read(cx))
     }
 }
 
@@ -1232,6 +1147,9 @@ fn editor_settings(kind: &str, model: &BufferModel, cx: &App) -> EditorSettings 
         completion_delay_ms: settings::value(settings::COMPLETION_DELAY, cx).max(0) as u64,
     }
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 
 #[cfg(test)]
 mod tests;

@@ -18,6 +18,9 @@ use crate::app::view_layout::{GroupSpec, ToolbarButton};
 use crate::app::view_tree::{ViewKind, ViewNode};
 use crate::app::workbench::ExtensionView;
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+
 /// Knot closed a zone `owner` opened because the user dismissed it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ZoneClosed {
@@ -104,7 +107,7 @@ impl Editor {
         };
         let observers = created
             .read(cx)
-            .leaves_of_layout()
+            .leaves()
             .iter()
             .map(|leaf| leaf.observe(cx, |_, cx| cx.notify()))
             .collect();
@@ -283,15 +286,6 @@ impl Editor {
             .iter()
             .position(|zone| zone.content.read(cx).inside);
         (nodes, focus)
-    }
-
-    /// The content of the open zones, in the state's order.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn zone_contents(&self) -> Vec<Entity<PopoverContent>> {
-        self.zone_views
-            .iter()
-            .map(|zone| zone.content.clone())
-            .collect()
     }
 }
 
