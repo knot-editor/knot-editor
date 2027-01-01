@@ -705,13 +705,7 @@ await commands.register("operations.clean", async () => {
     );
     let (first, window) = empty_headless_window(&documents, cx);
     let (second, second_window) = empty_headless_window(&documents, cx);
-    assert_eq!(
-        wait_for_command(
-            dispatch_product_command(&second, second_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx),
-            cx
-        ),
-        CommandOutcome::Completed
-    );
+    open_center_terminal(&second, second_window, cx);
     assert_eq!(
         wait_for_command(
             dispatch_product_command(&first, window, "operations.create", cx),
@@ -1031,6 +1025,7 @@ await commands.register("operations.terminal", async () => {{
     let host = cx.update(install_host);
     let key = install_operation_fixture(&host, &source, "operations.terminal", cx);
     let (window, native_window) = empty_headless_window(&documents, cx);
+    window.update(cx, register_terminal_container);
     window.update(cx, |window, cx| {
         window.replace_workspace_roots(
             vec![ResourceUri::parse(&directory(root.path())).unwrap()],

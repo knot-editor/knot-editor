@@ -204,6 +204,7 @@ fn reset_layout_restores_product_defaults(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = empty_headless_window(&documents, cx);
     open_workspace(&window, cx);
+    window.update(cx, register_terminal_container);
     window.update(cx, |window, cx| {
         let terminal = window
             .workbench
@@ -233,6 +234,7 @@ fn restore_skips_unknown_tools_without_blank_frames(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, _) = empty_headless_window(&documents, cx);
     open_workspace(&window, cx);
+    window.update(cx, register_terminal_container);
     let before = stored(cx);
     let mut snapshot = ToolLayoutSnapshot::product_default();
     let record = |id: &str, slot| StoredTool {

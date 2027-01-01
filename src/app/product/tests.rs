@@ -100,6 +100,7 @@ pub(super) use super::driver::setup::{
     product_window, wait_for_product_startup,
 };
 pub(super) use super::driver::test_tool::{TEST_TOOL_ID, install_test_tool_windows};
+use super::operations::TerminalLocation;
 use super::{
     ApplicationDocuments, ApplicationFileSystems, ApplicationOpenDialog,
     ApplicationProductCommands, ApplicationProtectedClosure, ApplicationSaveDialog,
@@ -411,6 +412,68 @@ fn place_explorer(
             window.focus_active_surface(cx);
         })
     });
+}
+
+/// Register the Terminal container in `window`, where its stored layout puts
+/// it, as the package contributing terminals would.
+pub(super) fn register_terminal_container(
+    window: &mut KnotWindow,
+    cx: &mut gpui::Context<KnotWindow>,
+) {
+    let stored = KnotWindow::stored_tool_layout(cx);
+    window.workbench.update(cx, |workbench, _| {
+        if workbench
+            .tool_by_stable_id(crate::app::terminal::TERMINAL_TOOL_ID)
+            .is_some()
+        {
+            return;
+        }
+        let id = workbench.register_container(
+            crate::app::terminal::TERMINAL_TOOL_ID,
+            "Terminal",
+            crate::app::terminal::TERMINAL_SLOT,
+        );
+        workbench.place_registered_tool(id, stored.as_ref(), false);
+    });
+    cx.notify();
+}
+
+/// Open a focused terminal in the Terminal window.
+fn open_docked_terminal(
+    window: &Entity<KnotWindow>,
+    window_handle: impl WindowHandle,
+    cx: &mut TestAppContext,
+) {
+    let location = TerminalLocation::Container(crate::app::terminal::TERMINAL_TOOL_ID.into());
+    open_terminal_at(window, window_handle, location, cx);
+}
+
+/// Open a focused terminal in the editor.
+fn open_center_terminal(
+    window: &Entity<KnotWindow>,
+    window_handle: impl WindowHandle,
+    cx: &mut TestAppContext,
+) {
+    open_terminal_at(window, window_handle, TerminalLocation::Center, cx);
+}
+
+fn open_terminal_at(
+    window: &Entity<KnotWindow>,
+    window_handle: impl WindowHandle,
+    location: TerminalLocation,
+    cx: &mut TestAppContext,
+) {
+    window_handle.run(cx, |cx| {
+        window.update(cx, |window, cx| {
+            register_terminal_container(window, cx);
+            window.focus_active_surface(cx);
+            let pane = window.workbench.read(cx).focused_pane_id();
+            window
+                .new_terminal_running_in_pane(pane, &location, None, None, cx)
+                .expect("the terminal opens");
+        })
+    });
+    settle(cx);
 }
 
 /// Where a test reaches its window: through a native window's handle, or

@@ -631,13 +631,7 @@ fn dropped_files_have_no_target_while_the_palette_is_open(cx: &mut TestAppContex
 #[gpui::test]
 fn files_target_the_tab_bar_of_a_terminal_but_not_its_body(cx: &mut TestAppContext) {
     let drops = FileDrops::new(cx);
-    let command = dispatch_product_command(
-        &drops.window,
-        drops.native_window,
-        NEW_TERMINAL_IN_CENTER_COMMAND,
-        cx,
-    );
-    assert_eq!(wait_for_command(command, cx), CommandOutcome::Completed);
+    open_center_terminal(&drops.window, drops.native_window, cx);
     let (_, previewed) = drops.enter(&["a.txt"], pane_center, cx);
     assert!(!previewed);
     drops.exit(cx);

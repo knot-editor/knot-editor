@@ -82,7 +82,7 @@ running app.
 Tests derive window IDs from the window. `install_test_tool_windows` wraps the
 `WindowHost` to register the test tool before a restored layout applies.
 
-### 5. Open test terminals without commands
+### 5. Open test terminals without commands 🚧
 
 **Implementation context**
 - A test helper registers the Terminal container and opens a terminal through
@@ -106,6 +106,8 @@ Tests derive window IDs from the window. `install_test_tool_windows` wraps the
   `crates/knot-ext-workbench/tests/workbench/chrome.rs`. Skip what that file
   or `extensions/@knot/chrome/test/terminal.test.ts` already covers, and
   extend `TestWindow` where it cannot observe a result.
+  The stripe's new tab is also exercised by `stripes.rs` (the Terminal button
+  click) and `dock_header.rs` (the new-terminal button click).
 - Delete the `#[cfg(test)]` stand-in `#[command]` functions in
   `product/commands.rs`, drop `#[cfg(not(test))]` from `NEW_TERMINAL_COMMAND`
   and `TOGGLE_TERMINAL_COMMAND` (which menus and keymaps use), and delete the

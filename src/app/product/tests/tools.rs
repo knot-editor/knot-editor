@@ -98,6 +98,7 @@ fn last_document_closure_leaves_tool_only_window_and_hidden_definitions_survive_
 ) {
     let documents = install_globals(cx);
     let (window, native_window) = empty_headless_window(&documents, cx);
+    window.update(cx, register_terminal_container);
     let workbench = cx.read(|cx| window.read(cx).workbench.clone());
     window.update(cx, |window, cx| window.ensure_test_tool(false, cx));
     let document = cx.read(|cx| {
@@ -193,8 +194,7 @@ async fn tools_do_not_bypass_dirty_document_or_terminal_protection(cx: &mut Test
     assert!(!cx.has_pending_prompt());
     cx.read(|cx| assert!(documents.read(cx).get(document).unwrap().is_dirty(cx)));
     toggle_test_tool(&window, cx);
-    let terminal = dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx);
-    assert_eq!(wait_for_command(terminal, cx), CommandOutcome::Completed);
+    open_docked_terminal(&window, native_window, cx);
     let session = cx.read(|cx| {
         match window
             .read(cx)
@@ -383,9 +383,7 @@ fn status_target_follows_the_focused_or_last_visible_editor(cx: &mut TestAppCont
 
     // A focused terminal clears the editor items, and its tab hides the
     // editor, so the editor does not return when focus moves to the tool.
-    let command =
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
-    assert_eq!(wait_for_command(command, cx), CommandOutcome::Completed);
+    open_center_terminal(&window, native_window, cx);
     cx.update_window(native_window, |_, native_window, cx| {
         window.update(cx, |window, cx| {
             window.observe_application_focus(native_window, cx)

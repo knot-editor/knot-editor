@@ -366,9 +366,7 @@ async fn terminal_command_focuses_a_live_view_and_split_creates_an_independent_s
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
 
-    let command =
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
-    assert_eq!(command.completion.await.unwrap(), CommandOutcome::Completed);
+    open_center_terminal(&window, native_window, cx);
     let (pane, first, document_tab) = cx.read(|cx| {
         let window = window.read(cx);
         let workbench = window.workbench.read(cx);
@@ -465,13 +463,7 @@ async fn terminal_close_and_reopen_settle_the_exact_session(cx: &mut TestAppCont
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
-    assert_eq!(
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&window, native_window, cx);
     let (first_id, first_session) = cx.read(|cx| {
         let TabSurfaceId::Terminal(id) = window
             .read(cx)
@@ -513,13 +505,7 @@ async fn terminal_close_and_reopen_settle_the_exact_session(cx: &mut TestAppCont
                 .contains_key(&first_id)
         );
     });
-    assert_eq!(
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&window, native_window, cx);
     cx.read(|cx| {
         let TabSurfaceId::Terminal(second_id) = window
             .read(cx)
@@ -549,13 +535,7 @@ async fn closing_the_final_terminal_tab_leaves_an_empty_center(cx: &mut TestAppC
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
-    assert_eq!(
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_center_terminal(&window, native_window, cx);
     let (pane, document_tab, session) = cx.read(|cx| {
         let window = window.read(cx);
         let workbench = window.workbench.read(cx);
@@ -621,13 +601,7 @@ async fn window_close_shuts_down_terminal_after_protected_decisions(cx: &mut Tes
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
-    assert_eq!(
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&window, native_window, cx);
     let session = cx.read(|cx| {
         let TabSurfaceId::Terminal(id) = window
             .read(cx)
@@ -680,13 +654,7 @@ async fn mixed_window_save_failure_keeps_terminal_running(cx: &mut TestAppContex
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| model.replace(0..0, "unsaved").unwrap());
     let (window, native_window) = product_window(document, model, cx);
-    assert_eq!(
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&window, native_window, cx);
     let (id, session) = cx.read(|cx| {
         let TabSurfaceId::Terminal(id) = window
             .read(cx)
@@ -747,13 +715,7 @@ async fn quit_shuts_down_terminal_sessions_in_every_window(cx: &mut TestAppConte
         (&first_window, first_native_window),
         (&second_window, second_native_window),
     ] {
-        assert_eq!(
-            dispatch_product_command(window, native_window, NEW_TERMINAL_COMMAND, cx)
-                .completion
-                .await
-                .unwrap(),
-            CommandOutcome::Completed
-        );
+        open_docked_terminal(window, native_window, cx);
     }
     let sessions = cx.read(|cx| {
         cx.global::<ApplicationTerminalSessions>()
@@ -797,13 +759,7 @@ async fn moving_terminal_keeps_its_session_and_source_window_close_does_not_stop
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (source, source_window) = product_window(document, model, cx);
-    assert_eq!(
-        dispatch_product_command(&source, source_window, NEW_TERMINAL_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&source, source_window, cx);
     let (id, session, grid, source_view) = cx.read(|cx| {
         let window = source.read(cx);
         let workbench = window.workbench.read(cx);
@@ -947,13 +903,7 @@ async fn failed_terminal_destination_leaves_source_attached(cx: &mut TestAppCont
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
-    assert_eq!(
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&window, native_window, cx);
     let relocation = capture_active_tab(&window, cx);
     let outcome = relocate_to_new_window(&window, native_window, &relocation, cx, |_| {
         gpui::Task::ready(Err(anyhow::anyhow!("simulated window creation failure")))
@@ -985,13 +935,7 @@ async fn vanished_terminal_destination_leaves_source_attached(cx: &mut TestAppCo
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
-    assert_eq!(
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&window, native_window, cx);
     let relocation = capture_active_tab(&window, cx);
     let outcome = relocate_to_new_window(&window, native_window, &relocation, cx, |cx| {
         let opening = open_tab_transfer_window(cx);
@@ -1030,13 +974,7 @@ async fn stale_terminal_relocation_is_rejected(cx: &mut TestAppContext) {
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
-    assert_eq!(
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&window, native_window, cx);
     let relocation = capture_active_tab(&window, cx);
     assert_eq!(
         dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx)
@@ -1224,7 +1162,7 @@ async fn new_terminals_from_a_focused_terminal_start_in_its_directory(cx: &mut T
             window
                 .new_terminal_in_pane(
                     Some(pane),
-                    &crate::app::product::operations::TerminalLocation::Center,
+                    &TerminalLocation::Center,
                     Some(nested.clone()),
                     cx,
                 )
@@ -1277,7 +1215,7 @@ fn a_terminal_changing_directory_records_the_window_layout(cx: &mut TestAppConte
             window
                 .new_terminal_in_pane(
                     Some(pane),
-                    &crate::app::product::operations::TerminalLocation::Center,
+                    &TerminalLocation::Center,
                     Some(root.clone()),
                     cx,
                 )
@@ -1573,6 +1511,7 @@ async fn a_terminal_moves_between_the_center_and_its_window_and_the_slot_reaches
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
+    window.update(cx, register_terminal_container);
     let (right, tool) = terminal_area(&window, cx);
     let slot = |window: &Entity<KnotWindow>, cx: &TestAppContext| {
         let tool = terminal_area(window, cx).1;
@@ -1588,9 +1527,7 @@ async fn a_terminal_moves_between_the_center_and_its_window_and_the_slot_reaches
     };
     assert_eq!(slot(&window, cx), Slot::BottomLeft);
 
-    let center =
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
-    assert_eq!(center.completion.await.unwrap(), CommandOutcome::Completed);
+    open_center_terminal(&window, native_window, cx);
     assert_eq!(terminal_panes(&window, cx), [(Area::Center, 1)]);
     // The terminal moves into its window, which shows with it, and out
     // again, which hides the window with its last tab.
@@ -1630,9 +1567,9 @@ async fn a_terminal_moves_between_the_center_and_its_window_and_the_slot_reaches
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (fresh, fresh_window) = product_window(document, model, cx);
+    fresh.update(cx, register_terminal_container);
     assert_eq!(slot(&fresh, cx), Slot::RightTop);
-    let toggle = dispatch_product_command(&fresh, fresh_window, TOGGLE_TERMINAL_COMMAND, cx);
-    assert_eq!(toggle.completion.await.unwrap(), CommandOutcome::Completed);
+    open_docked_terminal(&fresh, fresh_window, cx);
     assert_eq!(
         terminal_panes(&fresh, cx),
         [(terminal_area(&fresh, cx).0, 1)]
@@ -1640,13 +1577,12 @@ async fn a_terminal_moves_between_the_center_and_its_window_and_the_slot_reaches
 }
 
 #[gpui::test]
-async fn window_layouts_restore_container_terminals_in_their_window(cx: &mut TestAppContext) {
+fn window_layouts_restore_container_terminals_in_their_window(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (source, source_window) = product_window(document, model, cx);
-    let toggle = dispatch_product_command(&source, source_window, TOGGLE_TERMINAL_COMMAND, cx);
-    assert_eq!(toggle.completion.await.unwrap(), CommandOutcome::Completed);
+    open_docked_terminal(&source, source_window, cx);
     let layout = cx
         .update_window(source_window, |_, native_window, cx| {
             source.read(cx).capture_layout(Some(native_window), cx)
@@ -1665,7 +1601,10 @@ async fn window_layouts_restore_container_terminals_in_their_window(cx: &mut Tes
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (restored, _) = product_window(document, model, cx);
-    restored.update(cx, |window, cx| window.apply_layout(&layout, &[], &[], cx));
+    restored.update(cx, |window, cx| {
+        register_terminal_container(window, cx);
+        window.apply_layout(&layout, &[], &[], cx)
+    });
     assert_eq!(
         terminal_panes(&restored, cx),
         [(terminal_area(&restored, cx).0, 1)]
@@ -1768,8 +1707,7 @@ fn open_terminals_in_window(
     cx: &mut TestAppContext,
 ) {
     for _ in 0..count {
-        let new = dispatch_product_command(window, native_window, NEW_TERMINAL_COMMAND, cx);
-        assert_eq!(wait_for_command(new, cx), CommandOutcome::Completed);
+        open_docked_terminal(window, native_window, cx);
     }
 }
 
@@ -1797,6 +1735,7 @@ fn a_container_splits_moves_unsplits_and_walks_its_panes(cx: &mut TestAppContext
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
+    window.update(cx, register_terminal_container);
     let (area, _) = terminal_area(&window, cx);
 
     open_terminals_in_window(&window, native_window, 2, cx);
@@ -1898,7 +1837,7 @@ fn a_terminal_returns_to_the_container_it_was_opened_or_restored_in(cx: &mut Tes
         window
             .new_terminal_in_pane(
                 None,
-                &crate::app::product::operations::TerminalLocation::Container("test.tasks".into()),
+                &TerminalLocation::Container("test.tasks".into()),
                 None,
                 cx,
             )
@@ -1928,7 +1867,7 @@ fn a_terminal_returns_to_the_container_it_was_opened_or_restored_in(cx: &mut Tes
 /// Open a terminal running a command at `location`.
 fn open_command_terminal(
     window: &Entity<KnotWindow>,
-    location: &crate::app::product::operations::TerminalLocation,
+    location: &TerminalLocation,
     cx: &mut TestAppContext,
 ) {
     let spec = crate::app::terminal::session::CommandSpec {
@@ -1952,7 +1891,6 @@ fn a_command_terminal_splits_in_the_center_but_not_in_a_tool_window(cx: &mut Tes
     use crate::app::commands::dispatch::{
         SPLIT_AND_MOVE_RIGHT_COMMAND, SPLIT_LEFT_COMMAND, SPLIT_UP_COMMAND, SPLIT_VERTICAL_COMMAND,
     };
-    use crate::app::product::operations::TerminalLocation;
     use crate::app::workbench::Area;
     let documents = install_globals(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
@@ -2003,6 +1941,7 @@ fn escape_in_a_terminal_stays_with_the_shell(cx: &mut TestAppContext) {
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
+    window.update(cx, register_terminal_container);
     let (area, _) = terminal_area(&window, cx);
     open_terminals_in_window(&window, native_window, 1, cx);
     assert_eq!(focused_area(&window, cx), Some(area));
@@ -2011,9 +1950,7 @@ fn escape_in_a_terminal_stays_with_the_shell(cx: &mut TestAppContext) {
     assert_eq!(focused_area(&window, cx), Some(area));
 
     // A terminal in the editor keeps Esc for the shell.
-    let center =
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
-    assert_eq!(wait_for_command(center, cx), CommandOutcome::Completed);
+    open_center_terminal(&window, native_window, cx);
     press_keys(&window, "escape", cx);
     assert_eq!(focused_area(&window, cx), Some(Area::Center));
 }
@@ -2432,13 +2369,7 @@ fn a_hidden_terminals_results_and_end_raise_notices(cx: &mut TestAppContext) {
         };
         window.update(cx, |window, cx| {
             window
-                .new_terminal_running_in_pane(
-                    None,
-                    &crate::app::product::operations::TerminalLocation::Center,
-                    None,
-                    Some(spec),
-                    cx,
-                )
+                .new_terminal_running_in_pane(None, &TerminalLocation::Center, None, Some(spec), cx)
                 .unwrap()
         });
         settle(cx);
@@ -2451,9 +2382,7 @@ fn a_hidden_terminals_results_and_end_raise_notices(cx: &mut TestAppContext) {
         };
         (pane.id(), pane.active_tab_id(), id)
     });
-    let other =
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
-    assert_eq!(wait_for_command(other, cx), CommandOutcome::Completed);
+    open_center_terminal(&window, native_window, cx);
     let other_tab = cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         workbench.pane(pane).unwrap().active_tab_id()
@@ -2583,18 +2512,12 @@ fn a_hidden_terminals_results_and_end_raise_notices(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn a_terminal_tab_presents_one_terminal_view(cx: &mut TestAppContext) {
+fn a_terminal_tab_presents_one_terminal_view(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
-    assert_eq!(
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx)
-            .completion
-            .await
-            .unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&window, native_window, cx);
     let root = cx.read(|cx| {
         window
             .read(cx)
@@ -2679,13 +2602,7 @@ fn a_command_terminal_tab_icon_follows_the_run(cx: &mut TestAppContext) {
         };
         window.update(cx, |window, cx| {
             window
-                .new_terminal_running_in_pane(
-                    None,
-                    &crate::app::product::operations::TerminalLocation::Center,
-                    None,
-                    Some(spec),
-                    cx,
-                )
+                .new_terminal_running_in_pane(None, &TerminalLocation::Center, None, Some(spec), cx)
                 .unwrap()
         })
     };
@@ -2755,13 +2672,7 @@ fn a_terminal_tab_shows_what_its_program_reports(cx: &mut TestAppContext) {
     };
     window.update(cx, |window, cx| {
         window
-            .new_terminal_running_in_pane(
-                None,
-                &crate::app::product::operations::TerminalLocation::Center,
-                None,
-                Some(spec),
-                cx,
-            )
+            .new_terminal_running_in_pane(None, &TerminalLocation::Center, None, Some(spec), cx)
             .unwrap();
     });
     let (tab, id) = cx.read(|cx| {
@@ -2773,9 +2684,7 @@ fn a_terminal_tab_shows_what_its_program_reports(cx: &mut TestAppContext) {
         (tab.id(), id)
     });
     // Another tab in front, since a shown tab does not keep results.
-    let other =
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
-    assert_eq!(wait_for_command(other, cx), CommandOutcome::Completed);
+    open_center_terminal(&window, native_window, cx);
     let session = cx.read(|cx| {
         cx.global::<ApplicationTerminalSessions>()
             .0

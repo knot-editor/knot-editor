@@ -1288,8 +1288,6 @@ await commands.register("queries.terminal", async () => {
         (&first, first_window, CLOSE_TAB_COMMAND),
         (&second, second_window, CLOSE_WINDOW_COMMAND),
         (&first, first_window, "queries.closed"),
-        (&first, first_window, NEW_TERMINAL_COMMAND),
-        (&first, first_window, "queries.terminal"),
     ] {
         let execution = dispatch_product_command(window, native_window, command, cx);
         assert_eq!(
@@ -1298,6 +1296,9 @@ await commands.register("queries.terminal", async () => {
             "{command}"
         );
     }
+    open_docked_terminal(&first, first_window, cx);
+    let execution = dispatch_product_command(&first, first_window, "queries.terminal", cx);
+    assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     host.update(cx, |host, cx| host.unload(key, cx).unwrap());
 }
 
@@ -1312,6 +1313,7 @@ fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAp
         model.replace(0..0, &"line\n".repeat(50)).unwrap()
     });
     let (window, _) = product_window(document, model, cx);
+    window.update(cx, register_terminal_container);
     let (_, other) = product_window(
         document,
         cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone()),

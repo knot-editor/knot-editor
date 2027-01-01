@@ -1,6 +1,6 @@
 use super::super::{KnotWindow, create_untitled_document};
 use crate::app::{
-    product::tests::{install_globals, product_window},
+    product::tests::{install_globals, product_window, register_terminal_container},
     workbench::{
         Area, DockLocation, SplitEdge, TabMoveDestination, TabMovePlacement, TabSurfaceId,
     },
@@ -282,6 +282,7 @@ fn tool_fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, AnyWindowHandle
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
+    window.update(cx, register_terminal_container);
     window.update(cx, |window, cx| {
         window.ensure_test_tool(false, cx);
         cx.notify();

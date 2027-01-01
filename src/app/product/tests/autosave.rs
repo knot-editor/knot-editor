@@ -271,14 +271,12 @@ fn an_overlay_is_not_a_focus_change(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn leaving_an_editor_for_a_terminal_saves_its_document(cx: &mut TestAppContext) {
+fn leaving_an_editor_for_a_terminal_saves_its_document(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
     set(FILES_AUTO_SAVE_AFTER_DELAY.key(), 0.into(), cx);
     let (window, native_window) = product_window(f.document, f.model.clone(), cx);
     f.edit("a", cx);
-    let command =
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
-    assert_eq!(command.completion.await.unwrap(), CommandOutcome::Completed);
+    open_center_terminal(&window, native_window, cx);
     settle(cx);
     assert!(!f.dirty(cx));
     assert_eq!(f.file(), "one\na");

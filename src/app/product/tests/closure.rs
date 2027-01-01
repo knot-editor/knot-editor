@@ -552,13 +552,7 @@ fn a_transferred_presentation_cannot_be_closed_through_its_old_target(cx: &mut T
 fn public_close_removes_a_terminal_without_closing_document_models(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = empty_headless_window(&documents, cx);
-    assert_eq!(
-        wait_for_command(
-            dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx),
-            cx
-        ),
-        CommandOutcome::Completed
-    );
+    open_center_terminal(&window, native_window, cx);
     let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,

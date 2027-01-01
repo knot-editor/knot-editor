@@ -30,6 +30,7 @@ fn stripes_group_tools_by_slot_toggle_on_click_and_move_by_drag(cx: &mut TestApp
     let documents = install_globals(cx);
     cx.set_global(ApplicationFileSystems(memory_filesystems()));
     let (window, native_window) = empty_product_window(&documents, cx);
+    window.update(cx, register_terminal_container);
     toggle_test_tool(&window, cx);
     settle(cx);
     assert!(explorer_shown(&window, cx));
@@ -162,7 +163,8 @@ fn a_badge_paints_a_dot_on_its_stripe_button(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_tool_stripes_setting_hides_both_stripes(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let (_, window) = empty_product_window(&documents, cx);
+    let (session, window) = empty_product_window(&documents, cx);
+    session.update(cx, register_terminal_container);
     let mut visual = VisualTestContext::from_window(window, cx);
     assert!(visual.debug_bounds("stripe-left").is_some());
     visual.update(|_, cx| {

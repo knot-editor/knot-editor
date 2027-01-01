@@ -610,7 +610,7 @@ fn unbinding_an_unmapped_letter_preserves_editor_input(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
-async fn editor_unbind_leaves_global_binding_available_in_terminal(cx: &mut TestAppContext) {
+fn editor_unbind_leaves_global_binding_available_in_terminal(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
@@ -652,12 +652,7 @@ async fn editor_unbind_leaves_global_binding_available_in_terminal(cx: &mut Test
         )
     });
 
-    let terminal =
-        dispatch_product_command(&window, native_window, NEW_TERMINAL_IN_CENTER_COMMAND, cx);
-    assert_eq!(
-        terminal.completion.await.unwrap(),
-        CommandOutcome::Completed
-    );
+    open_center_terminal(&window, native_window, cx);
     cx.refresh().unwrap();
     cx.simulate_keystrokes(native_window, "f9");
     settle(cx);
@@ -909,7 +904,7 @@ fn macos_emacs_keys_edit_through_the_knot_preset(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn linux_preset_leaves_plain_control_keys_to_the_terminal(cx: &mut TestAppContext) {
+fn linux_preset_leaves_plain_control_keys_to_the_terminal(cx: &mut TestAppContext) {
     use super::super::super::commands::keymaps::{
         BindingRegistry, Platform, knot_preset, with_terminal_pass_through,
     };
@@ -927,11 +922,7 @@ async fn linux_preset_leaves_plain_control_keys_to_the_terminal(cx: &mut TestApp
         cx.global_mut::<ApplicationKeymaps>().0 = registry;
         super::super::super::commands::keymaps::rebuild(cx);
     });
-    let terminal = dispatch_product_command(&window, native_window, NEW_TERMINAL_COMMAND, cx);
-    assert_eq!(
-        terminal.completion.await.unwrap(),
-        CommandOutcome::Completed
-    );
+    open_docked_terminal(&window, native_window, cx);
     cx.refresh().unwrap();
     let tabs = |cx: &mut TestAppContext| {
         cx.read(|cx| window.read(cx).workbench.read(cx).tab_snapshots().len())
