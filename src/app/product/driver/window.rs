@@ -65,6 +65,33 @@ fn in_window<R>(
     }
 }
 
+/// Press each of the space-separated `keys` in a window as its native window
+/// would forward them, settling after each.
+#[track_caller]
+pub(in crate::app::product) fn press_keys(
+    window: &Entity<KnotWindow>,
+    keys: &str,
+    cx: &mut TestAppContext,
+) {
+    for key in keys.split_whitespace() {
+        super::assert_portable_key(key);
+        let keystroke = Keystroke::parse(key).unwrap();
+        window.update(cx, |window, cx| window.press_key(keystroke, cx));
+        settle(cx);
+    }
+}
+
+/// Type `text` into a window's focused input as its native window would
+/// forward it, then settle.
+pub(in crate::app::product) fn type_text(
+    window: &Entity<KnotWindow>,
+    text: &str,
+    cx: &mut TestAppContext,
+) {
+    window.update(cx, |window, cx| window.type_text(text, cx));
+    settle(cx);
+}
+
 /// An open editor popover, as the driver reads it.
 #[derive(Debug, PartialEq)]
 pub struct TestPopover {
@@ -337,14 +364,7 @@ impl TestWindow {
         keys.split_whitespace().for_each(super::assert_portable_key);
         match self.native_window {
             Some(native_window) => cx.simulate_keystrokes(native_window, keys),
-            None => {
-                for key in keys.split_whitespace() {
-                    let keystroke = Keystroke::parse(key).unwrap();
-                    self.window
-                        .update(cx, |window, cx| window.press_key(keystroke, cx));
-                    settle(cx);
-                }
-            }
+            None => press_keys(&self.window, keys, cx),
         }
         settle(cx);
     }
@@ -364,9 +384,7 @@ impl TestWindow {
     pub fn type_input(&self, text: &str, cx: &mut TestAppContext) {
         match self.native_window {
             Some(native_window) => cx.simulate_input(native_window, text),
-            None => self
-                .window
-                .update(cx, |window, cx| window.type_text(text, cx)),
+            None => type_text(&self.window, text, cx),
         }
         settle(cx);
     }

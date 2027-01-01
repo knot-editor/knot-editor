@@ -103,6 +103,7 @@ pub(super) use super::driver::setup::{
     product_window, wait_for_product_startup,
 };
 pub(super) use super::driver::test_tool::{TEST_TOOL_ID, install_test_tool_windows};
+use super::driver::window::{press_keys, type_text};
 use super::launch::{open_tab_transfer_window, product_filesystems};
 use super::operations::TerminalLocation;
 use super::{
@@ -591,21 +592,6 @@ fn dispatch_product_command_with(
             )
         })
     })
-}
-
-/// Press each of the space-separated `keys` in a window with no native
-/// window.
-fn press_keys(window: &Entity<KnotWindow>, keys: &str, cx: &mut TestAppContext) {
-    for key in keys.split_whitespace() {
-        let keystroke = crate::app::keys::Keystroke::parse(key).unwrap();
-        window.update(cx, |window, cx| window.press_key(keystroke, cx));
-        settle(cx);
-    }
-}
-
-fn type_text(window: &Entity<KnotWindow>, text: &str, cx: &mut TestAppContext) {
-    window.update(cx, |window, cx| window.type_text(text, cx));
-    settle(cx);
 }
 
 fn install_extension(root: &Path, name: &str, requires: &[&str], files: &[(&str, &str)]) {
