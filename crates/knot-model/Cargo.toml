@@ -29,6 +29,7 @@ notify = { workspace = true }
 knot-core = { path = "../knot-core" }
 knot-protocol = { path = "../knot-protocol" }
 nucleo-matcher = { workspace = true }
+parking_lot = { workspace = true }
 percent-encoding = { workspace = true }
 rusqlite = { workspace = true }
 futures = { workspace = true }

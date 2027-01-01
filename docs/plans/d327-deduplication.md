@@ -62,7 +62,7 @@ filesystem root are handled correctly.
 
 ## Checkpoints
 
-### 1. One SQLite opener
+### ✅ 1. One SQLite opener
 
 **Implementation context**
 - New `crates/knot-model/src/sqlite.rs`: `open(path)` creates the directory,

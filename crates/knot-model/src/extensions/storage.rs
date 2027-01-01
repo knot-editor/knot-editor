@@ -7,16 +7,20 @@ use std::{
     future::Future,
     path::PathBuf,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
 
-use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
+use parking_lot::Mutex;
+use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
-use crate::extensions::package::{validate_bundled_name, validate_name};
+use crate::{
+    extensions::package::{validate_bundled_name, validate_name},
+    sqlite::ensure_schema,
+};
 
 const APPLICATION_ID: i64 = 0x4b4e4f54;
 const SCHEMA: &str = "CREATE TABLE records (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL CHECK(json_valid(value))) STRICT";
@@ -126,7 +130,6 @@ impl ExtensionStorage {
         let database = self
             .databases
             .lock()
-            .unwrap()
             .entry(owner.clone())
             .or_insert_with(|| {
                 Arc::new(Database {
@@ -150,7 +153,7 @@ impl ExtensionStorage {
     pub fn shutdown(self) -> impl Future<Output = ()> + Send + 'static {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         {
-            let mut work = self.work.lock().unwrap();
+            let mut work = self.work.lock();
             work.accepting = false;
             if work.pending == 0 {
                 let _ = sender.send(());
@@ -158,11 +161,11 @@ impl ExtensionStorage {
                 work.drained = Some(sender);
             }
         }
-        let databases = self.databases.into_inner().unwrap();
+        let databases = self.databases.into_inner();
         async move {
             let _ = receiver.await;
             for database in databases.into_values() {
-                database.connection.lock().unwrap().take();
+                database.connection.lock().take();
             }
         }
     }
@@ -177,7 +180,7 @@ struct WorkState {
 struct AdmittedWork(Arc<Mutex<WorkState>>);
 impl Drop for AdmittedWork {
     fn drop(&mut self) {
-        let mut work = self.0.lock().unwrap();
+        let mut work = self.0.lock();
         work.pending -= 1;
         if work.pending == 0
             && let Some(sender) = work.drained.take()
@@ -210,7 +213,7 @@ impl OwnerStorage {
         W: FnOnce(&mut Connection) -> anyhow::Result<T> + Send + 'static,
     {
         let admitted = {
-            let mut state = self.work.lock().unwrap();
+            let mut state = self.work.lock();
             state.accepting.then(|| {
                 state.pending += 1;
                 AdmittedWork(self.work.clone())
@@ -222,7 +225,7 @@ impl OwnerStorage {
             let Some(_admitted) = admitted else {
                 return Err(StorageError::Cancelled);
             };
-            let mut connection = database.connection.lock().unwrap();
+            let mut connection = database.connection.lock();
             if caller
                 .as_ref()
                 .is_some_and(|caller| !caller.load(Ordering::Acquire))
@@ -241,7 +244,7 @@ impl OwnerStorage {
     /// Whether the owner's connection is open.
     #[cfg(any(test, feature = "test-support"))]
     pub fn is_open(&self) -> bool {
-        self.database.connection.lock().unwrap().is_some()
+        self.database.connection.lock().is_some()
     }
 
     /// A write that holds its transaction open until `resume` fires.
@@ -332,40 +335,10 @@ impl Database {
     }
 
     fn open(&self) -> anyhow::Result<Connection> {
-        std::fs::create_dir_all(self.path.parent().unwrap())?;
-        let mut connection = Connection::open_with_flags(
-            &self.path,
-            OpenFlags::SQLITE_OPEN_READ_WRITE
-                | OpenFlags::SQLITE_OPEN_CREATE
-                | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
-        connection.busy_timeout(Duration::from_secs(5))?;
-        connection.pragma_update(None, "synchronous", "FULL")?;
+        let mut connection = crate::sqlite::open(&self.path)?;
         let transaction = connection.transaction()?;
-        let version: i64 = transaction.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-        let application: i64 =
-            transaction.query_row("PRAGMA application_id", [], |row| row.get(0))?;
-        let objects: Vec<(String, String)> = transaction
-            .prepare(
-                "SELECT name, sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY name",
-            )?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<Result<_, _>>()?;
-        if version == 0 && application == 0 && objects.is_empty() {
-            transaction.execute_batch(SCHEMA)?;
-            transaction.pragma_update(None, "application_id", APPLICATION_ID)?;
-            transaction.pragma_update(None, "user_version", 1)?;
-        } else {
-            anyhow::ensure!(
-                version == 1
-                    && application == APPLICATION_ID
-                    && objects == [("records".into(), SCHEMA.into())],
-                "unsupported storage schema (application {application}, version {version})"
-            );
-        }
+        ensure_schema(&transaction, APPLICATION_ID, 1, &[("records", SCHEMA)])?;
         transaction.commit()?;
-        // Ordinary rollback journaling and FULL synchronization make success a durable commit.
-        connection.pragma_update(None, "journal_mode", "DELETE")?;
         Ok(connection)
     }
 }
@@ -523,7 +496,7 @@ mod tests {
                 panic!("unexpected cancellation")
             };
             assert_eq!(database, path);
-            assert!(cause.contains("unsupported storage schema"));
+            assert!(cause.contains("unsupported database schema"));
             assert_eq!(std::fs::read(&path).unwrap(), before);
         }
         let corrupt = storage.for_owner(package("@one/corrupt"));
@@ -615,7 +588,7 @@ mod tests {
         resume.send(()).unwrap();
         write.join().unwrap().unwrap();
         block_on(drain);
-        assert!(records.database.connection.lock().unwrap().is_none());
+        assert!(records.database.connection.lock().is_none());
         let reopened = ExtensionStorage::new(root.path().to_owned());
         assert_eq!(
             block_on(

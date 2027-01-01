@@ -58,6 +58,7 @@ pub mod reload;
 pub mod resource;
 pub mod resource_decorations;
 pub mod settings;
+mod sqlite;
 pub mod state_database;
 pub mod status_bar;
 pub mod style;

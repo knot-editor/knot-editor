@@ -19,10 +19,11 @@
 use std::{
     collections::BTreeMap,
     path::PathBuf,
-    sync::{Arc, Mutex, Weak},
+    sync::{Arc, Weak},
     time::Duration,
 };
 
+use parking_lot::Mutex;
 use rusqlite::{Connection, params};
 use serde::{Serialize, de::DeserializeOwned};
 
@@ -99,7 +100,7 @@ impl StateDatabase {
             }),
         });
         let pending: Arc<dyn PendingRecord> = inner.clone();
-        let mut records = self.inner.records.lock().unwrap();
+        let mut records = self.inner.records.lock();
         records.retain(|record| record.strong_count() > 0);
         records.push(Arc::downgrade(&pending));
         RecordStore { inner }
@@ -125,7 +126,7 @@ impl StateDatabase {
             }),
         });
         let pending: Arc<dyn PendingRecord> = inner.clone();
-        let mut records = self.inner.records.lock().unwrap();
+        let mut records = self.inner.records.lock();
         records.retain(|record| record.strong_count() > 0);
         records.push(Arc::downgrade(&pending));
         KeyedStore { inner }
@@ -139,7 +140,6 @@ impl StateDatabase {
             self.inner
                 .records
                 .lock()
-                .unwrap()
                 .iter()
                 .filter_map(Weak::upgrade)
                 .collect(),
@@ -147,14 +147,14 @@ impl StateDatabase {
     }
 
     fn read<T: DeserializeOwned>(&self, table: &str, version: u32) -> Option<T> {
-        let mut connection = self.inner.connection.lock().unwrap();
+        let mut connection = self.inner.connection.lock();
         if connection.is_none() {
             // Never create the database on read: a fresh install has no record,
             // and neither has an in-memory database before its first write.
             if !self.inner.path.is_file() {
                 return None;
             }
-            match Connection::open(&self.inner.path) {
+            match crate::sqlite::open(&self.inner.path) {
                 Ok(opened) => *connection = Some(opened),
                 Err(error) => {
                     self.warn_read("open", &error);
@@ -196,12 +196,12 @@ impl StateDatabase {
         table: &str,
         version: u32,
     ) -> BTreeMap<String, (T, i64)> {
-        let mut connection = self.inner.connection.lock().unwrap();
+        let mut connection = self.inner.connection.lock();
         if connection.is_none() {
             if !self.inner.path.is_file() {
                 return BTreeMap::new();
             }
-            match Connection::open(&self.inner.path) {
+            match crate::sqlite::open(&self.inner.path) {
                 Ok(opened) => *connection = Some(opened),
                 Err(error) => {
                     self.warn_read("open", &error);
@@ -251,14 +251,9 @@ impl StateDatabase {
     ) -> Result<(), String> {
         let path = &self.inner.path;
         let failed = |error: &dyn std::fmt::Display| format!("{table} {}: {error}", path.display());
-        let mut connection = self.inner.connection.lock().unwrap();
+        let mut connection = self.inner.connection.lock();
         if connection.is_none() {
-            if let Some(parent) = path.parent()
-                && !parent.as_os_str().is_empty()
-            {
-                std::fs::create_dir_all(parent).map_err(|error| failed(&error))?;
-            }
-            *connection = Some(Connection::open(path).map_err(|error| failed(&error))?);
+            *connection = Some(crate::sqlite::open(path).map_err(|error| failed(&error))?);
         }
         let connection = connection.as_ref().expect("connection opened above");
         connection
@@ -337,11 +332,11 @@ where
         let payload = serde_json::to_string(&value).expect("records serialize");
         match self.database.write(self.table, self.version, &payload) {
             Ok(()) => {
-                self.state.lock().unwrap().last_error = None;
+                self.state.lock().last_error = None;
                 Ok(())
             }
             Err(error) => {
-                let mut state = self.state.lock().unwrap();
+                let mut state = self.state.lock();
                 state.last_error = Some(error.clone());
                 // A newer publish keeps priority over the failed value.
                 if state.pending.is_none() {
@@ -358,11 +353,11 @@ where
     T: Clone + Serialize + Send,
 {
     fn generation(&self) -> u64 {
-        self.state.lock().unwrap().generation
+        self.state.lock().generation
     }
 
     fn write_pending(&self) -> Result<(), String> {
-        let pending = self.state.lock().unwrap().pending.take();
+        let pending = self.state.lock().pending.take();
         match pending {
             Some(value) => self.commit(value),
             None => Ok(()),
@@ -388,18 +383,18 @@ where
     T: Clone + PartialEq + Serialize + DeserializeOwned + Send + 'static,
 {
     pub fn current(&self) -> Option<T> {
-        self.inner.state.lock().unwrap().current.clone()
+        self.inner.state.lock().current.clone()
     }
 
     pub fn last_error(&self) -> Option<String> {
-        self.inner.state.lock().unwrap().last_error.clone()
+        self.inner.state.lock().last_error.clone()
     }
 
     /// Replace the record. Returns the debounced write to schedule, or
     /// `None` when the value equals the current one.
     pub fn publish(&self, value: T) -> Option<DebouncedWrite> {
         let generation = {
-            let mut state = self.inner.state.lock().unwrap();
+            let mut state = self.inner.state.lock();
             if state.current.as_ref() == Some(&value) {
                 return None;
             }
@@ -444,16 +439,16 @@ where
     T: Clone + Serialize + Send,
 {
     fn generation(&self) -> u64 {
-        self.state.lock().unwrap().generation
+        self.state.lock().generation
     }
 
     fn write_pending(&self) -> Result<(), String> {
-        let changes = std::mem::take(&mut self.state.lock().unwrap().pending);
+        let changes = std::mem::take(&mut self.state.lock().pending);
         if changes.is_empty() {
             return Ok(());
         }
         let result = self.database.write_rows(self.table, self.version, &changes);
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock();
         match &result {
             Ok(()) => state.last_error = None,
             Err(error) => {
@@ -487,12 +482,12 @@ where
     T: Clone + PartialEq + Serialize + DeserializeOwned + Send + 'static,
 {
     pub fn get(&self, key: &str) -> Option<T> {
-        let state = self.inner.state.lock().unwrap();
+        let state = self.inner.state.lock();
         state.rows.get(key).map(|(value, _)| value.clone())
     }
 
     pub fn len(&self) -> usize {
-        self.inner.state.lock().unwrap().rows.len()
+        self.inner.state.lock().rows.len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -500,14 +495,14 @@ where
     }
 
     pub fn last_error(&self) -> Option<String> {
-        self.inner.state.lock().unwrap().last_error.clone()
+        self.inner.state.lock().last_error.clone()
     }
 
     /// Store `value` under `key`, then delete the least recently used rows
     /// beyond `keep`. Returns the debounced write to schedule, or `None`
     /// when nothing changed.
     pub fn put(&self, key: &str, value: T, last_used: i64, keep: usize) -> Option<DebouncedWrite> {
-        let mut state = self.inner.state.lock().unwrap();
+        let mut state = self.inner.state.lock();
         let mut changed = state.rows.get(key) != Some(&(value.clone(), last_used));
         if changed {
             state
@@ -533,7 +528,7 @@ where
 
     /// Mark the row under `key` as used at `last_used`.
     pub fn touch(&self, key: &str, last_used: i64) -> Option<DebouncedWrite> {
-        let mut state = self.inner.state.lock().unwrap();
+        let mut state = self.inner.state.lock();
         let changed = match state.rows.get_mut(key) {
             Some((_, stored)) if *stored != last_used => {
                 *stored = last_used;
@@ -549,7 +544,7 @@ where
     }
 
     pub fn remove(&self, key: &str) -> Option<DebouncedWrite> {
-        let mut state = self.inner.state.lock().unwrap();
+        let mut state = self.inner.state.lock();
         let changed = state.rows.remove(key).is_some();
         if changed {
             state.pending.insert(key.to_owned(), None);
@@ -559,7 +554,7 @@ where
 
     fn scheduled(
         &self,
-        mut state: std::sync::MutexGuard<'_, KeyedState<T>>,
+        mut state: parking_lot::MutexGuard<'_, KeyedState<T>>,
         changed: bool,
     ) -> Option<DebouncedWrite> {
         if !changed {
@@ -710,7 +705,7 @@ mod tests {
         struct Captured(Arc<Mutex<Vec<u8>>>);
         impl std::io::Write for Captured {
             fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-                self.0.lock().unwrap().extend_from_slice(bytes);
+                self.0.lock().extend_from_slice(bytes);
                 Ok(bytes.len())
             }
             fn flush(&mut self) -> std::io::Result<()> {
@@ -733,7 +728,7 @@ mod tests {
         tracing::subscriber::with_default(subscriber, || {
             record.publish(Value(1)).unwrap().run();
         });
-        let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+        let log = String::from_utf8(captured.0.lock().clone()).unwrap();
         assert!(
             log.contains("WARN") && log.contains("knot::state") && log.contains("cannot write"),
             "{log}"

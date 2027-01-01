@@ -24,18 +24,21 @@ use std::{
     hash::{Hash, Hasher},
     path::PathBuf,
     sync::{
-        Arc, Mutex,
+        Arc,
         atomic::{AtomicU64, Ordering},
     },
     time::{Duration, Instant},
 };
 
-use anyhow::{Context as _, ensure};
-use rusqlite::{Connection, OpenFlags, params, types::ToSql};
+use anyhow::Context as _;
+use parking_lot::Mutex;
+use rusqlite::{Connection, params, types::ToSql};
+
+use crate::sqlite::ensure_schema;
 
 pub mod restore;
 
-const RECOVERY_VERSION: u32 = 1;
+const RECOVERY_VERSION: i64 = 1;
 const APPLICATION_ID: i64 = 0x4b4e5254;
 
 const SCHEMA: &str = "CREATE TABLE snapshots(\
@@ -203,7 +206,7 @@ impl Database {
     }
 
     fn run<T>(&self, work: impl FnOnce(&mut Connection) -> anyhow::Result<T>) -> anyhow::Result<T> {
-        let mut connection = self.connection.lock().unwrap();
+        let mut connection = self.connection.lock();
         if connection.is_none() {
             *connection = Some(self.open()?);
         }
@@ -215,50 +218,21 @@ impl Database {
     }
 
     fn open(&self) -> anyhow::Result<Connection> {
-        if let Some(parent) = self.path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            std::fs::create_dir_all(parent)?;
-        }
-        let mut connection = Connection::open_with_flags(
-            &self.path,
-            OpenFlags::SQLITE_OPEN_READ_WRITE
-                | OpenFlags::SQLITE_OPEN_CREATE
-                | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .with_context(|| format!("open recovery database {}", self.path.display()))?;
-        connection.busy_timeout(Duration::from_secs(5))?;
-        connection.pragma_update(None, "synchronous", "FULL")?;
+        let mut connection = crate::sqlite::open(&self.path)
+            .with_context(|| format!("open recovery database {}", self.path.display()))?;
         let transaction = connection.transaction()?;
-        let version: i64 = transaction.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-        let application: i64 =
-            transaction.query_row("PRAGMA application_id", [], |row| row.get(0))?;
-        let objects: Vec<(String, String)> = transaction
-            .prepare(
-                "SELECT name, sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY name",
-            )?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<Result<_, _>>()?;
-        if version == 0 && application == 0 && objects.is_empty() {
-            transaction.execute_batch(SCHEMA)?;
-            transaction.pragma_update(None, "application_id", APPLICATION_ID)?;
-            transaction.pragma_update(None, "user_version", RECOVERY_VERSION)?;
-        } else {
-            ensure!(
-                version == RECOVERY_VERSION as i64
-                    && application == APPLICATION_ID
-                    && objects == [("snapshots".to_owned(), SCHEMA.to_owned())],
-                "unsupported recovery schema (application {application}, version {version})"
-            );
-        }
+        ensure_schema(
+            &transaction,
+            APPLICATION_ID,
+            RECOVERY_VERSION,
+            &[("snapshots", SCHEMA)],
+        )?;
         let maximum: i64 = transaction.query_row(
             "SELECT COALESCE(MAX(generation), 0) FROM snapshots",
             [],
             |row| row.get(0),
         )?;
         transaction.commit()?;
-        // Ordinary rollback journaling and FULL synchronization make success a durable commit.
-        connection.pragma_update(None, "journal_mode", "DELETE")?;
         self.next_generation
             .fetch_max(maximum as u64, Ordering::Relaxed);
         Ok(connection)
@@ -303,7 +277,7 @@ impl RecoveryStore {
     }
 
     pub fn last_error(&self) -> Option<String> {
-        self.inner.state.lock().unwrap().last_error.clone()
+        self.inner.state.lock().last_error.clone()
     }
 
     /// Replace the automatic protection for a dirty document. Returns the
@@ -351,13 +325,13 @@ impl RecoveryStore {
     /// attempted; the last failure is reported.
     pub fn flush(&self) -> Result<(), String> {
         let ids: Vec<uuid::Uuid> = {
-            let state = self.inner.state.lock().unwrap();
+            let state = self.inner.state.lock();
             state.pending.keys().copied().collect()
         };
         let mut outcome = Ok(());
         for id in ids {
             let next = {
-                let state = self.inner.state.lock().unwrap();
+                let state = self.inner.state.lock();
                 state
                     .pending
                     .get(&id)
@@ -367,7 +341,7 @@ impl RecoveryStore {
                 continue;
             };
             let result = self.run(|connection| apply(connection, &self.inner.database, &intent));
-            let mut state = self.inner.state.lock().unwrap();
+            let mut state = self.inner.state.lock();
             match result {
                 Ok(()) => {
                     if state.pending.get(&id).map(|pending| pending.token) == Some(token) {
@@ -444,7 +418,7 @@ impl RecoveryStore {
         if kind == SnapshotKind::Automatic
             && let Ok(document_id) = uuid::Uuid::parse_str(capture_key)
         {
-            let mut state = self.inner.state.lock().unwrap();
+            let mut state = self.inner.state.lock();
             state.applied.remove(&document_id);
         }
         Ok(removed)
@@ -469,7 +443,7 @@ impl RecoveryStore {
             transaction.commit()?;
             Ok(())
         });
-        let mut state = self.inner.state.lock().unwrap();
+        let mut state = self.inner.state.lock();
         match &result {
             Ok(()) => {
                 state.applied.remove(&from);
@@ -495,7 +469,7 @@ impl RecoveryStore {
         intent: Intent,
         now: Instant,
     ) -> Option<CaptureWrite> {
-        let mut state = self.inner.state.lock().unwrap();
+        let mut state = self.inner.state.lock();
         if let Some(pending) = state.pending.get(&document_id) {
             if pending.intent.matches(&intent) {
                 return None;
@@ -552,7 +526,7 @@ impl CaptureWrite {
     pub fn run(self, now: Instant) {
         let inner = &self.store.inner;
         let intent = {
-            let mut state = inner.state.lock().unwrap();
+            let mut state = inner.state.lock();
             match state.pending.get(&self.document_id) {
                 Some(pending) if pending.token == self.token => state
                     .pending
@@ -567,7 +541,7 @@ impl CaptureWrite {
         let result = self
             .store
             .run(|connection| apply(connection, &inner.database, &intent));
-        let mut state = inner.state.lock().unwrap();
+        let mut state = inner.state.lock();
         match result {
             Ok(()) => {
                 state.applied.insert(self.document_id, applied_for(&intent));

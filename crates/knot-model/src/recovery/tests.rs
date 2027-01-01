@@ -339,9 +339,9 @@ fn a_capture_made_while_a_write_fails_keeps_its_own_write() {
     let write = store.submit_automatic(draft(id, "old"), now).unwrap();
 
     // Holding the connection stops the write between taking its capture and failing.
-    let connection = store.inner.database.connection.lock().unwrap();
+    let connection = store.inner.database.connection.lock();
     let failing = std::thread::spawn(move || write.run(now + SETTLE));
-    while store.inner.state.lock().unwrap().pending.contains_key(&id) {
+    while store.inner.state.lock().pending.contains_key(&id) {
         std::thread::yield_now();
     }
     let newer = store

@@ -3916,6 +3916,7 @@ dependencies = [
  "libc",
  "notify",
  "nucleo-matcher",
+ "parking_lot",
  "percent-encoding",
  "pollster 0.4.0",
  "proptest",
