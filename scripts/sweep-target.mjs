@@ -198,11 +198,12 @@ function supersededObjects(unit, graceStart) {
 }
 
 /**
- * Sweeps `<dir>/debug` and returns the removed paths and the sizes in bytes
+ * Sweeps `<dir>/<profile>` and returns the removed paths and the sizes in bytes
  * before and after.
  */
 export function sweep({
   dir,
+  profile = "debug",
   workspacePackages = [],
   dryRun = false,
   maxGb = 20,
@@ -211,20 +212,20 @@ export function sweep({
   graceMinutes = 5,
   now = Date.now(),
 }) {
-  const debugDir = path.join(dir, "debug");
-  const buildDir = path.join(debugDir, "build");
+  const profileDir = path.join(dir, profile);
+  const buildDir = path.join(profileDir, "build");
   const removed = [];
-  if (!fs.existsSync(debugDir)) return { removed, before: 0, after: 0 };
+  if (!fs.existsSync(profileDir)) return { removed, before: 0, after: 0 };
 
   const graceStart = now - graceMinutes * MINUTE;
   const disk = new Disk();
   const units = readUnits(buildDir, disk, new Set(workspacePackages));
-  const incremental = readIncremental(path.join(debugDir, "incremental"), disk);
+  const incremental = readIncremental(path.join(profileDir, "incremental"), disk);
   const gnOut = path.join(buildDir, "gn_out");
   const gnOutFiles = disk.scan(gnOut);
   // Count everything else, which is never swept, towards the size.
-  for (const entry of list(debugDir)) {
-    const file = path.join(debugDir, entry.name);
+  for (const entry of list(profileDir)) {
+    const file = path.join(profileDir, entry.name);
     if (!entry.isDirectory()) disk.add(file);
     else if (entry.name !== "build" && entry.name !== "incremental") disk.scan(file);
   }
@@ -298,8 +299,9 @@ export function sweep({
 
 const HELP = `Usage: scripts/sweep-target.mjs [options]
 
-Deletes stale artifacts from the debug profile of Cargo's build directory.
+Deletes stale artifacts from the debug builds in Cargo's build directory.
 
+  --release                Sweep the release builds instead
   --dir <path>             Build directory (default: from cargo metadata)
   --workspace-pkg <name>   Workspace package, repeatable (default: from cargo metadata)
   --max-gb <n>             Evict the least recently used artifacts above this size (default 20)
@@ -313,6 +315,7 @@ Deletes stale artifacts from the debug profile of Cargo's build directory.
 function main() {
   const { values } = parseArgs({
     options: {
+      release: { type: "boolean", default: false },
       dir: { type: "string" },
       "workspace-pkg": { type: "string", multiple: true },
       "max-gb": { type: "string", default: "20" },
@@ -349,8 +352,10 @@ function main() {
   }
 
   const dryRun = values["dry-run"];
+  const profile = values.release ? "release" : "debug";
   const { removed, before, after } = sweep({
     dir,
+    profile,
     workspacePackages,
     dryRun,
     maxGb: number("max-gb"),
@@ -361,7 +366,7 @@ function main() {
   if (values.verbose) for (const file of removed) console.log(path.relative(dir, file));
   if (removed.length > 0) {
     const gb = (bytes) => `${(bytes / GB).toFixed(1)} GB`;
-    console.log(`${dryRun ? "Would sweep" : "Swept"} ${gb(before - after)} from ${dir}, leaving ${gb(after)}`);
+    console.log(`${dryRun ? "Would sweep" : "Swept"} ${gb(before - after)} from ${path.join(dir, profile)}, leaving ${gb(after)}`);
   }
 }
 

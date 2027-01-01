@@ -20,9 +20,13 @@ test: ext-deps
     cargo nextest run --workspace --tests
     node scripts/sweep-target.mjs
 
-# Delete stale artifacts from Cargo's build directory
+# Delete stale debug artifacts from Cargo's build directory
 sweep:
     node scripts/sweep-target.mjs
+
+# Delete stale release artifacts from Cargo's build directory
+sweep-release:
+    node scripts/sweep-target.mjs --release
 
 # Lint the GitHub Actions workflows and test the cask, release notes, and sweep scripts
 check-ci-setup:

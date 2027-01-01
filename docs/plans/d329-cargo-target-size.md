@@ -66,6 +66,8 @@ cycles, affecting CI, or imposing local Cargo settings on other contributors.
      (where `v8`'s build script writes `librusty_v8.a`; see
      [ci.yml](../../.github/workflows/ci.yml)) while any `build/v8/*` unit
      remains.
+- **Release builds.** `--release` sweeps `<build_directory>/release/` instead,
+  run by hand through `just sweep-release`.
 - **Automatic invocation.** Add `just sweep` and run `scripts/sweep-target.mjs`
   at the end of `just test` (which `just check` runs).
 - **Local shared `build.build-dir`.** Document in

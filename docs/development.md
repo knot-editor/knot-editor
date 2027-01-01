@@ -62,8 +62,9 @@ build one, `tests/<name>/main.rs`, and a target without unit tests sets
 
 Cargo never deletes old build output, so `just test`, and with it `just check`,
 ends by running `scripts/sweep-target.mjs`, which deletes stale debug artifacts
-and keeps the debug build under about 20 GB. `just sweep` runs it alone, and
-`node scripts/sweep-target.mjs --help` lists its limits and `--dry-run`.
+and keeps the debug build under about 20 GB. `just sweep` runs it alone,
+`just sweep-release` does the same for release builds, which nothing sweeps
+automatically, and `node scripts/sweep-target.mjs --help` lists its limits and `--dry-run`.
 
 Sibling git worktrees can share compiled dependencies, while each keeps its own
 `target/` for final binaries and reports, with a `.cargo/config.toml` in their

@@ -207,6 +207,15 @@ test("a hard-linked file counts once and is freed with its last link", (t) => {
   assert.equal(result.after, 0);
 });
 
+test("only the requested profile is swept", (t) => {
+  const f = fixture(t);
+  const debug = f.unit("serde", "lib-serde", 30 * DAY);
+  const release = path.join(f.dir, "release", "build", "serde", path.basename(debug));
+  fs.cpSync(debug, release, { recursive: true });
+  f.ageTree(release, 30 * DAY);
+  assertSwept(f.sweep({ profile: "release", maxGb: 0 }), [release], [debug]);
+});
+
 test("a dry run reports removals without deleting", (t) => {
   const f = fixture(t);
   const old = f.unit("core", "lib-core", 30 * HOUR, { bytes: MB });
