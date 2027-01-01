@@ -20,6 +20,9 @@ use super::view_layout::{
 use super::view_tree::{ViewFocusChanged, ViewKind, ViewNode, ViewTree, ViewTreeChanged};
 use super::workbench::CommandView;
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+
 /// Which view commands act on in a layout tool window, which stays the same
 /// while the layout is replaced and is empty before the first one.
 #[derive(Clone, Default)]
@@ -87,17 +90,6 @@ impl LayoutView {
     /// that no workbench window hosts.
     pub(crate) fn run_commands_with(&mut self, commands: RunCommand) {
         self.commands = Some(commands);
-    }
-
-    /// The running toolbar button and the running control of each controls
-    /// member.
-    #[cfg(test)]
-    pub(crate) fn running_for_test(&self, cx: &App) -> (Option<usize>, Vec<Option<usize>>) {
-        let controls = self
-            .layout
-            .as_ref()
-            .map_or_else(Vec::new, |layout| layout.controls_running(cx));
-        (self.running, controls)
     }
 
     pub(crate) fn kind(&self) -> &str {
@@ -178,60 +170,6 @@ impl LayoutView {
         cx.notify();
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn toolbar(&self) -> &[ToolbarButton] {
-        &self.toolbar
-    }
-
-    /// The text of every label of the controls, in layout order.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn control_labels(&self, cx: &App) -> Vec<String> {
-        self.layout
-            .as_ref()
-            .map(|layout| layout.control_labels(cx))
-            .unwrap_or_default()
-    }
-
-    /// The titles of the layout's first tabs and the index of the one shown.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn tabs(&self, cx: &App) -> Option<(Vec<String>, usize)> {
-        self.layout.as_ref()?.tabs(cx)
-    }
-
-    /// Every button's label and whether it is disabled, in layout order.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn control_buttons(&self, cx: &App) -> Vec<(String, bool)> {
-        self.layout
-            .as_ref()
-            .map(|layout| layout.control_buttons(cx))
-            .unwrap_or_default()
-    }
-
-    /// The views of the layout in layout order.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn leaves(&self) -> Vec<crate::app::view_layout::Leaf> {
-        self.layout
-            .as_ref()
-            .map(|layout| layout.leaves().to_vec())
-            .unwrap_or_default()
-    }
-
-    /// Treat the view with the focus handle `focus` as the layout's focused
-    /// one, as it gaining focus in a rendered window does.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn set_focused_leaf_holding(&self, focus: &FocusHandle, cx: &App) {
-        let Some(layout) = &self.layout else {
-            return;
-        };
-        let leaves = layout.leaves();
-        if let Some(index) = leaves
-            .iter()
-            .position(|leaf| leaf.focus_handle(cx) == *focus)
-        {
-            layout.set_focused_leaf(index);
-        }
-    }
-
     /// Make the editor member keyed `key` the layout's focused view and return
     /// its focus handle, or None when no editor has that key.
     pub(crate) fn focus_member(&self, key: &str, cx: &App) -> Option<FocusHandle> {
@@ -243,15 +181,6 @@ impl LayoutView {
             .position(|leaf| leaf.focus_handle(cx) == handle)?;
         layout.set_focused_leaf(index);
         Some(handle)
-    }
-
-    /// The contributed views the layout holds.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn hosted_views(&self) -> Vec<super::workbench::ExtensionView> {
-        self.layout
-            .as_ref()
-            .map(Layout::hosted_views)
-            .unwrap_or_default()
     }
 }
 
