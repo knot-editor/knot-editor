@@ -74,7 +74,7 @@ A view's `dropFiles` command receives a `TreeFileDrop`. See
 [semantic UI](../architecture/semantic-ui.md) and
 [dragging rows](../extension-api/ui.md#dragging-rows).
 
-### 5. Explorer copies dropped files
+### 5. Explorer copies dropped files 🚧
 
 **Implementation context**
 - `extensions/@knot/explorer/src/clipboard.ts`: a `dropFiles` command beside

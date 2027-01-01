@@ -21,6 +21,7 @@ export const CUT = "explorer.cut";
 export const COPY = "explorer.copy";
 export const PASTE = "explorer.paste";
 export const DROP = "explorer.drop";
+export const DROP_FILES = "explorer.dropFiles";
 export const SPLIT_CHAIN = "explorer.split-chain";
 export const JOIN_CHAIN = "explorer.join-chain";
 

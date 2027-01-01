@@ -4,7 +4,7 @@ import type { WindowTarget } from "knot";
 import * as host from "knot/testing";
 import { start } from "../src/extension.js";
 import {
-  COPY, CUT, DELETE, DROP, NEW_FILE, NEW_FOLDER, OPEN_FOLDER, PASTE, RENAME, REVEAL_ACTIVE, VIEW_ID, parseRowId, rowId,
+  COPY, CUT, DELETE, DROP, DROP_FILES, NEW_FILE, NEW_FOLDER, OPEN_FOLDER, PASTE, RENAME, REVEAL_ACTIVE, VIEW_ID, parseRowId, rowId,
 } from "../src/rows.js";
 import { childUri, copyName, pathSegments, renameSelection } from "../src/names.js";
 
@@ -221,6 +221,48 @@ test("dropping onto a taken name or into a folder's own descendant is refused", 
   await host.run(DROP, { arguments: dropArguments(id("src"), id("src"), true) });
   assert.equal(await api.files.readText(`${ROOT}/src/deep/x.ts`), "x");
   assert.equal(await api.files.stat(`${ROOT}/src/deep/src`), null);
+});
+
+function dropFilesOn(target: string, ...files: string[]) {
+  return host.run(DROP_FILES, { arguments: { files, target: { id: target, arguments: null } } });
+}
+
+test("files from another application are copied into a folder, or beside a file", async () => {
+  const api = await import("knot");
+  host.seedFile("file:///downloads/a.txt", "a");
+  host.seedFile("file:///downloads/b.txt", "b");
+  host.seedFile("file:///downloads/photos/cat.txt", "cat");
+  const src = rowId(rootId, `${ROOT}/src`);
+  await dropFilesOn(src, "file:///downloads/a.txt", "file:///downloads/photos");
+  assert.equal(await api.files.readText(`${ROOT}/src/a.txt`), "a");
+  assert.equal(await api.files.readText(`${ROOT}/src/photos/cat.txt`), "cat");
+  assert.equal(await api.files.readText("file:///downloads/a.txt"), "a");
+  assert.ok(host.view(VIEW_ID).invalidated.some((call) => call.parent === src));
+
+  await dropFilesOn(rowId(rootId, `${ROOT}/src/main.ts`), "file:///downloads/b.txt");
+  assert.equal(await api.files.readText(`${ROOT}/src/b.txt`), "b");
+  assert.deepEqual(host.notices(), []);
+});
+
+test("a dropped file whose name is taken becomes a copy", async () => {
+  const api = await import("knot");
+  host.seedFile("file:///downloads/README.md", "other");
+  await dropFilesOn(rootRow, "file:///downloads/README.md");
+  assert.equal(await api.files.readText(`${ROOT}/README.md`), "readme");
+  assert.equal(await api.files.readText(`${ROOT}/README%20copy.md`), "other");
+});
+
+test("a dropped file that cannot be copied is reported and the rest continue", async () => {
+  const api = await import("knot");
+  host.seedFile("file:///downloads/a.txt", "a");
+  const src = rowId(rootId, `${ROOT}/src`);
+  await dropFilesOn(src, "file:///downloads/gone.txt", `${ROOT}/src`, "file:///downloads/a.txt");
+  assert.deepEqual(
+    host.notices().map((notice) => notice.message),
+    ["gone.txt no longer exists", "Cannot put src into itself"],
+  );
+  assert.equal(await api.files.stat(`${ROOT}/src/src`), null);
+  assert.equal(await api.files.readText(`${ROOT}/src/a.txt`), "a");
 });
 
 const FRESH = "file:///work/fresh";

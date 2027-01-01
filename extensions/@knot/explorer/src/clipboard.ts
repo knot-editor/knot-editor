@@ -1,10 +1,10 @@
-// Copy, Cut, and Paste of a file or folder.
+// Copy, Cut, and Paste of a file or folder, and drops onto rows.
 import { commands, files, keymaps, platform } from "knot";
 import type { CommandContext, WindowTarget } from "knot";
 import { describe, object, report, rootsOf, rowFor, showCreated } from "./actions.js";
 import { childUri, copyName } from "./names.js";
 import {
-  COPY, CUT, DROP, nameOf, parentOf, parseRowId, PASTE, rowId, trimmed, VIEW_ID,
+  COPY, CUT, DROP, DROP_FILES, nameOf, parentOf, parseRowId, PASTE, rowId, trimmed, VIEW_ID,
 } from "./rows.js";
 import type { ExplorerState } from "./state.js";
 import { refreshFolder } from "./watch.js";
@@ -114,6 +114,30 @@ async function drop(state: ExplorerState, { arguments: args, target }: CommandCo
   await transfer(state, target.windowTarget, destination.root, source.uri, kind.kind === "directory", directory, value?.copy !== true);
 }
 
+/** The tree's `dropFiles`: copies files dragged from another application into
+ * the folder they were dropped on, or beside a file. One that fails is
+ * reported and the rest continue. */
+async function dropFiles(state: ExplorerState, { arguments: args, target }: CommandContext) {
+  const value = object(args);
+  const targetId = object(value?.target ?? null)?.id;
+  const sources = value?.files;
+  if (typeof targetId !== "string" || !Array.isArray(sources)) return;
+  const destination = parseRowId(targetId);
+  const destinationKind = await files.stat(destination.uri);
+  if (destinationKind === null) return report(`${nameOf(destination.uri)} no longer exists`);
+  const directory = destinationKind.kind === "file" ? parentOf(destination.uri) : destination.uri;
+  for (const uri of sources) {
+    if (typeof uri !== "string") continue;
+    try {
+      const source = await files.stat(uri);
+      if (source === null) await report(`${nameOf(uri)} no longer exists`);
+      else await transfer(state, target.windowTarget, destination.root, uri, source.kind === "directory", directory, false);
+    } catch (error) {
+      await report(`Cannot copy ${nameOf(uri)}: ${describe(error)}`);
+    }
+  }
+}
+
 export async function registerClipboard(state: ExplorerState) {
   const ICONS: Record<string, string> = { [CUT]: "edit.cut", [COPY]: "edit.copy", [PASTE]: "edit.paste" };
   const definitions: [string, string, string, (ctx: CommandContext, selected: boolean) => Promise<void>][] = [
@@ -125,9 +149,11 @@ export async function registerClipboard(state: ExplorerState) {
     await commands.register(name, (ctx) => run(ctx, false), { title, description, icon: ICONS[name]! });
     await commands.registerForView(VIEW_ID, name, (ctx) => run(ctx, true));
   }
-  // The view handler needs the global command of its name.
+  // A view handler needs the global command of its name.
   await commands.register(DROP, (ctx) => drop(state, ctx), { palette: false });
   await commands.registerForView(VIEW_ID, DROP, (ctx) => drop(state, ctx));
+  await commands.register(DROP_FILES, (ctx) => dropFiles(state, ctx), { palette: false });
+  await commands.registerForView(VIEW_ID, DROP_FILES, (ctx) => dropFiles(state, ctx));
   const mod = platform === "macos" ? "cmd" : "ctrl";
   keymaps.bind(`${mod}-x`, CUT, { view: VIEW_ID });
   keymaps.bind(`${mod}-c`, COPY, { view: VIEW_ID });

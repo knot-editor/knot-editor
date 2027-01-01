@@ -218,7 +218,7 @@ Files and folders dragged from another application land on the same
 `dropTarget` rows when the view has a `dropFiles` command, which receives a
 `TreeFileDrop`: `{ files, target: { id, arguments } }`, where `files` are
 `file:` URIs. It has no `copy`, since the system reports no modifiers for these
-drags.
+drags. The explorer always copies them.
 
 ### Read-only generated text
 
