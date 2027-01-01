@@ -34,21 +34,27 @@ cycles, affecting CI, or imposing local Cargo settings on other contributors.
   `split-debuginfo = "unpacked"` also leaks `*.rcgu.o` files from previous
   incremental compilations inside active units (rustc #161824). A small,
   zero-dependency Node ES module (no new language beyond Rust/JS/Node) cleans
-  `<build_directory>/debug/` in tens of milliseconds:
+  `<build_directory>/debug/` in about a second on a 27 GB directory:
   1. **Superseded `.rcgu.o`/`.rcgu.dwo` sessions:** inside each
      `build/<pkg>/<hash>/out/`, group files matching
-     `^.+?\.[^.]+\.([^.]+)\.rcgu\.(?:o|dwo)$` by their session token (covers
+     `^[^.]+\.[^.]+\.([^.]+)\.rcgu\.(?:o|dwo)$` by their session token (not
+     `<crate>.<name>.<hash>-cgu.N.rcgu.o`, which has no session; covers
      macOS `.rcgu.o` and Linux `split-debuginfo = "unpacked"` `.rcgu.dwo`, and
      is a no-op on platforms that do not emit them); when more than one session
      exists, delete older sessions (ranked by newest file `mtimeMs`, keeping
-     the newest session and any session modified within the grace window).
+     the newest session, any that ties with it because it reused every
+     object, and any session modified within the grace window).
   2. **Empty hash directories:** remove empty `build/<pkg>/<hash>/` dirs.
   3. **Age pruning with weekend protection:** delete `build/<pkg>/<hash>/`
      older than 24 hours (workspace packages) or 7 days (third-party packages),
      preserving the newest hash per `(pkg, target)` (keyed by fingerprint
      `.json` basename) so returning after idle days does not force a cold
      rebuild, while keeping all hashes active in the last 24 hours so two
-     worktrees never evict each other. Prune `incremental/<crate>-<hash>/`
+     worktrees never evict each other. Cargo does not touch a unit it reuses,
+     so a unit's dependencies (matched through the fingerprint hashes in its
+     `.json`) count as used when it was built, and are kept whenever it is.
+     Otherwise crates nobody edits, such as `knot-grammars`, would be rebuilt
+     daily. Prune `incremental/<crate>-<hash>/`
      older than 24 hours, preserving the newest per `<crate>`.
   4. **Size cap:** if `<build_directory>/debug` still exceeds `--max-gb`
      (default 20 GB), evict remaining units and incremental caches oldest-first
@@ -97,7 +103,7 @@ runs no longer link the benches, and the handler linking test lives in the
 `knot-app` test binary. See [development](../development.md). The `platforms`
 CI job's new test command has only been run on macOS locally, not on Windows.
 
-### 2. Layout-aware build-directory sweeper and unit tests
+### 2. 🚧 Layout-aware build-directory sweeper and unit tests
 
 **Deliverables**
 - Zero-dependency Node sweeper `scripts/sweep-target.mjs` for Cargo's

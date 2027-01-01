@@ -69,7 +69,7 @@ to `main`:
   nextest. Clippy and tests use the committed `Cargo.lock`
   through `--locked`.
 - The check-ci-setup job runs actionlint on every workflow file and tests the
-  nightly cask rendering.
+  nightly cask rendering, release notes, and target sweeping scripts.
 - The platforms job runs on macOS and Windows. It tests handler
   declarations, linked inventory discovery, the `knot-terminal` crate,
   `knot-webview`, `knot-cli`, `knot-model` (`watch`, `launch_socket`,

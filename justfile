@@ -19,11 +19,12 @@ lint: ext-deps
 test: ext-deps
     cargo nextest run --workspace --tests
 
-# Lint the GitHub Actions workflows and test the cask and release notes scripts
+# Lint the GitHub Actions workflows and test the cask, release notes, and sweep scripts
 check-ci-setup:
     actionlint
     scripts/test-render-cask.sh
     scripts/test-release-notes.sh
+    node --test scripts/test-sweep-target.mjs
 
 # Format Rust sources
 fmt:
