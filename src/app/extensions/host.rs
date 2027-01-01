@@ -76,8 +76,6 @@ use crate::app::{
 
 use commands::route_nested_command;
 pub(crate) use commands::{start_global_command, start_view_command};
-#[cfg(test)]
-pub(crate) use contracts::completion_provider_count;
 pub(crate) use contracts::{
     call_paste_provider, completion_providers, send_completion_requests, start_completion,
 };
@@ -85,25 +83,21 @@ use editor_handles::{EditorHandle, InputRecording, UndoGroup};
 #[cfg(test)]
 pub(crate) use entitlement_toggles::{EntitlementCandidate, EntitlementCandidateState};
 use file_watches::FileWatch;
-#[cfg(test)]
-pub(crate) use file_watches::file_watch_count;
 pub(crate) use memory_report::memory_report;
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) use observation::reset_launched_for_test;
 use observation::{SymbolsWatch, application_document_info};
 pub(crate) use observation::{application_changed, launched, trust_changed, view_state_changed};
-#[cfg(test)]
-pub(crate) use observation::{setting_observer_count, symbol_watch_count};
 #[cfg(test)]
 pub(crate) use startup::setting_warnings;
 pub(crate) use startup::{
     StartupReportSnapshot, StartupState, startup_report, startup_report_text,
 };
-#[cfg(test)]
-use startup::{graph_for_package, render_startup_report};
 pub(crate) use storage::quit_after_storage;
+#[cfg(test)]
+pub(crate) use testing::{
+    completion_provider_count, file_watch_count, setting_observer_count, symbol_watch_count,
+};
 #[cfg(any(test, feature = "test-support"))]
-pub(crate) use testing::pool;
+pub(crate) use testing::{pool, reset_launched_for_test};
 pub(crate) use views::{
     apply_retained_layout, attach_view_instance, close_hidden_composites, detach_view_instance,
     empty_center_view, route_tree_event, view_definitions, view_definitions_in,

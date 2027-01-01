@@ -80,8 +80,6 @@ mod transient;
 mod views;
 mod web;
 pub(crate) use buffers::*;
-#[cfg(test)]
-pub(crate) use chrome::{ClipboardArguments, write_clipboard};
 pub(crate) use commands::*;
 pub(crate) use contracts::*;
 pub(crate) use documents::*;
@@ -223,6 +221,7 @@ pub(crate) enum OpenError {
 
 #[cfg(test)]
 mod tests {
+    use super::chrome::{ClipboardArguments, write_clipboard};
     use super::*;
     use crate::app::product::driver::{install_host, install_host_with_storage};
     use crate::test_support::settle;

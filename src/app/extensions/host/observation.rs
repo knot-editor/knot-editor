@@ -39,23 +39,6 @@ pub(crate) fn launched(cx: &mut App) {
     application_changed(cx);
 }
 
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) fn reset_launched_for_test(cx: &mut App) {
-    if cx.has_global::<ApplicationLaunched>() {
-        cx.remove_global::<ApplicationLaunched>();
-    }
-}
-
-#[cfg(test)]
-pub(crate) fn symbol_watch_count(cx: &App) -> usize {
-    entity(cx).map_or(0, |host| host.read(cx).symbol_watches.len())
-}
-
-#[cfg(test)]
-pub(crate) fn setting_observer_count(cx: &App) -> usize {
-    entity(cx).map_or(0, |host| host.read(cx).setting_observers.len())
-}
-
 /// Follows one document's symbols for one subscription, as `FoldWatch` follows
 /// an editor's folds.
 pub(super) struct SymbolsWatch {

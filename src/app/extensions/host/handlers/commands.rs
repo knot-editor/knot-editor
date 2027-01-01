@@ -67,23 +67,6 @@ impl RegisterCommandArguments {
     }
 }
 
-/// The registration of a command by its name alone.
-#[cfg(test)]
-impl From<&str> for RegisterCommandArguments {
-    fn from(name: &str) -> Self {
-        Self {
-            name: name.into(),
-            title: None,
-            description: None,
-            palette: true,
-            keywords: Vec::new(),
-            icon: None,
-            when: Condition::default(),
-            opens: false,
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct RegisterViewArguments {
     pub view_kind: String,

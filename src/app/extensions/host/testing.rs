@@ -2,6 +2,8 @@
 
 use super::*;
 
+use super::observation::ApplicationLaunched;
+
 #[cfg(test)]
 pub(super) const PRIMARY_FIXTURE: &str = r#"
 import * as knot from "knot"; const { commands, editor, workbench } = knot;
@@ -222,4 +224,60 @@ impl ProductExtensionHost {
         }
         self.drain_command_events(cx);
     }
+}
+
+impl ProductExtensionHost {
+    pub(crate) fn start_installed_extensions(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+        let _ = self.start_installed_extensions_with_completion(root, cx);
+    }
+
+    /// Stop one package with a terminating unload, as quitting would.
+    pub(crate) fn unload_package_for_test(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(key) = self.package_keys.get(name).copied() {
+            self.unload_lifecycle(key, cx);
+        }
+    }
+}
+
+#[cfg(test)]
+impl ProductExtensionHost {
+    pub(crate) fn open_recording_count(&self) -> usize {
+        self.recordings.len()
+    }
+
+    pub(crate) fn open_undo_group_count(&self) -> usize {
+        self.undo_groups.len()
+    }
+
+    pub(crate) fn storage_stopping(&self) -> bool {
+        self.storage_stopping
+    }
+}
+
+pub(crate) fn reset_launched_for_test(cx: &mut App) {
+    if cx.has_global::<ApplicationLaunched>() {
+        cx.remove_global::<ApplicationLaunched>();
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn completion_provider_count(cx: &App) -> usize {
+    entity(cx)
+        .map(|host| host.read(cx).completion_providers().len())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+pub(crate) fn file_watch_count(cx: &App) -> usize {
+    entity(cx).map_or(0, |host| host.read(cx).file_watches.len())
+}
+
+#[cfg(test)]
+pub(crate) fn symbol_watch_count(cx: &App) -> usize {
+    entity(cx).map_or(0, |host| host.read(cx).symbol_watches.len())
+}
+
+#[cfg(test)]
+pub(crate) fn setting_observer_count(cx: &App) -> usize {
+    entity(cx).map_or(0, |host| host.read(cx).setting_observers.len())
 }

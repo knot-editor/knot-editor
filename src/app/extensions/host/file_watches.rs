@@ -21,11 +21,6 @@ pub(super) enum FileFeed {
     },
 }
 
-#[cfg(test)]
-pub(crate) fn file_watch_count(cx: &App) -> usize {
-    entity(cx).map_or(0, |host| host.read(cx).file_watches.len())
-}
-
 impl ProductExtensionHost {
     /// Starts reporting batches under `uri` to the caller's listener, with a
     /// future that resolves once the watch is live.

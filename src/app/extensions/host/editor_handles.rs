@@ -657,11 +657,6 @@ impl ProductExtensionHost {
         id
     }
 
-    #[cfg(test)]
-    pub(crate) fn open_recording_count(&self) -> usize {
-        self.recordings.len()
-    }
-
     /// End recording `id` and take what it collected; nothing when it already
     /// ended.
     pub(super) fn finish_recording(
@@ -737,11 +732,6 @@ impl ProductExtensionHost {
             },
         );
         Some(id)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn open_undo_group_count(&self) -> usize {
-        self.undo_groups.len()
     }
 
     pub(super) fn end_undo_group(&mut self, owner: ExtensionKey, id: u64, cx: &mut App) {

@@ -5,7 +5,7 @@ use knot_protocol::{
 
 use super::*;
 use crate::app::commands::catalog::CommandCatalog;
-use crate::app::declared_host as declared;
+use crate::app::extensions::host::handlers as declared;
 use knot_protocol::declarations::{DeclaredRequest, Handler};
 use knot_protocol::{HostRequest, RequestId};
 

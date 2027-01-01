@@ -204,11 +204,6 @@ impl TextSearches {
     pub(crate) fn remove_owned_by(&mut self, owner: ExtensionKey) {
         self.live.retain(|_, search| search.owner != owner);
     }
-
-    #[cfg(test)]
-    pub(crate) fn len(&self) -> usize {
-        self.live.len()
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]
@@ -441,6 +436,8 @@ fn protocol_lines(lines: Vec<files::TextSearchLine>) -> Vec<knot_protocol::TextS
         .collect()
 }
 
+#[cfg(test)]
+mod testing;
 #[cfg(test)]
 mod tests {
     use super::*;

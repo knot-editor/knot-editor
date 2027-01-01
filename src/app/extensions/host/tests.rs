@@ -1,3 +1,4 @@
+use super::startup::graph_for_package;
 use super::*;
 use crate::app::product::driver::install_host;
 use crate::test_support::settle;

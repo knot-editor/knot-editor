@@ -1,3 +1,4 @@
+use super::startup::render_startup_report;
 use super::*;
 
 fn entry(name: Option<&str>, directory: &str, result: LoadResult) -> LoadEntry {

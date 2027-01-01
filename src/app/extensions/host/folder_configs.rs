@@ -307,15 +307,6 @@ impl ProductExtensionHost {
         );
     }
 
-    /// Each configured root, with whether its lifecycle is live.
-    #[cfg(test)]
-    pub(crate) fn folder_config_states(&self) -> std::collections::BTreeMap<String, bool> {
-        self.folder_configs
-            .iter()
-            .map(|(folder, config)| (folder.clone(), config.key.is_some()))
-            .collect()
-    }
-
     /// Forget that `key` runs a folder configuration, as its lifecycle ended.
     pub(super) fn remove_folder_config_lifecycle(&mut self, key: ExtensionKey, cx: &mut gpui::App) {
         for config in self.folder_configs.values_mut() {
@@ -331,3 +322,6 @@ impl ProductExtensionHost {
 pub(super) fn folder_label(root: &ResourceUri) -> String {
     format!("Folder configuration of {}", root.display_path())
 }
+
+#[cfg(test)]
+mod testing;

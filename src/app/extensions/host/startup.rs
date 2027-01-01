@@ -228,11 +228,6 @@ impl ProductExtensionHost {
         self.bundled = packages;
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn start_installed_extensions(&mut self, root: PathBuf, cx: &mut Context<Self>) {
-        let _ = self.start_installed_extensions_with_completion(root, cx);
-    }
-
     pub(super) fn start_installed_extensions_with_completion(
         &mut self,
         root: PathBuf,
@@ -486,14 +481,6 @@ impl ProductExtensionHost {
         }
         let grants = cx.update(|cx| entitlements::grants(cx));
         entitlement_policy::not_loaded_cause(package, &grants)
-    }
-
-    /// Stop one package with a terminating unload, as quitting would.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn unload_package_for_test(&mut self, name: &str, cx: &mut Context<Self>) {
-        if let Some(key) = self.package_keys.get(name).copied() {
-            self.unload_lifecycle(key, cx);
-        }
     }
 
     /// Stop one package with a terminating unload, rediscover it (bundled

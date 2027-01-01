@@ -18,8 +18,6 @@ mod composite_view;
 mod convert;
 mod documents;
 mod editor;
-#[cfg(test)]
-pub(crate) use extensions::host::handlers as declared_host;
 mod extensions;
 mod file_index;
 mod file_watch;

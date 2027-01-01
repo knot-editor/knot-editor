@@ -37,13 +37,6 @@ impl NativeContractCall {
     }
 }
 
-#[cfg(test)]
-pub(crate) fn completion_provider_count(cx: &App) -> usize {
-    entity(cx)
-        .map(|host| host.read(cx).completion_providers().len())
-        .unwrap_or_default()
-}
-
 /// The `completion` providers a completion of `resource` asks, oldest first;
 /// none without an extension host.
 pub(crate) fn completion_providers(

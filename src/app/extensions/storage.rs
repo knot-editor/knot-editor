@@ -32,16 +32,6 @@ impl ExtensionStorage {
         }
     }
 
-    /// Storage whose databases live only as long as it does, for tests that
-    /// need no files.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn in_memory(executor: BackgroundExecutor) -> Self {
-        Self {
-            storage: plain::ExtensionStorage::in_memory(),
-            executor,
-        }
-    }
-
     pub(crate) fn for_owner(&self, owner: StorageOwner) -> OwnerStorage {
         OwnerStorage {
             storage: self.storage.for_owner(owner),
@@ -93,26 +83,12 @@ impl OwnerStorage {
     pub(crate) fn delete(&self, key: String) -> Task<Result<(), StorageError>> {
         self.executor.spawn(self.storage.delete(key))
     }
-
-    #[cfg(test)]
-    pub(crate) fn write_with_gate(
-        &self,
-        started: std::sync::mpsc::Sender<()>,
-        resume: std::sync::mpsc::Receiver<()>,
-    ) -> Task<Result<(), StorageError>> {
-        self.executor
-            .spawn(self.storage.write_with_gate(started, resume))
-    }
 }
 
 #[cfg(any(test, feature = "test-support"))]
-pub(crate) fn test_executor() -> BackgroundExecutor {
-    static EXECUTOR: std::sync::OnceLock<BackgroundExecutor> = std::sync::OnceLock::new();
-    EXECUTOR
-        .get_or_init(|| BackgroundExecutor::new(Arc::new(gpui::ThreadedDispatcher::new())))
-        .clone()
-}
-
+mod testing;
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) use testing::test_executor;
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};
