@@ -809,33 +809,10 @@ impl KnotWindow {
         cx: &mut Context<Self>,
     ) {
         if event.keystroke.key == "escape"
-            && let Some(resize) = self.split_resize.take()
+            && let Some(drag) = self.divider_drag.take()
         {
-            self.workbench.update(cx, |workbench, _| {
-                // Restore exactly: the ratio may sit past the minimum share
-                // after an extreme drag.
-                workbench.set_split_ratio_bounded(resize.boundary, resize.start_ratio, 0., 1.);
-            });
-            cx.stop_propagation();
-            cx.notify();
-            return;
-        }
-        if event.keystroke.key == "escape"
-            && let Some(resize) = self.slot_resize.take()
-        {
-            self.workbench.update(cx, |workbench, _| {
-                workbench.set_side_share(resize.side, resize.start_share);
-            });
-            cx.stop_propagation();
-            cx.notify();
-            return;
-        }
-        if event.keystroke.key == "escape"
-            && let Some(resize) = self.dock_resize.take()
-        {
-            self.workbench.update(cx, |workbench, _| {
-                workbench.set_side_extent(resize.dock, resize.start_size);
-            });
+            self.workbench
+                .update(cx, |workbench, _| drag.cancel(workbench));
             cx.stop_propagation();
             cx.notify();
             return;
@@ -897,72 +874,17 @@ impl KnotWindow {
                 native_window.on_mouse_event(
                     move |event: &MouseMoveEvent, phase, native_window, cx| {
                         if phase == DispatchPhase::Capture
+                            && event.dragging()
                             && let Some(window) = resize_window.upgrade()
+                            && let Some(drag) = window.read(cx).divider_drag
                         {
-                            if let Some(resize) = window.read(cx).split_resize
-                                && event.dragging()
-                            {
-                                let delta = event.position - resize.start_pointer;
-                                let delta = if resize.horizontal { delta.x } else { delta.y };
-                                let extent = resize.extent.max(1.);
-                                let limit = (MIN_DRAGGED_PANE_SIZE / extent).min(0.5);
-                                let ratio = resize.start_ratio + f32::from(delta) / extent;
-                                window.update(cx, |window, cx| {
-                                    window.workbench.update(cx, |workbench, _| {
-                                        workbench.set_split_ratio_bounded(
-                                            resize.boundary,
-                                            ratio,
-                                            limit,
-                                            1. - limit,
-                                        );
-                                    });
-                                    cx.notify();
+                            window.update(cx, |window, cx| {
+                                window.workbench.update(cx, |workbench, _| {
+                                    drag.drag(event.position, workbench);
                                 });
-                                return;
-                            }
-                            if let Some(resize) = window.read(cx).slot_resize
-                                && event.dragging()
-                            {
-                                let delta = event.position - resize.start_pointer;
-                                let delta = if resize.side == DockLocation::Bottom {
-                                    delta.x
-                                } else {
-                                    delta.y
-                                };
-                                let share =
-                                    resize.start_share + f32::from(delta) / resize.extent.max(1.);
-                                window.update(cx, |window, cx| {
-                                    window.workbench.update(cx, |workbench, _| {
-                                        workbench.set_side_share(resize.side, share);
-                                    });
-                                    cx.notify();
-                                });
-                                return;
-                            }
-                            let resize = window.read(cx).dock_resize;
-                            if let Some(resize) = resize
-                                && event.dragging()
-                            {
-                                let delta = event.position - resize.start_pointer;
-                                let size = match resize.dock {
-                                    crate::app::workbench::DockLocation::Left => {
-                                        resize.start_size + f32::from(delta.x)
-                                    }
-                                    crate::app::workbench::DockLocation::Right => {
-                                        resize.start_size - f32::from(delta.x)
-                                    }
-                                    crate::app::workbench::DockLocation::Bottom => {
-                                        resize.start_size - f32::from(delta.y)
-                                    }
-                                };
-                                window.update(cx, |window, cx| {
-                                    window.workbench.update(cx, |workbench, _| {
-                                        workbench.set_side_extent(resize.dock, size);
-                                    });
-                                    cx.notify();
-                                });
-                                return;
-                            }
+                                cx.notify();
+                            });
+                            return;
                         }
                         if phase == DispatchPhase::Capture
                             && cx.has_active_drag()
@@ -990,33 +912,18 @@ impl KnotWindow {
                             .iter()
                             .for_each(|entry| entry.state.borrow_mut().resource_preview = None);
                         if let Some(window) = resize_window.upgrade()
-                            && window.read(cx).split_resize.is_some()
-                        {
-                            // The settled ratio reaches the window layout through
-                            // the view-state debounce that notification restarts.
-                            window.update(cx, |window, cx| {
-                                window.split_resize = None;
-                                cx.notify();
-                            });
-                        }
-                        if let Some(window) = resize_window.upgrade()
-                            && window.read(cx).dock_resize.is_some()
+                            && let Some(drag) = window.read(cx).divider_drag
                         {
                             window.update(cx, |window, cx| {
-                                window.dock_resize = None;
-                                // A settled resize is a user customization; equal
-                                // snapshots are no-ops, so release without movement
-                                // never reaches storage.
-                                window.publish_tool_layout(cx);
-                                cx.notify();
-                            });
-                        }
-                        if let Some(window) = resize_window.upgrade()
-                            && window.read(cx).slot_resize.is_some()
-                        {
-                            window.update(cx, |window, cx| {
-                                window.slot_resize = None;
-                                window.publish_tool_layout(cx);
+                                window.divider_drag = None;
+                                // A settled tool resize is a user customization;
+                                // equal snapshots are no-ops, so release without
+                                // movement never reaches storage. A settled split
+                                // ratio reaches the window layout through the
+                                // view-state debounce that notification restarts.
+                                if !matches!(drag.target, DividerTarget::Split { .. }) {
+                                    window.publish_tool_layout(cx);
+                                }
                                 cx.notify();
                             });
                         }

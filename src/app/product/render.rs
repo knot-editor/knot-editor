@@ -294,48 +294,39 @@ impl KnotWindow {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                    match divider {
-                        Divider::Dock(dock) => {
-                            let size = this.workbench.read(cx).side_extent(dock);
-                            if let Some(size) = size {
-                                this.dock_resize = Some(DockResizeDrag {
-                                    dock,
-                                    start_pointer: event.position,
-                                    start_size: size,
-                                });
-                            }
-                        }
-                        Divider::Slots(side) => {
-                            let workbench = this.workbench.read(cx);
-                            let share = workbench.side_share(side);
-                            let extent = this.tab_drag.borrow().side_extent(workbench, side);
-                            if let (Some(share), Some(extent)) = (share, extent) {
-                                this.slot_resize = Some(SlotResizeDrag {
-                                    side,
-                                    start_pointer: event.position,
-                                    start_share: share,
-                                    extent,
-                                });
-                            }
-                        }
-                        Divider::Split(boundary) => {
-                            let ratio = this.workbench.read(cx).split_ratio(boundary);
-                            let bounds = this.tab_drag.borrow().split_bounds(boundary);
-                            if let (Some(ratio), Some(bounds)) = (ratio, bounds) {
-                                this.split_resize = Some(SplitResizeDrag {
+                    let workbench = this.workbench.read(cx);
+                    let areas = this.tab_drag.borrow();
+                    let started = match divider {
+                        Divider::Dock(dock) => workbench
+                            .side_extent(dock)
+                            .map(|size| (DividerTarget::Dock(dock), size)),
+                        Divider::Slots(side) => workbench
+                            .side_share(side)
+                            .zip(areas.side_extent(workbench, side))
+                            .map(|(share, extent)| (DividerTarget::Slots { side, extent }, share)),
+                        Divider::Split(boundary) => workbench
+                            .split_ratio(boundary)
+                            .zip(areas.split_bounds(boundary))
+                            .map(|(ratio, bounds)| {
+                                let extent = if horizontal {
+                                    bounds.size.width
+                                } else {
+                                    bounds.size.height
+                                };
+                                let target = DividerTarget::Split {
                                     boundary,
                                     horizontal,
-                                    start_pointer: event.position,
-                                    start_ratio: ratio,
-                                    extent: if horizontal {
-                                        f32::from(bounds.size.width)
-                                    } else {
-                                        f32::from(bounds.size.height)
-                                    },
-                                });
-                            }
-                        }
-                    }
+                                    extent: f32::from(extent),
+                                };
+                                (target, ratio)
+                            }),
+                    };
+                    drop(areas);
+                    this.divider_drag = started.map(|(target, start)| DividerDrag {
+                        target,
+                        start_pointer: event.position,
+                        start,
+                    });
                     cx.stop_propagation();
                     cx.notify();
                 }),

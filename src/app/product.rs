@@ -822,8 +822,7 @@ pub(crate) struct KnotWindow {
     /// activates once it does.
     activate_on_attach: bool,
     tab_drag: std::rc::Rc<RefCell<tab_drag::TabDragState>>,
-    dock_resize: Option<DockResizeDrag>,
-    slot_resize: Option<SlotResizeDrag>,
+    divider_drag: Option<DividerDrag>,
     /// The open menu of a tool stripe button or tool window header.
     stripe_menu: Option<crate::app::popup_menu::PopupMenu>,
     /// Where each tool window's options button (⋮) was last painted.
@@ -837,7 +836,6 @@ pub(crate) struct KnotWindow {
     dropdown_generation: u64,
     /// Whether a stripe button is being dragged, which shows empty stripes.
     stripe_dragging: std::rc::Rc<std::cell::Cell<bool>>,
-    split_resize: Option<SplitResizeDrag>,
     recent_walk: Option<knot_model::workbench::RecentWalk>,
     /// The pane rendered over the whole workbench, while it stays focused.
     maximized: Option<PaneId>,
@@ -993,33 +991,74 @@ impl ContributedView {
     }
 }
 
+/// A divider being dragged: where the pointer and the value it resizes
+/// started.
 #[derive(Clone, Copy)]
-struct DockResizeDrag {
-    dock: DockLocation,
+struct DividerDrag {
+    target: DividerTarget,
     start_pointer: Point<Pixels>,
-    start_size: f32,
+    start: f32,
 }
 
-/// The divider between a side's two tool windows being dragged: the first
-/// window's share of the side at the start, and the painted extent along the
-/// split.
+/// The value a divider drag resizes. `extent` is the painted size, along the
+/// drag, of what the value divides.
 #[derive(Clone, Copy)]
-struct SlotResizeDrag {
-    side: DockLocation,
-    start_pointer: Point<Pixels>,
-    start_share: f32,
-    extent: f32,
+enum DividerTarget {
+    /// A side's absolute size.
+    Dock(DockLocation),
+    /// The first tool window's share of a side.
+    Slots { side: DockLocation, extent: f32 },
+    /// The ratio of the split identified by its boundary pane.
+    Split {
+        boundary: PaneId,
+        horizontal: bool,
+        extent: f32,
+    },
 }
 
-/// An ordinary divider being dragged: its split, identified by its boundary
-/// pane, and the split's painted extent along its direction.
-#[derive(Clone, Copy)]
-struct SplitResizeDrag {
-    boundary: PaneId,
-    horizontal: bool,
-    start_pointer: Point<Pixels>,
-    start_ratio: f32,
-    extent: f32,
+impl DividerDrag {
+    /// Resize to where the pointer is.
+    fn drag(self, pointer: Point<Pixels>, workbench: &mut Workbench) {
+        let delta = pointer - self.start_pointer;
+        let (x, y) = (f32::from(delta.x), f32::from(delta.y));
+        match self.target {
+            DividerTarget::Dock(dock) => {
+                let growth = match dock {
+                    DockLocation::Left => x,
+                    DockLocation::Right => -x,
+                    DockLocation::Bottom => -y,
+                };
+                workbench.set_side_extent(dock, self.start + growth);
+            }
+            DividerTarget::Slots { side, extent } => {
+                let delta = if side == DockLocation::Bottom { x } else { y };
+                workbench.set_side_share(side, self.start + delta / extent.max(1.));
+            }
+            DividerTarget::Split {
+                boundary,
+                horizontal,
+                extent,
+            } => {
+                let delta = if horizontal { x } else { y };
+                let extent = extent.max(1.);
+                let limit = (MIN_DRAGGED_PANE_SIZE / extent).min(0.5);
+                let ratio = self.start + delta / extent;
+                workbench.set_split_ratio_bounded(boundary, ratio, limit, 1. - limit);
+            }
+        }
+    }
+
+    /// Restore the value from before the drag.
+    fn cancel(self, workbench: &mut Workbench) {
+        match self.target {
+            DividerTarget::Dock(dock) => workbench.set_side_extent(dock, self.start),
+            DividerTarget::Slots { side, .. } => workbench.set_side_share(side, self.start),
+            // The ratio may sit past the minimum a drag keeps.
+            DividerTarget::Split { boundary, .. } => {
+                workbench.set_split_ratio_bounded(boundary, self.start, 0., 1.);
+            }
+        }
+    }
 }
 
 /// The smallest extent, in logical pixels, a divider drag leaves either side.
@@ -1081,8 +1120,7 @@ impl KnotWindow {
             native_window: None,
             activate_on_attach: false,
             tab_drag: Default::default(),
-            dock_resize: None,
-            slot_resize: None,
+            divider_drag: None,
             stripe_menu: None,
             tool_options_bounds: Default::default(),
             list_dropdown: None,
@@ -1090,7 +1128,6 @@ impl KnotWindow {
             surface_menu: None,
             menu_tree: None,
             stripe_dragging: Default::default(),
-            split_resize: None,
             recent_walk: None,
             maximized: None,
             hidden_maximized: Vec::new(),
