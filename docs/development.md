@@ -93,14 +93,16 @@ to `main`:
   platforms; the macOS and Windows nightly workflows run it on their
   respective platforms.
 
-The [audit workflow](../.github/workflows/audit.yml) runs `cargo deny --locked
---workspace check` against [`deny.toml`](../deny.toml) (advisories, licenses,
-sources, and new duplicate crate versions across all target platforms) and
-`npm --prefix scripts/extensions audit`. It runs on pull requests and pushes to
-`main` only when `Cargo.lock`, a `Cargo.toml`, `deny.toml`,
-`scripts/extensions/package-lock.json`, or the workflow file changes, so a
-newly published advisory never fails an unrelated change. It also runs weekly
-and on demand to find new advisories against existing dependencies.
+The [dependencies workflow](../.github/workflows/dependencies.yml) runs `cargo
+deny --locked --workspace check bans licenses sources` against
+[`deny.toml`](../deny.toml) (licenses, sources, and new duplicate crate versions
+across all target platforms) on pull requests and pushes to `main` that change
+`Cargo.lock`, a `Cargo.toml`, `deny.toml`, or the workflow file.
+
+The [audit workflow](../.github/workflows/audit.yml) checks for security
+advisories and yanked crates with `cargo deny --locked --workspace check
+advisories` and `npm --prefix scripts/extensions audit`. It runs only weekly and
+on demand, so a newly published advisory never fails a push or a pull request.
 
 The [sanitize workflow](../.github/workflows/sanitize.yml) runs weekly, on
 demand, and when its workflow file changes, on Ubuntu 24.04. It builds
