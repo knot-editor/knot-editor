@@ -1,7 +1,6 @@
 // The `:marks` listing: Vim's table of marks as the text of a read-only tab,
 // where each row jumps to its mark.
-import { buffers, commands, icons, settings, windows, workbench } from "knot";
-import { utf8Length } from "./text.js";
+import { buffers, commands, icons, settings, utf8Length, windows, workbench } from "knot";
 import type { CompositeInstance, CompositeRegistration, ContributionCommand, DocumentId, EditorContribution, ViewNodeInfo, WindowTarget } from "knot";
 
 // The theme's colors for generated text.

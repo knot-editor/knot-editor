@@ -1,7 +1,18 @@
 // Runs the Ex line `:` opens in one followed editor, over native commands
 // and document-scoped settings, and returns the message it leaves.
 import type { FileRow } from "@knot/search-everywhere";
-import { commands, completion, documents, files, settings, windows, workbench, workspaces } from "knot";
+import {
+  commands,
+  completion,
+  documents,
+  errorCode,
+  files,
+  settings,
+  utf8Length,
+  windows,
+  workbench,
+  workspaces,
+} from "knot";
 import type { DocumentId, InputCompletion, ViewTarget } from "knot";
 import {
   type Address, type BooleanOption, bufferCompletionTarget, completeEx, directoryOf, type ExCommand, fileCompletionTarget, parseEx, pathOfUri, resolvePath,
@@ -13,7 +24,7 @@ import { translateReplacement } from "./pattern.js";
 import { type MarkRow, renderMarks, showMarks } from "./marks.js";
 import { sortLines } from "./sort.js";
 import { compile, IGNORE_CASE, invalidPattern, searchSettings, SMART_CASE } from "./search.js";
-import { firstNonBlank, utf8Length } from "./text.js";
+import { firstNonBlank } from "./text.js";
 
 /** The files `query` lists, or none when no package serves the list or its
  * call fails, as when it is restarting. */
@@ -444,7 +455,7 @@ async function substitute(state: State, command: Extract<ExCommand, { kind: "sub
     await moveTo(state, fresh, { line, col: firstNonBlank(await fresh.text(line)) });
     return count > REPORT ? `${plural(count, "substitution")} on ${plural(matched.size, "line")}` : null;
   } catch (error) {
-    const code = (error as { code?: string }).code;
+    const code = errorCode(error);
     if (code === "RevisionConflict") return "The buffer changed during the substitution";
     const message = invalidPattern(error);
     if (message === null) throw error;
@@ -496,7 +507,7 @@ async function baseDirectory(state: State): Promise<string | null> {
 
 /** The code of a failed host call, or its text. */
 function failure(error: unknown): string {
-  return (error as { code?: string }).code ?? String(error);
+  return errorCode(error) ?? String(error);
 }
 
 async function save(state: State): Promise<null> {
@@ -567,7 +578,7 @@ async function revert(state: Documented): Promise<string | null> {
   try {
     await documents.reload(state.document);
   } catch (error) {
-    return (error as { code?: string }).code === "ResourceNotFound" ? "E32: No file name" : `Cannot reload: ${failure(error)}`;
+    return errorCode(error) === "ResourceNotFound" ? "E32: No file name" : `Cannot reload: ${failure(error)}`;
   }
   return null;
 }

@@ -2,7 +2,7 @@
 // editor, shown after the line once the caret rests. The backend blames the
 // baseline's lines; the diff hunks the gutter uses map them to the buffer's, so
 // no backend call follows an edit.
-import { diff, settings, themes, windows, workbench } from "knot";
+import { diff, errorCode, isGone, settings, themes, windows, workbench } from "knot";
 import type { Buffer, Disposable, DiffHunk, DocumentId, EditorAnnotation, EditorHandle, ViewNodeTarget, WindowInfo, WindowTarget } from "knot";
 
 export type Commit = {
@@ -196,11 +196,6 @@ type Follow = {
   forced: boolean;
 };
 
-function isGone(error: unknown) {
-  const code = (error as { code?: string }).code;
-  return code === "InvalidTarget" || code === "BufferClosed" || code === "Cancelled";
-}
-
 /** Shows the blame of the caret line in each window's active editor. */
 export async function createCurrentLine({ source }: BlameDeps): Promise<CurrentLine> {
   const follows = new Map<WindowTarget, Follow>();
@@ -213,7 +208,7 @@ export async function createCurrentLine({ source }: BlameDeps): Promise<CurrentL
       const { revision } = await buffer.snapshot({ startByteOffset: 0, endByteOffset: 0 });
       await handle.setDecorations([], { ifRevision: revision });
     } catch (error) {
-      if (!isGone(error) && (error as { code?: string }).code !== "RevisionConflict") throw error;
+      if (!isGone(error) && errorCode(error) !== "RevisionConflict") throw error;
     }
   }
 
@@ -255,7 +250,7 @@ export async function createCurrentLine({ source }: BlameDeps): Promise<CurrentL
           await paint(follow);
         } catch (error) {
           // An edit raced the diff: its own notification paints again.
-          if ((error as { code?: string }).code !== "RevisionConflict") throw error;
+          if (errorCode(error) !== "RevisionConflict") throw error;
         }
       } while (follow.pending);
     } catch (error) {
@@ -399,7 +394,7 @@ export function createColumn({ source }: BlameDeps): Column {
           await fill(column);
         } catch (error) {
           // An edit raced the diff: its own notification fills again.
-          if ((error as { code?: string }).code !== "RevisionConflict") throw error;
+          if (errorCode(error) !== "RevisionConflict") throw error;
         }
       } while (column.pending);
     } catch (error) {

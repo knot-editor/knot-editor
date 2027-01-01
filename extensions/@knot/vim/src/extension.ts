@@ -5,7 +5,7 @@
 // `vim.insert` context, where typing is native and Escape returns to normal
 // mode; replace mode is the `vim.replace` context, where typed text and the
 // keys that edit come here to type over the text.
-import { commands, documents, keymaps, settings, storage, windows, workbench } from "knot";
+import { commands, documents, errorCode, keymaps, settings, storage, windows, workbench } from "knot";
 import type {
   CommandContext, DocumentId, DocumentPresentation, EditorHandle, EditorSelection, JsonValue, RecordedCommand, StatusItem, ViewNodeTarget, ViewTarget, WindowInfo, WindowTarget,
 } from "knot";
@@ -292,7 +292,7 @@ class Vim {
       handle = await workbench.editor(target);
     } catch (error) {
       // The view may have closed meanwhile.
-      if ((error as { code?: string }).code === "InvalidTarget") return null;
+      if (errorCode(error) === "InvalidTarget") return null;
       throw error;
     }
     const state: Followed = {
@@ -540,7 +540,7 @@ class Vim {
         await invokeRecorded(this.shared, command, args);
       }
     } catch (error) {
-      const code = (error as { code?: string }).code;
+      const code = errorCode(error);
       if (code !== "InvalidTarget" && code !== "BufferClosed") throw error;
       return false;
     }
@@ -658,7 +658,7 @@ async function whileOpen(body: () => Promise<void>) {
   try {
     await body();
   } catch (error) {
-    const code = (error as { code?: string }).code;
+    const code = errorCode(error);
     if (code !== "InvalidTarget" && code !== "BufferClosed") throw error;
   }
 }

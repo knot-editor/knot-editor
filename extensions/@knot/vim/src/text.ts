@@ -1,5 +1,6 @@
 // Text math on one line, in the UTF-16 columns JavaScript strings index by.
 // Columns always sit on a code point boundary.
+import { utf8Length } from "knot";
 
 /** The column after the code point at `col`. */
 export function nextColumn(text: string, col: number): number {
@@ -21,21 +22,6 @@ export function lastColumn(text: string): number {
 export function firstNonBlank(text: string): number {
   const index = text.search(/[^ \t]/);
   return index === -1 ? lastColumn(text) : index;
-}
-
-/** The UTF-8 length of `text`, the unit of buffer offsets. */
-export function utf8Length(text: string): number {
-  let length = 0;
-  for (let index = 0; index < text.length; index++) {
-    const unit = text.charCodeAt(index);
-    if (unit < 0x80) length += 1;
-    else if (unit < 0x800) length += 2;
-    else if (isHighSurrogate(unit) && index + 1 < text.length) {
-      length += 4;
-      index++;
-    } else length += 3;
-  }
-  return length;
 }
 
 /** The column `bytes` UTF-8 bytes into `text`. */

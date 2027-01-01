@@ -1,6 +1,6 @@
 // New File, New Folder, Rename, and Delete: inline editing on the row they
 // act on, then the file operation, then the tree follows.
-import { commands, documents, files, keymaps, platform, workbench, workspaces } from "knot";
+import { commands, documents, errorCode, files, keymaps, platform, workbench, workspaces } from "knot";
 import type { CommandContext, JsonValue, WindowTarget } from "knot";
 import { childUri, pathSegments, renameSelection } from "./names.js";
 import { chainLister } from "./chains.js";
@@ -30,7 +30,7 @@ export async function report(message: string) {
 }
 
 export function describe(error: unknown): string {
-  const code = (error as { code?: unknown } | null)?.code;
+  const code = errorCode(error);
   return typeof code === "string" ? code : String(error);
 }
 
@@ -73,7 +73,7 @@ async function whenLoaded<T>(
     try {
       return await attempt();
     } catch (error) {
-      if ((error as { code?: unknown } | null)?.code !== "TreeItemNotFound" || tries >= ATTEMPTS) throw error;
+      if (errorCode(error) !== "TreeItemNotFound" || tries >= ATTEMPTS) throw error;
       await revealFile(state, window, uri);
       await files.stat(uri);
     }

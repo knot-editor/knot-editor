@@ -4,7 +4,20 @@
 // result paints bands and wedges on each editor, redraws the strip, and links
 // the editors' scrolling. The inline layout keeps only the modified editor and
 // shows each hunk's original lines above it as block rows.
-import { buffers, commands, diff, documents, files, icons, keymaps, settings, windows, workbench } from "knot";
+import {
+  buffers,
+  commands,
+  diff,
+  documents,
+  errorCode,
+  files,
+  icons,
+  isGone,
+  keymaps,
+  settings,
+  windows,
+  workbench,
+} from "knot";
 import type {
   Buffer,
   CommandContext,
@@ -171,11 +184,6 @@ async function flagsOf(hunks: readonly DiffHunk[], staged: string | null, modifi
 /** The editor views beneath `node`, in layout order; a header's group nests them. */
 function editorsOf(node: ViewNodeInfo): ViewNodeInfo[] {
   return node.children.flatMap((child) => (child.kind === "editor" ? [child] : editorsOf(child)));
-}
-
-function isGone(error: unknown) {
-  const code = (error as { code?: string }).code;
-  return code === "BufferClosed" || code === "InvalidTarget" || code === "Cancelled" || code === "OwnershipDisposed";
 }
 
 /** Awaits `work`, ignoring a failure: the thing it tears down is gone already. */
@@ -539,7 +547,7 @@ export async function start(): Promise<Disposable> {
     try {
       await paint(diffView, [result.oldRevision!, result.newRevision!]);
     } catch (error) {
-      if ((error as { code?: string }).code !== "RevisionConflict") throw error;
+      if (errorCode(error) !== "RevisionConflict") throw error;
     }
   }
 

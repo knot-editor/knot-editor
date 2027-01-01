@@ -1,6 +1,7 @@
 // The search highlights: every match of the last pattern in each followed
 // editor, kept current through edits, from a search until `:noh`. An editor's
 // prompt draws its own incremental matches over them while it is open.
+import { errorCode } from "knot";
 import type { ByteRange, Disposable } from "knot";
 import type { State } from "./normal.js";
 import { compile, invalidPattern } from "./search.js";
@@ -71,7 +72,7 @@ export class Highlights {
     } catch (error) {
       // An edit raced the search, which its own notification repeats, or the
       // editor closed.
-      const code = (error as { code?: string }).code;
+      const code = errorCode(error);
       if (code !== "RevisionConflict" && code !== "InvalidTarget" && code !== "BufferClosed") throw error;
     }
     return null;

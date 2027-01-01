@@ -4,7 +4,7 @@
 // on a line, or Enter on it, opens its match, found again when the file changed
 // since; Next and Previous Result step through the matches of the tab used
 // last, from anywhere.
-import { buffers, commands, documents, files, settings, windows, workbench } from "knot";
+import { buffers, commands, documents, errorCode, files, settings, windows, workbench } from "knot";
 import type {
   CommandContext,
   CompositeInstance,
@@ -74,7 +74,7 @@ export async function openLocated(
       buffer = present.presentation.buffer;
     }
   } catch (error) {
-    if ((error as { code?: unknown }).code === "DocumentNotFound") return;
+    if (errorCode(error) === "DocumentNotFound") return;
     throw error;
   }
   const lines = (await buffer.snapshot()).text.split("\n").map((line) => line.replace(/\r$/, ""));

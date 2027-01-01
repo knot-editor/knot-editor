@@ -7,7 +7,7 @@
 // folder; when a file changes, appears, or goes away, it takes back what the
 // file wrote, reads it again, and rewrites the files below it so they still
 // come later and keep winning.
-import { documents, files, settings, workbench } from "knot";
+import { documents, errorCode, files, settings, workbench } from "knot";
 import { parseEditorConfig } from "./editorconfig.js";
 import { escapeGlob } from "./glob.js";
 import type { Disposable, DocumentInfo, JsonValue } from "knot";
@@ -89,7 +89,7 @@ export async function start() {
     try {
       return await files.readText(uri);
     } catch (error) {
-      if ((error as { code?: string }).code !== "ResourceNotFound") await notice(uri, [failure(error)]);
+      if (errorCode(error) !== "ResourceNotFound") await notice(uri, [failure(error)]);
       return null;
     }
   }

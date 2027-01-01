@@ -7,7 +7,7 @@
 // burst, under the `vcs.debug` setting.
 // Paths are literal pathspecs unless the caller sets GIT_LITERAL_PATHSPECS=0,
 // which `git stash -u` needs to clean the untracked files it saved.
-import { processes } from "knot";
+import { errorCode, processes } from "knot";
 import { vcs } from "@knot/vcs";
 
 export type Output = { readonly exitCode: number | null; readonly stdout: string; readonly stderr: string };
@@ -35,7 +35,7 @@ export async function git(
     recordFork(cwd, args, started);
     return { exitCode, stdout, stderr };
   } catch (error) {
-    if ((error as { code?: string }).code === "WorkingDirectoryNotFound") return null;
+    if (errorCode(error) === "WorkingDirectoryNotFound") return null;
     throw error;
   }
 }
@@ -71,7 +71,7 @@ export function recordFork(cwd: string, args: readonly string[], started: number
 }
 
 export function isMissingProgram(error: unknown): boolean {
-  return (error as { code?: string }).code === "ProgramNotFound";
+  return errorCode(error) === "ProgramNotFound";
 }
 
 /**

@@ -1,7 +1,7 @@
 // The current ref: one status bar item, at the right end of the bar, that shows, in each window, what is
 // checked out in the repository of the window's focused editor's file, or of
 // its first root when no editor has a file. A window with neither shows nothing.
-import { icons, windows, workbench } from "knot";
+import { errorCode, icons, windows, workbench } from "knot";
 import type { StatusItem, WindowInfo, WindowTarget } from "knot";
 import { repositoryName, type Repository } from "./repositories.js";
 import type { Ref } from "./status.js";
@@ -102,7 +102,7 @@ export async function createRefs(deps: RefDeps): Promise<Refs> {
         for (const window of all) {
           // A window closed meanwhile has nothing to update.
           await show(window).catch((error) => {
-            const code = (error as { code?: string }).code;
+            const code = errorCode(error);
             if (code !== "InvalidTarget") throw error;
           });
         }

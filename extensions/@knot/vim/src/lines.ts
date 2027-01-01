@@ -1,9 +1,10 @@
 // A buffer's lines, fetched once per key: a key's motion reads a few lines,
 // and an edit makes a fresh instance. The lines of a selection read seed it,
 // so a motion within them reads nothing more.
+import { utf8Length } from "knot";
 import type { Buffer, EditorSelection, EditorSelectionWithLines } from "knot";
 import type { Lines, Position } from "./motions.js";
-import { columnAtByte, utf8Length } from "./text.js";
+import { columnAtByte } from "./text.js";
 
 type Line = Readonly<{ text: string; start: number }>;
 

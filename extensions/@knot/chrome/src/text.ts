@@ -1,4 +1,5 @@
 // The text the status bar items show.
+import { errorCode } from "knot";
 import type {
   Buffer, DocumentInfo, EditorHandle, EditorSelectionWithLines, LanguageInfo, TextSnapshot,
 } from "knot";
@@ -55,7 +56,7 @@ export async function positionOf(
         : null;
     return positionText(line + 1, column, selectionSize(selected, bytes));
   } catch (error) {
-    const code = (error as { code?: string }).code;
+    const code = errorCode(error);
     if (code !== "InvalidTarget" && code !== "BufferClosed") throw error;
     return null;
   }

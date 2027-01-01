@@ -3,7 +3,7 @@
 // Text math is done here over line snapshots; indentation, joining, bracket
 // matching, and visual-row movement are the native editor commands.
 import type { BookmarkPosition, bookmarks } from "@knot/bookmarks";
-import { commands, documents, languages, settings, windows, workbench } from "knot";
+import { commands, documents, errorCode, languages, settings, utf8Length, windows, workbench } from "knot";
 import type {
   Buffer, Disposable, DocumentId, EditorHandle, EditorSelection, FoldRange, Mark, RecordedCommand, Recording, ViewNodeTarget, ViewTarget,
 } from "knot";
@@ -19,16 +19,14 @@ import type { Highlights } from "./highlight.js";
 import { searchMotion } from "./search.js";
 import { functionMotion, syntaxOf } from "./syntax.js";
 import type { Register, Registers } from "./registers.js";
-import {
-  columnAtByte, firstNonBlank, lastColumn, nextColumn, previousColumn, utf8Length,
-} from "./text.js";
+import { columnAtByte, firstNonBlank, lastColumn, nextColumn, previousColumn } from "./text.js";
 
 /** Vim's answer to a change in an editor that refuses edits. */
 export const READ_ONLY = "E21: Cannot make changes, 'modifiable' is off";
 
 /** Whether `error` is a buffer refusing an edit. */
 export function isReadOnlyError(error: unknown): boolean {
-  return (error as { code?: string }).code === "BufferReadOnly";
+  return errorCode(error) === "BufferReadOnly";
 }
 
 export const NORMAL = "vim.normal";
@@ -771,7 +769,7 @@ export async function bookmarked<T>(call: (client: Awaited<ReturnType<typeof boo
     const { bookmarks } = await import("@knot/bookmarks");
     return await call(await bookmarks.client());
   } catch (error) {
-    const code = (error as { code?: string }).code;
+    const code = errorCode(error);
     if (code === "ContractNotFound" || code === "PackageNotInstalled") return none;
     throw error;
   }
@@ -789,7 +787,7 @@ async function markAt(state: State, offset: number): Promise<Mark | null> {
   try {
     return await state.buffer.createMark(offset);
   } catch (error) {
-    if ((error as { code?: string }).code === "InvalidRange") return null;
+    if (errorCode(error) === "InvalidRange") return null;
     throw error;
   }
 }
@@ -1023,7 +1021,7 @@ async function openGroup(state: State): Promise<Disposable | null> {
   try {
     return await state.handle.beginUndoGroup();
   } catch (error) {
-    if ((error as { code?: string }).code !== "OperationInProgress") throw error;
+    if (errorCode(error) !== "OperationInProgress") throw error;
     return null;
   }
 }

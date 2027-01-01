@@ -1,12 +1,12 @@
 // Switching a window to a project. The source project's windows are suspended
 // with their unsaved text retained, closed, and replaced by the destination's
 // windows in one native commit.
-import { documents, recovery, windows, workbench } from "knot";
+import { documents, errorCode, recovery, windows, workbench } from "knot";
 import type { CaptureId, DocumentId, SessionEntryOutcome, WindowInfo, WindowTarget } from "knot";
 import { syncBindings } from "./bindings.js";
 import { describeWindow, documentsById, isReusable, needsCapture, presentedDocuments, viewCount, windowRoots } from "./layout.js";
 import { displayName, projectById, sameRoots, suggestedName, type Project } from "./registry.js";
-import { describe, errorCode, report } from "./report.js";
+import { describe, report } from "./report.js";
 import { EMPTY_WINDOW, SESSION_SCHEMA, type Entry, type Session, type SessionWindow } from "./session.js";
 import {
   boundWindows,

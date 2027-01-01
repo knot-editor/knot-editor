@@ -6,7 +6,21 @@
 // document is saved. File status is pulled for every known repository and
 // painted on resources (status.ts), and each window shows the current ref
 // (ref.ts).
-import { buffers, commands, diff, documents, icons, keymaps, menus, platform, settings, windows, workbench } from "knot";
+import {
+  buffers,
+  commands,
+  diff,
+  documents,
+  errorCode,
+  icons,
+  isGone,
+  keymaps,
+  menus,
+  platform,
+  settings,
+  windows,
+  workbench,
+} from "knot";
 import type {
   Buffer,
   CommandContext,
@@ -24,7 +38,7 @@ import { colorOf, contributionsOf, SHOW_HUNK, stagedFlags } from "./gutter.js";
 import { baselineText, discardEdit, hunkAt, wordHighlights } from "./hunk.js";
 import { targetLine, type Direction } from "./navigation.js";
 import { TREE_ID } from "./rows.js";
-import { BackendGone, createDiscovery, isGone, keyOf, type Repository } from "./repositories.js";
+import { BackendGone, createDiscovery, isContractNotFound, keyOf, type Repository } from "./repositories.js";
 import { createRefs } from "./ref.js";
 import { layout, registerChanges, TOGGLE_LAYOUT } from "./changes.js";
 import { configuredBase, createFileDiffs, type Base } from "./filediff.js";
@@ -116,13 +130,8 @@ type Follow = {
   disposables: Disposable[];
 };
 
-function isBufferGone(error: unknown) {
-  const code = (error as { code?: string }).code;
-  return code === "BufferClosed" || code === "InvalidTarget" || code === "Cancelled" || code === "OwnershipDisposed";
-}
-
 function isConflict(error: unknown) {
-  return (error as { code?: string }).code === "RevisionConflict";
+  return errorCode(error) === "RevisionConflict";
 }
 
 function same(left: Repository | null, right: Repository | null) {
@@ -198,7 +207,7 @@ export async function start(): Promise<Disposable> {
             try {
               return await backendOf(repository.backend).blame({ repository: repository.root, file: uri });
             } catch (error) {
-              if (!isGone(error)) throw error;
+              if (!isContractNotFound(error)) throw error;
               return null;
             }
           })();
@@ -335,7 +344,7 @@ export async function start(): Promise<Disposable> {
           staged = answer?.staged ?? null;
         } catch (error) {
           // A backend that stopped is dropped, which looks the file up again.
-          if (!isGone(error)) {
+          if (!isContractNotFound(error)) {
             // Any other failure is asked again after the delay.
             follow.fetch = true;
             schedule(follow);
@@ -408,7 +417,7 @@ export async function start(): Promise<Disposable> {
           await update(follow);
         } while (follow.pending);
       } catch (error) {
-        if (!isBufferGone(error)) throw error;
+        if (!isGone(error)) throw error;
       } finally {
         follow.running = false;
       }
@@ -449,7 +458,7 @@ export async function start(): Promise<Disposable> {
     try {
       await follow.buffer.contributions[Symbol.asyncDispose]();
     } catch (error) {
-      if (!isBufferGone(error)) throw error;
+      if (!isGone(error)) throw error;
     }
   }
 
@@ -542,7 +551,7 @@ export async function start(): Promise<Disposable> {
         }),
       );
     } catch (error) {
-      if (!isBufferGone(error)) throw error;
+      if (!isGone(error)) throw error;
     }
     tracked.onDidChange((now, before) => {
       follow.language = now.language;
@@ -572,7 +581,7 @@ export async function start(): Promise<Disposable> {
         .filter(({ on }) => on.includes(staged ? "staged" : "unstaged"))
         .map(({ label, icon, command }) => ({ label, icon, command, arguments: arguments_ }));
     } catch (error) {
-      if (!isGone(error)) throw error;
+      if (!isContractNotFound(error)) throw error;
       return [];
     }
   }
@@ -759,7 +768,7 @@ export async function start(): Promise<Disposable> {
         toolbar.base = base;
         await showToolbar(toolbar);
       } catch (error) {
-        if (!isBufferGone(error)) throw error;
+        if (!isGone(error)) throw error;
         await dropToolbar(view);
       }
     }
@@ -924,7 +933,7 @@ export async function start(): Promise<Disposable> {
     try {
       await backendOf(backend).discard({ repository: root, path: follow.uri });
     } catch (error) {
-      if (!isGone(error)) throw error;
+      if (!isContractNotFound(error)) throw error;
       return;
     }
     await documents.reload(follow.id);
@@ -943,7 +952,7 @@ export async function start(): Promise<Disposable> {
         ? await client.stage({ repository: root, path: follow.uri, text: (await buffer.snapshot()).text })
         : await client.unstage({ repository: root, path: follow.uri });
     } catch (error) {
-      if (!isGone(error)) throw error;
+      if (!isContractNotFound(error)) throw error;
       throw new Error(`The version control backend ${backend} is gone; the file was not ${staging ? "staged" : "unstaged"}.`);
     }
     if (!wrote) await workbench.showMessage(staging ? "Nothing to stage." : "Nothing to unstage.");

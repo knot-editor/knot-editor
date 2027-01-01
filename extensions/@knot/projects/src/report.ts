@@ -1,20 +1,13 @@
-import { workbench } from "knot";
+import { errorCode, workbench } from "knot";
 import type { WindowTarget } from "knot";
 
 export function describe(error: unknown): string {
-  const code =
-    error !== null && typeof error === "object" ? (error as { code?: unknown }).code : undefined;
+  const code = errorCode(error);
   const message = error instanceof Error ? error.message : undefined;
-  if (typeof code === "string") {
+  if (code !== undefined) {
     return typeof message === "string" && message !== code ? `${code}: ${message}` : code;
   }
   return message ?? String(error);
-}
-
-export function errorCode(error: unknown): string | null {
-  if (error === null || typeof error !== "object") return null;
-  const code = (error as { code?: unknown }).code;
-  return typeof code === "string" ? code : null;
 }
 
 /**

@@ -1,5 +1,6 @@
 // The search of one results tab: it fills the tab's buffer and bar as results
 // arrive, and keeps the caret where the reader left it.
+import { errorCode, utf8Length } from "knot";
 import type {
   CompositeInstance,
   EditorHandle,
@@ -8,7 +9,7 @@ import type {
   TextSearchFile,
 } from "knot";
 import { sameToggles, SEARCHING, searchFailure, searchOptions, TYPING_DELAY_MS } from "./options.js";
-import { globs, render, stepIndex, summary, utf8Length } from "./results.js";
+import { globs, render, stepIndex, summary } from "./results.js";
 import type { RenderedResults, ResultMatch } from "./results.js";
 import type { Match } from "./rows.js";
 
@@ -95,7 +96,7 @@ export async function refresh(tab: Tab) {
       }
     }
   } catch (error) {
-    if (!current() || (error as { code?: unknown }).code === "Cancelled") return;
+    if (!current() || errorCode(error) === "Cancelled") return;
     message = searchFailure(error);
     if (message === null) {
       await fill(rendered(false), "Search failed");

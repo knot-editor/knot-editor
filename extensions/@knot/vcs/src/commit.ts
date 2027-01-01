@@ -2,7 +2,19 @@
 // commitLayout.ts lays out for the repository the window's last chosen file or
 // the header's dropdown picked (or its first). Each repository has one draft,
 // a persisted buffer cleared by a commit.
-import { buffers, commands, history, homeUri, icons, keymaps, platform, settings, windows, workbench } from "knot";
+import {
+  buffers,
+  commands,
+  errorCode,
+  history,
+  homeUri,
+  icons,
+  keymaps,
+  platform,
+  settings,
+  windows,
+  workbench,
+} from "knot";
 import type {
   CommandContext,
   CompositeGroup,
@@ -15,7 +27,7 @@ import type {
 import { CHOOSE_REPOSITORY, choiceOf, COMMIT, commitArea, MESSAGE_HISTORY, messageKey, TOGGLE_OPTION, type Option } from "./commitLayout.js";
 import type { Backend } from "./contract.js";
 import { OUTPUT_VIEW, SHOW_OUTPUT, TOGGLE_OUTPUT } from "./output.js";
-import { isGone, keyOf, type Repository } from "./repositories.js";
+import { isContractNotFound, keyOf, type Repository } from "./repositories.js";
 import { VIEW_ID } from "./rows.js";
 
 const COMMIT_FROM_MESSAGE = "vcs.commit.fromMessage";
@@ -62,7 +74,7 @@ export type Panel = Disposable & {
   refreshRefs(): Promise<void>;
 };
 
-const isInvalidTarget = (error: unknown) => (error as { code?: string }).code === "InvalidTarget";
+const isInvalidTarget = (error: unknown) => errorCode(error) === "InvalidTarget";
 
 /** The notice's Show Output action. */
 const showOutput = { title: "Show Output", command: { name: SHOW_OUTPUT } } as const;
@@ -175,7 +187,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
       try {
         await view.update({ layout: await layoutOf(window), toolbar }, { window: window.target });
       } catch (error) {
-        if (!isInvalidTarget(error) && (error as { code?: string }).code !== "ViewNotFound") throw error;
+        if (!isInvalidTarget(error) && errorCode(error) !== "ViewNotFound") throw error;
       }
     }
     for (const known of [...chosen.keys()]) {
@@ -216,7 +228,7 @@ export async function createPanel(deps: PanelDeps): Promise<Panel> {
         draft.suggestion = suggested;
       }
     } catch (error) {
-      if (!isGone(error)) throw error;
+      if (!isContractNotFound(error)) throw error;
     }
     await render();
   }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DocumentId } from "knot";
-import { globs, relocate, render, stepIndex, summary, utf8Length } from "../src/results.js";
+import { globs, relocate, render, stepIndex, summary } from "../src/results.js";
 
 const ranges = (...pairs: [number, number][]) => pairs;
 
@@ -76,11 +76,6 @@ test("with several roots a header starts with its root's name, and a capped sear
   assert.equal(summary(rendered), "First 4 matches in 2 files");
   assert.equal(summary(render({ files: [], more: false }, false)), "No matches");
   assert.equal(render({ files: [], more: false }, false).text, "");
-});
-
-test("UTF-8 lengths count surrogate pairs as four bytes", () => {
-  assert.equal(utf8Length("aé€😀"), 1 + 2 + 3 + 4);
-  assert.equal(utf8Length("aé€😀", 2), 3);
 });
 
 test("a match is found again on its line, the nearest line reading the same, or holding its text", () => {

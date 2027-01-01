@@ -3,6 +3,7 @@
 // line between files. Each line of a file opens a match: a match line its own,
 // the header the file's first. File names are bold, line numbers and matches
 // colored, as decorations of the buffer.
+import { utf8Length } from "knot";
 import type { ByteRange, ContributionCommand, EditorContribution, TextSearchResult } from "knot";
 import { headings, sourceOf } from "./rows.js";
 import type { Source } from "./rows.js";
@@ -32,21 +33,6 @@ export type RenderedResults = {
   /** Whether the search found more lines than it returned. */
   more: boolean;
 };
-
-/** The UTF-8 length of the first `end` UTF-16 units of `text`. */
-export function utf8Length(text: string, end = text.length): number {
-  let length = 0;
-  for (let index = 0; index < end; index++) {
-    const unit = text.charCodeAt(index);
-    if (unit < 0x80) length += 1;
-    else if (unit < 0x800) length += 2;
-    else if (unit >= 0xd800 && unit < 0xdc00) {
-      length += 4;
-      index += 1;
-    } else length += 3;
-  }
-  return length;
-}
 
 export function openCommand(match: ResultMatch): ContributionCommand {
   return { name: OPEN_RESULT, arguments: match };
@@ -95,8 +81,8 @@ export function render(result: TextSearchResult, severalRoots: boolean): Rendere
         count += 1;
         if (start >= end) continue;
         const range = {
-          startByteOffset: textStart + utf8Length(shown, start),
-          endByteOffset: textStart + utf8Length(shown, end),
+          startByteOffset: textStart + utf8Length(shown.slice(0, start)),
+          endByteOffset: textStart + utf8Length(shown.slice(0, end)),
         };
         firstRange ??= range;
         contributions.push({ range, decoration: { color: MATCH_COLOR, style: "background" } });

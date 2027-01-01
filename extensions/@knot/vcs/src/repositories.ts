@@ -2,6 +2,7 @@
 // is asked for the repositories covering each window root; a file under none
 // of them is looked up from its own directory. The deepest repository root
 // that contains the file wins, and the backend registered first wins a tie.
+import { errorCode } from "knot";
 import type { Backend } from "./contract.js";
 
 /** The repository a file belongs to, and the backend that owns it. */
@@ -37,8 +38,8 @@ export class BackendGone extends Error {
 }
 
 /** Whether a backend was not registered, or stopped before it answered. */
-export function isGone(error: unknown): boolean {
-  return (error as { code?: string }).code === "ContractNotFound";
+export function isContractNotFound(error: unknown): boolean {
+  return errorCode(error) === "ContractNotFound";
 }
 
 export type Discovery = {

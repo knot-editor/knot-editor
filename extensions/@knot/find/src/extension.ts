@@ -3,7 +3,7 @@
 // the bar, or the next and previous commands anywhere, step between matches.
 // Replace adds a second bar beneath it that replaces the current match or
 // every match, natively, in one undo step.
-import { commands, icons, keymaps, platform, storage, workbench } from "knot";
+import { commands, errorCode, icons, keymaps, platform, storage, workbench } from "knot";
 import type { Buffer, ByteRange, CommandContext, Disposable, Editor, EditorHandle, ViewNodeTarget } from "knot";
 import { HISTORY_LIMIT, remembered } from "./history.js";
 import { endOf, highlights, invalidPattern, matchBefore, matchFrom, rebase, sameRange, summary } from "./search.js";
@@ -83,7 +83,7 @@ type Session = {
 const sessions = new Map<ViewNodeTarget, Promise<Session>>();
 
 function isInvalid(error: unknown) {
-  return (error as { code?: string }).code === "InvalidTarget";
+  return errorCode(error) === "InvalidTarget";
 }
 
 async function sessionOf(context: CommandContext, editor: Editor, buffer: Buffer): Promise<Session> {
@@ -169,7 +169,7 @@ async function refresh(session: Session, selection: { anchor: number; caret: num
   } catch (error) {
     // A newer edit shortened the buffer under the scope; its own notification
     // searches again.
-    if (session.scope !== null && (error as { code?: string }).code === "InvalidRange") return;
+    if (session.scope !== null && errorCode(error) === "InvalidRange") return;
     const invalid = invalidPattern(error);
     if (invalid === null) throw error;
     await clearHighlights(session);
@@ -198,7 +198,7 @@ async function refresh(session: Session, selection: { anchor: number; caret: num
     );
   } catch (error) {
     // An edit raced the search; its own notification searches again.
-    if ((error as { code?: string }).code !== "RevisionConflict") throw error;
+    if (errorCode(error) !== "RevisionConflict") throw error;
   }
   await showBars(session, summary(query, found, current));
 }
@@ -209,7 +209,7 @@ async function clearHighlights(session: Session) {
     const revision = await revisionOf(session.buffer);
     await session.editor.setDecorations([], { ifRevision: revision });
   } catch (error) {
-    if (!isInvalid(error) && (error as { code?: string }).code !== "RevisionConflict") throw error;
+    if (!isInvalid(error) && errorCode(error) !== "RevisionConflict") throw error;
   }
 }
 
@@ -479,7 +479,7 @@ async function readFields(session: Session) {
     if (session.replaceOpen) replacement = (await session.editor.barFields(REPLACE_BAR))[REPLACEMENT] ?? "";
   } catch (error) {
     // The bar is still opening, or is gone.
-    if (!isInvalid(error) && (error as { code?: string }).code !== "BarNotFound") throw error;
+    if (!isInvalid(error) && errorCode(error) !== "BarNotFound") throw error;
   }
 }
 

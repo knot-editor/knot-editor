@@ -1,7 +1,20 @@
 // The bundled bookmarks. A bookmark of an open file is a native mark that
 // follows edits, painted as a dot in the gutter; a deletion of its text drops
 // it. Commands toggle, remove, open, and step between bookmarks.
-import { commands, documents, files, icons, keymaps, platform, storage, windows, workbench, workspaces } from "knot";
+import {
+  commands,
+  documents,
+  errorCode,
+  files,
+  icons,
+  isGone,
+  keymaps,
+  platform,
+  storage,
+  windows,
+  workbench,
+  workspaces,
+} from "knot";
 import type { Buffer, BufferChange, CommandContext, ContributionCommand, DocumentId, DocumentInfo, EditorContribution, EditorViewState, Mark, ViewRegistration, ViewTarget, WindowTarget } from "knot";
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { bookmarks as contract } from "./contract.js";
@@ -95,15 +108,6 @@ function scheduleWrite() {
   writeTimer = setTimeout(() => void flush().catch(() => undefined), WRITE_DELAY_MS);
 }
 
-function isGone(error: unknown) {
-  const code = (error as { code?: string }).code;
-  return code === "InvalidTarget" || code === "BufferClosed" || code === "ViewNotFound" || code === "Cancelled";
-}
-
-function code(error: unknown) {
-  return (error as { code?: string }).code;
-}
-
 /** Runs `work` after the document's earlier operations. */
 function exclusive<T>(document: Live, work: () => Promise<T>): Promise<T> {
   const result = document.turn.then(work);
@@ -125,7 +129,7 @@ async function createMarkFor(document: Live, bookmark: Bookmark) {
     document.marks.set(bookmark.id, mark);
   } catch (error) {
     // An empty buffer has no position to mark; the bookmark keeps its place.
-    if (code(error) !== "InvalidRange") throw error;
+    if (errorCode(error) !== "InvalidRange") throw error;
   }
 }
 
@@ -181,7 +185,7 @@ async function sync(document: Live) {
     await buffer.contributions.replace(items, { ifRevision: revision });
   } catch (error) {
     // An edit raced the read; its own change syncs again.
-    if (code(error) !== "RevisionConflict") throw error;
+    if (errorCode(error) !== "RevisionConflict") throw error;
   }
   scheduleWrite();
   changed();
@@ -363,7 +367,7 @@ async function badgesOf(currentUri: string | null, roots: readonly string[]): Pr
     const owners = await (await projects.client()).owners(uris);
     return new Map(uris.flatMap((uri, index) => (owners[index] === null || owners[index] === undefined ? [] : [[uri, owners[index]!.badge] as const])));
   } catch (error) {
-    if (code(error) === "ContractNotFound" || code(error) === "PackageNotInstalled") return new Map();
+    if (errorCode(error) === "ContractNotFound" || errorCode(error) === "PackageNotInstalled") return new Map();
     throw error;
   }
 }
@@ -459,7 +463,7 @@ async function undoPreviews(window: WindowTarget, origin: Origin) {
       await workbench.close(target);
     } catch (error) {
       // A later preview replaced the tab.
-      if (code(error) !== "InvalidTarget") throw error;
+      if (errorCode(error) !== "InvalidTarget") throw error;
     }
   }
   origin.opened.clear();

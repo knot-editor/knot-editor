@@ -226,7 +226,7 @@ can import them.
 
 **Model:** Opus; public API.
 
-### 10. Packages use `isGone`, `errorCode`, and `utf8Length`
+### ✅ 10. Packages use `isGone`, `errorCode`, and `utf8Length`
 
 **Implementation context**
 - Remove the local `isGone` from `word-highlight`, `diff`, `bookmarks`,

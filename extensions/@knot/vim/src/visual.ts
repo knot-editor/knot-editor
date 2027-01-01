@@ -2,7 +2,7 @@
 // selection's ends as the characters where it began and where its caret is,
 // and shows them as an editor selection that includes both. Motions move the
 // caret; operators apply to the selected text through normal mode's code.
-import { commands, type EditorSelection } from "knot";
+import { commands, type EditorSelection, utf8Length } from "knot";
 import { createFold, intoShownLine, lastLine, runFold } from "./folds.js";
 import type { Command, TextObject } from "./keys.js";
 import { BufferLines } from "./lines.js";
@@ -13,7 +13,7 @@ import {
 } from "./normal.js";
 import { type Region, textObject } from "./objects.js";
 import { syntaxOf } from "./syntax.js";
-import { lastColumn, nextColumn, previousColumn, utf8Length } from "./text.js";
+import { lastColumn, nextColumn, previousColumn } from "./text.js";
 
 /** Runs a command in a visual mode, or `v`, `V`, or `gv` from normal mode. */
 export async function runVisual(state: State, command: Command) {

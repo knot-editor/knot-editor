@@ -32,7 +32,7 @@ import { createCommitDiffs, groupOf, shortHash, STEP_COMMIT_CHANGES, type Commit
 import type { Backend } from "./contract.js";
 import { layOut, NO_LANES, type Lanes } from "./lanes.js";
 import { splitMessage } from "./message.js";
-import { isGone, keyOf, repositoryName, type Repository } from "./repositories.js";
+import { isContractNotFound, keyOf, repositoryName, type Repository } from "./repositories.js";
 import { childrenOf, filesBeyond, nameOf, parseId, pathToFile, relative, SHOW_COMMIT_CHANGES, type FileGroup } from "./rows.js";
 
 export const LOG_VIEW = "vcs.log";
@@ -610,7 +610,7 @@ export async function createLog(deps: LogDeps): Promise<Log> {
         if (!listed) tab.ref = history && head !== null ? (head.ref ?? head.commit) : null;
       } catch (error) {
         // Without its refs a repository still has commits, or the tree shows why it does not.
-        if (isGone(error)) return;
+        if (isContractNotFound(error)) return;
       }
     }
     tab.repository = repository;

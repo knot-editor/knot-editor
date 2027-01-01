@@ -1,12 +1,13 @@
 // The sections other packages announce through the `welcome` contract. Their
 // rows are pulled per window; a section whose call fails is left out, and
 // one whose provider is gone is forgotten.
+import { errorCode } from "knot";
 import { sectionContract } from "./contract.js";
 import type { Section } from "./sections.js";
 
 /** Whether a rejected call means the provider is no longer served. */
-function isGone(error: unknown): boolean {
-  return (error as { code?: string }).code === "ContractNotFound";
+function isContractNotFound(error: unknown): boolean {
+  return errorCode(error) === "ContractNotFound";
 }
 
 export function createProviders() {
@@ -35,7 +36,7 @@ export function createProviders() {
               })),
             };
           } catch (error) {
-            if (isGone(error)) titles.delete(id);
+            if (isContractNotFound(error)) titles.delete(id);
             return null;
           }
         }),

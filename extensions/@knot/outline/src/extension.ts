@@ -2,7 +2,7 @@
 // tree in a tool window. It reloads when the document's symbols change, selects
 // the innermost symbol around the caret as the caret rests, and jumps to a
 // symbol when its row is activated.
-import { commands, documents, icons, windows, workbench } from "knot";
+import { commands, documents, icons, isGone, windows, workbench } from "knot";
 import type {
   CommandContext,
   Disposable,
@@ -27,11 +27,6 @@ type Follow = {
   /** The tree needs to load again, not only to select the caret's symbol. */
   reload: boolean;
 };
-
-function isGone(error: unknown) {
-  const code = (error as { code?: string }).code;
-  return code === "InvalidTarget" || code === "BufferClosed" || code === "ViewNotFound" || code === "Cancelled";
-}
 
 /** The document of the editor `window` last focused, or null. */
 function documentOf(info: WindowInfo): DocumentId | null {

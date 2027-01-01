@@ -4,7 +4,7 @@ import {
   bracketFrom, findInLine, linesOf, matchBracketText, paragraph, type Position, sentence,
   wordBackward, wordEnd, wordEndBackward, wordForward,
 } from "../src/motions.js";
-import { columnAtByte, firstNonBlank, lastColumn, utf8Length } from "../src/text.js";
+import { columnAtByte, firstNonBlank, lastColumn } from "../src/text.js";
 
 /** Applies `motion` repeatedly from the start and lists where it lands. */
 async function stops(
@@ -76,8 +76,7 @@ test("words treat letters with marks, digits, and underscores as one class", asy
   assert.deepEqual(await wordForward(lines, { line: 0, col: 6 }, 1, false), { line: 0, col: 11 });
 });
 
-test("columns convert to UTF-8 bytes and back on surrogate pairs", () => {
-  assert.equal(utf8Length("é😀a"), 7);
+test("UTF-8 bytes convert to columns on surrogate pairs", () => {
   assert.equal(columnAtByte("é😀a", 6), 3);
   assert.equal(lastColumn("a😀"), 1);
   assert.equal(firstNonBlank("  \t"), 2);

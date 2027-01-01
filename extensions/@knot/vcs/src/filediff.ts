@@ -10,7 +10,7 @@ import { documents, settings, windows } from "knot";
 import type { Disposable, DocumentId, ViewNodeInfo, ViewTarget, WindowTarget } from "knot";
 import { diffs } from "@knot/diff";
 import type { Backend } from "./contract.js";
-import { isGone, type Repository } from "./repositories.js";
+import { isContractNotFound, type Repository } from "./repositories.js";
 import type { Direction } from "./navigation.js";
 import { changesArguments, filesBeyond, nameOf, OPEN_FILE, type Layout } from "./rows.js";
 import type { Group, Snapshot, Status } from "./status.js";
@@ -231,7 +231,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
     if (await reuse(key, request)) return true;
     const base = requested ?? (await configuredBase());
     const sides = await sidesOf(repository, file, base).catch((error) => {
-      if (!isGone(error)) throw error;
+      if (!isContractNotFound(error)) throw error;
       return null;
     });
     if (sides === null) return false;
@@ -280,7 +280,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
         if (!(await update(shown, shown.base))) await close(key);
       } catch (error) {
         // Its backend stopped, or the tab was closed.
-        if (!isGone(error)) open.delete(key);
+        if (!isContractNotFound(error)) open.delete(key);
       }
     }
   }
@@ -301,7 +301,7 @@ export function createFileDiffs(deps: FileDiffDeps): FileDiffs {
           await switchTo(key, shown, shown.base === "index" ? "head" : "index");
         } catch (error) {
           // Its backend stopped, or the tab was closed.
-          if (!isGone(error)) open.delete(key);
+          if (!isContractNotFound(error)) open.delete(key);
         }
       }),
     // A change that arrives while a diff opens reaches it.

@@ -4,7 +4,7 @@
 // that editor's own, so other views of the buffer never show them. An edit
 // clears them and they stay away until the caret is moved on purpose, so the
 // word being typed is never highlighted.
-import { settings, windows, workbench } from "knot";
+import { errorCode, isGone, settings, windows, workbench } from "knot";
 import type { Buffer, ByteRange, Disposable, EditorHandle, EditorSelection, ViewNodeTarget, WindowInfo, WindowTarget } from "knot";
 import { SELECTION_COLOR, WORD_COLOR, decorations, selectionQuery, SELECTION_LIMIT } from "./highlight.js";
 import { DELAY, SELECTION_ENABLED, WORD_ENABLED, defineSettings } from "./settings.js";
@@ -46,11 +46,6 @@ let delay = 250;
 
 /** Milliseconds after an edit in which a caret move is taken to come from it. */
 const EDIT_WINDOW = 50;
-
-function isGone(error: unknown) {
-  const code = (error as { code?: string }).code;
-  return code === "InvalidTarget" || code === "BufferClosed" || code === "Cancelled";
-}
 
 async function wanted(handle: EditorHandle, buffer: Buffer, selection: EditorSelection): Promise<Wanted | null> {
   const { anchor, caret } = selection;
@@ -100,7 +95,7 @@ async function update(follow: Follow) {
     follow.shown = key;
   } catch (error) {
     // An edit raced the search; its own notification searches again.
-    if ((error as { code?: string }).code !== "RevisionConflict") throw error;
+    if (errorCode(error) !== "RevisionConflict") throw error;
   }
 }
 
@@ -162,7 +157,7 @@ async function release(follow: Follow) {
       await handle.setDecorations([], { ifRevision: revision });
     }
   } catch (error) {
-    if (!isGone(error) && (error as { code?: string }).code !== "RevisionConflict") throw error;
+    if (!isGone(error) && errorCode(error) !== "RevisionConflict") throw error;
   }
 }
 

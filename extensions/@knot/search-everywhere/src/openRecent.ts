@@ -1,7 +1,7 @@
 // Open Recent: every recently active file, most recent first, wherever it
 // lives, on two tabs: the files under the window's roots and all of them.
 // Files that no longer exist are dropped and forgotten.
-import { history, homeUri } from "knot";
+import { errorCode, history, homeUri } from "knot";
 import type { PickerRow } from "knot";
 import { HISTORY, decoded, existing, parentOf, rootOf } from "./recent.js";
 import { rootName, rowFor } from "./rows.js";
@@ -40,7 +40,7 @@ function rowsOf(uri: string, roots: readonly string[], labelled: boolean, badge:
 
 /** Whether `error` says no package serves `@knot/projects`: it is not installed, or has no provider. */
 function isAbsent(error: unknown): boolean {
-  const code = (error as { code?: string }).code;
+  const code = errorCode(error);
   return code === "ContractNotFound" || code === "PackageNotInstalled";
 }
 
