@@ -111,8 +111,6 @@ pub struct RuntimeExecution {
     pub(super) completion: CompletionReceiver,
 }
 
-impl RuntimeExecution {}
-
 impl Future for RuntimeExecution {
     type Output = Result<ExecutionReport, RuntimeError>;
 
@@ -155,8 +153,6 @@ pub struct RuntimeCommandExecution {
     pub(super) result: Option<ResultReceiver<CommandOutcome>>,
     pub(super) completion: CompletionReceiver,
 }
-
-impl RuntimeCommandExecution {}
 
 impl Future for RuntimeCommandExecution {
     type Output = Result<CommandOutcome, RuntimeError>;
@@ -211,8 +207,6 @@ pub(super) struct ProviderCancellation {
     pub(super) cancelled: Arc<AtomicBool>,
     pub(super) completed: Arc<AtomicBool>,
 }
-
-impl<T> RuntimeProviderExecution<T> {}
 
 impl<T> Future for RuntimeProviderExecution<T> {
     type Output = Result<T, RuntimeError>;

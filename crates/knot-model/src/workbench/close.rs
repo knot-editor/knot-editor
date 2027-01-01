@@ -21,8 +21,6 @@ pub struct PendingClose {
     document_id: super::DocumentId,
 }
 
-impl PendingClose {}
-
 #[derive(Debug, Eq, PartialEq)]
 pub enum CloseRequestOutcome {
     Closed(CloseTransition),
