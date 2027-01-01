@@ -3,8 +3,7 @@
 use super::*;
 
 pub(crate) fn quit_after_storage(cx: &mut App) {
-    #[cfg(test)]
-    QUITS.with(|quits| quits.set(quits.get() + 1));
+    knot_model::perf::trace_quit();
     let Some(host) = entity(cx) else {
         KnotWindow::close_all_terminals(cx);
         crate::app::logging::flush();

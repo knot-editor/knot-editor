@@ -101,8 +101,6 @@ pub(crate) use startup::{
 #[cfg(test)]
 use startup::{graph_for_package, render_startup_report};
 pub(crate) use storage::quit_after_storage;
-#[cfg(test)]
-pub(crate) use testing::QUITS;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use testing::pool;
 pub(crate) use views::{

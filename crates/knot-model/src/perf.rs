@@ -113,6 +113,11 @@ pub fn trace_host_request(operation: &str) {
     tracing::trace!(target: "knot::perf", mach_ms = mach_ms(), operation, "host request");
 }
 
+/// Trace a request to quit the application.
+pub fn trace_quit() {
+    tracing::trace!(target: "knot::perf", mach_ms = mach_ms(), "quit");
+}
+
 fn since_start() -> Duration {
     START.get_or_init(Instant::now).elapsed()
 }

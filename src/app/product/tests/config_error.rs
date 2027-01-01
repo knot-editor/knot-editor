@@ -2,6 +2,7 @@ use super::*;
 use crate::app::personal_config::{ConfigDiagnostic, ConfigPhase};
 use crate::app::product::floating::FloatingWindow;
 use crate::test_support::settle;
+use knot_model::perf::testing::TraceCounts;
 
 fn diagnostic() -> ConfigDiagnostic {
     ConfigDiagnostic {
@@ -12,10 +13,6 @@ fn diagnostic() -> ConfigDiagnostic {
         cause: "Error: bad configuration".into(),
         stack: Some("at post-init.js:7:3".into()),
     }
-}
-
-fn quits() -> usize {
-    crate::app::extensions::host::QUITS.with(std::cell::Cell::get)
 }
 
 fn open_error(cx: &mut TestAppContext) -> gpui::WindowHandle<FloatingWindow> {
@@ -90,22 +87,23 @@ fn copy_copies_the_selection_of_the_editor(cx: &mut TestAppContext) {
 #[gpui::test]
 fn quit_and_closing_the_window_quit(cx: &mut TestAppContext) {
     let error = open_error(cx);
-    let before = quits();
+    let counts = TraceCounts::start();
+    let quits = || counts.count("quit");
     cx.simulate_keystrokes(error.into(), "secondary-q");
-    assert_eq!(quits(), before + 1);
+    assert_eq!(quits(), 1);
 
     cx.refresh().unwrap();
     let mut visual = VisualTestContext::from_window(error.into(), cx);
     let quit = visual.debug_bounds("control-1").unwrap().center();
     visual.simulate_click(quit, Modifiers::default());
     settle(cx);
-    assert_eq!(quits(), before + 2);
+    assert_eq!(quits(), 2);
 
     cx.simulate_keystrokes(error.into(), "secondary-w");
-    assert_eq!(quits(), before + 3);
+    assert_eq!(quits(), 3);
     // The close button asks the window, which quits instead of closing.
     let mut visual = VisualTestContext::from_window(error.into(), cx);
     assert!(!visual.simulate_close());
     settle(cx);
-    assert_eq!(quits(), before + 4);
+    assert_eq!(quits(), 4);
 }

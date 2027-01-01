@@ -34,8 +34,6 @@ pub(crate) struct EntitlementConsentView {
     focus: FocusHandle,
     /// Present until the user has answered.
     sender: Option<tokio::sync::oneshot::Sender<Decisions>>,
-    #[cfg(test)]
-    quit_requested: bool,
 }
 
 impl EntitlementConsentView {
@@ -54,8 +52,6 @@ impl EntitlementConsentView {
                 .collect(),
             focus: cx.focus_handle(),
             sender: Some(sender),
-            #[cfg(test)]
-            quit_requested: false,
         }
     }
 
@@ -187,17 +183,11 @@ impl Render for EntitlementConsentView {
         div()
             .track_focus(&self.focus)
             .key_context("entitlement-consent")
-            .on_action(
-                cx.listener(|_this, source: &ApplicationCommandSource, _, cx| {
-                    if source.name.as_ref() == crate::app::commands::dispatch::QUIT_COMMAND {
-                        #[cfg(test)]
-                        {
-                            _this.quit_requested = true;
-                        }
-                        crate::app::extensions::host::quit_after_storage(cx);
-                    }
-                }),
-            )
+            .on_action(cx.listener(|_, source: &ApplicationCommandSource, _, cx| {
+                if source.name.as_ref() == crate::app::commands::dispatch::QUIT_COMMAND {
+                    crate::app::extensions::host::quit_after_storage(cx);
+                }
+            }))
             .size_full()
             .flex()
             .flex_col()
@@ -322,6 +312,7 @@ mod tests {
     use crate::app::product::bind_product_keys;
     use gpui::TestAppContext;
     use knot_model::extensions::package::Entitlement;
+    use knot_model::perf::testing::TraceCounts;
 
     fn package(name: &str) -> UndecidedPackage {
         UndecidedPackage {
@@ -344,8 +335,9 @@ mod tests {
         cx.update(bind_product_keys);
         cx.update(|cx| open(vec![package("@a/b")], cx));
         let window = window(cx);
+        let counts = TraceCounts::start();
         cx.simulate_keystrokes(*window, "secondary-q");
-        cx.read(|cx| assert!(window.read(cx).unwrap().quit_requested));
+        assert!(counts.count("quit") > 0);
     }
 
     #[gpui::test]

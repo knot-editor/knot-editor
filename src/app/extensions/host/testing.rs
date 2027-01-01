@@ -47,12 +47,6 @@ pub(crate) fn pool(cx: &App) -> Option<Arc<ExtensionPool>> {
     Some(entity(cx)?.read(cx).pool.clone())
 }
 
-#[cfg(test)]
-thread_local! {
-    /// How many times this thread asked to quit.
-    pub(crate) static QUITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
 impl ProductExtensionHost {
     /// How many spawned processes still hold a registry entry.
     #[cfg(test)]
