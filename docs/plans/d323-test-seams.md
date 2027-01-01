@@ -65,25 +65,11 @@ Each ends with `just check`. The review gate is the diff plus what is listed.
 Tests install the host through the driver's `install_host` and
 `install_host_with_storage`. Not checked in the running app.
 
-### 2. Inject the directories and the shell 🚧
+### 2. Inject the directories and the shell ✅
 
-**Implementation context**
-- `app::run` resolves the config and log directories before `logging::install`
-  starts (passing the log directory to it), then passes them into
-  `product::run` to install as a gpui global. `logging.rs` `log_directory` and
-  `personal_config.rs` `user_config_root` become the resolvers, without
-  `TEST_DIRECTORY` and `TEST_ROOT`. Readers: `application_log.rs`,
-  `commands.rs`, `host/config.rs`, `launch.rs`.
-- A global holds the default shell and its name, for `shell_name` and
-  `TerminalSession::new` in `terminal/session.rs`. Tests install `/bin/sh`
-  (`cmd.exe` on Windows); keep the comment on why.
-
-**Validation:** existing startup, notification, and terminal tests.
-
-**Review gate:** run Knot; the config and the log are still found, and a new
-terminal runs your login shell.
-
-**Model:** Sonnet.
+`ApplicationDirectories` and `ApplicationShell` are set by `run`. Tests that
+need directories set their own, and any other read panics. The config directory
+is chosen once per launch. Not checked in the running app.
 
 ### 3. `WindowHost`
 

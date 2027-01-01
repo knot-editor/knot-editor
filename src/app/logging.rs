@@ -126,8 +126,8 @@ where
         .with(filter(directive))
 }
 
-/// Install the application subscriber, logging to a file in `log_directory`. Failures to open the file leave
-/// stderr output only.
+/// Install the application subscriber, logging to a file in `log_directory`.
+/// Failures to open the file leave stderr output only.
 pub(crate) fn install(log_directory: Option<&Path>) {
     let directive = std::env::var(FILTER_VARIABLE).ok();
     let file = log_directory.and_then(|directory| open_log(directory).ok());
