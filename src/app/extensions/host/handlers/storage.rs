@@ -29,7 +29,7 @@ impl HostContext {
             if host.storage_stopping {
                 return Err(AccessError::Cancelled.into());
             }
-            let key = ExtensionKey::new(self.request.extension, self.request.lifecycle);
+            let key = self.request.key;
             let owner = host
                 .storage_owners
                 .get(&key)
@@ -134,7 +134,7 @@ impl HostContext {
     /// captures are never addressed by an author-supplied owner.
     pub(super) fn recovery_owner(&self) -> Result<String, RecoveryError> {
         self.foreground(|host, _| {
-            let key = ExtensionKey::new(self.request.extension, self.request.lifecycle);
+            let key = self.request.key;
             host.storage_owners
                 .get(&key)
                 .map(|owner| owner.identity())

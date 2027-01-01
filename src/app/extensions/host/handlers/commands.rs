@@ -136,7 +136,7 @@ pub(crate) async fn workbench_set_key_context(
 ) -> Result<(), AccessError> {
     let request = context.request;
     context.foreground(|_, cx| {
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         product::operations::set_key_context(
             owner,
             &arguments.name,
@@ -305,8 +305,8 @@ pub(crate) async fn mutate_keybindings(
     arguments: KeybindingArguments,
 ) -> Result<(), KeymapError> {
     let owner = crate::app::commands::keymaps::BindingOwner::Extension(
-        context.request.extension,
-        context.request.lifecycle,
+        context.request.key.extension,
+        context.request.key.lifecycle,
     );
     context.foreground(|_, cx| {
         if !cx.has_global::<crate::app::commands::keymaps::ApplicationKeymaps>() {
@@ -340,8 +340,8 @@ pub(crate) enum KeymapPresetError {
 
 fn preset_owner(context: &HostContext) -> PresetOwner {
     PresetOwner {
-        extension: context.request.extension,
-        lifecycle: context.request.lifecycle,
+        extension: context.request.key.extension,
+        lifecycle: context.request.key.lifecycle,
     }
 }
 

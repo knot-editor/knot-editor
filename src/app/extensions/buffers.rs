@@ -117,7 +117,7 @@ impl ExtensionBufferBridge {
     ) -> Result<(), BufferError> {
         if !self
             .lifecycles
-            .contains(&(request.extension, request.lifecycle))
+            .contains(&(request.key.extension, request.key.lifecycle))
             || is_cancelled()
         {
             Err(AccessError::Cancelled.into())
@@ -257,8 +257,8 @@ impl ExtensionBufferBridge {
             .update(cx, |model, _| {
                 model.create_mark(
                     ContributionSource {
-                        extension: request.extension,
-                        lifecycle: request.lifecycle,
+                        extension: request.key.extension,
+                        lifecycle: request.key.lifecycle,
                     },
                     offset,
                 )
@@ -282,8 +282,8 @@ impl ExtensionBufferBridge {
         model.update(cx, |model, _| {
             model.dispose_mark(
                 ContributionSource {
-                    extension: request.extension,
-                    lifecycle: request.lifecycle,
+                    extension: request.key.extension,
+                    lifecycle: request.key.lifecycle,
                 },
                 mark,
             );
@@ -302,9 +302,11 @@ impl ExtensionBufferBridge {
         self.buffers
             .resolve(arguments.buffer, cx)
             .map_err(|_| BufferError::BufferClosed)?;
-        Ok(self
-            .subscriptions
-            .subscribe(arguments.buffer, request.extension, request.lifecycle))
+        Ok(self.subscriptions.subscribe(
+            arguments.buffer,
+            request.key.extension,
+            request.key.lifecycle,
+        ))
     }
 
     pub(crate) fn unsubscribe_buffer_changes(
@@ -318,8 +320,8 @@ impl ExtensionBufferBridge {
         // A subscription the host already released is as good as disposed.
         self.subscriptions.unsubscribe(
             arguments.subscription,
-            request.extension,
-            request.lifecycle,
+            request.key.extension,
+            request.key.lifecycle,
         );
         Ok(())
     }
@@ -343,8 +345,8 @@ impl ExtensionBufferBridge {
             model
                 .replace_contributions(
                     ContributionSource {
-                        extension: request.extension,
-                        lifecycle: request.lifecycle,
+                        extension: request.key.extension,
+                        lifecycle: request.key.lifecycle,
                     },
                     &arguments.items,
                     arguments.if_revision,
@@ -372,8 +374,8 @@ impl ExtensionBufferBridge {
                 return Err(AccessError::Cancelled.into());
             }
             match model.dispose_contributions(ContributionSource {
-                extension: request.extension,
-                lifecycle: request.lifecycle,
+                extension: request.key.extension,
+                lifecycle: request.key.lifecycle,
             }) {
                 Ok(()) => cx.notify(),
                 Err(ContributionError::NotFound) => {}
@@ -459,16 +461,15 @@ mod tests {
     use gpui::{AppContext, TestAppContext};
 
     use knot_protocol::{
-        ByteRange, Decoration, DecorationStyle, EditorContribution, GutterMark, GutterStyle,
-        RequestId, TextEdit,
+        ByteRange, Decoration, DecorationStyle, EditorContribution, ExtensionKey, GutterMark,
+        GutterStyle, RequestId, TextEdit,
     };
 
     use super::*;
 
     fn request(extension: ExtensionId, lifecycle: ExtensionLifecycleId, id: u64) -> RequestContext {
         RequestContext {
-            extension,
-            lifecycle,
+            key: ExtensionKey::new(extension, lifecycle),
             id: RequestId::new(id),
             invocation: None,
         }

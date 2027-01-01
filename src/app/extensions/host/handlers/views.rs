@@ -406,7 +406,7 @@ pub(crate) async fn watch_view_shown(
             .semantics
             .watch_view_shown(&request, arguments.registration)?
         {
-            let owner = ExtensionKey::new(request.extension, request.lifecycle);
+            let owner = request.key;
             host.notify_view_shown(owner, arguments.registration);
         }
         Ok(())
@@ -593,7 +593,7 @@ pub(crate) async fn open_modal(
     context: HostContext,
     arguments: OpenModalArguments,
 ) -> Result<u64, ModalError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| host.open_modal(owner, arguments, cx))?
 }
 
@@ -619,7 +619,7 @@ pub(crate) async fn update_modal(
     context: HostContext,
     arguments: UpdateModalArguments,
 ) -> Result<(), ModalError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| host.update_modal(owner, arguments, cx))?
 }
 
@@ -634,7 +634,7 @@ pub(crate) async fn close_modal(
     context: HostContext,
     arguments: ModalArguments,
 ) -> Result<(), ModalError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(
         |host, cx| match host.close_modal(owner, arguments.modal, cx) {
             Err(ModalError::Open(OpenError::Access(AccessError::InvalidTarget))) => Ok(()),
@@ -653,7 +653,7 @@ pub(crate) async fn acknowledge_modal(
     context: HostContext,
     arguments: ModalArguments,
 ) -> Result<ModalClosedReason, AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, _| ModalClosedReason(host.acknowledge_modal(owner, arguments.modal)))
 }
 

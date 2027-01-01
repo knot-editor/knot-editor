@@ -23,8 +23,7 @@ fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
     "#).unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_tree_provider>(
             TreeProviderRegistrationId::new(908),
@@ -100,8 +99,7 @@ fn a_tree_provider_answers_in_pages() {
     let request = pool.receive_request().unwrap();
     let registration = TreeProviderRegistrationId::new(911);
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_tree_provider>(registration)),
     })
@@ -172,8 +170,7 @@ fn tree_item_tooltip_reaches_native_and_must_be_text() {
     "#).unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_tree_provider>(
             TreeProviderRegistrationId::new(909),
@@ -235,8 +232,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
     "#).unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_tree_provider>(
             TreeProviderRegistrationId::new(910),
@@ -351,8 +347,7 @@ fn tree_items_carry_a_graph_and_the_cells_their_view_has_columns_for() {
     "#).unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_tree_provider>(
             TreeProviderRegistrationId::new(911),

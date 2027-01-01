@@ -204,8 +204,7 @@ fn personal_config_phases_share_one_awaited_lifecycle() {
         operation::<operations::register_command>("knot.config.test".into())
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_command>(
             CommandRegistrationId::new(100),

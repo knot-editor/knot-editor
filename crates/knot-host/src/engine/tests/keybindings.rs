@@ -52,8 +52,7 @@ fn keybinding_calls_are_void_and_one_turn_sends_one_ordered_batch() {
         matches!(&mutations[2], KeybindingMutation::Remove { view: Some(view), .. } if view == "editor")
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(keybindings_applied(None)),
     })
@@ -101,8 +100,7 @@ fn keybinding_batch_settles_before_await_continuation_and_rejects_turn_errors() 
             .is_some()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: host_request.id,
         result: Ok(clipboard_written()),
     })
@@ -112,8 +110,7 @@ fn keybinding_batch_settles_before_await_continuation_and_rejects_turn_errors() 
             .is_none()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: batch.id,
         result: Ok(keybindings_applied(None)),
     })
@@ -125,8 +122,7 @@ fn keybinding_batch_settles_before_await_continuation_and_rejects_turn_errors() 
         matches!(next.operation.arguments::<operations::mutate_keybindings>(), Some(KeybindingArguments { mutations }) if matches!(&mutations[..], [KeybindingMutation::Set { key, .. }] if key == "cmd-b"))
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: next.id,
         result: Ok(keybindings_applied(Some("invalid view kind".into()))),
     })
@@ -161,8 +157,7 @@ fn invalid_keybinding_input_is_queued_for_batch_diagnostics() {
             if message.contains("command must be a string or object")))
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(keybindings_applied(Some(
             "keybinding operation 2: command must be a string or object".into(),
@@ -194,8 +189,7 @@ fn invalid_keybinding_input_is_queued_for_batch_diagnostics() {
             if message.contains("finite numbers")))
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(keybindings_applied(Some(
             "keybinding operation 1: command arguments require finite numbers".into(),

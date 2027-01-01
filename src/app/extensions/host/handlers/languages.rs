@@ -168,8 +168,8 @@ async fn register_language(
         .await
         .map_err(|error| LanguageError::from_syntax(error, grammar))?;
     let owner = crate::app::languages::LanguageOwner {
-        extension: request.extension,
-        lifecycle: request.lifecycle,
+        extension: request.key.extension,
+        lifecycle: request.key.lifecycle,
     };
     context
         .foreground(|_, cx| {
@@ -215,8 +215,8 @@ async fn associate_language(
         interpreters: arguments.interpreters,
     };
     let owner = crate::app::languages::LanguageOwner {
-        extension: context.request.extension,
-        lifecycle: context.request.lifecycle,
+        extension: context.request.key.extension,
+        lifecycle: context.request.key.lifecycle,
     };
     context.foreground(|_, cx| crate::app::languages::associate(owner, association, cx))
 }
@@ -234,8 +234,8 @@ async fn unregister_language(
     let request = context.request;
     context.foreground(|_, cx| {
         if crate::app::languages::unregister(
-            request.extension,
-            request.lifecycle,
+            request.key.extension,
+            request.key.lifecycle,
             arguments.registration,
             cx,
         ) {
@@ -513,7 +513,7 @@ async fn watch_document_symbols(
     context: HostContext,
     arguments: DocumentLookup,
 ) -> Result<knot_protocol::SymbolsSubscriptionId, OpenError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| {
         let buffer = document_buffer(&arguments.id, cx)?;
         Ok(host.watch_document_symbols(owner, &buffer, cx))
@@ -530,7 +530,7 @@ async fn unwatch_document_symbols(
     context: HostContext,
     arguments: SymbolsSubscriptionArguments,
 ) -> Result<(), AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, _| {
         // A subscription the host already released is as good as disposed.
         host.unwatch_document_symbols(arguments.subscription, owner);
@@ -545,7 +545,7 @@ async fn acknowledge_document_symbols(
     context: HostContext,
     arguments: SymbolsSubscriptionArguments,
 ) -> Result<(), AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, _| {
         host.acknowledge_document_symbols(arguments.subscription, owner);
         Ok(())

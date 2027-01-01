@@ -210,8 +210,7 @@ pub fn host_request_callback<'s, 'i>(
     );
     if sender
         .send(EngineEvent::Request(HostRequest {
-            extension: state.key.extension,
-            lifecycle: state.key.lifecycle,
+            key: state.key,
             id,
             invocation,
             operation,

@@ -23,8 +23,7 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
     ] {
         let request = pool.receive_request().unwrap();
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(value),
         })
@@ -72,8 +71,7 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
     // Native unregistration drops its receiver before replying to self-disposal.
     drop(tree);
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: release.id,
         result: Ok(success::<operations::unregister_tree_provider>(())),
     })
@@ -106,8 +104,7 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
     );
     drop(completion);
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: release.id,
         result: Ok(success::<operations::unregister_provider>(())),
     })
@@ -161,8 +158,7 @@ fn a_dropped_completion_call_aborts_its_signal() {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::serve_contract>(
             ProviderRegistrationId::new(908),
@@ -334,8 +330,7 @@ fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failu
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::invalidate_tree_provider>(())),
     })
@@ -387,8 +382,7 @@ fn a_waiting_provider_callback_does_not_hold_back_the_next_provider_call() {
         "42"
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: suspended.id,
         result: Ok(clipboard_written()),
     })
@@ -430,8 +424,7 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
     wait_for_state(&pool, runtime, ExtensionState::Idle);
     assert_eq!(
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: parked_request.id,
             result: Ok(clipboard_written()),
         }),
@@ -460,8 +453,7 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
     wait_for_state(&pool, runtime, ExtensionState::Idle);
     assert_eq!(
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: pending.id,
             result: Ok(clipboard_written()),
         }),
@@ -505,8 +497,7 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
             _ => unreachable!(),
         };
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(result),
         })
@@ -558,8 +549,7 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
     );
     assert_eq!(
         pool.respond(HostResponse {
-            extension: unload_runtime.extension,
-            lifecycle: unload_runtime.lifecycle,
+            key: unload_runtime,
             id: unload_request.id,
             result: Ok(clipboard_written()),
         }),
@@ -603,8 +593,7 @@ fn failing_commands_tree_providers_and_provider_calls_are_logged_with_a_stack() 
     for value in values {
         let request = pool.receive_request().unwrap();
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(value),
         })

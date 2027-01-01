@@ -383,10 +383,10 @@ impl RuntimePool {
         invocation: CommandInvocation,
         active_buffer: Option<BufferHandle>,
     ) -> Result<RuntimeCommandExecution, RuntimePoolError> {
-        if invocation.extension != key.extension || invocation.lifecycle != key.lifecycle {
+        if invocation.key.extension != key.extension || invocation.key.lifecycle != key.lifecycle {
             return Err(SchedulerError::StaleLifecycle {
                 current: key.lifecycle,
-                received: invocation.lifecycle,
+                received: invocation.key.lifecycle,
             }
             .into());
         }
@@ -606,10 +606,10 @@ impl RuntimePool {
         let request_id = response.id;
         let capsule = {
             let runtimes = self.finalizer.runtimes.lock();
-            let Some(capsule) = runtimes.get(&response.extension) else {
+            let Some(capsule) = runtimes.get(&response.key.extension) else {
                 return Err(RuntimeResponseError::WrongExtension);
             };
-            if capsule.key().lifecycle != response.lifecycle {
+            if capsule.key().lifecycle != response.key.lifecycle {
                 return Err(RuntimeResponseError::WrongExtension);
             }
             Arc::clone(capsule)

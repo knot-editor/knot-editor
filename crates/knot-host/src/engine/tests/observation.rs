@@ -26,8 +26,7 @@ log.push("bars subscribed");
         .unwrap();
     let respond = |request: &HostRequest, result| {
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(result),
         })
@@ -159,8 +158,7 @@ globalThis.activationFinished = true;
     pool.dispatch_application_change(runtime, subscription, event(8))
         .unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: admission.id,
         result: Ok(success::<operations::observe_workbench>(
             WorkbenchObservation {
@@ -175,8 +173,7 @@ globalThis.activationFinished = true;
     let query = pool.receive_request().unwrap();
     assert_eq!(query.operation, operation::<operations::list_documents>(()));
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: query.id,
         result: Ok(success::<operations::list_documents>(vec![])),
     })
@@ -189,8 +186,7 @@ globalThis.activationFinished = true;
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: disposal.id,
         result: Ok(success::<operations::unobserve_workbench>(())),
     })

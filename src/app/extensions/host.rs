@@ -527,8 +527,7 @@ impl ProductExtensionHost {
         cx.spawn(async move |_, _| {
             let result = operation.run(context).await;
             let _ = pool.respond(knot_protocol::HostResponse {
-                extension: request.extension,
-                lifecycle: request.lifecycle,
+                key: request.key,
                 id: request.id,
                 result: Ok(result),
             });

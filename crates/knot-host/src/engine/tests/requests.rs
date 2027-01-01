@@ -52,8 +52,7 @@ fn native_json_transport_preserves_deep_plain_data_without_custom_conversion() {
         )])))
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::invoke_command>(
             CommandInvokeDispatch::Outcome {
@@ -88,8 +87,7 @@ fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_reque
                 id: CommandInvocationId::new(901),
                 name: "test.command".into(),
                 registration: CommandRegistrationId::new(900),
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 arguments: CommandArgumentValue::Null,
                 capture: None,
             },
@@ -156,13 +154,12 @@ fn host_response_resumes_a_pending_root_and_drains_microtasks() {
         )
         .unwrap();
     let request = pool.receive_request().unwrap();
-    assert_eq!(request.extension, runtime.extension);
-    assert_eq!(request.lifecycle, runtime.lifecycle);
+    assert_eq!(request.key.extension, runtime.extension);
+    assert_eq!(request.key.lifecycle, runtime.lifecycle);
     assert_eq!(request.id, RequestId::new(1));
     assert_eq!(request.operation, clipboard_operation("wait"));
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(clipboard_written()),
     })
@@ -249,8 +246,7 @@ fn declared_responses_preserve_structured_errors_precision_and_operation_pairing
             .unwrap();
         let request = pool.receive_request().unwrap();
         pool.respond(HostResponse {
-            extension: request.extension,
-            lifecycle: request.lifecycle,
+            key: request.key,
             id: request.id,
             result: Ok(response),
         })
@@ -285,24 +281,21 @@ fn multiple_host_requests_settle_out_of_order_exactly_once() {
     assert_eq!(first.id, RequestId::new(1));
     assert_eq!(second.id, RequestId::new(2));
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: second.id,
         result: Ok(clipboard_written()),
     })
     .unwrap();
     assert_eq!(
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: second.id,
             result: Ok(clipboard_written()),
         }),
         Err(RuntimeResponseError::UnknownRequest)
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: first.id,
         result: Ok(clipboard_written()),
     })
@@ -319,8 +312,7 @@ fn multiple_host_requests_settle_out_of_order_exactly_once() {
     );
     assert_eq!(
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: first.id,
             result: Ok(clipboard_written()),
         }),
@@ -348,8 +340,7 @@ fn root_rejection_rejects_and_removes_sibling_request_resolvers() {
     let second = pool.receive_request().unwrap();
     wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: first.id,
         result: Err(test_failure("BufferClosed")),
     })
@@ -359,8 +350,7 @@ fn root_rejection_rejects_and_removes_sibling_request_resolvers() {
     assert!(error.message().contains("BufferClosed"));
     assert_eq!(
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: second.id,
             result: Ok(clipboard_written()),
         }),
@@ -384,20 +374,17 @@ fn response_identity_is_validated_without_consuming_the_request() {
     let request = pool.receive_request().unwrap();
     for response in [
         HostResponse {
-            extension: ExtensionId::new(99),
-            lifecycle: runtime.lifecycle,
+            key: ExtensionKey::new(ExtensionId::new(99), runtime.lifecycle),
             id: request.id,
             result: Ok(clipboard_written()),
         },
         HostResponse {
-            extension: runtime.extension,
-            lifecycle: ExtensionLifecycleId::new(99),
+            key: ExtensionKey::new(runtime.extension, ExtensionLifecycleId::new(99)),
             id: request.id,
             result: Ok(clipboard_written()),
         },
         HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: RequestId::new(99),
             result: Ok(clipboard_written()),
         },
@@ -405,8 +392,7 @@ fn response_identity_is_validated_without_consuming_the_request() {
         assert!(pool.respond(response).is_err());
     }
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(clipboard_written()),
     })
@@ -440,8 +426,7 @@ fn single_worker_progresses_while_another_extension_awaits_host_work() {
         "42"
     );
     pool.respond(HostResponse {
-        extension: waiting.extension,
-        lifecycle: waiting.lifecycle,
+        key: waiting,
         id: request.id,
         result: Ok(clipboard_written()),
     })
@@ -471,8 +456,7 @@ fn sequential_host_requests_keep_the_root_active_until_the_last_response() {
         .unwrap();
     let first = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: first.id,
         result: Ok(clipboard_written()),
     })
@@ -481,8 +465,7 @@ fn sequential_host_requests_keep_the_root_active_until_the_last_response() {
     assert_eq!(second.id, RequestId::new(2));
     wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: second.id,
         result: Ok(clipboard_written()),
     })
@@ -518,8 +501,7 @@ fn mismatched_typed_response_rejects_the_javascript_request() {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::dispose_editor_contributions>(())),
     })
@@ -553,8 +535,7 @@ fn unload_settles_waiting_execution_and_rejects_stale_responses() {
     assert_eq!(error.kind(), RuntimeErrorKind::Cancelled);
     assert_eq!(
         pool.respond(HostResponse {
-            extension: first.extension,
-            lifecycle: first.lifecycle,
+            key: first,
             id: first_request.id,
             result: Ok(clipboard_written()),
         }),
@@ -574,16 +555,14 @@ fn unload_settles_waiting_execution_and_rejects_stale_responses() {
     assert_eq!(replacement_request.id, RequestId::new(1));
     assert_eq!(
         pool.respond(HostResponse {
-            extension: first.extension,
-            lifecycle: first.lifecycle,
+            key: first,
             id: replacement_request.id,
             result: Ok(clipboard_written()),
         }),
         Err(RuntimeResponseError::WrongExtension)
     );
     pool.respond(HostResponse {
-        extension: replacement.extension,
-        lifecycle: replacement.lifecycle,
+        key: replacement,
         id: replacement_request.id,
         result: Ok(clipboard_written()),
     })
@@ -631,8 +610,7 @@ fn shutdown_and_forced_termination_settle_pending_executions() {
     );
     assert_eq!(
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(clipboard_written()),
         }),
@@ -655,8 +633,7 @@ fn host_error_response_rejects_the_request_and_propagates_from_the_root() {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Err(test_failure("RevisionConflict")),
     })
@@ -698,8 +675,7 @@ fn a_host_error_reaches_javascript_with_a_stable_name_and_its_code() {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Err(test_failure("ProbeFailed")),
     })

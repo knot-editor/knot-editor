@@ -65,8 +65,8 @@ pub(crate) enum StatusItemError {
 
 fn status_owner(context: &HostContext) -> StatusOwner {
     StatusOwner {
-        extension: context.request.extension,
-        lifecycle: context.request.lifecycle,
+        extension: context.request.key.extension,
+        lifecycle: context.request.key.lifecycle,
     }
 }
 
@@ -189,8 +189,8 @@ pub(crate) enum DecorationError {
 
 fn decoration_owner(context: &HostContext) -> DecorationOwner {
     DecorationOwner {
-        extension: context.request.extension,
-        lifecycle: context.request.lifecycle,
+        extension: context.request.key.extension,
+        lifecycle: context.request.key.lifecycle,
     }
 }
 
@@ -308,8 +308,8 @@ pub(crate) enum MenuItemError {
 
 fn menu_owner(context: &HostContext) -> MenuOwner {
     MenuOwner {
-        extension: context.request.extension,
-        lifecycle: context.request.lifecycle,
+        extension: context.request.key.extension,
+        lifecycle: context.request.key.lifecycle,
     }
 }
 
@@ -395,7 +395,7 @@ pub(crate) async fn show_notice(
             return Err(AccessError::InvalidTarget);
         }
         let source = host
-            .lifecycle_label(ExtensionKey::new(request.extension, request.lifecycle))
+            .lifecycle_label(request.key)
             .unwrap_or_else(|| "Knot".to_owned());
         let spec = notifications::NoticeSpec {
             message: arguments.message,

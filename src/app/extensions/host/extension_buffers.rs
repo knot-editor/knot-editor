@@ -69,7 +69,7 @@ impl ProductExtensionHost {
         stored: Option<String>,
         cx: &mut Context<Self>,
     ) -> Result<BufferHandle, CreateError> {
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         let record = spec.persist.as_deref().map(persist_record);
         if let Some(record) = &record
             && self.extension_buffers.values().any(|state| {
@@ -115,7 +115,7 @@ impl ProductExtensionHost {
         request: &RequestContext,
         handle: BufferHandle,
     ) -> Result<&mut ExtensionBufferState, BufferError> {
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         self.extension_buffers
             .get_mut(&handle)
             .filter(|state| state.owner == owner)
@@ -160,7 +160,7 @@ impl ProductExtensionHost {
         handle: BufferHandle,
         cx: &mut Context<Self>,
     ) -> Result<(), BufferError> {
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         let state = self.owned_extension_buffer(request, handle)?;
         let model = state.model.clone();
         let Some(persisted) = state.persist.as_mut() else {

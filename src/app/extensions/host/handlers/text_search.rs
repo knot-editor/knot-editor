@@ -217,7 +217,7 @@ pub(crate) struct TextSearchReference {
 }
 
 fn caller(context: &HostContext) -> ExtensionKey {
-    ExtensionKey::new(context.request.extension, context.request.lifecycle)
+    context.request.key
 }
 
 /// Starts a search. Its failures reach `nextTextSearch`.

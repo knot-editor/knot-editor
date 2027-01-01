@@ -1,6 +1,7 @@
 //! Checks over the product's linked handler declarations, which only exist once
 //! the application's handlers are linked in.
 
+use knot_protocol::ExtensionKey;
 use knot_protocol::declarations::{HostError, TransportError, registry};
 
 #[test]
@@ -67,20 +68,18 @@ fn responses_keep_the_extension_and_request_identity() {
         declarations::{DeclaredRequest, Responder},
     };
     let request = HostRequest {
-        extension: ExtensionId::new(7),
-        lifecycle: ExtensionLifecycleId::new(3),
+        key: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(3)),
         id: RequestId::new(11),
         invocation: None,
         operation: DeclaredRequest::new::<active_buffer>(ContextArguments { target: None }),
     };
     let response = HostResponse {
-        extension: request.extension,
-        lifecycle: request.lifecycle,
+        key: request.key,
         id: request.id,
         result: Ok(Responder::<active_buffer>::new().respond(Ok(Some(BufferHandle::new(3))))),
     };
-    assert_eq!(response.extension, request.extension);
-    assert_eq!(response.lifecycle, request.lifecycle);
+    assert_eq!(response.key.extension, request.key.extension);
+    assert_eq!(response.key.lifecycle, request.key.lifecycle);
     assert_eq!(response.id, request.id);
 }
 

@@ -282,7 +282,7 @@ impl ExtensionSemanticBridge {
     fn validate(&self, request: &RequestContext) -> Result<(), SemanticError> {
         if self
             .lifecycles
-            .contains(&(request.extension, request.lifecycle))
+            .contains(&(request.key.extension, request.key.lifecycle))
         {
             Ok(())
         } else {
@@ -331,8 +331,8 @@ impl ExtensionSemanticBridge {
         }
         let registration = TreeProviderRegistrationId::new(self.next_tree_registration);
         let identity = TreeProviderIdentity {
-            extension: request.extension,
-            lifecycle: request.lifecycle,
+            extension: request.key.extension,
+            lifecycle: request.key.lifecycle,
             registration,
         };
         let order = placement.order.unwrap_or_else(|| {
@@ -345,7 +345,7 @@ impl ExtensionSemanticBridge {
         });
         let definition = ViewDefinition {
             id: id.clone(),
-            owner: ExtensionKey::new(request.extension, request.lifecycle),
+            owner: request.key,
             title,
             content,
             actions: actions.clone(),
@@ -753,7 +753,7 @@ impl ExtensionSemanticBridge {
             .get(&registration)
             .ok_or(SemanticError::ViewRegistrationNotFound)?;
         if (entry.identity.extension, entry.identity.lifecycle)
-            != (request.extension, request.lifecycle)
+            != (request.key.extension, request.key.lifecycle)
         {
             return Err(SemanticError::ViewRegistrationNotFound);
         }
@@ -768,8 +768,8 @@ impl ExtensionSemanticBridge {
     ) -> Result<ProviderRegistrationId, SemanticError> {
         self.validate(request)?;
         Ok(self.providers.serve(
-            request.extension,
-            request.lifecycle,
+            request.key.extension,
+            request.key.lifecycle,
             contract,
             trigger_characters,
         ))
@@ -792,9 +792,12 @@ impl ExtensionSemanticBridge {
         else {
             return Ok(None);
         };
-        Ok(self
-            .providers
-            .bind(request.extension, request.lifecycle, registration, consumer))
+        Ok(self.providers.bind(
+            request.key.extension,
+            request.key.lifecycle,
+            registration,
+            consumer,
+        ))
     }
 
     pub(crate) fn unregister_provider(
@@ -805,7 +808,7 @@ impl ExtensionSemanticBridge {
         self.validate(request)?;
         if !self
             .providers
-            .unregister(registration, request.extension, request.lifecycle)
+            .unregister(registration, request.key.extension, request.key.lifecycle)
         {
             return Err(SemanticError::ProviderRegistrationNotFound);
         }
@@ -936,8 +939,7 @@ mod tests {
 
     fn request(extension: ExtensionId, lifecycle: ExtensionLifecycleId, id: u64) -> RequestContext {
         RequestContext {
-            extension,
-            lifecycle,
+            key: ExtensionKey::new(extension, lifecycle),
             id: RequestId::new(id),
             invocation: None,
         }

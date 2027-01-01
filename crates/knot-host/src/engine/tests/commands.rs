@@ -33,8 +33,7 @@ fn command_registration_delivers_arguments_and_captured_buffer() {
         operation::<operations::register_command>("knot.fixture.arguments".into())
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_command>(registration)),
     })
@@ -60,8 +59,7 @@ fn command_registration_delivers_arguments_and_captured_buffer() {
                 id: invocation,
                 name: "test.command".into(),
                 registration,
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 arguments,
                 capture: None,
             },
@@ -80,8 +78,7 @@ fn command_registration_delivers_arguments_and_captured_buffer() {
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: snapshot.id,
         result: Ok(success::<operations::snapshot>(TextSnapshot {
             text: SnapshotText::from_utf8("captured"),
@@ -135,8 +132,7 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Err(test_failure("CommandNameInUse")),
     })
@@ -163,8 +159,7 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_command>(registration)),
     })
@@ -188,8 +183,7 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::unregister_command>(())),
     })
@@ -203,8 +197,7 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
                 id: CommandInvocationId::new(902),
                 name: "test.command".into(),
                 registration,
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 arguments: CommandArgumentValue::Null,
                 capture: None,
             },
@@ -259,8 +252,7 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
             .receive_request_timeout(Duration::from_secs(1))
             .unwrap();
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(success::<operations::register_command>(registration)),
         })
@@ -277,8 +269,7 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
                 id: outer,
                 name: "test.command".into(),
                 registration: outer_registration,
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 arguments: CommandArgumentValue::Null,
                 capture: None,
             },
@@ -296,8 +287,7 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
             .is_some()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: invoke.id,
         result: Ok(success::<operations::invoke_command>(
             CommandInvokeDispatch::Inline {
@@ -320,8 +310,7 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: snapshot.id,
         result: Ok(success::<operations::snapshot>(TextSnapshot {
             text: SnapshotText::from_utf8("nested"),
@@ -346,8 +335,7 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: completion.id,
         result: Ok(success::<operations::complete_inline_command>(())),
     })
@@ -362,8 +350,7 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
         operation::<operations::active_buffer>(operations::ContextArguments { target: None })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: active.id,
         result: Ok(success::<operations::active_buffer>(Some(
             BufferHandle::new(23),
@@ -408,8 +395,7 @@ await commands.register("early.outer", async () => {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_command>(outer)),
     })
@@ -431,8 +417,7 @@ await commands.register("early.outer", async () => {
         .unwrap();
     wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: registration.id,
         result: Ok(success::<operations::register_command>(inner)),
     })
@@ -473,8 +458,7 @@ await commands.register("early.outer", async () => {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_command>(outer)),
     })
@@ -490,8 +474,7 @@ await commands.register("early.outer", async () => {
         .unwrap();
     wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: registration.id,
         result: Ok(success::<operations::register_command>(inner)),
     })
@@ -504,8 +487,7 @@ await commands.register("early.outer", async () => {
     );
     assert_eq!(early.wait().unwrap(), CommandOutcome::Completed);
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: next.id,
         result: Ok(success::<operations::register_command>(later)),
     })
@@ -541,8 +523,7 @@ fn command_handlers_classify_invalid_arguments_and_failures() {
             .receive_request_timeout(Duration::from_secs(1))
             .unwrap();
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(success::<operations::register_command>(registration)),
         })
@@ -557,8 +538,7 @@ fn command_handlers_classify_invalid_arguments_and_failures() {
                 id: CommandInvocationId::new(906),
                 name: "test.command".into(),
                 registration: invalid_registration,
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 arguments: CommandArgumentValue::String("wrong".into()),
                 capture: None,
             },
@@ -580,8 +560,7 @@ fn command_handlers_classify_invalid_arguments_and_failures() {
                 id: CommandInvocationId::new(907),
                 name: "test.command".into(),
                 registration: failing_registration,
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 arguments: CommandArgumentValue::Null,
                 capture: None,
             },
@@ -625,8 +604,7 @@ fn command_forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
     pool.respond(HostResponse {
-        extension: runaway.extension,
-        lifecycle: runaway.lifecycle,
+        key: runaway,
         id: request.id,
         result: Ok(success::<operations::register_command>(registration)),
     })
@@ -645,8 +623,7 @@ fn command_forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
                 id: CommandInvocationId::new(908),
                 name: "test.command".into(),
                 registration,
-                extension: runaway.extension,
-                lifecycle: runaway.lifecycle,
+                key: runaway,
                 arguments: CommandArgumentValue::Null,
                 capture: None,
             },

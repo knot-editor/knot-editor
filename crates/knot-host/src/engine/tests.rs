@@ -171,8 +171,7 @@ fn execute_captured_fixture(
             .is_some()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: registration_request.id,
         result: Ok(success::<operations::register_command>(registration)),
     })
@@ -184,8 +183,7 @@ fn execute_captured_fixture(
             id: CommandInvocationId::new(900),
             name: "test.command".into(),
             registration,
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             arguments: CommandArgumentValue::Null,
             capture: Some(Box::new(CommandCapture {
                 authority: CommandInvocationId::new(900),
@@ -214,8 +212,7 @@ fn command_invocation(
         id: CommandInvocationId::new(id),
         name: "test.command".into(),
         registration,
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         arguments: CommandArgumentValue::Null,
         capture: None,
     }
@@ -300,8 +297,7 @@ fn install_semantic_providers(
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: tree.id,
         result: Ok(success::<operations::register_tree_provider>(
             tree_registration,
@@ -321,8 +317,7 @@ fn install_semantic_providers(
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: completion.id,
         result: Ok(success::<operations::serve_contract>(
             completion_registration,

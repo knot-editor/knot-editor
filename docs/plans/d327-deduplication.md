@@ -120,7 +120,7 @@ preserved databases.
 
 **Model:** Opus; macro design.
 
-### 4. `ExtensionKey` in the protocol and host
+### ✅ 4. `ExtensionKey` in the protocol and host
 
 **Implementation context**
 - `RequestContext`, `HostRequest`, `HostResponse`, and `CommandInvocation` in

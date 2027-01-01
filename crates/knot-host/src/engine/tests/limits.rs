@@ -86,7 +86,7 @@ fn heap_exhaustion_at_host_boundaries_child() {
     while Instant::now() < deadline {
         if let Some(event) = inbox.receive_timeout(Duration::from_millis(100))
             && let Some(request) = record_event(event, &mut oom_ended)
-            && request.extension == response_exhausted.extension
+            && request.key.extension == response_exhausted.extension
         {
             response_request = Some(request);
             break;
@@ -94,8 +94,7 @@ fn heap_exhaustion_at_host_boundaries_child() {
     }
     let request = response_request.expect("response_exhausted must issue readClipboardText");
     pool.respond(HostResponse {
-        extension: response_exhausted.extension,
-        lifecycle: response_exhausted.lifecycle,
+        key: response_exhausted,
         id: request.id,
         result: Ok(DeclaredResponse {
             operation: "readClipboardText",
@@ -222,8 +221,7 @@ fn oversized_host_response_and_failure_strings_reject_only_the_offending_call() 
 
     let first = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: first.id,
         result: Ok(DeclaredResponse {
             operation: "readClipboardText",
@@ -236,8 +234,7 @@ fn oversized_host_response_and_failure_strings_reject_only_the_offending_call() 
 
     let second = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: second.id,
         result: Err(HostFailure {
             code: "ProbeFailed",
@@ -249,8 +246,7 @@ fn oversized_host_response_and_failure_strings_reject_only_the_offending_call() 
 
     let third = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: third.id,
         result: Err(HostFailure {
             details: serde_json::Value::String(oversized),
@@ -264,8 +260,7 @@ fn oversized_host_response_and_failure_strings_reject_only_the_offending_call() 
 
     let fourth = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: fourth.id,
         result: Ok(DeclaredResponse {
             operation: "readClipboardText",
@@ -326,8 +321,7 @@ fn heap_exhaustion_probe_child() {
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
     pool.respond(HostResponse {
-        extension: command_exhausted.extension,
-        lifecycle: command_exhausted.lifecycle,
+        key: command_exhausted,
         id: request.id,
         result: Ok(success::<operations::register_command>(registration)),
     })

@@ -47,7 +47,7 @@ pub(crate) struct WebViewMessage {
 }
 
 fn caller(context: &HostContext) -> ExtensionKey {
-    ExtensionKey::new(context.request.extension, context.request.lifecycle)
+    context.request.key
 }
 
 /// Create a web view showing `html`, owned by the calling lifecycle.

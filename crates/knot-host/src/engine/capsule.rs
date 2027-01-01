@@ -1409,8 +1409,7 @@ impl RuntimeCapsule {
         let sent = sender.is_some_and(|sender| {
             sender
                 .send(EngineEvent::Request(HostRequest {
-                    extension: self.key.extension,
-                    lifecycle: self.key.lifecycle,
+                    key: self.key,
                     id,
                     invocation: None,
                     operation,

@@ -8,8 +8,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use knot_protocol::{
     BufferHandle, Command, CommandInvocation, CommandInvocationId, CommandInvokeDispatch,
-    CommandName, CommandOutcome, CommandRegistrationId, ExtensionId, ExtensionLifecycleId,
-    RequestContext,
+    CommandName, CommandOutcome, CommandRegistrationId, ExtensionId, ExtensionKey,
+    ExtensionLifecycleId, RequestContext,
 };
 
 #[cfg(test)]
@@ -157,7 +157,7 @@ impl ExtensionCommandBridge {
     fn validate_request(&self, request: &RequestContext) -> Result<(), AccessError> {
         if self
             .lifecycles
-            .contains(&(request.extension, request.lifecycle))
+            .contains(&(request.key.extension, request.key.lifecycle))
         {
             Ok(())
         } else {
@@ -174,7 +174,7 @@ impl ExtensionCommandBridge {
         self.validate_request(request)?;
         self.catalog
             .borrow_mut()
-            .register_extension(name, metadata, request.extension, request.lifecycle)
+            .register_extension(name, metadata, request.key.extension, request.key.lifecycle)
             .map_err(map_catalog_error)
     }
 
@@ -187,7 +187,12 @@ impl ExtensionCommandBridge {
         self.validate_request(request)?;
         self.catalog
             .borrow_mut()
-            .register_view_handler(view_kind, name, request.extension, request.lifecycle)
+            .register_view_handler(
+                view_kind,
+                name,
+                request.key.extension,
+                request.key.lifecycle,
+            )
             .map_err(map_catalog_error)
     }
 
@@ -199,7 +204,7 @@ impl ExtensionCommandBridge {
         self.validate_request(request)?;
         self.catalog
             .borrow_mut()
-            .unregister(registration, request.extension, request.lifecycle)
+            .unregister(registration, request.key.extension, request.key.lifecycle)
             .map_err(map_catalog_error)
     }
 
@@ -210,7 +215,7 @@ impl ExtensionCommandBridge {
         outcome: CommandOutcome,
     ) -> Result<(), AccessError> {
         self.validate_request(request)?;
-        let identity = (request.extension, request.lifecycle);
+        let identity = (request.key.extension, request.key.lifecycle);
         let authorized = request.invocation == Some(invocation) && self.invocations.get(&invocation).is_some_and(|node| {
             matches!(node.target, InvocationTarget::Extension(target) if (target.extension, target.lifecycle) == identity)
         });
@@ -246,7 +251,7 @@ impl ExtensionCommandBridge {
         match self.enqueue_child_with_target(
             parent,
             command,
-            (request.extension, request.lifecycle),
+            (request.key.extension, request.key.lifecycle),
             reply,
             target,
             already_started,
@@ -412,7 +417,7 @@ impl ExtensionCommandBridge {
             .get(&invocation)
             .ok_or(AccessError::InvalidTarget)?;
         if !matches!(node.target, InvocationTarget::Extension(handler)
-            if (handler.extension, handler.lifecycle) == (request.extension, request.lifecycle))
+            if (handler.extension, handler.lifecycle) == (request.key.extension, request.key.lifecycle))
         {
             return Err(AccessError::InvalidTarget);
         }
@@ -581,8 +586,7 @@ impl ExtensionCommandBridge {
                             id: invocation,
                             name: node.command.name.clone(),
                             registration: target.registration,
-                            extension: target.extension,
-                            lifecycle: target.lifecycle,
+                            key: ExtensionKey::new(target.extension, target.lifecycle),
                             arguments: node.command.arguments.clone(),
                             capture: None,
                         },

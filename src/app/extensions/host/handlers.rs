@@ -123,10 +123,7 @@ impl HostContext {
     ) -> Result<R, AccessError> {
         self.host
             .update(&mut self.application.clone(), |host, cx| {
-                if !host.operation_is_live(
-                    ExtensionKey::new(self.request.extension, self.request.lifecycle),
-                    self.request.invocation,
-                ) {
+                if !host.operation_is_live(self.request.key, self.request.invocation) {
                     return Err(AccessError::Cancelled);
                 }
                 let result = access(host, cx);
@@ -246,8 +243,7 @@ mod tests {
                 host.load(key).unwrap();
                 HostContext::new(
                     knot_protocol::RequestContext {
-                        extension: key.extension,
-                        lifecycle: key.lifecycle,
+                        key,
                         id: RequestId::new(1),
                         invocation: None,
                     },
@@ -304,8 +300,7 @@ mod tests {
                 );
                 HostContext::new(
                     knot_protocol::RequestContext {
-                        extension: key.extension,
-                        lifecycle: key.lifecycle,
+                        key,
                         id: RequestId::new(1),
                         invocation: None,
                     },

@@ -32,8 +32,7 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
         for value in responses {
             let request = pool.receive_request().unwrap();
             pool.respond(HostResponse {
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 id: request.id,
                 result: Ok(value),
             })
@@ -83,8 +82,7 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
         for (value, error) in operations {
             let request = pool.receive_request().unwrap();
             pool.respond(HostResponse {
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 id: request.id,
                 result: if failed { Err(error) } else { Ok(value) },
             })
@@ -171,8 +169,7 @@ fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
     "#).unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_tree_provider>(
             TreeProviderRegistrationId::new(905),
@@ -209,8 +206,7 @@ fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
             .is_some()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: dispose.id,
         result: Ok(success::<operations::unregister_tree_provider>(())),
     })
@@ -220,8 +216,7 @@ fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
             .is_none()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: invalidate.id,
         result: Ok(success::<operations::invalidate_tree_provider>(())),
     })
@@ -232,8 +227,7 @@ fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
         clipboard_operation("cleanup acknowledged")
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: acknowledgement.id,
         result: Ok(clipboard_written()),
     })
@@ -254,8 +248,7 @@ fn await_using_releases_a_handle_when_its_scope_exits() {
     "#).unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_tree_provider>(
             TreeProviderRegistrationId::new(906),
@@ -286,8 +279,7 @@ fn await_using_releases_a_handle_when_its_scope_exits() {
             .is_some()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: release.id,
         result: Ok(success::<operations::unregister_tree_provider>(())),
     })
@@ -298,8 +290,7 @@ fn await_using_releases_a_handle_when_its_scope_exits() {
         clipboard_operation("released at scope exit")
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: after.id,
         result: Ok(clipboard_written()),
     })
@@ -359,8 +350,7 @@ fn registration_response_racing_unload_cannot_publish_late_ownership() {
         };
         assert_eq!(
             pool.respond(HostResponse {
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 id: request.id,
                 result: Ok(value)
             }),
@@ -395,8 +385,7 @@ fn buffer_listener_self_disposal_rejects_queued_deliveries_without_deadlock() {
     ] {
         let request = pool.receive_request().unwrap();
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(value),
         })
@@ -424,8 +413,7 @@ fn buffer_listener_self_disposal_rejects_queued_deliveries_without_deadlock() {
             .is_some()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: release.id,
         result: Ok(success::<operations::unsubscribe_buffer_changes>(())),
     })
@@ -470,8 +458,7 @@ fn contribution_cleanup_waits_for_its_accepted_replacement_acknowledgement() {
     );
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::active_buffer>(Some(
             BufferHandle::new(3),
@@ -508,8 +495,7 @@ fn contribution_cleanup_waits_for_its_accepted_replacement_acknowledgement() {
             .is_some()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: dispose.id,
         result: Ok(success::<operations::dispose_editor_contributions>(())),
     })
@@ -519,8 +505,7 @@ fn contribution_cleanup_waits_for_its_accepted_replacement_acknowledgement() {
             .is_none()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: replace.id,
         result: Ok(success::<operations::replace_editor_contributions>(())),
     })
@@ -531,8 +516,7 @@ fn contribution_cleanup_waits_for_its_accepted_replacement_acknowledgement() {
         clipboard_operation("contribution cleanup")
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: acknowledged.id,
         result: Ok(clipboard_written()),
     })

@@ -209,7 +209,7 @@ pub(super) fn route_nested_command(
     if let Err(outcome) = host
         .read(cx)
         .commands
-        .admit_child(parent, (request.extension, request.lifecycle))
+        .admit_child(parent, (request.key.extension, request.key.lifecycle))
     {
         let _ = reply
             .take()
@@ -428,7 +428,7 @@ impl ProductExtensionHost {
                             })
                         });
                         let id = invocation.id;
-                        let key = ExtensionKey::new(invocation.extension, invocation.lifecycle);
+                        let key = invocation.key;
                         let Ok(execution) = self.pool.invoke_command(key, invocation, buffer)
                         else {
                             self.commands

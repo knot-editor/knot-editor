@@ -1709,8 +1709,7 @@ pub enum ProviderIdentity {
 /// Authority metadata shared by foreground capability implementations.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RequestContext {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub key: ExtensionKey,
     pub id: RequestId,
     pub invocation: Option<CommandInvocationId>,
 }
@@ -1718,8 +1717,7 @@ pub struct RequestContext {
 impl HostRequest {
     pub fn context(&self) -> RequestContext {
         RequestContext {
-            extension: self.extension,
-            lifecycle: self.lifecycle,
+            key: self.key,
             id: self.id,
             invocation: self.invocation,
         }
@@ -1729,8 +1727,7 @@ impl HostRequest {
 /// A request sent by one extension runtime to the editor foreground owner.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HostRequest {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub key: ExtensionKey,
     pub id: RequestId,
     pub invocation: Option<CommandInvocationId>,
     pub operation: declarations::DeclaredRequest,
@@ -1739,8 +1736,7 @@ pub struct HostRequest {
 /// A reply sent back to the extension runtime for one [`HostRequest`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HostResponse {
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub key: ExtensionKey,
     pub id: RequestId,
     pub result: Result<declarations::DeclaredResponse, declarations::HostFailure>,
 }
@@ -1778,8 +1774,7 @@ pub struct CommandInvocation {
     /// The command's name, for logged failures.
     pub name: CommandName,
     pub registration: CommandRegistrationId,
-    pub extension: ExtensionId,
-    pub lifecycle: ExtensionLifecycleId,
+    pub key: ExtensionKey,
     pub arguments: CommandArgumentValue,
     pub capture: Option<Box<CommandCapture>>,
 }

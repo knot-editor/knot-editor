@@ -46,7 +46,7 @@ async fn open_document(
             arguments.focus.unwrap_or(true),
             product::operations::OperationCaller {
                 host,
-                key: ExtensionKey::new(request.extension, request.lifecycle),
+                key: request.key,
                 invocation: request.invocation,
             },
             move |result, _| {
@@ -83,7 +83,7 @@ async fn load_document(
             destination,
             product::operations::OperationCaller {
                 host,
-                key: ExtensionKey::new(request.extension, request.lifecycle),
+                key: request.key,
                 invocation: request.invocation,
             },
             move |result, _| {
@@ -256,7 +256,7 @@ pub(crate) async fn observe_workbench(
     context: HostContext,
     _: (),
 ) -> Result<knot_protocol::WorkbenchObservation, AccessError> {
-    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let key = context.request.key;
     context.foreground(|host, cx| {
         host.refresh_application_observation(cx);
         host.application_observation.subscribe(key)
@@ -273,7 +273,7 @@ pub(crate) async fn unobserve_workbench(
     context: HostContext,
     arguments: WorkbenchSubscription,
 ) -> Result<(), AccessError> {
-    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let key = context.request.key;
     context.foreground(|host, _| {
         // A subscription the host already released is as good as disposed.
         host.application_observation
@@ -342,7 +342,7 @@ pub(crate) async fn replace_workspace_roots(
     let request = context.request;
     let caller = product::operations::OperationCaller {
         host: context.host.clone(),
-        key: ExtensionKey::new(request.extension, request.lifecycle),
+        key: request.key,
         invocation: request.invocation,
     };
     context.foreground(|host, cx| {
@@ -411,7 +411,7 @@ pub(crate) async fn close_presentation(
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let caller = product::operations::OperationCaller {
         host: context.host.clone(),
-        key: ExtensionKey::new(context.request.extension, context.request.lifecycle),
+        key: context.request.key,
         invocation: context.request.invocation,
     };
     context.foreground(|_, cx| {
@@ -440,7 +440,7 @@ pub(crate) async fn register_composite(
     context: HostContext,
     arguments: CompositeKindArguments,
 ) -> Result<(), SemanticError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, _| host.register_composite_kind(owner, arguments.kind))?
 }
 
@@ -450,7 +450,7 @@ pub(crate) async fn unregister_composite(
     context: HostContext,
     arguments: CompositeKindArguments,
 ) -> Result<(), AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| host.unregister_composite_kind(owner, &arguments.kind, cx))?;
     Ok(())
 }
@@ -519,7 +519,7 @@ pub(crate) async fn open_composite(
     };
     context.foreground(|host, cx| {
         let destination = host.document_destination(&request, arguments.target, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         let target = host.open_composite(owner, destination, opening, cx)?;
         host.presentation_info(&target, cx)
             .ok_or(OpenError::from(AccessError::InvalidTarget))
@@ -538,7 +538,7 @@ pub(crate) async fn is_composite_open(
     context: HostContext,
     arguments: CompositeArguments,
 ) -> Result<bool, OpenError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     Ok(context.foreground(|host, cx| host.is_composite_open(owner, &arguments.target, cx))?)
 }
 
@@ -548,7 +548,7 @@ pub(crate) async fn keep_composite(
     context: HostContext,
     arguments: CompositeArguments,
 ) -> Result<(), OpenError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| host.keep_composite(owner, &arguments.target, cx))?
 }
 
@@ -565,7 +565,7 @@ pub(crate) async fn activate_composite(
     context: HostContext,
     arguments: ActivateCompositeArguments,
 ) -> Result<(), OpenError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| {
         host.activate_composite(owner, &arguments.target, arguments.focus, cx)
     })?
@@ -598,7 +598,7 @@ pub(crate) async fn update_composite(
     context: HostContext,
     arguments: UpdateCompositeArguments,
 ) -> Result<(), OpenError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| host.update_composite(owner, arguments, cx))?
 }
 
@@ -636,7 +636,7 @@ async fn replace_windows(
     let request = context.request;
     let caller = product::operations::OperationCaller {
         host: context.host.clone(),
-        key: ExtensionKey::new(request.extension, request.lifecycle),
+        key: request.key,
         invocation: request.invocation,
     };
     context.foreground(|_, cx| {
@@ -727,7 +727,7 @@ async fn set_window_title(
     context: HostContext,
     arguments: WindowTitleUpdate,
 ) -> Result<(), AccessError> {
-    let (extension, lifecycle) = (context.request.extension, context.request.lifecycle);
+    let (extension, lifecycle) = (context.request.key.extension, context.request.key.lifecycle);
     context.foreground(|_, cx| {
         product::sessions::set_window_title(
             &arguments.target,
@@ -744,7 +744,7 @@ async fn set_window_accent(
     context: HostContext,
     arguments: WindowAccentUpdate,
 ) -> Result<(), AccessError> {
-    let (extension, lifecycle) = (context.request.extension, context.request.lifecycle);
+    let (extension, lifecycle) = (context.request.key.extension, context.request.key.lifecycle);
     context.foreground(|_, cx| {
         product::sessions::set_window_accent(
             &arguments.target,

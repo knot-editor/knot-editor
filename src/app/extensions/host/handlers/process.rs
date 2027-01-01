@@ -169,7 +169,7 @@ pub(crate) struct ProcessRun {
 }
 
 fn caller(context: &HostContext) -> ExtensionKey {
-    ExtensionKey::new(context.request.extension, context.request.lifecycle)
+    context.request.key
 }
 
 fn working_directory(cwd: Option<&str>) -> Result<PathBuf, ProcessError> {

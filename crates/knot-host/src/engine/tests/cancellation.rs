@@ -45,8 +45,7 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
         .receive_request_timeout(Duration::from_secs(1))
         .unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_command>(registration)),
     })
@@ -70,8 +69,7 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
                 id: invocation,
                 name: "test.command".into(),
                 registration,
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 arguments: CommandArgumentValue::Null,
                 capture: None,
             },
@@ -92,8 +90,7 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
     assert_eq!(execution.wait().unwrap(), CommandOutcome::Cancelled);
     assert_eq!(
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: suspended.id,
             result: Ok(success::<operations::snapshot>(TextSnapshot {
                 text: SnapshotText::from_utf8("late"),
@@ -141,8 +138,7 @@ await commands.register("cancel-one", async () => {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_command>(registration)),
     })
@@ -176,8 +172,7 @@ await commands.register("cancel-one", async () => {
     assert_eq!(third.wait().unwrap(), CommandOutcome::Cancelled);
 
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: second_request.id,
         result: Ok(clipboard_written()),
     })
@@ -222,8 +217,7 @@ await commands.register("cancel-response", async () => {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_command>(registration)),
     })
@@ -237,8 +231,7 @@ await commands.register("cancel-response", async () => {
                 id: invocation,
                 name: "test.command".into(),
                 registration,
-                extension: runtime.extension,
-                lifecycle: runtime.lifecycle,
+                key: runtime,
                 arguments: CommandArgumentValue::Null,
                 capture: None,
             },
@@ -265,8 +258,7 @@ await commands.register("cancel-response", async () => {
     }
     pool.cancel_command(runtime, invocation).unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: pending.id,
         result: Ok(clipboard_written()),
     })
@@ -279,8 +271,7 @@ await commands.register("cancel-response", async () => {
         operation::<operations::list_documents>(())
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: followup.id,
         result: Ok(success::<operations::list_documents>(vec![])),
     })
@@ -423,8 +414,7 @@ await commands.register("wait", async () => { await workbench.writeClipboardText
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::register_command>(registration)),
     })

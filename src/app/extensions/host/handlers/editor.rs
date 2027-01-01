@@ -55,7 +55,7 @@ pub(crate) async fn open_editor(
     context: HostContext,
     arguments: EditorViewArguments,
 ) -> Result<u64, AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| host.open_editor(owner, &arguments.target, cx))?
 }
 
@@ -80,7 +80,7 @@ pub(crate) async fn acknowledge_editor_selection(
     context: HostContext,
     arguments: SelectionArguments,
 ) -> Result<AcknowledgedSelection, AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| {
         AcknowledgedSelection(host.acknowledge_editor_selection(
             owner,
@@ -97,7 +97,7 @@ pub(crate) async fn release_editor(
     context: HostContext,
     arguments: EditorArguments,
 ) -> Result<(), AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| {
         if let EditorAuthority::Handle(id) = arguments.authority {
             host.release_editor(owner, id, cx);
@@ -121,7 +121,7 @@ pub(crate) async fn editor_begin_undo_group(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         host.begin_undo_group(owner, editor, arguments.authority, cx)
             .ok_or(EditorError::OperationInProgress)
     })?
@@ -133,7 +133,7 @@ pub(crate) async fn editor_end_undo_group(
     context: HostContext,
     arguments: UndoGroupArguments,
 ) -> Result<(), AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| host.end_undo_group(owner, arguments.group, cx))
 }
 
@@ -147,7 +147,7 @@ pub(crate) async fn editor_begin_recording(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         Ok(host.begin_recording(owner, editor, arguments.authority, cx))
     })?
 }
@@ -181,7 +181,7 @@ pub(crate) async fn editor_end_recording(
     context: HostContext,
     arguments: RecordingArguments,
 ) -> Result<RecordedCommands, AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| {
         RecordedCommands(host.finish_recording(owner, arguments.recording, cx))
     })
@@ -401,7 +401,7 @@ pub(crate) async fn editor_set_key_context(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         host.set_editor_key_context(owner, editor, &arguments.name, arguments.active, cx);
         Ok(())
     })?
@@ -426,7 +426,7 @@ pub(crate) async fn editor_set_decorations(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         host.set_editor_decorations(owner, editor, &arguments.items, arguments.if_revision, cx)
             .map_err(|error| match error {
                 ContributionError::RevisionConflict => EditorError::RevisionConflict,
@@ -483,7 +483,7 @@ pub(crate) async fn editor_set_blocks(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         let commands = &host.commands;
         let mut rows = Vec::with_capacity(arguments.blocks.len());
         for block in arguments.blocks {
@@ -552,7 +552,7 @@ pub(crate) async fn editor_set_annotations(
     items.sort_by_key(|item| item.lines.start);
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         host.set_editor_annotations(owner, editor, items, cx);
         Ok(())
     })?
@@ -574,7 +574,7 @@ pub(crate) async fn editor_set_cursor_style(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         host.set_editor_caret_shape(owner, editor, arguments.style, cx);
         Ok(())
     })?
@@ -637,7 +637,7 @@ pub(crate) async fn editor_open_bar(
     }
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         host.open_editor_bar(owner, editor, &arguments.id, bar, cx);
         Ok(())
     })?
@@ -653,7 +653,7 @@ pub(crate) async fn editor_close_bar(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         editor.update(cx, |editor, cx| editor.close_bar(owner, &arguments.id, cx));
         Ok(())
     })?
@@ -685,7 +685,7 @@ pub(crate) async fn editor_open_popover(
     context.foreground(|host, cx| {
         let (editor, window) =
             host.contextual_editor_in_window(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         let content = host.popover_content(owner, arguments.popover, cx)?;
         host.open_editor_popover(owner, editor, &window, &arguments.id, content, cx);
         Ok(())
@@ -702,7 +702,7 @@ pub(crate) async fn editor_close_popover(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         editor.update(cx, |editor, cx| {
             editor.close_popover(owner, &arguments.id, cx)
         });
@@ -753,7 +753,7 @@ pub(crate) async fn editor_focus_bar_field(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         let field =
             knot_model::editor::bars::BarFieldRef::new(owner, arguments.id, arguments.field);
         let text = arguments.text.as_deref().map(field_text);
@@ -777,7 +777,7 @@ pub(crate) async fn editor_bar_fields(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         editor
             .read(cx)
             .bar_field_texts(owner, &arguments.id, cx)
@@ -813,7 +813,7 @@ pub(crate) async fn acknowledge_editor_bars(
     context: HostContext,
     arguments: EditorArguments,
 ) -> Result<EditedBars, AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| {
         EditedBars(host.acknowledge_editor_bars(owner, arguments.authority, cx))
     })
@@ -846,7 +846,7 @@ pub(crate) async fn acknowledge_editor_popovers(
     context: HostContext,
     arguments: EditorArguments,
 ) -> Result<ClosedPopovers, AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, _| {
         ClosedPopovers(host.acknowledge_editor_popovers(owner, arguments.authority))
     })
@@ -878,7 +878,7 @@ pub(crate) async fn editor_open_zone(
     context.foreground(|host, cx| {
         let (editor, window) =
             host.contextual_editor_in_window(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         let content = host.zone_content(owner, arguments.zone, cx)?;
         host.open_editor_zone(owner, editor, &window, &arguments.id, content, cx);
         Ok(())
@@ -895,7 +895,7 @@ pub(crate) async fn editor_close_zone(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         editor.update(cx, |editor, cx| editor.close_zone(owner, &arguments.id, cx));
         Ok(())
     })?
@@ -922,7 +922,7 @@ pub(crate) async fn acknowledge_editor_zones(
     context: HostContext,
     arguments: EditorArguments,
 ) -> Result<ClosedZones, AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, _| {
         ClosedZones(host.acknowledge_editor_zones(owner, arguments.authority))
     })
@@ -1069,7 +1069,7 @@ pub(crate) async fn acknowledge_editor_viewport(
     context: HostContext,
     arguments: EditorArguments,
 ) -> Result<AcknowledgedViewport, AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| {
         AcknowledgedViewport(host.acknowledge_editor_viewport(owner, arguments.authority, cx))
     })
@@ -1291,7 +1291,7 @@ pub(crate) async fn acknowledge_editor_folds(
     context: HostContext,
     arguments: EditorArguments,
 ) -> Result<AcknowledgedFolds, AccessError> {
-    let owner = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let owner = context.request.key;
     context.foreground(|host, cx| {
         AcknowledgedFolds(host.acknowledge_editor_folds(owner, arguments.authority, cx))
     })

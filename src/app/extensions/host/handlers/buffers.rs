@@ -459,8 +459,8 @@ pub(crate) async fn mark_position(
     context.foreground(|host, cx| {
         let commands = &host.commands;
         let source = crate::app::model::ContributionSource {
-            extension: request.extension,
-            lifecycle: request.lifecycle,
+            extension: request.key.extension,
+            lifecycle: request.key.lifecycle,
         };
         host.buffers.read_model(
             &request,

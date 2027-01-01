@@ -120,9 +120,7 @@ impl ProductExtensionHost {
             EditorAuthority::Handle(id) => self
                 .editor_handles
                 .get(&id)
-                .filter(|handle| {
-                    handle.owner == ExtensionKey::new(request.extension, request.lifecycle)
-                })
+                .filter(|handle| handle.owner == request.key)
                 .and_then(|handle| Some((handle.view.editor(cx)?, handle.view.window_id()?)))
                 .ok_or(AccessError::InvalidTarget),
         }

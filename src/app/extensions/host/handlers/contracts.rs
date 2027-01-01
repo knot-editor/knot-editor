@@ -137,8 +137,8 @@ pub(crate) async fn call_contract(
     context: HostContext,
     arguments: CallContractArguments,
 ) -> Result<String, ContractCallError> {
-    let caller = context.request.extension;
-    let caller_lifecycle = context.request.lifecycle;
+    let caller = context.request.key.extension;
+    let caller_lifecycle = context.request.key.lifecycle;
     let method = arguments.method.clone();
     let (execution, binding, label) = context.foreground(move |host, _| {
         let (client, provider) = host
@@ -250,8 +250,8 @@ pub(crate) async fn call_callback(
     context: HostContext,
     arguments: CallCallbackArguments,
 ) -> Result<String, ContractCallError> {
-    let caller = context.request.extension;
-    let caller_lifecycle = context.request.lifecycle;
+    let caller = context.request.key.extension;
+    let caller_lifecycle = context.request.key.lifecycle;
     let (execution, binding) = context.foreground(move |host, _| {
         let registration = host
             .semantics

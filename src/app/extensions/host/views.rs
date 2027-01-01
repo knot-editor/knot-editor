@@ -77,7 +77,7 @@ impl ProductExtensionHost {
             window,
         } = arguments;
         let kind = self.semantics.owned_layout_kind(registration, request)?;
-        let owner = ExtensionKey::new(request.extension, request.lifecycle);
+        let owner = request.key;
         let views = self.semantics.live_layout_views(&kind, window.as_deref());
         if window.is_some() && views.is_empty() {
             return Err(crate::app::extensions::semantics::SemanticError::ViewNotFound.into());
@@ -432,10 +432,7 @@ impl ProductExtensionHost {
     > {
         use handlers::{AccessError, TreeEditError};
         use knot_model::tree::EditTarget;
-        if !self
-            .lifecycles
-            .contains(&ExtensionKey::new(request.extension, request.lifecycle))
-        {
+        if !self.lifecycles.contains(&request.key) {
             return Err(AccessError::Cancelled.into());
         }
         let handlers::TreeEditArguments {
@@ -506,10 +503,7 @@ impl ProductExtensionHost {
         cx: &mut Context<Self>,
     ) -> Result<(), crate::app::extensions::semantics::SemanticError> {
         use handlers::AccessError;
-        if !self
-            .lifecycles
-            .contains(&ExtensionKey::new(request.extension, request.lifecycle))
-        {
+        if !self.lifecycles.contains(&request.key) {
             return Err(AccessError::Cancelled.into());
         }
         let id = self.semantics.owned_kind(registration, request)?;

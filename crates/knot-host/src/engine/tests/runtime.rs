@@ -883,8 +883,7 @@ fn public_facade_is_semantic_and_private_bindings_are_hidden() {
         .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Err(test_failure("UnsupportedOperation")),
     })

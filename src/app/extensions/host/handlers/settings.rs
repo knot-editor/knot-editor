@@ -72,8 +72,8 @@ async fn define_setting(
     context.foreground(|host, cx| {
         let key = definition.key.clone();
         let owner = SettingOwner::Extension {
-            extension: request.extension,
-            lifecycle: request.lifecycle,
+            extension: request.key.extension,
+            lifecycle: request.key.lifecycle,
         };
         let value_type = definition.value_type;
         let dropped = cx
@@ -204,7 +204,7 @@ async fn observe_setting(
     context: HostContext,
     arguments: SettingKey,
 ) -> Result<SettingsSubscriptionId, AccessError> {
-    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let key = context.request.key;
     context.foreground(|host, _| host.observe_setting(arguments.key, key))
 }
 
@@ -218,7 +218,7 @@ async fn unobserve_setting(
     context: HostContext,
     arguments: SettingSubscription,
 ) -> Result<(), AccessError> {
-    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let key = context.request.key;
     context.foreground(|host, _| {
         // A subscription the host already released is as good as disposed.
         host.unobserve_setting(arguments.subscription, key);

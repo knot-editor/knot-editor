@@ -22,8 +22,7 @@ fn install_buffer_listener(
     );
     let active = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: active.id,
         result: Ok(success::<operations::active_buffer>(Some(
             BufferHandle::new(3),
@@ -38,8 +37,7 @@ fn install_buffer_listener(
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: subscribe.id,
         result: Ok(success::<operations::subscribe_buffer_changes>(
             subscription,
@@ -109,8 +107,7 @@ fn facade_rejects_malformed_coordinates_revisions_and_json_before_transport() {
     );
     let active = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: active.id,
         result: Ok(success::<operations::active_buffer>(Some(
             BufferHandle::new(3),
@@ -125,8 +122,7 @@ fn facade_rejects_malformed_coordinates_revisions_and_json_before_transport() {
             .is_some()
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: snapshot.id,
         result: Ok(success::<operations::snapshot>(TextSnapshot {
             text: SnapshotText::from_utf8("😀"),
@@ -164,8 +160,7 @@ fn native_integers_are_checked_before_v8_conversion() {
     );
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::active_buffer>(Some(
             BufferHandle::new(3),
@@ -174,8 +169,7 @@ fn native_integers_are_checked_before_v8_conversion() {
     .unwrap();
     let request = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::snapshot>(TextSnapshot {
             text: SnapshotText::from_utf8(""),
@@ -218,8 +212,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
 
     let active = pool.receive_request().unwrap();
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: active.id,
         result: Ok(success::<operations::active_buffer>(Some(
             BufferHandle::new(3),
@@ -239,8 +232,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::snapshot>(TextSnapshot {
             text: SnapshotText::from_utf8("é中z"),
@@ -269,8 +261,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::apply_edits>(8)),
     })
@@ -316,8 +307,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::replace_editor_contributions>(())),
     })
@@ -332,8 +322,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
     );
     let subscription = BufferSubscriptionId::new(12);
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::subscribe_buffer_changes>(
             subscription,
@@ -348,8 +337,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::unsubscribe_buffer_changes>(())),
     })
@@ -362,8 +350,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
         })
     );
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::dispose_editor_contributions>(())),
     })
@@ -396,8 +383,7 @@ fn external_utf16_snapshot_storage_is_shared_and_released_on_unload() {
         );
         let active = pool.receive_request().unwrap();
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: active.id,
             result: Ok(success::<operations::active_buffer>(Some(
                 BufferHandle::new(1),
@@ -406,8 +392,7 @@ fn external_utf16_snapshot_storage_is_shared_and_released_on_unload() {
         .unwrap();
         let request = pool.receive_request().unwrap();
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(success::<operations::snapshot>(TextSnapshot {
                 text: SnapshotText(Arc::clone(&text)),
@@ -530,8 +515,7 @@ fn finite_slow_buffer_change_burst_is_lossless_and_measured() {
     let queued = pool.buffer_change_queue_metrics(runtime).unwrap();
     assert!(queued.max_depth >= 1, "metrics: {queued:?}");
     pool.respond(HostResponse {
-        extension: runtime.extension,
-        lifecycle: runtime.lifecycle,
+        key: runtime,
         id: request.id,
         result: Ok(success::<operations::snapshot>(TextSnapshot {
             text: SnapshotText::from_utf8(""),
@@ -609,8 +593,7 @@ fn awaiting_buffer_listener_yields_single_worker_to_another_extension() {
         "42"
     );
     pool.respond(HostResponse {
-        extension: waiting.extension,
-        lifecycle: waiting.lifecycle,
+        key: waiting,
         id: request.id,
         result: Ok(success::<operations::snapshot>(TextSnapshot {
             text: SnapshotText::from_utf8(""),
@@ -672,8 +655,7 @@ fn unloading_a_buffer_listener_awaiting_host_work_rejects_its_late_response() {
     pool.unload(runtime).unwrap();
     assert_eq!(
         pool.respond(HostResponse {
-            extension: runtime.extension,
-            lifecycle: runtime.lifecycle,
+            key: runtime,
             id: request.id,
             result: Ok(success::<operations::snapshot>(TextSnapshot {
                 text: SnapshotText::from_utf8(""),

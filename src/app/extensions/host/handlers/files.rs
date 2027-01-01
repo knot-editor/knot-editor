@@ -121,7 +121,7 @@ async fn search_files(
 /// lifecycle.
 #[host_operation("folderConfigRoot")]
 async fn folder_config_root(context: HostContext, _: ()) -> Result<Option<String>, AccessError> {
-    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let key = context.request.key;
     context.foreground(|host, _| {
         host.folder_config_root(key)
             .map(|root| root.as_url().to_string())
@@ -244,7 +244,7 @@ async fn watch_files(
     let uri = knot_model::files::normalize(&providers, &arguments.uri)
         .await
         .map_err(|error| product::operations::resource_error(error.into()))?;
-    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let key = context.request.key;
     let (subscription, live) = context
         .foreground(|host, cx| {
             host.watch_files(
@@ -272,7 +272,7 @@ async fn watch_file_index(
     let root = knot_model::files::normalize(&providers, &arguments.uri)
         .await
         .map_err(|error| product::operations::resource_error(error.into()))?;
-    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let key = context.request.key;
     context
         .foreground(|host, cx| {
             let index = crate::app::file_index::ApplicationFileIndex::of_root(cx, &root)?;
@@ -299,7 +299,7 @@ async fn unwatch_files(
     context: HostContext,
     arguments: WatchSubscription,
 ) -> Result<(), AccessError> {
-    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let key = context.request.key;
     context.foreground(|host, _| {
         // A subscription the host already released is as good as disposed.
         host.unwatch_files(arguments.subscription, key);

@@ -113,10 +113,7 @@ impl ProductExtensionHost {
                 let Some(caller) = caller.upgrade() else {
                     return false;
                 };
-                if !self.operation_is_live(
-                    ExtensionKey::new(request.extension, request.lifecycle),
-                    request.invocation,
-                ) {
+                if !self.operation_is_live(request.key, request.invocation) {
                     caller.store(false, Ordering::Release);
                     return false;
                 }

@@ -22,8 +22,7 @@ fn application_context_failures_have_distinct_results(cx: &mut TestAppContext) {
         host.update(cx, |host, cx| {
             host.load(key).unwrap();
             let request = RequestContext {
-                extension: key.extension,
-                lifecycle: key.lifecycle,
+                key,
                 id: RequestId::new(1),
                 invocation: None,
             };

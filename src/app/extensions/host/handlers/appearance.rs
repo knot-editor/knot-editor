@@ -27,8 +27,8 @@ pub(crate) enum ThemeError {
 
 fn theme_owner(context: &HostContext) -> ThemeOwner {
     ThemeOwner {
-        extension: context.request.extension,
-        lifecycle: context.request.lifecycle,
+        extension: context.request.key.extension,
+        lifecycle: context.request.key.lifecycle,
     }
 }
 
@@ -129,8 +129,8 @@ pub(crate) enum IconError {
 
 fn icon_owner(context: &HostContext) -> IconOwner {
     IconOwner {
-        extension: context.request.extension,
-        lifecycle: context.request.lifecycle,
+        extension: context.request.key.extension,
+        lifecycle: context.request.key.lifecycle,
     }
 }
 

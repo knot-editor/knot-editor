@@ -111,8 +111,8 @@ pub(crate) struct ConfirmationArguments {
 
 fn transient_owner(request: &knot_protocol::RequestContext) -> TransientOwner {
     TransientOwner {
-        extension: request.extension,
-        lifecycle: request.lifecycle,
+        extension: request.key.extension,
+        lifecycle: request.key.lifecycle,
         invocation: request.invocation,
         root: None,
     }
@@ -224,7 +224,7 @@ pub(super) async fn follow_surface<Q: Clone>(
         awaited,
     } = answered;
     let mut waiting = 0_usize;
-    let key = ExtensionKey::new(context.request.extension, context.request.lifecycle);
+    let key = context.request.key;
     let call = |argument: serde_json::Value| -> LocalBoxFuture<'static, Option<String>> {
         let execution = context
             .foreground(|host, _| {

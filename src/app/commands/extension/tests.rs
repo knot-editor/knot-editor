@@ -1,5 +1,5 @@
 use knot_protocol::{
-    CommandArgumentValue, CommandName, CommandRegistrationId, ExtensionLifecycleId,
+    CommandArgumentValue, CommandName, CommandRegistrationId, ExtensionKey, ExtensionLifecycleId,
 };
 
 use super::*;
@@ -31,8 +31,7 @@ fn request(
     operation: DeclaredRequest,
 ) -> HostRequest {
     HostRequest {
-        extension: identity.0,
-        lifecycle: identity.1,
+        key: ExtensionKey::new(identity.0, identity.1),
         id: RequestId::new(id),
         invocation,
         operation,
@@ -48,8 +47,7 @@ fn register(
     bridge
         .register_command(
             &RequestContext {
-                extension: identity.0,
-                lifecycle: identity.1,
+                key: ExtensionKey::new(identity.0, identity.1),
                 id: RequestId::new(id),
                 invocation: None,
             },
@@ -111,8 +109,7 @@ fn registration_is_lifecycle_scoped_and_disposable() {
     assert!(matches!(
         bridge.register_command(
             &RequestContext {
-                extension: other.0,
-                lifecycle: other.1,
+                key: ExtensionKey::new(other.0, other.1),
                 id: RequestId::new(2),
                 invocation: None
             },
@@ -124,8 +121,7 @@ fn registration_is_lifecycle_scoped_and_disposable() {
     assert!(matches!(
         bridge.unregister_command(
             &RequestContext {
-                extension: other.0,
-                lifecycle: other.1,
+                key: ExtensionKey::new(other.0, other.1),
                 id: RequestId::new(3),
                 invocation: None
             },
@@ -157,8 +153,7 @@ fn roots_start_on_enqueue_and_keep_arguments_and_captured_buffer() {
                     id: first.id,
                     name: "fixture.command".into(),
                     registration,
-                    extension: owner.0,
-                    lifecycle: owner.1,
+                    key: ExtensionKey::new(owner.0, owner.1),
                     arguments: CommandArgumentValue::String("argument".into()),
                     capture: None,
                 },
@@ -170,8 +165,7 @@ fn roots_start_on_enqueue_and_keep_arguments_and_captured_buffer() {
                     id: second.id,
                     name: "fixture.command".into(),
                     registration,
-                    extension: owner.0,
-                    lifecycle: owner.1,
+                    key: ExtensionKey::new(owner.0, owner.1),
                     arguments: CommandArgumentValue::String("argument".into()),
                     capture: None,
                 },
@@ -294,7 +288,7 @@ fn routed_children_compose_and_reject_recursion() {
     assert!(
         matches!(bridge.drain_events().next(), Some(ExtensionCommandEvent::DispatchExtension {
         invocation, ..
-    }) if invocation.id == grandchild && invocation.extension == first.0)
+    }) if invocation.id == grandchild && invocation.key.extension == first.0)
     );
     bridge.complete(grandchild, CommandOutcome::Completed);
     assert_eq!(
@@ -551,8 +545,7 @@ fn direct_invocation_requires_command_context() {
     let caller = key(1);
     bridge.admit_lifecycle(caller.0, caller.1);
     let request = RequestContext {
-        extension: caller.0,
-        lifecycle: caller.1,
+        key: ExtensionKey::new(caller.0, caller.1),
         id: RequestId::new(1),
         invocation: None,
     };
