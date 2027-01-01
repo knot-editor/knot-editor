@@ -27,8 +27,8 @@ use crate::app::filesystem::{
 use crate::app::product::window_host::window_host;
 use crate::app::product::{
     ApplicationDocuments, ApplicationFileSystems, ApplicationLaunchGate, ApplicationOpenDialog,
-    ApplicationWindows, DocumentCollection, OpenDialogFuture, OpenDialogOutcome, ProductOpenDialog,
-    active_window, windows,
+    ApplicationTerminalSessions, ApplicationWindows, DocumentCollection, OpenDialogFuture,
+    OpenDialogOutcome, ProductOpenDialog, active_window, windows,
 };
 use crate::app::record_store::StateDatabase;
 use crate::app::recovery::{ApplicationRecovery, RecoveryService, RecoveryStore};
@@ -366,6 +366,17 @@ impl TestProduct {
                 .read(cx)
                 .documents()
                 .count()
+        })
+    }
+
+    /// How many terminal sessions live, in every window.
+    pub fn terminal_session_count(&self, cx: &mut TestAppContext) -> usize {
+        cx.read(|cx| {
+            cx.global::<ApplicationTerminalSessions>()
+                .0
+                .borrow()
+                .sessions
+                .len()
         })
     }
 

@@ -275,6 +275,163 @@ fn showing_the_empty_terminal_window_opens_a_terminal_and_toggle_hides_it(cx: &m
 }
 
 #[gpui::test]
+fn new_terminals_from_a_focused_terminal_start_in_its_directory(cx: &mut TestAppContext) {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("root");
+    let nested = root.join("nested");
+    std::fs::create_dir_all(&nested).unwrap();
+    let product = TestProduct::launch(only(&["@knot/chrome"]), cx);
+    let window = product.active_window(cx);
+    window.set_roots(&[&file_uri(&root)], cx);
+    window.run_command_on("terminal.new-here", &file_uri(&nested), cx);
+    wait_until_eq(cx, |cx| window.terminals(TERMINAL, cx).len(), 1);
+
+    // Each command follows the terminal focused before it, in either area, and
+    // so does splitting a terminal pane.
+    for (count, command) in [
+        (2, "terminal.new"),
+        (3, "terminal.new-in-center"),
+        (4, "terminal.new"),
+        (5, "workbench.split-horizontal"),
+    ] {
+        assert_eq!(window.run_command(command, cx), CommandOutcome::Completed);
+        wait_until_eq(cx, |cx| window.terminals(TERMINAL, cx).len(), count);
+        for (_, directory) in window.terminals(TERMINAL, cx) {
+            assert_eq!(
+                directory.as_deref().map(canonical),
+                Some(canonical(&nested)),
+                "{command}"
+            );
+        }
+    }
+}
+
+#[gpui::test]
+fn toggle_terminal_creates_shows_focuses_and_hides_the_terminal_window(cx: &mut TestAppContext) {
+    let product = TestProduct::launch(only(&["@knot/chrome"]), cx);
+    let window = product.active_window(cx);
+    window.new_document(cx);
+    let toggle = |cx: &mut TestAppContext| {
+        assert_eq!(
+            window.run_command("builtin.terminal.toggle", cx),
+            CommandOutcome::Completed
+        );
+    };
+
+    // With no terminal in its window, one opens there and takes focus.
+    toggle(cx);
+    wait_until_eq(cx, |cx| window.terminal_panes(TERMINAL, cx), [(true, 1)]);
+    assert!(window.tool_focused(TERMINAL, cx));
+    assert_eq!(product.terminal_session_count(cx), 1);
+
+    // Focused: its window hides and focus returns to the document.
+    toggle(cx);
+    assert!(window.editor_focused(cx));
+    assert!(!window.tool_shown(TERMINAL, cx));
+
+    // Hidden: it shows again, the same session.
+    toggle(cx);
+    assert!(window.tool_focused(TERMINAL, cx));
+    assert_eq!(product.terminal_session_count(cx), 1);
+
+    // Visible but unfocused: it takes focus without hiding.
+    window.focus_document(cx);
+    assert!(window.editor_focused(cx));
+    toggle(cx);
+    assert!(window.tool_focused(TERMINAL, cx));
+    assert!(window.tool_shown(TERMINAL, cx));
+
+    // Center terminals are ignored: the Terminal window still toggles.
+    window.focus_document(cx);
+    assert_eq!(
+        window.run_command("terminal.new-in-center", cx),
+        CommandOutcome::Completed
+    );
+    wait_until_eq(cx, |cx| product.terminal_session_count(cx), 2);
+    assert!(window.editor_focused(cx));
+    toggle(cx);
+    assert!(window.tool_focused(TERMINAL, cx));
+    assert_eq!(product.terminal_session_count(cx), 2);
+}
+
+#[gpui::test]
+fn new_terminal_opens_in_the_terminal_window_from_a_document_or_a_center_terminal(
+    cx: &mut TestAppContext,
+) {
+    let product = TestProduct::launch(only(&["@knot/chrome"]), cx);
+    let window = product.active_window(cx);
+    window.new_document(cx);
+    let run = |command: &str, panes: &[(bool, usize)], cx: &mut TestAppContext| {
+        assert_eq!(window.run_command(command, cx), CommandOutcome::Completed);
+        wait_until_eq(cx, |cx| window.terminal_panes(TERMINAL, cx), panes);
+    };
+
+    // From a document with no terminal in the window: the window, which it shows.
+    run("terminal.new", &[(true, 1)], cx);
+    assert!(window.tool_shown(TERMINAL, cx));
+
+    // From a document: in the window's last focused pane.
+    window.focus_document(cx);
+    run("terminal.new", &[(true, 2)], cx);
+    assert!(window.tool_focused(TERMINAL, cx));
+
+    // New Terminal in Editor: the last focused center pane.
+    run("terminal.new-in-center", &[(false, 1), (true, 2)], cx);
+    assert!(window.editor_focused(cx));
+
+    // From a center terminal: still the Terminal window, which New Terminal
+    // in Editor is for.
+    run("terminal.new", &[(false, 1), (true, 3)], cx);
+
+    // Splitting a window terminal starts a new session beside it, in the window.
+    run(
+        "workbench.split-horizontal",
+        &[(false, 1), (true, 3), (true, 1)],
+        cx,
+    );
+    assert_eq!(product.terminal_session_count(cx), 5);
+    assert!(window.tool_focused(TERMINAL, cx));
+}
+
+#[gpui::test]
+fn toggle_terminal_restores_a_maximized_window_terminal(cx: &mut TestAppContext) {
+    let product = TestProduct::launch_windowed(only(&["@knot/chrome"]), cx);
+    let window = product.active_window(cx);
+    window.new_document(cx);
+
+    window.run_command("builtin.terminal.toggle", cx);
+    wait_until_eq(cx, |cx| window.terminals(TERMINAL, cx).len(), 1);
+    assert!(window.painted_pane_count(cx) > 1);
+    window.run_command("workbench.toggle-maximize-pane", cx);
+    assert_eq!(window.painted_pane_count(cx), 1);
+
+    // Hiding the window restores the layout; showing it maximizes the terminal.
+    window.run_command("builtin.terminal.toggle", cx);
+    assert!(!window.tool_shown(TERMINAL, cx));
+    assert!(window.painted_pane_count(cx) >= 1);
+    window.run_command("builtin.terminal.toggle", cx);
+    assert_eq!(window.painted_pane_count(cx), 1);
+    assert!(window.tool_focused(TERMINAL, cx));
+}
+
+#[gpui::test]
+fn the_terminal_button_and_the_new_tab_button_open_terminals(cx: &mut TestAppContext) {
+    let product = TestProduct::launch_windowed(only(&["@knot/chrome"]), cx);
+    let window = product.active_window(cx);
+
+    window.click_tool_button(TERMINAL, cx);
+    wait_until_eq(cx, |cx| window.terminal_panes(TERMINAL, cx), [(true, 1)]);
+    window.click_new_tab_button(TERMINAL, cx);
+    wait_until_eq(cx, |cx| window.terminal_panes(TERMINAL, cx), [(true, 2)]);
+    assert!(window.tool_shown(TERMINAL, cx));
+
+    // The button hides the shown window, keeping its terminals.
+    window.click_tool_button(TERMINAL, cx);
+    assert!(!window.tool_shown(TERMINAL, cx));
+    assert_eq!(window.terminal_panes(TERMINAL, cx), [(true, 2)]);
+}
+
+#[gpui::test]
 fn terminals_in_the_terminal_window_and_the_editor_return_after_a_restart(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();
     let product = TestProduct::launch(only(&["@knot/chrome"]), cx);

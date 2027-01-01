@@ -217,7 +217,7 @@ impl TabDragState {
         self.empty_center = None;
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(super) fn painted_panes(&self) -> Vec<PaneId> {
         self.panes.iter().map(|pane| pane.pane).collect()
     }

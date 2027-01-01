@@ -23,7 +23,7 @@ use crate::app::status_bar::{ApplicationStatusBar, BarItem};
 use crate::app::transient::TransientSurface;
 use crate::app::tree_view::TreeView;
 use crate::app::web_view::{WebEvent, WebView};
-use crate::app::workbench::{DockLocation, SplitDirection, SplitPlacement, TabSurfaceId};
+use crate::app::workbench::{Area, DockLocation, SplitDirection, SplitPlacement, TabSurfaceId};
 use crate::test_support::{wait_until, wait_until_eq};
 
 /// A window, and the native window that renders it when the test asked for
@@ -521,6 +521,35 @@ impl TestWindow {
         })
     }
 
+    /// The number of terminals in each pane holding some, and whether the pane
+    /// is in the tool window `tool`, center panes first.
+    pub fn terminal_panes(&self, tool: &str, cx: &mut TestAppContext) -> Vec<(bool, usize)> {
+        cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            let tool = workbench.tool_by_stable_id(tool);
+            workbench
+                .panes()
+                .iter()
+                .filter_map(|pane| {
+                    let terminals = pane
+                        .tabs()
+                        .iter()
+                        .filter(|tab| matches!(tab.surface_id(), TabSurfaceId::Terminal(_)))
+                        .count();
+                    let in_tool = tool.is_some() && workbench.pane_tool(pane.id()) == tool;
+                    (terminals > 0).then_some((in_tool, terminals))
+                })
+                .collect()
+        })
+    }
+
+    /// How many panes the native window paints.
+    pub fn painted_pane_count(&self, cx: &mut TestAppContext) -> usize {
+        assert!(self.native_window.is_some(), "a native window");
+        settle(cx);
+        cx.read(|cx| self.window.read(cx).tab_drag.borrow().painted_panes().len())
+    }
+
     /// Whether a tool window `stable_id` is registered.
     pub fn has_tool(&self, stable_id: &str, cx: &mut TestAppContext) -> bool {
         cx.read(|cx| {
@@ -638,15 +667,8 @@ impl TestWindow {
     /// Click the `index`th tab of the layout tool window shown, or its close
     /// button.
     pub fn click_tool_tab(&self, index: usize, close: bool, cx: &mut TestAppContext) {
-        let native_window = self.native_window.expect("a native window");
         let part = if close { "tab-close" } else { "tab" };
-        let selector: &'static str =
-            Box::leak(format!("composite-{part}-{index}").into_boxed_str());
-        cx.refresh().unwrap();
-        let mut visual = VisualTestContext::from_window(native_window, cx);
-        let at = visual.debug_bounds(selector).expect("the tab is painted");
-        visual.simulate_click(at.center(), gpui::Modifiers::default());
-        settle(cx);
+        self.click_painted(format!("composite-{part}-{index}"), cx);
     }
 
     /// The commands of the toolbar buttons of the layout tool window `view`.
@@ -712,18 +734,55 @@ impl TestWindow {
         })
     }
 
-    /// Click the stripe button of the tool window `stable_id`.
+    /// Whether focus is in the tool window `stable_id`.
+    pub fn tool_focused(&self, stable_id: &str, cx: &mut TestAppContext) -> bool {
+        cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            let tool = workbench.tool_by_stable_id(stable_id);
+            let focused = workbench.focused_pane_id();
+            tool.is_some() && focused.and_then(|pane| workbench.pane_tool(pane)) == tool
+        })
+    }
+
+    /// Click the stripe button of the tool window `stable_id`, where the
+    /// native window paints it when there is one.
     pub fn click_tool_button(&self, stable_id: &str, cx: &mut TestAppContext) {
-        in_window(self.native_window, cx, |cx| {
-            self.window.update(cx, |window, cx| {
-                let tool = window
-                    .workbench
-                    .read(cx)
-                    .tool_by_stable_id(stable_id)
-                    .expect("the tool window is registered");
-                window.click_stripe_button(tool, cx);
-            })
+        if self.native_window.is_some() {
+            return self.click_painted(format!("stripe-button-{stable_id}"), cx);
+        }
+        self.window.update(cx, |window, cx| {
+            let tool = window
+                .workbench
+                .read(cx)
+                .tool_by_stable_id(stable_id)
+                .expect("the tool window is registered");
+            window.click_stripe_button(tool, cx);
         });
+        settle(cx);
+    }
+
+    /// Click the new-tab button in the first header of the container tool
+    /// window `stable_id`.
+    pub fn click_new_tab_button(&self, stable_id: &str, cx: &mut TestAppContext) {
+        let pane = cx.read(|cx| {
+            let workbench = self.window.read(cx).workbench.read(cx);
+            let tool = workbench
+                .tool_by_stable_id(stable_id)
+                .expect("the tool window is registered");
+            workbench.area_panes(Area::Tool(tool))[0]
+        });
+        self.click_painted(format!("new-terminal-{}", pane.value()), cx);
+    }
+
+    /// Click the element the native window paints as `selector`.
+    fn click_painted(&self, selector: String, cx: &mut TestAppContext) {
+        let native_window = self.native_window.expect("a native window");
+        cx.refresh().unwrap();
+        let mut visual = VisualTestContext::from_window(native_window, cx);
+        let at = visual
+            .debug_bounds(Box::leak(selector.into_boxed_str()))
+            .expect("the element is painted");
+        visual.simulate_click(at.center(), gpui::Modifiers::default());
         settle(cx);
     }
 
