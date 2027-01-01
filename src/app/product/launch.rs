@@ -5,6 +5,7 @@ use super::*;
 use crate::app::app_directories::ApplicationDirectories;
 use crate::app::extensions::storage::ExtensionStorage;
 use crate::app::menus::{ApplicationMenus, CommandLabel, MenuEntry, MenuLocation, MenuScope};
+use crate::app::terminal::session::ApplicationShell;
 
 pub(super) fn product_filesystems() -> Arc<FileSystemProviderRegistry> {
     static FILESYSTEMS: OnceLock<Arc<FileSystemProviderRegistry>> = OnceLock::new();
@@ -612,6 +613,7 @@ pub(crate) fn run(
     });
     application.run(move |cx| {
         cx.set_global(directories);
+        cx.set_global(ApplicationShell::login());
         cx.set_global(crate::app::perf::ApplicationPerf::from_environment());
         notifications::install_system(cx);
         let documents = cx.new(|_| DocumentCollection::new());

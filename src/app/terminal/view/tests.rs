@@ -1,11 +1,11 @@
 #[cfg(unix)]
-use crate::app::driver::window_view;
+use crate::app::driver::{install_test_shell, window_view};
 use crate::app::keys::{Keystroke, Modifiers};
 #[cfg(unix)]
 use crate::test_support::{settle, wait_until};
-#[cfg(unix)]
-use gpui::AppContext;
 use gpui::TestAppContext;
+#[cfg(unix)]
+use gpui::{AppContext, Entity};
 
 use super::terminal_key_bytes;
 
@@ -24,6 +24,15 @@ fn read_line() -> knot_terminal::PtyOptions {
         )),
         ..Default::default()
     }
+}
+
+#[cfg(unix)]
+fn new_session(
+    options: knot_terminal::PtyOptions,
+    cx: &mut TestAppContext,
+) -> Entity<crate::app::terminal::session::TerminalSession> {
+    cx.update(install_test_shell);
+    cx.new(|cx| crate::app::terminal::session::TerminalSession::new_with_options(options, cx))
 }
 
 #[gpui::test]
@@ -50,7 +59,7 @@ fn windows_space_key_without_key_char_reaches_terminal(_cx: &mut TestAppContext)
 fn measured_layout_drives_the_grid_and_frames_paint_cells(cx: &mut TestAppContext) {
     use super::*;
 
-    let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
+    let session = new_session(read_line(), cx);
     let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
     let cx = &mut cx;
     cx.refresh().unwrap();
@@ -148,7 +157,7 @@ fn terminal_font_size_resizes_the_grid(cx: &mut TestAppContext) {
     use crate::app::settings::FONT_SIZE;
 
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
-    let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
+    let session = new_session(read_line(), cx);
     let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
     let cx = &mut cx;
     cx.simulate_resize(size(px(600.), px(400.)));
@@ -197,7 +206,7 @@ fn terminal_line_height_resizes_the_rows(cx: &mut TestAppContext) {
     use crate::app::settings::FONT_LINE_HEIGHT;
 
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
-    let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
+    let session = new_session(read_line(), cx);
     let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
     let cx = &mut cx;
     cx.simulate_resize(size(px(600.), px(400.)));
@@ -246,7 +255,7 @@ fn terminal_font_family_follows_the_terminal_scope(cx: &mut TestAppContext) {
     use crate::app::settings::FONT_FAMILY;
 
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
-    let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
+    let session = new_session(read_line(), cx);
     let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
     let cx = &mut cx;
     cx.simulate_resize(size(px(600.), px(400.)));
@@ -306,7 +315,7 @@ fn restart_chip_names_a_failed_start() {
 #[cfg(unix)]
 fn restart_chip_shown(
     cx: &mut TestAppContext,
-    session: gpui::Entity<crate::app::terminal::session::TerminalSession>,
+    session: Entity<crate::app::terminal::session::TerminalSession>,
 ) -> bool {
     use crate::app::terminal::session::TerminalStatus;
     let (_view, mut cx) = window_view(|_, cx| super::TerminalView::new(session.clone(), cx), cx);
@@ -321,17 +330,14 @@ fn restart_chip_shown(
 #[cfg(unix)]
 #[gpui::test]
 fn an_ended_plain_shell_shows_the_restart_chip(cx: &mut TestAppContext) {
-    use crate::app::terminal::session::TerminalSession;
     use knot_terminal::{PtyOptions, Shell};
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            PtyOptions {
-                shell: Some(Shell::new("/bin/sh", vec!["-c".into(), "exit 0".into()])),
-                ..PtyOptions::default()
-            },
-            cx,
-        )
-    });
+    let session = new_session(
+        PtyOptions {
+            shell: Some(Shell::new("/bin/sh", vec!["-c".into(), "exit 0".into()])),
+            ..PtyOptions::default()
+        },
+        cx,
+    );
     assert!(restart_chip_shown(cx, session));
 }
 
@@ -339,6 +345,7 @@ fn an_ended_plain_shell_shows_the_restart_chip(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_ended_command_terminal_shows_the_restart_chip(cx: &mut TestAppContext) {
     use crate::app::terminal::session::{CommandSpec, TerminalSession};
+    cx.update(install_test_shell);
     let session = cx.new(|cx| {
         TerminalSession::new_command(
             None,
@@ -363,7 +370,7 @@ fn zoom_scales_the_terminal_font_size(cx: &mut TestAppContext) {
     use super::*;
 
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
-    let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
+    let session = new_session(read_line(), cx);
     let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
     let cx = &mut cx;
     cx.simulate_resize(size(px(600.), px(400.)));
@@ -481,7 +488,7 @@ fn punctuation_runs_split_into_per_cell_pieces(cx: &mut TestAppContext) {
     use super::*;
     use gpui::{SharedString, TextRun};
 
-    let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
+    let session = new_session(read_line(), cx);
     let (_view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
     let cx = &mut cx;
     cx.update(|window, cx| {
@@ -535,7 +542,7 @@ fn punctuation_runs_split_into_per_cell_pieces(cx: &mut TestAppContext) {
 fn dragging_the_scrollbar_thumb_scrolls_the_scrollback(cx: &mut TestAppContext) {
     use super::*;
 
-    let session = cx.new(|cx| TerminalSession::new_with_options(read_line(), cx));
+    let session = new_session(read_line(), cx);
     let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
     let cx = &mut cx;
     cx.refresh().unwrap();

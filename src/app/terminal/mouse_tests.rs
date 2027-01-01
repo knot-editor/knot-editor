@@ -1,5 +1,5 @@
 use super::{TerminalSession, TerminalStatus, TerminalView};
-use crate::app::driver::window_view;
+use crate::app::driver::{install_test_shell, window_view};
 use crate::app::terminal::session::lock;
 use crate::test_support::{settle, wait_until};
 use gpui::{
@@ -27,6 +27,11 @@ fn sh(script: String) -> PtyOptions {
     }
 }
 
+fn new_session(options: PtyOptions, cx: &mut TestAppContext) -> Entity<TerminalSession> {
+    cx.update(install_test_shell);
+    cx.new(|cx| TerminalSession::new_with_options(options, cx))
+}
+
 /// The screen and its scrollback as text.
 fn text(session: &Entity<TerminalSession>, cx: &App) -> String {
     session
@@ -43,7 +48,7 @@ fn fixture(cx: &mut TestAppContext, modes: &str, byte_count: usize) -> Fixture {
         byte_count + 1,
         capture.display()
     );
-    let session = cx.new(|cx| TerminalSession::new_with_options(sh(script), cx));
+    let session = new_session(sh(script), cx);
     wait(cx, |cx| text(&session, cx).contains("ready"));
     Fixture {
         _directory: directory,
@@ -471,7 +476,7 @@ fn restart_cannot_deliver_old_mouse_release_to_the_new_pty(cx: &mut TestAppConte
         capture.display(),
         marker.display()
     );
-    let session = cx.new(|cx| TerminalSession::new_with_options(sh(script), cx));
+    let session = new_session(sh(script), cx);
     let fixture = Fixture {
         _directory: directory,
         capture,
@@ -509,7 +514,7 @@ fn native_mouse_fixture_decodes_gpui_reports_and_restores_modes_on_quit(cx: &mut
             "python3 '{}/scripts/terminal-mouse-fixture.py' --encoding {encoding}",
             env!("CARGO_MANIFEST_DIR")
         );
-        let session = cx.new(|cx| TerminalSession::new_with_options(sh(script), cx));
+        let session = new_session(sh(script), cx);
         let text = |cx: &App| text(&session, cx);
         wait(cx, |cx| text(cx).contains("Mouse fixture:"));
         let (view, mut window_cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);

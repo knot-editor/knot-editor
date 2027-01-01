@@ -8,7 +8,7 @@ pub(crate) mod product;
 pub(in crate::app::product) mod setup;
 pub(crate) mod window;
 #[cfg(test)]
-pub(crate) use setup::{install_host, install_host_with_storage, window_view};
+pub(crate) use setup::{install_host, install_host_with_storage, install_test_shell, window_view};
 
 use std::time::{Duration, Instant};
 

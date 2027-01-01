@@ -5,10 +5,12 @@ use super::settle;
 use std::{cell::RefCell, path::Path, sync::Arc};
 
 use knot_model::filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider};
+use knot_terminal::Shell;
 
 use gpui::{App, AppContext, Entity, TestAppContext};
 
 use crate::app::extensions::{host::ProductExtensionHost, storage::ExtensionStorage};
+use crate::app::terminal::session::ApplicationShell;
 
 use super::super::{
     ApplicationDocuments, ApplicationFileSystems, ApplicationLaunchGate,
@@ -35,6 +37,7 @@ pub(crate) fn install_globals(cx: &mut TestAppContext) -> Entity<DocumentCollect
         TerminalSessions::default(),
     )));
     cx.update(|cx| crate::app::allow_thread_wakeups(cx));
+    cx.update(install_test_shell);
     cx.update(|cx| {
         crate::app::extensions::process::install_test_environment(
             crate::test_support::git::ENVIRONMENT,
@@ -71,6 +74,21 @@ pub(crate) fn install_globals(cx: &mut TestAppContext) -> Entity<DocumentCollect
     );
     trust_test_folders(&["file:///", "mem://product/"], cx);
     documents
+}
+
+/// Run a plain shell in new terminal sessions. Tests may exit without dropping
+/// a session: a plain shell hangs up with its PTY, whereas the platform login
+/// wrapper survives and is orphaned.
+pub(crate) fn install_test_shell(cx: &mut App) {
+    let (program, name) = if cfg!(windows) {
+        ("cmd.exe", "cmd")
+    } else {
+        ("/bin/sh", "sh")
+    };
+    cx.set_global(ApplicationShell {
+        shell: Some(Shell::new(program, Vec::new())),
+        name: name.to_owned(),
+    });
 }
 
 /// The test user trusts `roots`, unless a test forgets them.

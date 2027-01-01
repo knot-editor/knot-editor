@@ -14,7 +14,7 @@ use gpui::{AppContext, Entity, TestAppContext};
 use knot_model::program_status::State;
 use knot_terminal::{Point, PtyOptions, Scroll, Shell, TerminalSize};
 
-use crate::app::driver::window_view;
+use crate::app::driver::{install_test_shell, window_view};
 use crate::app::{
     keys::Keystroke,
     terminal::session::{CommandSpec, TerminalSession, TerminalSessionEvent, TerminalStatus, lock},
@@ -29,6 +29,11 @@ fn shell(script: &str) -> PtyOptions {
         )),
         ..PtyOptions::default()
     }
+}
+
+fn new_session(options: PtyOptions, cx: &mut TestAppContext) -> Entity<TerminalSession> {
+    cx.update(install_test_shell);
+    cx.new(|cx| TerminalSession::new_with_options(options, cx))
 }
 
 /// The screen and its scrollback as text.
@@ -80,15 +85,13 @@ fn wait_for_pid(path: &Path, cx: &mut TestAppContext) -> u32 {
 
 #[gpui::test]
 fn view_rebuild_preserves_process_and_grid(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            // The loop keeps the child alive so its output is never racing a process exit.
-            shell(
-                "printf 'before-rebuild\\n'; while IFS= read -r line; do printf 'after:%s\\n' \"$line\"; done",
-            ),
-            cx,
-        )
-    });
+    let session = new_session(
+        // The loop keeps the child alive so its output is never racing a process exit.
+        shell(
+            "printf 'before-rebuild\\n'; while IFS= read -r line; do printf 'after:%s\\n' \"$line\"; done",
+        ),
+        cx,
+    );
     let view = cx.new(|cx| TerminalView::new(session.clone(), cx));
     wait_for(cx, &session, |session| {
         output(session).contains("before-rebuild")
@@ -116,9 +119,7 @@ fn view_rebuild_preserves_process_and_grid(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn dropping_view_does_not_close_session(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(shell("printf 'still-running\\n'; IFS= read -r line"), cx)
-    });
+    let session = new_session(shell("printf 'still-running\\n'; IFS= read -r line"), cx);
     let view = cx.new(|cx| TerminalView::new(session.clone(), cx));
     wait_for(cx, &session, |session| {
         output(session).contains("still-running")
@@ -137,7 +138,7 @@ fn dropping_view_does_not_close_session(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn attachment_lease_allows_only_one_view(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell("exec sleep 30"), cx));
+    let session = new_session(shell("exec sleep 30"), cx);
     let first = session.update(cx, |session, _| session.attach()).unwrap();
     assert!(session.update(cx, |session, _| session.attach()).is_none());
     drop(first);
@@ -151,7 +152,7 @@ fn startup_failure_has_visible_status_and_can_be_closed(cx: &mut TestAppContext)
         shell: Some(Shell::new("/does-not-exist/knot-test-shell", Vec::new())),
         ..PtyOptions::default()
     };
-    let session = cx.new(|cx| TerminalSession::new_with_options(options, cx));
+    let session = new_session(options, cx);
     assert!(session.read_with(cx, |session, _| {
         matches!(session.status(), TerminalStatus::Failed(_)) && session.terminal().is_none()
     }));
@@ -163,9 +164,7 @@ fn startup_failure_has_visible_status_and_can_be_closed(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn natural_exit_retains_final_output_and_status(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(shell("printf 'final-output\\n'; exit 17"), cx)
-    });
+    let session = new_session(shell("printf 'final-output\\n'; exit 17"), cx);
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Exited(_))
     });
@@ -178,15 +177,15 @@ fn current_directory_follows_the_shell(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();
     let nested = temp.path().join("nested");
     fs::create_dir(&nested).unwrap();
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            PtyOptions {
-                working_directory: Some(temp.path().to_owned()),
-                ..shell("printf 'started\\n'; while IFS= read -r dir; do cd \"$dir\" && printf 'moved\\n'; done")
-            },
-            cx,
-        )
-    });
+    let session = new_session(
+        PtyOptions {
+            working_directory: Some(temp.path().to_owned()),
+            ..shell(
+                "printf 'started\\n'; while IFS= read -r dir; do cd \"$dir\" && printf 'moved\\n'; done",
+            )
+        },
+        cx,
+    );
     wait_for(cx, &session, |session| output(session).contains("started"));
     let canonical = |path: &Path| fs::canonicalize(path).unwrap();
     assert_eq!(
@@ -211,17 +210,13 @@ fn current_directory_follows_the_shell(cx: &mut TestAppContext) {
 fn a_new_directory_is_announced_once_output_is_quiet(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();
     fs::create_dir(temp.path().join("nested")).unwrap();
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            PtyOptions {
-                working_directory: Some(temp.path().to_owned()),
-                ..shell(
-                    "while IFS= read -r line; do cd \"$line\"; printf 'at:%s\\n' \"$line\"; done",
-                )
-            },
-            cx,
-        )
-    });
+    let session = new_session(
+        PtyOptions {
+            working_directory: Some(temp.path().to_owned()),
+            ..shell("while IFS= read -r line; do cd \"$line\"; printf 'at:%s\\n' \"$line\"; done")
+        },
+        cx,
+    );
     let changes = std::rc::Rc::new(std::cell::Cell::new(0));
     let _subscription = cx.update(|cx| {
         let changes = changes.clone();
@@ -253,16 +248,14 @@ fn current_directory_follows_a_shell_under_a_parent(cx: &mut TestAppContext) {
     let nested = temp.path().join("nested");
     fs::create_dir(&nested).unwrap();
     let inner = "cd nested && printf 'moved\\n' && IFS= read -r line";
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            PtyOptions {
-                working_directory: Some(temp.path().to_owned()),
-                // Job control runs the inner shell as the foreground group.
-                ..shell(&format!("set -m; /bin/sh -c '{inner}'; :"))
-            },
-            cx,
-        )
-    });
+    let session = new_session(
+        PtyOptions {
+            working_directory: Some(temp.path().to_owned()),
+            // Job control runs the inner shell as the foreground group.
+            ..shell(&format!("set -m; /bin/sh -c '{inner}'; :"))
+        },
+        cx,
+    );
     wait_for(cx, &session, |session| output(session).contains("moved"));
     assert_eq!(
         session
@@ -278,18 +271,16 @@ fn current_directory_prefers_the_directory_the_shell_reports(cx: &mut TestAppCon
     let temp = tempfile::tempdir().unwrap();
     let reported = temp.path().join("with space");
     fs::create_dir(&reported).unwrap();
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            PtyOptions {
-                working_directory: Some(temp.path().to_owned()),
-                ..shell(
-                    "printf 'started\\n'; n=0; while IFS= read -r uri; do \
+    let session = new_session(
+        PtyOptions {
+            working_directory: Some(temp.path().to_owned()),
+            ..shell(
+                "printf 'started\\n'; n=0; while IFS= read -r uri; do \
                      n=$((n+1)); printf '\\033]7;%s\\033\\\\reported-%s\\n' \"$uri\" $n; done",
-                )
-            },
-            cx,
-        )
-    });
+            )
+        },
+        cx,
+    );
     wait_for(cx, &session, |session| output(session).contains("started"));
     let canonical = |path: &Path| fs::canonicalize(path).unwrap();
     let current = |cx: &mut TestAppContext| {
@@ -345,15 +336,13 @@ fn stopped_and_failed_sessions_report_their_start_directory(cx: &mut TestAppCont
     let temp = tempfile::tempdir().unwrap();
     let nested = temp.path().join("nested");
     fs::create_dir(&nested).unwrap();
-    let exited = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            PtyOptions {
-                working_directory: Some(temp.path().to_owned()),
-                ..shell("cd nested; exit 0")
-            },
-            cx,
-        )
-    });
+    let exited = new_session(
+        PtyOptions {
+            working_directory: Some(temp.path().to_owned()),
+            ..shell("cd nested; exit 0")
+        },
+        cx,
+    );
     wait_for(cx, &exited, |session| {
         matches!(session.status(), TerminalStatus::Exited(_))
     });
@@ -364,16 +353,14 @@ fn stopped_and_failed_sessions_report_their_start_directory(cx: &mut TestAppCont
         Some(fs::canonicalize(temp.path()).unwrap())
     );
 
-    let failed = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            PtyOptions {
-                shell: Some(Shell::new("/does-not-exist/knot-test-shell", Vec::new())),
-                working_directory: Some(temp.path().to_owned()),
-                ..PtyOptions::default()
-            },
-            cx,
-        )
-    });
+    let failed = new_session(
+        PtyOptions {
+            shell: Some(Shell::new("/does-not-exist/knot-test-shell", Vec::new())),
+            working_directory: Some(temp.path().to_owned()),
+            ..PtyOptions::default()
+        },
+        cx,
+    );
     assert_eq!(
         failed.read_with(cx, |session, _| session.current_directory()),
         Some(temp.path().to_owned())
@@ -382,12 +369,10 @@ fn stopped_and_failed_sessions_report_their_start_directory(cx: &mut TestAppCont
 
 #[gpui::test]
 fn resize_updates_grid_and_child_pty(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            shell("IFS= read -r line; stty size; printf 'resize-done\\n'"),
-            cx,
-        )
-    });
+    let session = new_session(
+        shell("IFS= read -r line; stty size; printf 'resize-done\\n'"),
+        cx,
+    );
     let size = TerminalSize {
         columns: 93,
         rows: 19,
@@ -415,7 +400,7 @@ fn repeated_close_reaps_child_without_blocking_foreground(cx: &mut TestAppContex
         "KNOT_TEST_PID_FILE".to_owned(),
         pid_file.to_string_lossy().into_owned(),
     ));
-    let session = cx.new(|cx| TerminalSession::new_with_options(options, cx));
+    let session = new_session(options, cx);
     let pid = wait_for_pid(&pid_file, cx);
     assert!(process_exists(pid));
 
@@ -433,7 +418,7 @@ fn repeated_close_reaps_child_without_blocking_foreground(cx: &mut TestAppContex
 
 #[gpui::test]
 fn an_ended_shell_ends_its_output_with_a_status_line(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell("exit 2"), cx));
+    let session = new_session(shell("exit 2"), cx);
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Exited(_))
     });
@@ -447,17 +432,13 @@ fn an_ended_shell_keeps_its_directory_and_restarts_there(cx: &mut TestAppContext
     let temp = tempfile::tempdir().unwrap();
     let nested = temp.path().join("nested");
     fs::create_dir(&nested).unwrap();
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            PtyOptions {
-                working_directory: Some(temp.path().to_owned()),
-                ..shell(
-                    "while IFS= read -r line; do cd \"$line\"; printf 'at:%s\\n' \"$line\"; done",
-                )
-            },
-            cx,
-        )
-    });
+    let session = new_session(
+        PtyOptions {
+            working_directory: Some(temp.path().to_owned()),
+            ..shell("while IFS= read -r line; do cd \"$line\"; printf 'at:%s\\n' \"$line\"; done")
+        },
+        cx,
+    );
     session.update(cx, |session, _| session.send(b"nested\r".to_vec()));
     wait_for(cx, &session, |session| {
         output(session).contains("at:nested")
@@ -486,9 +467,7 @@ fn an_ended_shell_keeps_its_directory_and_restarts_there(cx: &mut TestAppContext
 
 #[gpui::test]
 fn restart_ignores_prior_process_exit(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(shell("printf 'started\\n'; exec sleep 30"), cx)
-    });
+    let session = new_session(shell("printf 'started\\n'; exec sleep 30"), cx);
     wait_for(cx, &session, |session| output(session).contains("started"));
     let first_terminal = session.read_with(cx, |session, _| session.terminal().unwrap().clone());
     session.update(cx, |session, cx| session.restart(cx));
@@ -512,15 +491,13 @@ fn restart_carries_prior_output_into_the_new_session(cx: &mut TestAppContext) {
     let temp = tempfile::tempdir().unwrap();
     let counter = temp.path().join("run");
     fs::write(&counter, "1").unwrap();
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            shell(&format!(
-                "printf 'run-%s-done\\n' \"$(cat '{}')\"; exit 0",
-                counter.display()
-            )),
-            cx,
-        )
-    });
+    let session = new_session(
+        shell(&format!(
+            "printf 'run-%s-done\\n' \"$(cat '{}')\"; exit 0",
+            counter.display()
+        )),
+        cx,
+    );
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Exited(_))
             && output(session).contains("run-1-done")
@@ -550,14 +527,12 @@ fn restart_carries_prior_output_into_the_new_session(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn sustained_output_keeps_foreground_updates_responsive(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| {
-        TerminalSession::new_with_options(
-            shell(
-                "IFS= read -r line; i=0; while [ \"$i\" -lt 4000 ]; do printf 'stream-%05d\\n' \"$i\"; i=$((i + 1)); if [ $((i % 500)) -eq 0 ]; then sleep 0.001; fi; done; printf 'stream-complete\\n'",
-            ),
-            cx,
-        )
-    });
+    let session = new_session(
+        shell(
+            "IFS= read -r line; i=0; while [ \"$i\" -lt 4000 ]; do printf 'stream-%05d\\n' \"$i\"; i=$((i + 1)); if [ $((i % 500)) -eq 0 ]; then sleep 0.001; fi; done; printf 'stream-complete\\n'",
+        ),
+        cx,
+    );
     session.update(cx, |session, _| session.send(b"go\r".to_vec()));
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Running) && output(session).contains("stream-")
@@ -602,7 +577,7 @@ fn paste_command_delivers_plain_and_bracketed_clipboard_bytes(cx: &mut TestAppCo
             expected.len(),
             destination.display()
         );
-        let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+        let session = new_session(shell(&script), cx);
         let view = cx.new(|cx| TerminalView::new(session.clone(), cx));
         wait_for(cx, &session, |session| output(session).contains("ready"));
         session.read_with(cx, |session, _| {
@@ -670,7 +645,7 @@ fn dropped_files_paste_their_quoted_paths(cx: &mut TestAppContext) {
             expected.len(),
             destination.display()
         );
-        let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+        let session = new_session(shell(&script), cx);
         wait_for(cx, &session, |session| output(session).contains("ready"));
         let (view, mut visual) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
         drop_files(&mut visual, &["/tmp/a b", "/tmp/c"]);
@@ -692,7 +667,7 @@ fn dropped_files_paste_their_quoted_paths(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn stopped_terminal_takes_no_dropped_files(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell("printf done"), cx));
+    let session = new_session(shell("printf done"), cx);
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Exited(_))
     });
@@ -715,7 +690,7 @@ fn emulator_queries_deliver_ordered_replies_to_the_child_pty(cx: &mut TestAppCon
         expected.len(),
         destination.display()
     );
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+    let session = new_session(shell(&script), cx);
     wait_for(cx, &session, |session| output(session).contains("ready"));
     session.update(cx, |session, _| {
         session.resize(TerminalSize {
@@ -749,7 +724,7 @@ fn focus_reports_follow_gpui_focus_activation_and_detachment(cx: &mut TestAppCon
         expected.len(),
         destination.display()
     );
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+    let session = new_session(shell(&script), cx);
     wait_for(cx, &session, |session| output(session).contains("ready"));
     let (view, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
     let cx = &mut cx;
@@ -799,7 +774,7 @@ fn focus_handoff_reports_each_owner_once_and_detached_keys_are_ignored(cx: &mut 
         expected.len(),
         destination.display()
     );
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+    let session = new_session(shell(&script), cx);
     wait_for(cx, &session, |session| output(session).contains("ready"));
     let (source, mut cx) = window_view(|_, cx| TerminalView::new(session.clone(), cx), cx);
     let cx = &mut cx;
@@ -842,7 +817,7 @@ fn old_parser_and_input_generation_cannot_write_to_restarted_pty(cx: &mut TestAp
         "stty raw -echo; printf ready; dd bs=1 count=1 2>/dev/null | od -An -tx1 > '{}'",
         destination.display()
     );
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+    let session = new_session(shell(&script), cx);
     wait_for(cx, &session, |session| output(session).contains("ready"));
     let attachment = session.update(cx, |session, _| session.attach().unwrap());
     let generation = session.read_with(cx, |session, _| session.generation());
@@ -871,7 +846,7 @@ fn keys_reach_the_program_in_its_keyboard_modes_without_a_window(cx: &mut TestAp
         expected.len(),
         destination.display()
     );
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+    let session = new_session(shell(&script), cx);
     wait_for(cx, &session, |session| output(session).contains("ready"));
     let view = cx.new(|cx| TerminalView::new(session.clone(), cx));
     view.update(cx, |view, cx| {
@@ -904,7 +879,7 @@ fn keys_reach_the_program_in_its_keyboard_modes_without_a_window(cx: &mut TestAp
 fn stopped_terminal_keeps_copy_and_declines_paste_and_detached_commands(cx: &mut TestAppContext) {
     use crate::app::commands::dispatch::CommandClaim;
     use knot_protocol::CommandOutcome;
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell("printf 'copy me'"), cx));
+    let session = new_session(shell("printf 'copy me'"), cx);
     wait_for(cx, &session, |session| {
         matches!(session.status(), TerminalStatus::Exited(_))
     });
@@ -951,7 +926,7 @@ fn vim_fixture_enters_alternate_screen_edits_and_exits(cx: &mut TestAppContext) 
         "TERM=xterm-256color vim -Nu NONE -n -i NONE '{}'",
         file.display()
     );
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+    let session = new_session(shell(&script), cx);
     wait_for(cx, &session, |session| {
         output(session).contains("before-vim")
     });
@@ -991,7 +966,7 @@ fn less_fixture_pages_to_end_and_restores_the_primary_screen(cx: &mut TestAppCon
     )
     .unwrap();
     let script = format!("TERM=xterm-256color LESS= less '{}'", file.display());
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+    let session = new_session(shell(&script), cx);
     wait_for(cx, &session, |session| {
         output(session).contains("fixture-line-001")
     });
@@ -1033,7 +1008,7 @@ fn mouse_reporting_default_off_starts_quiet_but_toggle_still_flips(cx: &mut Test
             )
             .unwrap();
     });
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell("sleep 30"), cx));
+    let session = new_session(shell("sleep 30"), cx);
     assert!(!session.read_with(cx, |session, _| session.mouse_reporting_enabled()));
     session.update(cx, |session, cx| session.toggle_mouse_reporting(cx));
     assert!(session.read_with(cx, |session, _| session.mouse_reporting_enabled()));
@@ -1070,7 +1045,7 @@ fn cursor_style_setting_shapes_new_sessions_but_the_program_still_wins(cx: &mut 
             .unwrap();
         assert_eq!(terminal_cursor_style(cx), CursorStyle::Bar);
     });
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell("sleep 30"), cx));
+    let session = new_session(shell("sleep 30"), cx);
     let cursor_style = |session: &Entity<TerminalSession>, cx: &TestAppContext| {
         session.read_with(cx, |session, _| {
             let terminal = session
@@ -1094,7 +1069,7 @@ fn cursor_style_setting_shapes_new_sessions_but_the_program_still_wins(cx: &mut 
 
 #[gpui::test]
 fn program_titles_label_the_session_until_cleared_or_renamed(cx: &mut TestAppContext) {
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell("exec sleep 30"), cx));
+    let session = new_session(shell("exec sleep 30"), cx);
     let default = session.read_with(cx, |session, _| session.label().to_owned());
     let set_title = |cx: &mut TestAppContext, bytes: &[u8]| {
         session.read_with(cx, |session, _| session.with_terminal(|t| t.write(bytes)));
@@ -1137,6 +1112,7 @@ fn command_session(
         append: false,
         windows_verbatim_args: false,
     };
+    cx.update(install_test_shell);
     cx.new(|cx| TerminalSession::new_command(None, spec, cx))
 }
 
@@ -1188,6 +1164,7 @@ fn restarting_a_command_runs_it_again_as_opened(cx: &mut TestAppContext) {
             append,
             windows_verbatim_args: false,
         };
+        cx.update(install_test_shell);
         let session = cx.new(|cx| TerminalSession::new_command(Some(directory.clone()), spec, cx));
         let ended =
             |session: &TerminalSession| matches!(session.status(), TerminalStatus::Exited(_));
@@ -1264,7 +1241,7 @@ fn a_prompt_or_the_end_of_the_process_leaves_only_results(cx: &mut TestAppContex
         IFS= read -r line
         printf '\033]7501;id=b:state=blocked\007'
         IFS= read -r line";
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(script), cx));
+    let session = new_session(shell(script), cx);
     let next = |cx: &mut TestAppContext| {
         session.update(cx, |session, _| session.send(b"\r".to_vec()));
     };
@@ -1298,7 +1275,7 @@ fn progress_shows_until_the_program_removes_it(cx: &mut TestAppContext) {
         IFS= read -r line
         printf '\033]9;4;0\007'
         IFS= read -r line";
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(script), cx));
+    let session = new_session(shell(script), cx);
     wait_for(cx, &session, |session| {
         reported(session) == Some((State::Paused, Some(30)))
     });
@@ -1313,7 +1290,7 @@ fn a_killed_program_stops_working_once_its_shell_is_quiet(cx: &mut TestAppContex
     let program = program.replace(r"'\''", "\"");
     // Job control runs the program as the foreground group.
     let script = format!("set -m; /bin/sh -c '{program}'; echo back; read -r line");
-    let session = cx.new(|cx| TerminalSession::new_with_options(shell(&script), cx));
+    let session = new_session(shell(&script), cx);
     let working = Some((State::Working, None));
     wait_for(cx, &session, |session| reported(session) == working);
     fall_quiet(cx, &session);

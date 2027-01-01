@@ -6,7 +6,7 @@ use std::{
     },
 };
 
-use gpui::{Context, EventEmitter, Task};
+use gpui::{Context, EventEmitter, Global, Task};
 use knot_model::program_status::{ProgramStatus, Record, State};
 use knot_terminal::{
     ExitStatus, Mode, ProgramReport, ProgramState, ProgressReport, ProgressState, Pty, PtyEvent,
@@ -225,36 +225,38 @@ fn command_options(
     (options, file_name)
 }
 
-/// The name of the shell new sessions run, such as `zsh`.
-pub(crate) fn shell_name() -> String {
-    if cfg!(test) {
-        return "sh".to_owned();
+/// The shell new sessions run.
+pub(crate) struct ApplicationShell {
+    /// The program to start, or `None` for the platform's login shell.
+    pub(crate) shell: Option<Shell>,
+    /// What a session is called until something else names it, such as `zsh`.
+    pub(crate) name: String,
+}
+
+impl Global for ApplicationShell {}
+
+impl ApplicationShell {
+    /// The user's login shell.
+    pub(crate) fn login() -> Self {
+        let shell = std::env::var("SHELL")
+            .ok()
+            .filter(|shell| !shell.is_empty());
+        let name = shell
+            .as_deref()
+            .and_then(|shell| std::path::Path::new(shell).file_stem())
+            .and_then(|name| name.to_str())
+            .map_or_else(
+                || if cfg!(windows) { "cmd" } else { "sh" }.to_owned(),
+                str::to_owned,
+            );
+        Self { shell: None, name }
     }
-    let shell = std::env::var("SHELL")
-        .ok()
-        .filter(|shell| !shell.is_empty());
-    shell
-        .as_deref()
-        .and_then(|shell| std::path::Path::new(shell).file_stem())
-        .and_then(|name| name.to_str())
-        .map_or_else(
-            || if cfg!(windows) { "cmd" } else { "sh" }.to_owned(),
-            str::to_owned,
-        )
 }
 
 impl TerminalSession {
     pub(crate) fn new(working_directory: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
         let options = PtyOptions {
-            // Tests may exit without dropping a session. A plain shell hangs
-            // up with its PTY, whereas the platform login wrapper survives
-            // and is orphaned.
-            shell: cfg!(test).then(|| {
-                Shell::new(
-                    if cfg!(windows) { "cmd.exe" } else { "/bin/sh" },
-                    Vec::new(),
-                )
-            }),
+            shell: cx.global::<ApplicationShell>().shell.clone(),
             working_directory,
             env: Vec::new(),
             clean_env: false,
@@ -347,7 +349,7 @@ impl TerminalSession {
             next_attachment: 0,
             focused: false,
             mouse_reporting_enabled: terminal_mouse_reporting(cx),
-            name: shell_name(),
+            name: cx.global::<ApplicationShell>().name.clone(),
             name_explicit: false,
             title: None,
             runs_command,
@@ -796,6 +798,7 @@ mod tests {
 
     #[gpui::test]
     fn an_old_generation_exit_cannot_stop_the_replacement(cx: &mut gpui::TestAppContext) {
+        cx.update(crate::app::driver::install_test_shell);
         let session = cx.new(|cx| {
             TerminalSession::new_with_options(
                 PtyOptions {
