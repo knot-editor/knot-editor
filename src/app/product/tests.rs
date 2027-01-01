@@ -438,6 +438,35 @@ pub(super) fn register_terminal_container(
     cx.notify();
 }
 
+/// Contribute the Terminal container from a package, with a new-tab command
+/// that opens a terminal in it. Windows opened afterwards have it.
+fn contribute_terminal_container(cx: &mut TestAppContext) {
+    use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
+    const SOURCE: &str = r#"
+import { commands, terminals, workbench } from "knot";
+await commands.register("test.new-terminal", () => terminals.open({ location: "builtin.terminal" }), {
+  title: "New Test Terminal",
+});
+await workbench.registerView({
+  id: "builtin.terminal",
+  title: "Terminal",
+  newTab: "test.new-terminal",
+  placement: { location: "bottomLeft", visible: false },
+});
+"#;
+    let host = cx.update(install_host);
+    let loaded = host.update(cx, |host, cx| {
+        let execution = host
+            .load_test_source(
+                ExtensionKey::new(ExtensionId::new(802), ExtensionLifecycleId::new(1)),
+                SOURCE,
+            )
+            .unwrap();
+        cx.spawn(async move |_, _| execution.await.unwrap())
+    });
+    crate::test_support::wait_until(cx, |_| loaded.is_ready());
+}
+
 /// Open a focused terminal in the Terminal window.
 fn open_docked_terminal(
     window: &Entity<KnotWindow>,

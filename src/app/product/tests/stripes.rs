@@ -4,7 +4,7 @@ use super::operations::empty_product_window;
 use super::*;
 use crate::app::product::Focus;
 use crate::app::workbench::{DockLocation, Slot};
-use crate::test_support::settle;
+use crate::test_support::{settle, wait_until_eq};
 use gpui::{Modifiers, MouseButton, VisualTestContext, point, px};
 
 const EXPLORER_BUTTON: &str = "stripe-button-test.tool";
@@ -29,8 +29,8 @@ fn click(native_window: gpui::AnyWindowHandle, selector: &'static str, cx: &mut 
 fn stripes_group_tools_by_slot_toggle_on_click_and_move_by_drag(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     cx.set_global(ApplicationFileSystems(memory_filesystems()));
+    contribute_terminal_container(cx);
     let (window, native_window) = empty_product_window(&documents, cx);
-    window.update(cx, register_terminal_container);
     toggle_test_tool(&window, cx);
     settle(cx);
     assert!(explorer_shown(&window, cx));
@@ -65,7 +65,7 @@ fn stripes_group_tools_by_slot_toggle_on_click_and_move_by_drag(cx: &mut TestApp
     };
     assert_eq!(terminal_state(cx), (false, true));
     click(native_window, TERMINAL_BUTTON, cx);
-    assert_eq!(terminal_state(cx), (true, false));
+    wait_until_eq(cx, |cx| terminal_state(cx), (true, false));
     click(native_window, TERMINAL_BUTTON, cx);
     assert_eq!(terminal_state(cx), (false, false));
 

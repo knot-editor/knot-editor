@@ -4,7 +4,7 @@ use super::operations::empty_product_window;
 use super::*;
 use crate::app::tree_view::{TreeView, TreeViewEvent};
 use crate::app::workbench::{Area, SplitPlacement, ToolContent};
-use crate::test_support::settle;
+use crate::test_support::{settle, wait_until_eq};
 use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, VisualTestContext, point};
 use knot_model::tree::TreeProviderIdentity;
 use knot_protocol::{
@@ -335,6 +335,7 @@ fn a_stripe_without_buttons_is_not_painted(cx: &mut TestAppContext) {
 fn a_container_shows_its_tab_strip_title_and_new_tab_button(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     cx.set_global(ApplicationFileSystems(memory_filesystems()));
+    contribute_terminal_container(cx);
     let (window, native_window) = empty_product_window(&documents, cx);
     open_docked_terminal(&window, native_window, cx);
     let (pane, tool) = terminal_pane(&window, cx);
@@ -384,12 +385,17 @@ fn a_container_shows_its_tab_strip_title_and_new_tab_button(cx: &mut TestAppCont
         ))
         .unwrap();
     visual.simulate_click(button.center(), Modifiers::default());
-    settle(&mut visual);
-    cx.read(|cx| {
-        let workbench = window.read(cx).workbench.read(cx);
-        assert_eq!(workbench.pane(pane).unwrap().tabs().len(), 2);
-        assert!(workbench.tool_visible(tool));
-    });
+    wait_until_eq(
+        cx,
+        |cx| {
+            cx.read(|cx| {
+                let workbench = window.read(cx).workbench.read(cx);
+                workbench.pane(pane).unwrap().tabs().len()
+            })
+        },
+        2,
+    );
+    assert!(cx.read(|cx| window.read(cx).workbench.read(cx).tool_visible(tool)));
 
     // A second pane has its strip and `+` but not the title.
     window.update(cx, |window, cx| {
