@@ -185,9 +185,12 @@ harness = false
 required-features = ["test-support"]
 
 # Line tables keep backtraces readable while keeping `target` several GB smaller
-# than full debuginfo.
+# than full debuginfo. Dependencies carry none: their frames keep symbol names.
 [profile.dev]
 debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
 
 # Startup compiles every bundled highlight query; unoptimized, the query
 # compiler takes seconds, so debug builds and tests optimize the runtime.
@@ -197,6 +200,7 @@ opt-level = 3
 # The grammar C sources compile optimized in debug builds for the same reason.
 [profile.dev.package.knot-grammars]
 opt-level = 3
+debug = 0
 
 # Tests draw every dirty window after each update, and unoptimized layout and
 # painting dominate product tests and the debug app.
