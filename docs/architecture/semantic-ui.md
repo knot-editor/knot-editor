@@ -507,14 +507,15 @@ A `draggable` row drags after the usual pointer threshold. Within its tree, a
 `dropTarget` row other than the source highlights, expands after a hover while
 collapsed, and the list scrolls near its top or bottom edge. A drop emits the
 captured-window command event for the contribution's `drop` command with the
-source and target row IDs and arguments and whether Option was held; Escape or
-a drop elsewhere cancels. Files dragged from another application target the same
-rows when the contribution has a `dropFiles` command, which gets their `file:`
-URIs and the target row. A draggable row with a `resource` also targets the
-editor area: the window previews the same pane, tab bar, and split-edge targets
-as [tab dragging](workbench-and-lifecycle.md) and opens the resource pinned
-through the ordinary open path, in that pane even when another one shows it. A
-split edge splits the pane and replaces the
+source and target row IDs and arguments and whether Option was held; Escape or a
+drop elsewhere cancels. The space below the rows stands for the only top-level
+row, which highlights; with several it takes no drops. Files dragged from
+another application target the same rows when the contribution has a `dropFiles`
+command, which gets their `file:` URIs and the target row. A draggable row with
+a `resource` also targets the editor area: the window previews the same pane,
+tab bar, and split-edge targets as [tab dragging](workbench-and-lifecycle.md)
+and opens the resource pinned through the ordinary open path, in that pane even
+when another one shows it. A split edge splits the pane and replaces the
 duplicated tab with the opened document.
 
 When the pointer of a row with a `file:` resource leaves the window, gpui turns

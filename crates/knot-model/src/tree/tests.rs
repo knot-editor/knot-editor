@@ -903,3 +903,25 @@ fn speed_search_follows_rows_that_load_later() {
     answer(&mut tree, Some("a"), vec![item("f-zoo")]);
     assert_eq!(matches(&tree).1, ["f-zoo", "f-zebra"]);
 }
+
+#[test]
+fn the_space_below_the_rows_stands_for_the_only_root_that_takes_drops() {
+    let target = |id: &str| TreeItem {
+        drop_target: true,
+        ..item(id)
+    };
+    let mut tree = tree();
+    assert!(tree.space_drop_target().is_none());
+    for (roots, more, expected) in [
+        (vec![target("a")], false, Some("a")),
+        (vec![target("a")], true, None),
+        (vec![item("a")], false, None),
+        (vec![target("a"), target("b")], false, None),
+        (vec![target("a"), item("b")], false, None),
+    ] {
+        refresh(&mut tree);
+        answer_page(&mut tree, None, roots, more);
+        let space = tree.space_drop_target().map(|item| item.id.as_str());
+        assert_eq!(space, expected);
+    }
+}

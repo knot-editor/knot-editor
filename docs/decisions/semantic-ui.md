@@ -213,9 +213,12 @@ Drag and drop in trees is declared per row and decided by the extension. A drop
 runs the contribution's `drop` command over the captured-window route, like a
 row action, rather than a second callback path, so the extension alone decides
 what a drop means and rejects one it cannot do. Drops land on rows only, because
-between-row positions would make every tree an ordered list. A row's `resource`
-makes the editor area a drop target that opens it through the ordinary open
-path, so previews, splits, and failures need no extension involvement.
+between-row positions would make every tree an ordered list. The space below the
+rows is no exception: it stands for the only top-level row, and with several a
+drop there is refused, as guessing the last one would put files where the user
+did not choose. A row's `resource` makes the editor area a drop target that
+opens it through the ordinary open path, so previews, splits, and failures need
+no extension involvement.
 
 Files from another application run a separate `dropFiles` command instead of
 `drop`, whose source is always a row, so a tree opts in to each and no handler

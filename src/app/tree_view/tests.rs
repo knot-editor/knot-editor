@@ -430,11 +430,22 @@ fn a_vanished_row_ends_the_edit(cx: &mut TestAppContext) {
 impl EditFixture {
     /// Replace the root's children with `items`.
     fn load(&self, cx: &mut TestAppContext, items: Vec<TreeItem>) {
+        self.load_children(cx, None, items);
+    }
+
+    /// Replace the children of `parent` with `items`.
+    fn load_children(&self, cx: &mut TestAppContext, parent: Option<&str>, items: Vec<TreeItem>) {
         self.window
             .update(cx, |tree, _, cx| {
-                let generation = tree.root_generation();
+                let generation = tree.state.generation(parent);
                 assert!(tree.apply_response(
-                    response(self.registration, self.view, None, generation, items),
+                    response(
+                        self.registration,
+                        self.view,
+                        parent.map(str::to_owned),
+                        generation,
+                        items
+                    ),
                     cx
                 ));
             })
@@ -1280,6 +1291,88 @@ fn a_row_that_leaves_again_forgets_the_hover(cx: &mut TestAppContext) {
     drag.file_event(cx, gpui::FileDropEvent::Exited);
     advance(cx, super::drag::EXPAND_DELAY * 2);
     assert!(!drag.expanded(cx, "dir"));
+}
+
+/// A drag over a tree whose top-level rows are `roots`, and a point below its
+/// rows.
+fn space_below(
+    cx: &mut TestAppContext,
+    roots: &[&str],
+) -> (DragFixture, gpui::Point<gpui::Pixels>) {
+    let drag = DragFixture::new(cx);
+    let rows = roots
+        .iter()
+        .map(|id| {
+            let mut row = plain(id);
+            row.arguments = CommandArgumentValue::String(format!("args-{id}"));
+            row.drop_target = true;
+            row
+        })
+        .collect::<Vec<_>>();
+    drag.fixture.load(cx, rows);
+    let last = drag.center(cx, roots.len() - 1);
+    (drag, last + gpui::point(gpui::px(0.), gpui::px(60.)))
+}
+
+fn space_hover(drag: &DragFixture, cx: &mut TestAppContext) -> Option<String> {
+    drag.fixture
+        .window
+        .update(cx, |tree, _, _| tree.space_hover().map(str::to_owned))
+        .unwrap()
+}
+
+#[gpui::test]
+fn files_dropped_below_the_rows_land_on_the_only_root(cx: &mut TestAppContext) {
+    let (drag, below) = space_below(cx, &["root"]);
+    drag.enter_files(cx, below);
+    assert_eq!(space_hover(&drag, cx).as_deref(), Some("root"));
+    drag.file_event(cx, gpui::FileDropEvent::Exited);
+    assert_eq!(space_hover(&drag, cx), None);
+    drag.enter_files(cx, below);
+    drag.file_event(cx, gpui::FileDropEvent::Submit { position: below });
+    let expected = serde_json::json!({
+        "files": ["file:///tmp/a%20b.txt", "file:///tmp/folder"],
+        "target": { "id": "root", "arguments": "args-root" },
+    });
+    assert_eq!(
+        *drag.commands.borrow(),
+        [("example.dropFiles".to_owned(), expected.into())]
+    );
+    assert_eq!(space_hover(&drag, cx), None);
+}
+
+#[gpui::test]
+fn files_dropped_below_several_roots_do_nothing(cx: &mut TestAppContext) {
+    let (drag, below) = space_below(cx, &["one", "two"]);
+    drag.enter_files(cx, below);
+    assert_eq!(space_hover(&drag, cx), None);
+    drag.file_event(cx, gpui::FileDropEvent::Submit { position: below });
+    assert!(drag.commands.borrow().is_empty());
+}
+
+#[gpui::test]
+fn a_row_dropped_below_the_rows_lands_on_the_only_root(cx: &mut TestAppContext) {
+    let (drag, _) = space_below(cx, &["root"]);
+    let mut root = plain("root");
+    root.arguments = CommandArgumentValue::String("args-root".into());
+    root.drop_target = true;
+    root.collapsible_state = TreeCollapsibleState::Expanded;
+    drag.fixture.load(cx, vec![root]);
+    let mut child = plain("child");
+    child.arguments = CommandArgumentValue::String("args-child".into());
+    child.draggable = true;
+    drag.fixture.load_children(cx, Some("root"), vec![child]);
+    let below = drag.center(cx, 1) + gpui::point(gpui::px(0.), gpui::px(60.));
+    drag.pick_up(cx, 1);
+    drag.move_to(cx, below, gpui::Modifiers::default());
+    drag.release(cx, below, gpui::Modifiers::default());
+    assert_eq!(
+        *drag.commands.borrow(),
+        [(
+            "example.drop".to_owned(),
+            drop_arguments("child", "root", false)
+        )]
+    );
 }
 
 impl EditFixture {

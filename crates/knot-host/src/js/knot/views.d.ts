@@ -157,7 +157,7 @@ declare module "knot" {
     readonly draggable?: boolean;
     /** Whether a dragged row, or files dragged from another application, can
      * be dropped onto this row. Needs the contribution's `drop` or `dropFiles`
-     * command. */
+     * command. The space below the rows stands for the only top-level row. */
     readonly dropTarget?: boolean;
     /** The resource the row stands for: commands invoked on the row get it
      * as `CommandContext.resource`, and a `draggable` row with one can be

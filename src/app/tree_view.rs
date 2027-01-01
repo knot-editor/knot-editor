@@ -1277,6 +1277,7 @@ impl Render for TreeView {
         let unavailable =
             crate::app::product::unavailable_for_view(self.state.window(), self.state.kind(), cx);
         let takes_drops = self.takes_drops();
+        let space_target = self.state.space_drop_target().map(|item| item.id.clone());
         let density = self.density;
         let focused = self.focus.contains_focused(window, cx);
         let highlight = theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND);
@@ -1744,7 +1745,10 @@ impl Render for TreeView {
                                 }),
                         );
                     }
-                    row = drag::row_hooks(row, &entity, item, instance, takes_drops, highlight);
+                    row = drag::row_hooks(row, &entity, item, instance, takes_drops, highlight)
+                        .when(tree.space_hover() == Some(&item.id), |row| {
+                            row.bg(highlight)
+                        });
                     // Hover is state the next render reads, never a hover
                     // style that adds an element: one that changes between
                     // prepaint and paint would paint what was never laid out.
@@ -1942,10 +1946,13 @@ impl Render for TreeView {
                     tree.row_drag_moved(&drag, event.bounds, event.event.position, cx);
                 },
             ))
+            .when_some(space_target, |container, target| {
+                drag::space_hooks(container, &cx.entity(), &target, instance, takes_drops)
+            })
             .when(takes_drops.files, |container| {
                 container.on_drag_move::<ExternalPaths>(cx.listener(
                     |tree, event: &DragMoveEvent<ExternalPaths>, _, cx| {
-                        tree.drag_moved(event.bounds, event.event.position, cx);
+                        tree.drag_moved(event.bounds, event.event.position, true, cx);
                     },
                 ))
             })

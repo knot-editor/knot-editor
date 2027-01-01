@@ -102,6 +102,9 @@ pub(super) struct DragState {
     /// The row the pointer rests on, and a count that invalidates its timer.
     hover: Option<String>,
     hover_epoch: u64,
+    /// Whether the pointer is on the space below the rows, which stands for
+    /// the tree's `space_drop_target`.
+    space: bool,
     /// -1 scrolls up, 1 down, 0 not at all.
     edge: i8,
     edge_task: Option<Task<()>>,
@@ -209,16 +212,56 @@ fn target_hooks<T: 'static>(
     })
     .on_drop::<T>(move |drag, window, cx| {
         if accepts(drag) {
-            let handle = dropped.read(cx).focus_handle(cx);
-            handle.focus(window, cx);
-            // The window learns of the focus only on the next frame, so tell
-            // it now: the command runs on the tree only while it has focus.
-            if let Some(owner) = window.root::<KnotWindow>().flatten() {
-                owner.update(cx, |owner, cx| owner.focus_view(&handle, cx));
-            }
+            focus_tree(&dropped, window, cx);
             dropped.update(cx, |tree, cx| drop(tree, drag, &target, window, cx));
         }
     })
+}
+
+/// Focus the tree a drop landed on.
+fn focus_tree(tree: &Entity<TreeView>, window: &mut Window, cx: &mut App) {
+    let handle = tree.read(cx).focus_handle(cx);
+    handle.focus(window, cx);
+    // The window learns of the focus only on the next frame, so tell it now:
+    // the command runs on the tree only while it has focus.
+    if let Some(owner) = window.root::<KnotWindow>().flatten() {
+        owner.update(cx, |owner, cx| owner.focus_view(&handle, cx));
+    }
+}
+
+/// Make the space below the rows of `tree` in its `container` a target of
+/// drops on the row `target`.
+pub(super) fn space_hooks(
+    container: Div,
+    tree: &Entity<TreeView>,
+    target: &str,
+    view: ViewId,
+    takes: TakesDrops,
+) -> Div {
+    container
+        .when(takes.rows, |container| {
+            let (tree, target) = (tree.clone(), target.to_owned());
+            container.on_drop::<TreeDrag>(move |drag, window, cx| {
+                let over = tree.read(cx).over_space(window.mouse_position());
+                if over && drag.view == view && drag.id != target {
+                    focus_tree(&tree, window, cx);
+                    let copy = window.modifiers().alt;
+                    tree.update(cx, |tree, cx| tree.drop_on(drag, &target, copy, cx));
+                }
+            })
+        })
+        .when(takes.files, |container| {
+            let (tree, target) = (tree.clone(), target.to_owned());
+            container.on_drop::<ExternalPaths>(move |files, window, cx| {
+                let over = tree.read(cx).over_space(window.mouse_position());
+                // No label ends the drag of another application.
+                tree.update(cx, |tree, cx| tree.end_drag(cx));
+                if over {
+                    focus_tree(&tree, window, cx);
+                    tree.update(cx, |tree, cx| tree.drop_files_on(files, &target, cx));
+                }
+            })
+        })
 }
 
 /// A row as the commands of drops receive it.
@@ -258,6 +301,25 @@ impl TreeView {
         }
     }
 
+    /// Whether `position` is on the space below the rows.
+    fn over_space(&self, position: Point<Pixels>) -> bool {
+        let Some(last) = self.list.item_count().checked_sub(1) else {
+            return false;
+        };
+        self.list.viewport_bounds().contains(&position)
+            && self
+                .list
+                .bounds_for_item(last)
+                .is_some_and(|row| position.y >= row.bottom())
+    }
+
+    /// The row a drag over the space below the rows would land on, which
+    /// highlights.
+    pub(super) fn space_hover(&self) -> Option<&str> {
+        let item = self.state.space_drop_target().filter(|_| self.drag.space)?;
+        Some(&item.id)
+    }
+
     /// The pointer of a row's drag moved.
     pub(super) fn row_drag_moved(
         &mut self,
@@ -267,18 +329,24 @@ impl TreeView {
         cx: &mut Context<Self>,
     ) {
         if drag.view == self.state.view() {
-            self.drag_moved(bounds, position, cx);
+            self.drag_moved(bounds, position, self.takes_drops().rows, cx);
         }
     }
 
-    /// The pointer of a drag this tree accepts moved, which scrolls the list
-    /// near an edge.
+    /// The pointer of a drag moved, which scrolls the list near an edge. The
+    /// tree `takes` such drags or not.
     pub(super) fn drag_moved(
         &mut self,
         bounds: Bounds<Pixels>,
         position: Point<Pixels>,
+        takes: bool,
         cx: &mut Context<Self>,
     ) {
+        let space = takes && self.over_space(position);
+        if self.drag.space != space {
+            self.drag.space = space;
+            cx.notify();
+        }
         self.drag.edge = if bounds.contains(&position) {
             edge_direction(bounds, position.y)
         } else {
@@ -412,6 +480,7 @@ impl TreeView {
     pub(super) fn end_drag(&mut self, cx: &mut Context<Self>) {
         self.drag.hover = None;
         self.drag.hover_epoch += 1;
+        self.drag.space = false;
         self.drag.edge = 0;
         cx.notify();
     }

@@ -394,6 +394,16 @@ impl TreeState {
             .map_or(&[], |state| &state.items)
     }
 
+    /// The row that drops on the space below the rows land on: the only
+    /// top-level one, if it takes drops. Among several there is no telling
+    /// which is meant.
+    pub fn space_drop_target(&self) -> Option<&TreeItem> {
+        let [item] = self.children(&None) else {
+            return None;
+        };
+        (item.drop_target && !self.has_more(&None)).then_some(&**item)
+    }
+
     /// Whether the provider has children of `parent_id` after the loaded
     /// ones.
     pub fn has_more(&self, parent_id: &Option<String>) -> bool {

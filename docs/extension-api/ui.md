@@ -216,6 +216,9 @@ onto another application, or another Knot window, which receives the file; this
 needs no command. It works on macOS and Wayland. The explorer moves files by
 dropping them on folders and copies them with Option.
 
+A drop on the space below the rows counts as one on the only top-level row, if
+that row is a `dropTarget`. With several top-level rows it does nothing.
+
 Files and folders dragged from another application land on the same
 `dropTarget` rows when the view has a `dropFiles` command, which receives a
 `TreeFileDrop`: `{ files, target: { id, arguments } }`, where `files` are
