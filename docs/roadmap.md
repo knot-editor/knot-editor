@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection.
 - B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure.
 - B009 — Extension unload blocks the UI thread on V8 teardown.
 - B010 — Unbounded JS handle maps in extension bootstrap leak memory.
@@ -151,13 +150,6 @@ hold the analyses that support some items.
     `request()` to declared operations, and generate `native.ts` (and shared
     native tables) from Rust instead of hand-mirroring and string-splitting
     ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
-
-- **D323 — Replace invasive `test-support` and `cfg(test)` forks with dependency injection** 🚧
-  - Depends on: none
-  - Description: Test gates inside production functions make tests run
-    different code than users do, and hundreds of test accessors sit in
-    production files. Inject what tests need to vary, and keep test code in
-    test modules ([plan](plans/d323-test-seams.md)).
 
 - **D324 — Rebalance tests down the pyramid and expand platform coverage**
   - Depends on: none
