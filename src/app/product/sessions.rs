@@ -18,7 +18,7 @@ use crate::app::recovery::{RestoreOutcome, RestoredResource, StagedRestore};
 use crate::app::workbench::ArrangedTab;
 use knot_model::window_layout::{PlannedTab, WindowLayout};
 use knot_protocol::WindowTarget;
-use knot_protocol::declarations::{DecodeError, HostArguments, HostError as _};
+use knot_protocol::declarations::{DecodeError, HostArguments, HostError as _, HostSuccess};
 
 /// One document presented in a window leaving its current window, with the
 /// capture that retains its text when its final view is removed.
@@ -109,7 +109,7 @@ pub(crate) struct ReplacedWindow {
     pub(crate) layout: Option<LayoutOutcome>,
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct ReplaceWindowsResult {
     pub(crate) windows: Vec<ReplacedWindow>,
     /// Whether every restored dirty document reached durable automatic

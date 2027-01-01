@@ -7,20 +7,24 @@ pub(crate) struct SnapshotArguments {
     pub buffer: BufferHandle,
     pub range: Option<ByteRange>,
 }
+
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct EditArguments {
     pub buffer: BufferHandle,
     pub edits: Vec<TextEdit>,
     pub if_revision: u64,
 }
+
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct BufferArguments {
     pub buffer: BufferHandle,
 }
+
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct SubscriptionArguments {
     pub subscription: BufferSubscriptionId,
 }
+
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ContributionArguments {
     pub buffer: BufferHandle,
@@ -62,6 +66,7 @@ pub(crate) struct MarkArguments {
     pub buffer: BufferHandle,
     pub mark: u64,
 }
+
 #[host_operation("lineCount")]
 pub(crate) async fn line_count(
     context: HostContext,
@@ -113,6 +118,7 @@ pub(crate) struct LinesArguments {
     pub first: u64,
     pub last: u64,
 }
+
 /// Lines `first` through `last` (0-based, inclusive), each with its text
 /// without terminator and its byte start.
 #[host_operation("lines")]
@@ -255,6 +261,7 @@ pub(crate) struct DiffArguments {
     #[argument(default)]
     pub inline: bool,
 }
+
 /// The line hunks that turn one text or buffer into another, with the changed
 /// words inside replacement hunks when `inline` is set. Buffer sides are
 /// copied on the foreground; the comparison runs on the background executor.
@@ -356,6 +363,7 @@ pub(crate) struct ReplaceArguments {
     pub limit: Option<Count>,
     pub if_revision: Option<u64>,
 }
+
 /// Replace the matches of a query in one commit: one undo step and one change
 /// notification. The result carries the revision after it, the number of
 /// replacements, and whether more matches remained.
@@ -377,13 +385,8 @@ pub(crate) async fn replace(
 }
 
 /// The word segment at an offset, or `None` on a line without text.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct WordResult(pub Option<WordSegment>);
-impl HostSuccess for WordResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self.0)
-    }
-}
 
 /// The word, separator run, or whitespace run at a byte offset on a
 /// character boundary.
@@ -423,13 +426,8 @@ pub(crate) async fn word_at(
 }
 
 /// A position that follows edits, or `None` once its text is gone.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct MarkPosition(pub Option<u64>);
-impl HostSuccess for MarkPosition {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self.0)
-    }
-}
 
 /// Create a lifecycle-owned mark at a byte offset on a character boundary.
 #[host_operation("createMark")]
@@ -587,17 +585,12 @@ pub(crate) async fn dispose_editor_contributions(
 #[derive(Debug, HostError)]
 pub(crate) enum CreateBufferError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "StorageUnavailable", message = "Storage {database}: {cause}")]
     Unavailable { database: String, cause: String },
     #[error(code = "PersistKeyInUse", message = "PersistKeyInUse")]
     PersistKeyInUse,
-}
-
-impl From<AccessError> for CreateBufferError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 impl From<RecordError> for CreateBufferError {
@@ -636,6 +629,7 @@ impl CreateBufferArguments {
         Ok(())
     }
 }
+
 /// Create a buffer outside document identity, owned by the calling
 /// lifecycle. A persist key starts it from the text stored under that key.
 #[host_operation("createBuffer")]
@@ -698,6 +692,7 @@ impl BufferTextArguments {
         Ok(())
     }
 }
+
 /// Replace the text of a buffer the package owns, with the command each line
 /// of a read-only buffer runs.
 #[host_operation("setBufferText")]

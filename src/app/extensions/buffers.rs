@@ -20,6 +20,7 @@ use crate::app::model::{
 #[derive(Clone, Debug, Eq, PartialEq, HostError)]
 pub(crate) enum BufferError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "BufferClosed", message = "BufferClosed")]
     BufferClosed,
@@ -38,12 +39,6 @@ pub(crate) enum BufferError {
         message = "invalid regular expression: {message}"
     )]
     InvalidQuery { message: String },
-}
-
-impl From<AccessError> for BufferError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 use crate::app::extensions::host::handlers::{

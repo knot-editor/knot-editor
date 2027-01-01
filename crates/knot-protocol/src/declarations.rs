@@ -11,7 +11,7 @@ use std::{any::Any, collections::BTreeMap, fmt, future::Future, pin::Pin, sync::
 
 use crate::arguments::ValueReader;
 
-pub use knot_handler_macros::{HostArguments, HostError, host_operation};
+pub use knot_handler_macros::{HostArguments, HostError, HostSuccess, host_operation};
 
 pub type HandlerFuture<T> = Pin<Box<dyn Future<Output = T>>>;
 
@@ -86,163 +86,15 @@ impl<T: serde::Serialize + 'static> HostSuccess for Option<T> {
     }
 }
 
-impl HostSuccess for crate::DocumentPresentation {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::DocumentInfo {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::PresentationInfo {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::ByteRange {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::FindResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::DiffResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::ReplaceResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::LanguageInfo {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::WorkbenchObservation {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::WorkspaceInfo {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::WindowInfo {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::PresentationCloseOutcome {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
 impl HostSuccess for u64 {
     fn encode(self) -> Result<EncodedValue, DecodeError> {
         encode_json(self)
     }
 }
-impl HostSuccess for crate::BufferSubscriptionId {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-impl HostSuccess for crate::SettingsSubscriptionId {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-impl HostSuccess for crate::WatchSubscriptionId {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-impl HostSuccess for crate::SymbolsSubscriptionId {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
+
 impl HostSuccess for crate::TextSnapshot {
     fn encode(self) -> Result<EncodedValue, DecodeError> {
         Ok(EncodedValue::Snapshot(self))
-    }
-}
-
-impl HostSuccess for crate::TreeProviderRegistrationId {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-impl HostSuccess for crate::ProviderRegistrationId {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-impl HostSuccess for crate::ContractClientId {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::CommandRegistrationId {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-impl HostSuccess for crate::CommandInvokeDispatch {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::PickerResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::InputResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::ConfirmationResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::FolderPickerResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-impl HostSuccess for crate::FileSearchResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
     }
 }
 
@@ -598,6 +450,55 @@ mod tests {
     enum LocalFailure {
         #[error(transparent)]
         Shared(SharedFailure),
+    }
+
+    #[derive(Debug, Eq, HostError, PartialEq)]
+    enum Inner {
+        #[error(code = "InnerCode", message = "inner")]
+        Failed,
+    }
+
+    struct Outside;
+    impl From<Outside> for Inner {
+        fn from(_: Outside) -> Self {
+            Self::Failed
+        }
+    }
+
+    #[derive(Debug, Eq, HostError, PartialEq)]
+    enum Composed {
+        #[error(transparent)]
+        #[from(Outside)]
+        Inner(Inner),
+        #[error(transparent)]
+        #[from]
+        Transport(TransportError),
+    }
+
+    #[test]
+    fn a_from_variant_converts_from_its_error_and_through_it() {
+        assert_eq!(
+            Composed::from(Inner::Failed),
+            Composed::Inner(Inner::Failed)
+        );
+        assert_eq!(Composed::from(Outside), Composed::Inner(Inner::Failed));
+        assert_eq!(
+            Composed::from(TransportError::UnsupportedOperation),
+            Composed::Transport(TransportError::UnsupportedOperation)
+        );
+    }
+
+    #[test]
+    fn a_derived_success_encodes_as_json() {
+        #[derive(HostSuccess, serde::Serialize)]
+        struct Found {
+            count: u64,
+        }
+        assert_eq!(
+            Found { count: 2 }.encode(),
+            Ok(EncodedValue::Json(serde_json::json!({ "count": 2 })))
+        );
+        assert!(Found { count: u64::MAX }.encode().is_err());
     }
 
     #[host_operation("declared")]

@@ -179,8 +179,10 @@ impl From<AccessError> for TransientError {
 #[derive(Debug, HostError)]
 pub(crate) enum FolderPickerError {
     #[error(transparent)]
+    #[from(AccessError)]
     Transient(TransientError),
     #[error(transparent)]
+    #[from(OpenError)]
     Workspace(WorkspaceError),
     #[error(
         code = "ProviderFailure",
@@ -189,33 +191,10 @@ pub(crate) enum FolderPickerError {
     Dialog { message: String },
 }
 
-impl From<TransientError> for FolderPickerError {
-    fn from(error: TransientError) -> Self {
-        Self::Transient(error)
-    }
-}
-
-impl From<AccessError> for FolderPickerError {
-    fn from(error: AccessError) -> Self {
-        Self::Transient(error.into())
-    }
-}
-
-impl From<WorkspaceError> for FolderPickerError {
-    fn from(error: WorkspaceError) -> Self {
-        Self::Workspace(error)
-    }
-}
-
-impl From<OpenError> for FolderPickerError {
-    fn from(error: OpenError) -> Self {
-        Self::Workspace(error.into())
-    }
-}
-
 #[derive(Debug, HostError)]
 pub(crate) enum OpenError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "InvalidUri", message = "InvalidUri")]
     InvalidUri,
@@ -247,12 +226,6 @@ pub(crate) enum OpenError {
     /// one twice.
     #[error(code = "WebViewInUse", message = "WebViewInUse")]
     WebViewInUse,
-}
-
-impl From<AccessError> for OpenError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 #[cfg(test)]

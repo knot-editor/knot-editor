@@ -146,6 +146,7 @@ pub(crate) async fn workbench_set_key_context(
         )
     })?
 }
+
 #[host_operation("registerViewCommand")]
 pub(crate) async fn register_view_command(
     context: HostContext,
@@ -157,6 +158,7 @@ pub(crate) async fn register_view_command(
             .register_view_command(&request, arguments.view_kind, arguments.name)
     })?
 }
+
 #[host_operation("unregisterCommand")]
 pub(crate) async fn unregister_command(
     context: HostContext,
@@ -168,6 +170,7 @@ pub(crate) async fn unregister_command(
             .unregister_command(&request, arguments.registration)
     })?
 }
+
 #[host_operation("completeInlineCommand")]
 pub(crate) async fn complete_inline_command(
     context: HostContext,
@@ -187,6 +190,7 @@ pub(crate) async fn complete_inline_command(
         })
         .map_err(|_| AccessError::Cancelled)?
 }
+
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct ListCommandsArguments {
     view: Option<knot_protocol::PresentationTarget>,
@@ -229,6 +233,7 @@ async fn list_commands(
         Ok(commands)
     })?
 }
+
 #[host_operation("invokeCommand")]
 pub(crate) async fn invoke_command(
     context: HostContext,
@@ -250,17 +255,14 @@ pub(crate) async fn invoke_command(
 pub(crate) struct ContextArguments {
     pub target: Option<CommandInvocationId>,
 }
+
 #[derive(Debug, HostError)]
 pub(crate) enum ContextError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "UnsupportedOperation", message = "UnsupportedOperation")]
     UnsupportedOperation,
-}
-impl From<AccessError> for ContextError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 #[host_operation("activeBuffer")]
@@ -271,6 +273,7 @@ pub(crate) async fn active_buffer(
     let request = context.request;
     context.foreground(|host, cx| host.contextual_buffer(&request, arguments.target, cx))?
 }
+
 #[host_operation("selectedTreeItem")]
 pub(crate) async fn selected_tree_item(
     context: HostContext,
@@ -284,18 +287,15 @@ pub(crate) async fn selected_tree_item(
 #[derive(Debug, HostError)]
 pub(crate) enum KeymapError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "UnsupportedOperation", message = "{message}")]
     Invalid { message: String },
 }
+
 impl KeymapError {
     pub(crate) fn invalid(message: String) -> Self {
         Self::Invalid { message }
-    }
-}
-impl From<AccessError> for KeymapError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
     }
 }
 
@@ -329,18 +329,13 @@ pub(crate) async fn mutate_keybindings(
 #[derive(Debug, HostError)]
 pub(crate) enum KeymapPresetError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(
         code = "KeymapPresetRegistrationNotFound",
         message = "KeymapPresetRegistrationNotFound"
     )]
     RegistrationNotFound,
-}
-
-impl From<AccessError> for KeymapPresetError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 fn preset_owner(context: &HostContext) -> PresetOwner {

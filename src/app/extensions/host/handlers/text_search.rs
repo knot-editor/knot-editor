@@ -50,6 +50,7 @@ pub(crate) struct SearchTextArguments {
 #[derive(Debug, HostError)]
 pub(crate) enum TextSearchError {
     #[error(transparent)]
+    #[from(AccessError)]
     Open(OpenError),
     #[error(
         code = "InvalidQuery",
@@ -58,12 +59,6 @@ pub(crate) enum TextSearchError {
     InvalidQuery { message: String },
     #[error(code = "InvalidGlob", message = "invalid glob: {message}")]
     InvalidGlob { message: String },
-}
-
-impl From<AccessError> for TextSearchError {
-    fn from(error: AccessError) -> Self {
-        Self::Open(error.into())
-    }
 }
 
 impl From<files::TextSearchError> for TextSearchError {
@@ -259,7 +254,7 @@ async fn start_text_search(
 }
 
 /// What reading a search gives.
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, HostSuccess)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum TextSearchRead {
     Batch(TextSearchResult),
@@ -267,12 +262,6 @@ pub(crate) enum TextSearchRead {
     /// The search was stopped, as by a newer one of its group. It is no
     /// failure of the request, since a `Cancelled` one cancels its command.
     Stopped,
-}
-
-impl HostSuccess for TextSearchRead {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
 }
 
 /// The next batch of a search.

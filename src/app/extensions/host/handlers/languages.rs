@@ -6,6 +6,7 @@ use super::*;
 #[derive(Debug, HostError)]
 pub(crate) enum LanguageError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(
         code = "UnknownGrammar",
@@ -37,12 +38,6 @@ pub(crate) enum LanguageError {
         message = "LanguageRegistrationNotFound"
     )]
     RegistrationNotFound,
-}
-
-impl From<AccessError> for LanguageError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 impl LanguageError {
@@ -368,16 +363,10 @@ impl SymbolInfo {
 }
 
 /// A document's symbols and the revision of the text they describe.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct DocumentSymbols {
     revision: u64,
     symbols: Vec<SymbolInfo>,
-}
-
-impl HostSuccess for DocumentSymbols {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
 }
 
 /// The symbols of a document, nested by containment and in document order.
@@ -421,21 +410,15 @@ pub(crate) struct TextObjectInfo {
 /// The objects enclosing a range, innermost first, and the text revision they
 /// describe. `defined` tells a language without the object from a text
 /// without a match.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct TextObjectMatches {
     revision: u64,
     defined: bool,
     matches: Vec<TextObjectInfo>,
 }
 
-impl HostSuccess for TextObjectMatches {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
 /// The nearest starts and ends of an object's outer ranges around an offset.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct TextObjectNeighborInfo {
     revision: u64,
@@ -444,12 +427,6 @@ pub(crate) struct TextObjectNeighborInfo {
     next_start: Option<usize>,
     previous_end: Option<usize>,
     next_end: Option<usize>,
-}
-
-impl HostSuccess for TextObjectNeighborInfo {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
 }
 
 /// A document's text objects once its syntax tree is current with its text;

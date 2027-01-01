@@ -54,18 +54,13 @@ async fn read_clipboard(context: HostContext, _: ()) -> Result<Option<String>, A
 #[derive(Debug, HostError)]
 pub(crate) enum StatusItemError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(
         code = "StatusItemRegistrationNotFound",
         message = "StatusItemRegistrationNotFound"
     )]
     RegistrationNotFound,
-}
-
-impl From<AccessError> for StatusItemError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 fn status_owner(context: &HostContext) -> StatusOwner {
@@ -183,24 +178,13 @@ async fn unregister_status_item(
 #[derive(Debug, HostError)]
 pub(crate) enum DecorationError {
     #[error(transparent)]
+    #[from(AccessError)]
     Open(OpenError),
     #[error(
         code = "DecorationSourceNotFound",
         message = "DecorationSourceNotFound"
     )]
     SourceNotFound,
-}
-
-impl From<AccessError> for DecorationError {
-    fn from(error: AccessError) -> Self {
-        Self::Open(error.into())
-    }
-}
-
-impl From<OpenError> for DecorationError {
-    fn from(error: OpenError) -> Self {
-        Self::Open(error)
-    }
 }
 
 fn decoration_owner(context: &HostContext) -> DecorationOwner {
@@ -313,18 +297,13 @@ async fn remove_decoration_source(
 #[derive(Debug, HostError)]
 pub(crate) enum MenuItemError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(
         code = "MenuItemRegistrationNotFound",
         message = "MenuItemRegistrationNotFound"
     )]
     RegistrationNotFound,
-}
-
-impl From<AccessError> for MenuItemError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 fn menu_owner(context: &HostContext) -> MenuOwner {

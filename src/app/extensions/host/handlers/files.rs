@@ -150,27 +150,11 @@ pub(crate) struct TrustRequestArguments {
 #[derive(Debug, HostError)]
 pub(crate) enum TrustRequestError {
     #[error(transparent)]
+    #[from(AccessError)]
     Transient(TransientError),
     #[error(transparent)]
+    #[from]
     Open(OpenError),
-}
-
-impl From<AccessError> for TrustRequestError {
-    fn from(error: AccessError) -> Self {
-        Self::Transient(error.into())
-    }
-}
-
-impl From<TransientError> for TrustRequestError {
-    fn from(error: TransientError) -> Self {
-        Self::Transient(error)
-    }
-}
-
-impl From<OpenError> for TrustRequestError {
-    fn from(error: OpenError) -> Self {
-        Self::Open(error)
-    }
 }
 
 #[host_operation("requestFolderTrust")]

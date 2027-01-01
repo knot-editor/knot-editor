@@ -648,7 +648,40 @@ fn camel_case(name: &str) -> String {
     result
 }
 
-#[proc_macro_derive(HostError, attributes(error))]
+/// Encodes the type as the JSON it serializes to.
+#[proc_macro_derive(HostSuccess)]
+pub fn host_success(item: TokenStream) -> TokenStream {
+    expand_success(parse_macro_input!(item as DeriveInput))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+fn expand_success(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
+    if !input.generics.params.is_empty() {
+        return Err(syn::Error::new_spanned(
+            input.generics,
+            "derived host successes cannot be generic",
+        ));
+    }
+    let ident = input.ident;
+    Ok(quote! {
+        impl ::knot_protocol::declarations::HostSuccess for #ident {
+            fn encode(self) -> ::core::result::Result<
+                ::knot_protocol::declarations::EncodedValue,
+                ::knot_protocol::declarations::DecodeError,
+            > {
+                ::knot_protocol::declarations::encode_json(self)
+            }
+        }
+    })
+}
+
+/// Maps each variant to a stable code and message, or with
+/// `#[error(transparent)]` to those of the error it holds.
+///
+/// `#[from]` on a transparent variant converts from the error it holds, and
+/// `#[from(Other)]` also from `Other`, which converts into that error.
+#[proc_macro_derive(HostError, attributes(error, from))]
 pub fn host_error(item: TokenStream) -> TokenStream {
     expand_error(parse_macro_input!(item as DeriveInput))
         .unwrap_or_else(syn::Error::into_compile_error)
@@ -671,11 +704,14 @@ fn expand_error(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
     let mut arms = Vec::new();
     let mut codes = Vec::new();
     let mut code_arms = Vec::new();
+    let mut conversions = Vec::new();
+    let error = &input.ident;
     let mut seen = std::collections::BTreeSet::new();
     for variant in data.variants {
         let mut code = None;
         let mut message = None;
         let mut transparent = false;
+        let mut from = None;
         for attribute in &variant.attrs {
             if attribute.path().is_ident("error") {
                 attribute.parse_nested_meta(|meta| {
@@ -690,9 +726,23 @@ fn expand_error(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
                     }
                     Ok(())
                 })?;
+            } else if attribute.path().is_ident("from") {
+                let sources = match &attribute.meta {
+                    syn::Meta::Path(_) => Default::default(),
+                    _ => attribute.parse_args_with(
+                        syn::punctuated::Punctuated::<syn::Type, syn::Token![,]>::parse_terminated,
+                    )?,
+                };
+                from = Some(sources);
             }
         }
         let ident = &variant.ident;
+        if from.is_some() && !transparent {
+            return Err(syn::Error::new_spanned(
+                &variant,
+                "#[from] requires a transparent error",
+            ));
+        }
         if transparent {
             let syn::Fields::Unnamed(fields) = &variant.fields else {
                 return Err(syn::Error::new_spanned(
@@ -707,6 +757,24 @@ fn expand_error(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
                 ));
             }
             let ty = &fields.unnamed[0].ty;
+            if let Some(sources) = from {
+                conversions.push(quote! {
+                    impl ::core::convert::From<#ty> for #error {
+                        fn from(error: #ty) -> Self {
+                            Self::#ident(error)
+                        }
+                    }
+                });
+                for source in sources {
+                    conversions.push(quote! {
+                        impl ::core::convert::From<#source> for #error {
+                            fn from(error: #source) -> Self {
+                                Self::#ident(error.into())
+                            }
+                        }
+                    });
+                }
+            }
             code_arms.push(
                 quote! { Self::#ident(error) => ::knot_protocol::declarations::HostError::code(error) },
             );
@@ -769,9 +837,9 @@ fn expand_error(input: DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
         );
         codes.push(quote! { result.push(#code); });
     }
-    let ident = input.ident;
     Ok(quote! {
-        impl ::knot_protocol::declarations::HostError for #ident {
+        #(#conversions)*
+        impl ::knot_protocol::declarations::HostError for #error {
             fn code(&self) -> &'static str {
                 match self { #(#code_arms),* }
             }
@@ -991,6 +1059,13 @@ mod tests {
                     First,
                     #[error(code = "Same", message = "second")]
                     Second,
+                }
+            ),
+            syn::parse_quote!(
+                enum Error {
+                    #[error(code = "Code", message = "message")]
+                    #[from]
+                    NotTransparent,
                 }
             ),
         ] {

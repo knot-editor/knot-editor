@@ -5,15 +5,10 @@ use super::*;
 #[derive(Debug, HostError)]
 pub(crate) enum RecordError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "StorageUnavailable", message = "Storage {database}: {cause}")]
     Unavailable { database: String, cause: String },
-}
-
-impl From<AccessError> for RecordError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 impl From<StorageError> for RecordError {
@@ -67,6 +62,7 @@ pub(crate) struct RecordWrite {
 }
 
 pub(crate) struct RecordResult(Option<serde_json::Value>);
+
 impl HostSuccess for RecordResult {
     fn encode(self) -> Result<EncodedValue, DecodeError> {
         match self.0 {
@@ -108,23 +104,12 @@ async fn storage_list(context: HostContext, _: ()) -> Result<Vec<String>, Record
 #[derive(Debug, HostError)]
 pub(crate) enum RecoveryError {
     #[error(transparent)]
+    #[from(AccessError)]
     Open(OpenError),
     #[error(code = "CaptureNotFound", message = "CaptureNotFound")]
     CaptureNotFound,
     #[error(code = "RecoveryUnavailable", message = "Recovery: {cause}")]
     Unavailable { cause: String },
-}
-
-impl From<AccessError> for RecoveryError {
-    fn from(error: AccessError) -> Self {
-        Self::Open(error.into())
-    }
-}
-
-impl From<OpenError> for RecoveryError {
-    fn from(error: OpenError) -> Self {
-        Self::Open(error)
-    }
 }
 
 impl From<String> for RecoveryError {
@@ -159,7 +144,7 @@ impl HostContext {
     }
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct RetainedCapture {
     pub(super) id: String,
@@ -185,12 +170,6 @@ impl From<crate::app::recovery::StoredSnapshot> for RetainedCapture {
             resource_uri: snapshot.resource_uri,
             captured_at: snapshot.captured_at_ms,
         }
-    }
-}
-
-impl HostSuccess for RetainedCapture {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
     }
 }
 

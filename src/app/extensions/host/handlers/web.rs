@@ -11,17 +11,12 @@ use crate::app::web_view::WebEvent;
 #[derive(Debug, HostError)]
 pub(crate) enum WebViewError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "WebViewClosed", message = "WebViewClosed")]
     WebViewClosed,
     #[error(code = "EntitlementNotDeclared", message = "EntitlementNotDeclared")]
     EntitlementNotDeclared,
-}
-
-impl From<AccessError> for WebViewError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]

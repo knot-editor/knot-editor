@@ -15,6 +15,7 @@
 //! window does not allow, and repeated documents within a pane are dropped,
 //! then empty panes and one-child splits collapse.
 
+use knot_protocol::declarations::HostSuccess;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -30,7 +31,7 @@ pub const WINDOW_LAYOUT_VERSION: u32 = 5;
 /// Maps a document tab's identity and URI to a live document.
 type Resolve<'a, D> = dyn FnMut(Option<&str>, Option<&str>) -> Option<D> + 'a;
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, HostSuccess, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowLayout {
     pub version: u32,
@@ -40,15 +41,6 @@ pub struct WindowLayout {
     /// Index of the focused pane among the center's panes and the container
     /// tool windows' panes, in layout order.
     pub focused: Option<usize>,
-}
-
-impl knot_protocol::declarations::HostSuccess for WindowLayout {
-    fn encode(
-        self,
-    ) -> Result<knot_protocol::declarations::EncodedValue, knot_protocol::declarations::DecodeError>
-    {
-        knot_protocol::declarations::encode_json(self)
-    }
 }
 
 /// One tool window: where it docks, whether it shows and has a stripe

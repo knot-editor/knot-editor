@@ -67,7 +67,7 @@ impl ExtensionKey {
 
 id_type! {
     /// An opaque identity for one extension command registration.
-    #[derive(serde::Deserialize, serde::Serialize)]
+    #[derive(serde::Deserialize, serde::Serialize, declarations::HostSuccess)]
     pub struct CommandRegistrationId;
 }
 
@@ -84,25 +84,25 @@ id_type! {
 
 id_type! {
     /// An opaque identity for one buffer-change subscription.
-    #[derive(serde::Serialize)]
+    #[derive(serde::Serialize, declarations::HostSuccess)]
     pub struct BufferSubscriptionId;
 }
 
 id_type! {
     /// An opaque identity for one tree data-provider registration.
-    #[derive(serde::Serialize)]
+    #[derive(serde::Serialize, declarations::HostSuccess)]
     pub struct TreeProviderRegistrationId;
 }
 
 id_type! {
     /// An opaque identity for one extension-provider registration.
-    #[derive(serde::Deserialize, serde::Serialize)]
+    #[derive(serde::Deserialize, serde::Serialize, declarations::HostSuccess)]
     pub struct ProviderRegistrationId;
 }
 
 id_type! {
     /// An opaque identity for one consumer's binding to a contract registration.
-    #[derive(serde::Serialize)]
+    #[derive(serde::Serialize, declarations::HostSuccess)]
     pub struct ContractClientId;
 }
 
@@ -253,7 +253,9 @@ pub enum CommandOutcome {
 /// Same-runtime commands are returned to the requesting isolate for a nested
 /// handler call. All other routes settle through the dispatcher before the
 /// host responds.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostSuccess,
+)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum CommandInvokeDispatch {
     Outcome {
@@ -275,6 +277,7 @@ pub enum CommandInvokeDispatch {
     serde::Deserialize,
     serde::Serialize,
     declarations::HostArguments,
+    declarations::HostSuccess,
 )]
 #[serde(rename_all = "camelCase")]
 #[argument(check = ByteRange::check)]
@@ -1017,7 +1020,9 @@ pub struct PickerAnswer {
 }
 
 /// Settled outcome of a picker interaction.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostSuccess,
+)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PickerResult {
     /// The row was accepted; `alternate` when accepted with the alternate
@@ -1105,7 +1110,9 @@ pub struct MatchedCandidate {
 }
 
 /// Settled outcome of a text input interaction.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostSuccess,
+)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum InputResult {
     /// `highlighted` is the index of the completion highlighted for the
@@ -1118,7 +1125,9 @@ pub enum InputResult {
 }
 
 /// Settled outcome of a confirmation interaction.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostSuccess,
+)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ConfirmationResult {
     Confirmed,
@@ -1126,7 +1135,9 @@ pub enum ConfirmationResult {
 }
 
 /// Settled outcome of a native folder picker.
-#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostSuccess,
+)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum FolderPickerResult {
     Selected { uri: String },
@@ -1173,7 +1184,9 @@ pub struct FileSearchHit {
 }
 
 /// The result of a `files.search`.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize, declarations::HostSuccess,
+)]
 pub struct FileSearchResult {
     pub results: Vec<FileSearchHit>,
     /// Whether more files matched than the limit returned.
@@ -1347,7 +1360,7 @@ pub enum DocumentKind {
     Persisted,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentInfo {
     pub id: String,
@@ -1399,7 +1412,7 @@ pub struct CommandInfo {
 }
 
 /// A registered language as extensions see it.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct LanguageInfo {
     pub id: String,
@@ -1419,7 +1432,7 @@ pub enum SurfaceKind {
     Tool,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct PresentationInfo {
     pub target: PresentationTarget,
@@ -1449,7 +1462,7 @@ pub struct WorkspaceRootInfo {
     pub uri: String,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceInfo {
     pub window: WindowTarget,
@@ -1457,7 +1470,7 @@ pub struct WorkspaceInfo {
     pub generation: u64,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct WindowInfo {
     pub target: WindowTarget,
@@ -1531,14 +1544,14 @@ pub enum DocumentDestination {
     View(PresentationTarget),
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentPresentation {
     pub document: DocumentInfo,
     pub presentation: PresentationInfo,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PresentationCloseOutcome {
     Closed,
@@ -1553,19 +1566,19 @@ id_type! {
 
 id_type! {
     /// One lifecycle-owned observer of a setting key.
-    #[derive(serde::Serialize)]
+    #[derive(serde::Serialize, declarations::HostSuccess)]
     pub struct SettingsSubscriptionId;
 }
 
 id_type! {
     /// One lifecycle-owned file watch.
-    #[derive(serde::Serialize)]
+    #[derive(serde::Serialize, declarations::HostSuccess)]
     pub struct WatchSubscriptionId;
 }
 
 id_type! {
     /// One lifecycle-owned watch of a document's symbols.
-    #[derive(serde::Serialize)]
+    #[derive(serde::Serialize, declarations::HostSuccess)]
     pub struct SymbolsSubscriptionId;
 }
 
@@ -1600,6 +1613,7 @@ pub enum EditorEvent {
     /// acknowledged notification; the handle is the view registration's.
     ViewShownChanged,
 }
+
 impl EditorEvent {
     pub fn name(self) -> &'static str {
         match self {
@@ -1677,7 +1691,7 @@ pub enum ApplicationChange {
     TrustChanged,
 }
 
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkbenchObservation {
     pub subscription: WorkbenchSubscriptionId,
@@ -1793,7 +1807,7 @@ pub struct TextSnapshot {
 }
 
 /// The matches of a buffer search and the revision it searched.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct FindResult {
     pub revision: u64,
@@ -1826,7 +1840,7 @@ pub struct DiffHunk {
 
 /// The hunks that turn the old text into the new, with the revision of each
 /// side that was a buffer.
-#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct DiffResult {
     pub hunks: Vec<DiffHunk>,
@@ -1838,7 +1852,7 @@ pub struct DiffResult {
 
 /// What a buffer replacement did: the revision after it, how many matches it
 /// replaced, and whether more followed them.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, declarations::HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub struct ReplaceResult {
     pub revision: u64,

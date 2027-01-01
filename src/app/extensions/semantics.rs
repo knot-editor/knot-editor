@@ -33,6 +33,7 @@ use crate::app::{
 #[derive(Clone, Copy, Debug, Eq, PartialEq, HostError)]
 pub(crate) enum SemanticError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "InvalidViewId", message = "InvalidViewId")]
     InvalidViewId,
@@ -55,12 +56,6 @@ pub(crate) enum SemanticError {
     #[error(code = "ContentKindMismatch", message = "ContentKindMismatch")]
     ContentKindMismatch,
 }
-impl From<AccessError> for SemanticError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
-}
-
 type Lifecycle = (ExtensionId, ExtensionLifecycleId);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

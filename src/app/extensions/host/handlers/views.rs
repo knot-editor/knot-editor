@@ -201,29 +201,13 @@ pub(crate) struct ViewOperationArguments {
 #[derive(Debug, HostError)]
 pub(crate) enum TreeEditError {
     #[error(transparent)]
+    #[from(AccessError)]
     Semantic(SemanticError),
     #[error(transparent)]
+    #[from]
     Transient(TransientError),
     #[error(code = "TreeItemNotFound", message = "TreeItemNotFound")]
     ItemNotFound,
-}
-
-impl From<SemanticError> for TreeEditError {
-    fn from(error: SemanticError) -> Self {
-        Self::Semantic(error)
-    }
-}
-
-impl From<TransientError> for TreeEditError {
-    fn from(error: TransientError) -> Self {
-        Self::Transient(error)
-    }
-}
-
-impl From<AccessError> for TreeEditError {
-    fn from(error: AccessError) -> Self {
-        Self::Semantic(error.into())
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]
@@ -318,24 +302,11 @@ impl UpdateViewArguments {
 #[derive(Debug, HostError)]
 pub(crate) enum LayoutViewError {
     #[error(transparent)]
+    #[from(AccessError)]
     Semantic(SemanticError),
     #[error(transparent)]
+    #[from]
     Open(OpenError),
-}
-impl From<AccessError> for LayoutViewError {
-    fn from(error: AccessError) -> Self {
-        Self::Semantic(error.into())
-    }
-}
-impl From<SemanticError> for LayoutViewError {
-    fn from(error: SemanticError) -> Self {
-        Self::Semantic(error)
-    }
-}
-impl From<OpenError> for LayoutViewError {
-    fn from(error: OpenError) -> Self {
-        Self::Open(error)
-    }
 }
 
 /// Replace the layout and toolbar of a layout view in every window, or in one.
@@ -401,15 +372,10 @@ pub(crate) async fn watch_tree_selection(
 }
 
 /// The selection changes a notification carries.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct AcknowledgedTreeSelection(
     pub Vec<crate::app::extensions::semantics::TreeSelection>,
 );
-impl HostSuccess for AcknowledgedTreeSelection {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// A selection notification's listener turn began: takes the latest change of
 /// each instance.
@@ -448,13 +414,8 @@ pub(crate) async fn watch_view_shown(
 }
 
 /// Whether each open window shows a tool window.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct AcknowledgedViewShown(pub Vec<crate::app::extensions::semantics::ViewShown>);
-impl HostSuccess for AcknowledgedViewShown {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// A shown notification's listener turn began: takes the state of every
 /// window.
@@ -570,22 +531,11 @@ pub(crate) async fn toggle_view(
 #[derive(Debug, HostError)]
 pub(crate) enum ModalError {
     #[error(transparent)]
+    #[from(AccessError)]
     Open(OpenError),
     /// The window shows a modal already.
     #[error(code = "OperationInProgress", message = "OperationInProgress")]
     OperationInProgress,
-}
-
-impl From<OpenError> for ModalError {
-    fn from(error: OpenError) -> Self {
-        Self::Open(error)
-    }
-}
-
-impl From<AccessError> for ModalError {
-    fn from(error: AccessError) -> Self {
-        Self::Open(error.into())
-    }
 }
 
 impl From<product::operations::ModalFailure> for ModalError {
@@ -694,13 +644,8 @@ pub(crate) async fn close_modal(
 }
 
 /// Why Knot closed a modal; none when it did not.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct ModalClosedReason(pub Option<&'static str>);
-impl HostSuccess for ModalClosedReason {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// A modal notification's listener turn began: returns why Knot closed it.
 #[host_operation("acknowledgeModal")]

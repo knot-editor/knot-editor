@@ -250,7 +250,15 @@ pub struct DragAnchor {
 /// positions in the shared buffer; `top` is the start of the first visible row.
 /// `folds` are the collapsed folds as byte ranges from the start of each
 /// fold's first line to the end of its last.
-#[derive(Clone, Debug, Default, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    serde::Deserialize,
+    serde::Serialize,
+    knot_protocol::declarations::HostSuccess,
+)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorViewState {
     pub anchor: usize,
@@ -259,12 +267,6 @@ pub struct EditorViewState {
     pub scroll_x: f32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub folds: Vec<Range<usize>>,
-}
-
-impl knot_protocol::declarations::HostSuccess for EditorViewState {
-    fn encode(self) -> Result<knot_protocol::declarations::EncodedValue, DecodeError> {
-        knot_protocol::declarations::encode_json(self)
-    }
 }
 
 /// How a selection change scrolls to show the caret.

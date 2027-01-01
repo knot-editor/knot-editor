@@ -21,6 +21,7 @@ const OUTPUT_IDLE_AFTER_EXIT: Duration = Duration::from_millis(500);
 #[derive(Debug, HostError)]
 pub(crate) enum ProcessError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "EntitlementNotDeclared", message = "EntitlementNotDeclared")]
     EntitlementNotDeclared,
@@ -37,12 +38,6 @@ pub(crate) enum ProcessError {
     ProcessInputClosed,
     #[error(code = "InvalidUri", message = "InvalidUri")]
     InvalidUri,
-}
-
-impl From<AccessError> for ProcessError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 impl From<SpawnError> for ProcessError {
@@ -148,7 +143,7 @@ impl ProcessKillArguments {
     }
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProcessExit {
     exit_code: Option<i32>,
@@ -164,25 +159,13 @@ impl From<ExitStatus> for ProcessExit {
     }
 }
 
-impl HostSuccess for ProcessExit {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
-
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ProcessRun {
     exit_code: Option<i32>,
     signal: Option<String>,
     stdout: String,
     stderr: String,
-}
-
-impl HostSuccess for ProcessRun {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
 }
 
 fn caller(context: &HostContext) -> ExtensionKey {

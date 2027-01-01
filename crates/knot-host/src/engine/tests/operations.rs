@@ -10,8 +10,8 @@
 //! cover those.
 
 use knot_protocol::declarations::{
-    DeclaredRequest, DeclaredResponse, DecodeError, EncodedValue, Handler, HostArguments,
-    HostError, HostSuccess, Responder, TransportError, encode_json, host_operation,
+    DeclaredRequest, DeclaredResponse, Handler, HostArguments, HostError, HostSuccess, Responder,
+    TransportError, host_operation,
 };
 use knot_protocol::{
     BufferHandle, BufferSubscriptionId, ByteRange, Command, CommandInvocationId,
@@ -391,19 +391,13 @@ pub(super) async fn watch_editor_selection(
     Ok(())
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, HostSuccess)]
 pub(super) struct AcknowledgedSelection(pub Option<EditorSelection>);
 
 #[derive(serde::Serialize)]
 pub(super) struct EditorSelection {
     pub anchor: usize,
     pub caret: usize,
-}
-
-impl HostSuccess for AcknowledgedSelection {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]

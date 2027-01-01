@@ -52,6 +52,7 @@ pub(crate) struct CallContractArguments {
 #[derive(Debug, HostError)]
 pub(crate) enum ContractClientError {
     #[error(transparent)]
+    #[from(AccessError)]
     Semantic(SemanticError),
     #[error(
         code = "ContractNotFound",
@@ -59,21 +60,12 @@ pub(crate) enum ContractClientError {
     )]
     NotFound { owner: String, name: String },
 }
-impl From<AccessError> for ContractClientError {
-    fn from(error: AccessError) -> Self {
-        Self::Semantic(error.into())
-    }
-}
-impl From<SemanticError> for ContractClientError {
-    fn from(error: SemanticError) -> Self {
-        Self::Semantic(error)
-    }
-}
 
 /// Failures of a call through a contract client.
 #[derive(Debug, HostError)]
 pub(crate) enum ContractCallError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(
         code = "ContractNotFound",
@@ -89,11 +81,6 @@ pub(crate) enum ContractCallError {
     Violation { message: String },
     #[error(code = "ProviderFailure", message = "{message}")]
     Failure { message: String },
-}
-impl From<AccessError> for ContractCallError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 #[host_operation("serveContract")]

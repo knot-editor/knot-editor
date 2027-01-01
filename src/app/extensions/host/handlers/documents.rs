@@ -323,19 +323,8 @@ pub(crate) async fn present_document(
 #[derive(Debug, HostError)]
 pub(crate) enum WorkspaceError {
     #[error(transparent)]
+    #[from(AccessError)]
     Resource(OpenError),
-}
-
-impl From<AccessError> for WorkspaceError {
-    fn from(error: AccessError) -> Self {
-        Self::Resource(error.into())
-    }
-}
-
-impl From<OpenError> for WorkspaceError {
-    fn from(error: OpenError) -> Self {
-        Self::Resource(error)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]
@@ -399,17 +388,12 @@ pub(crate) async fn open_folder(
 #[derive(Debug, HostError)]
 pub(crate) enum CloseError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "OperationInProgress", message = "OperationInProgress")]
     OperationInProgress,
     #[error(code = "PersistenceFailed", message = "PersistenceFailed")]
     PersistenceFailed,
-}
-
-impl From<AccessError> for CloseError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]
@@ -623,23 +607,12 @@ pub(crate) async fn update_composite(
 #[derive(Debug, HostError)]
 pub(crate) enum ReplaceError {
     #[error(transparent)]
+    #[from(AccessError)]
     Resource(OpenError),
     #[error(code = "OperationInProgress", message = "OperationInProgress")]
     OperationInProgress,
     #[error(code = "SessionConflict", message = "SessionConflict: {reason}")]
     Conflict { reason: String },
-}
-
-impl From<AccessError> for ReplaceError {
-    fn from(error: AccessError) -> Self {
-        Self::Resource(error.into())
-    }
-}
-
-impl From<OpenError> for ReplaceError {
-    fn from(error: OpenError) -> Self {
-        Self::Resource(error)
-    }
 }
 
 impl From<RecoveryError> for ReplaceError {
@@ -650,12 +623,6 @@ impl From<RecoveryError> for ReplaceError {
                 Self::Resource(OpenError::Access(AccessError::ContextUnavailable))
             }
         }
-    }
-}
-
-impl HostSuccess for product::sessions::ReplaceWindowsResult {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
     }
 }
 

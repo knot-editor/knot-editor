@@ -41,6 +41,7 @@ impl ArgumentValue for EditorAuthority {
 pub(crate) struct EditorArguments {
     pub authority: EditorAuthority,
 }
+
 /// The editor view an editor handle binds to.
 #[derive(Clone, Debug, PartialEq, HostArguments)]
 pub(crate) struct EditorViewArguments {
@@ -69,13 +70,8 @@ pub(crate) async fn watch_editor_selection(
 }
 
 /// The selection a notification carries; `None` once the handle is gone.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct AcknowledgedSelection(pub Option<EditorSelection>);
-impl HostSuccess for AcknowledgedSelection {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// A selection notification's listener turn began: returns the selection;
 /// see `SelectionWatch`.
@@ -113,6 +109,7 @@ pub(crate) async fn release_editor(
 pub(crate) struct UndoGroupArguments {
     pub group: u64,
 }
+
 /// Open an undo group on the editor's buffer for the caller's lifecycle,
 /// returning its identity. Every commit to the buffer joins one undo step
 /// until the group ends.
@@ -158,6 +155,7 @@ pub(crate) async fn editor_begin_recording(
 /// The commands a finished recording collected, as JSON.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RecordedCommands(pub Vec<knot_model::editor::RecordedCommand>);
+
 impl HostSuccess for RecordedCommands {
     fn encode(self) -> Result<EncodedValue, DecodeError> {
         encode_json(
@@ -192,6 +190,7 @@ pub(crate) async fn editor_end_recording(
 #[derive(Debug, HostError)]
 pub(crate) enum EditorError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "InvalidRange", message = "InvalidRange")]
     InvalidRange,
@@ -202,15 +201,10 @@ pub(crate) enum EditorError {
     #[error(code = "BufferClosed", message = "BufferClosed")]
     BufferClosed,
 }
-impl From<AccessError> for EditorError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
-}
 
 /// A selection's ends as UTF-8 byte offsets, equal for a bare caret, with the
 /// caret's line and the lines around it when the read asked for them.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct EditorSelection {
     pub anchor: usize,
@@ -219,11 +213,6 @@ pub(crate) struct EditorSelection {
     pub line: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lines: Option<Vec<LineItem>>,
-}
-impl HostSuccess for EditorSelection {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
 }
 
 /// One line of text and where it starts, in UTF-8 bytes.
@@ -234,6 +223,7 @@ pub(crate) struct LineItem {
     pub start_byte_offset: usize,
     pub text: String,
 }
+
 impl From<knot_model::buffer::LineText> for LineItem {
     fn from(line: knot_model::buffer::LineText) -> Self {
         Self {
@@ -277,6 +267,7 @@ pub(crate) struct SelectionArguments {
     /// How many lines around the caret's to read with the selection.
     pub lines: Option<Count>,
 }
+
 #[host_operation("editorSelection")]
 pub(crate) async fn editor_selection(
     context: HostContext,
@@ -299,6 +290,7 @@ pub(crate) struct PreparePasteArguments {
     pub text: String,
     pub range: Option<[usize; 2]>,
 }
+
 /// The text pasting `text` over a range of the captured editor inserts: the
 /// language's paste provider's answer, or `text` when there is none. The
 /// editor is not changed.
@@ -356,6 +348,7 @@ pub(crate) struct SetSelectionArguments {
     #[argument(default)]
     pub jump: bool,
 }
+
 /// Move the captured editor's selection. Offsets must lie on character
 /// boundaries within the text.
 #[host_operation("editorSetSelection")]
@@ -396,6 +389,7 @@ impl SetKeyContextArguments {
         check_not_empty("name", &self.name)
     }
 }
+
 /// Set or clear the caller's key context on the captured editor. The
 /// context lasts until cleared, the view closes, or the caller's lifecycle
 /// ends.
@@ -569,6 +563,7 @@ pub(crate) struct SetCursorStyleArguments {
     pub authority: EditorAuthority,
     pub style: Option<crate::app::editor::CaretShape>,
 }
+
 /// Set or clear the caller's caret shape on the captured editor. The shape
 /// lasts until cleared, the view closes, or the caller's lifecycle ends.
 #[host_operation("editorSetCursorStyle")]
@@ -589,14 +584,10 @@ pub(crate) async fn editor_set_cursor_style(
 #[derive(Debug, HostError)]
 pub(crate) enum BarError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "BarNotFound", message = "BarNotFound")]
     NotFound,
-}
-impl From<AccessError> for BarError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 /// One of the caller's bars, popovers, or zones on an editor.
@@ -774,13 +765,8 @@ pub(crate) async fn editor_focus_bar_field(
 }
 
 /// Each field's text of one bar, by field ID.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct BarFieldTexts(pub BTreeMap<String, String>);
-impl HostSuccess for BarFieldTexts {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// The text of each field of the caller's bar on the captured editor.
 #[host_operation("editorBarFields")]
@@ -816,13 +802,9 @@ pub(crate) struct EditedBar {
     pub id: String,
     pub fields: BTreeMap<String, String>,
 }
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct EditedBars(pub Vec<EditedBar>);
-impl HostSuccess for EditedBars {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// A bar notification's listener turn began: returns what was edited since
 /// the last one; see `BarWatch`.
@@ -853,13 +835,9 @@ pub(crate) struct ClosedPopover {
     pub id: String,
     pub reason: &'static str,
 }
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct ClosedPopovers(pub Vec<ClosedPopover>);
-impl HostSuccess for ClosedPopovers {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// A popover notification's listener turn began: returns the popovers closed
 /// since the last one; see `PopoverWatch`.
@@ -934,13 +912,8 @@ pub(crate) async fn watch_editor_zones(
 }
 
 /// The IDs of the zones the user dismissed.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct ClosedZones(pub Vec<String>);
-impl HostSuccess for ClosedZones {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// A zone notification's listener turn began: returns the zones dismissed
 /// since the last one; see `ZoneWatch`.
@@ -957,7 +930,7 @@ pub(crate) async fn acknowledge_editor_zones(
 
 /// The first row wholly inside an editor's viewport, the rows that are, and
 /// the fractional row and buffer line at its top edge.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct Viewport {
     pub first: usize,
     pub rows: usize,
@@ -974,11 +947,6 @@ impl Viewport {
             top: editor.scroll_top(),
             line: editor.scroll_line(),
         }
-    }
-}
-impl HostSuccess for Viewport {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
     }
 }
 
@@ -1000,6 +968,7 @@ pub(crate) struct ScrollByArguments {
     pub authority: EditorAuthority,
     pub rows: i64,
 }
+
 /// Scroll the captured editor by rows without moving its caret.
 #[host_operation("editorScrollBy")]
 pub(crate) async fn editor_scroll_by(
@@ -1033,6 +1002,7 @@ fn check_not_negative(field: &str, value: f64) -> Result<(), DecodeError> {
     }
     Ok(())
 }
+
 /// Put a fractional row of the captured editor at the top without moving its
 /// caret.
 #[host_operation("editorScrollTo")]
@@ -1061,6 +1031,7 @@ impl ScrollToLineArguments {
         check_not_negative("line", self.line)
     }
 }
+
 /// Put a fractional buffer line of the captured editor at the top without
 /// moving its caret.
 #[host_operation("editorScrollToLine")]
@@ -1088,13 +1059,8 @@ pub(crate) async fn watch_editor_viewport(
 }
 
 /// The viewport a notification carries; `None` once the handle is gone.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct AcknowledgedViewport(pub Option<Viewport>);
-impl HostSuccess for AcknowledgedViewport {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// A viewport notification's listener turn began: returns the viewport as of
 /// now; see `ViewportWatch`.
@@ -1114,16 +1080,12 @@ pub(crate) struct RowAtArguments {
     pub authority: EditorAuthority,
     pub row: Count,
 }
+
 /// Where a document row starts: its buffer line and byte column.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct RowStart {
     pub line: usize,
     pub column: usize,
-}
-impl HostSuccess for RowStart {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
 }
 
 /// Where a document row of the captured editor starts, the last row's start
@@ -1209,6 +1171,7 @@ impl FoldLines {
         Ok(())
     }
 }
+
 /// A fold's first and last buffer lines, and whether it hides them all.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
 pub(crate) struct FoldRange {
@@ -1318,13 +1281,8 @@ pub(crate) async fn watch_editor_folds(
 }
 
 /// The folds a notification carries; `None` once the handle is gone.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct AcknowledgedFolds(pub Option<Vec<FoldRange>>);
-impl HostSuccess for AcknowledgedFolds {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self)
-    }
-}
 
 /// A fold notification's listener turn began: returns the folds as of now;
 /// see `FoldWatch`.
@@ -1421,6 +1379,7 @@ pub(crate) struct ViewStateOffsets {
     pub top: usize,
     pub scroll_x: f64,
 }
+
 /// Restore a captured editor view state. Offsets clamp to the current text.
 #[host_operation("editorRestoreViewState")]
 pub(crate) async fn editor_restore_view_state(

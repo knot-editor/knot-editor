@@ -101,7 +101,7 @@ preserved databases.
 
 **Model:** Sonnet; mechanical.
 
-### 3. Handler derives
+### ✅ 3. Handler derives
 
 **Implementation context**
 - `crates/knot-handler-macros/src/lib.rs`: add `derive(HostSuccess)`, which

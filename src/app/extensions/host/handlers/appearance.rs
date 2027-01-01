@@ -9,6 +9,7 @@ use knot_protocol::arguments::Entries;
 #[derive(Debug, HostError)]
 pub(crate) enum ThemeError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(
         code = "UnknownCapture",
@@ -22,12 +23,6 @@ pub(crate) enum ThemeError {
         message = "ThemeRegistrationNotFound"
     )]
     RegistrationNotFound,
-}
-
-impl From<AccessError> for ThemeError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 fn theme_owner(context: &HostContext) -> ThemeOwner {
@@ -121,6 +116,7 @@ async fn unregister_theme(
 #[derive(Debug, HostError)]
 pub(crate) enum IconError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "DuplicateIcon", message = "{name} already has a default icon")]
     DuplicateIcon { name: String },
@@ -129,12 +125,6 @@ pub(crate) enum IconError {
         message = "IconRegistrationNotFound"
     )]
     RegistrationNotFound,
-}
-
-impl From<AccessError> for IconError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 fn icon_owner(context: &HostContext) -> IconOwner {

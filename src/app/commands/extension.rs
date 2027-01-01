@@ -52,6 +52,7 @@ pub(crate) type CommandReply =
 #[derive(Clone, Copy, Debug, Eq, PartialEq, HostError)]
 pub(crate) enum CommandError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "CommandNameInUse", message = "CommandNameInUse")]
     CommandNameInUse,
@@ -60,12 +61,6 @@ pub(crate) enum CommandError {
     #[error(code = "ViewNotFound", message = "ViewNotFound")]
     ViewNotFound,
 }
-impl From<AccessError> for CommandError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
-}
-
 struct InvocationNode {
     command: Command,
     target: InvocationTarget,

@@ -6,6 +6,7 @@ use super::*;
 #[derive(Debug, HostError)]
 pub(crate) enum SettingError {
     #[error(transparent)]
+    #[from]
     Access(AccessError),
     #[error(code = "DuplicateSetting", message = "{key} is already defined")]
     Duplicate { key: String },
@@ -18,12 +19,6 @@ pub(crate) enum SettingError {
     Undefined { key: String },
     #[error(code = "InvalidSettingPath", message = "invalid path glob: {message}")]
     InvalidPath { message: String },
-}
-
-impl From<AccessError> for SettingError {
-    fn from(error: AccessError) -> Self {
-        Self::Access(error)
-    }
 }
 
 impl SettingError {
@@ -149,13 +144,8 @@ impl SettingLookup {
     }
 }
 
+#[derive(serde::Serialize, HostSuccess)]
 pub(crate) struct SettingValue(Option<serde_json::Value>);
-
-impl HostSuccess for SettingValue {
-    fn encode(self) -> Result<EncodedValue, DecodeError> {
-        encode_json(self.0.unwrap_or(serde_json::Value::Null))
-    }
-}
 
 #[host_operation("getSetting")]
 async fn get_setting(
