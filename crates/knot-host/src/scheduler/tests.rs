@@ -611,7 +611,7 @@ fn yielding_turn_frees_a_worker_for_queued_extensions() {
     ];
     assert!(first_two.contains(&keys[0]));
     assert!(first_two.contains(&keys[1]));
-    assert_eq!(handle.diagnostics().queue_depth, 2);
+    assert_eq!(pool.diagnostics().queue_depth, 2);
     releases[0].send(()).unwrap();
     assert_eq!(
         starts.recv_timeout(Duration::from_secs(2)).unwrap(),

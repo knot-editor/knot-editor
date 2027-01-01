@@ -776,7 +776,10 @@ impl RuntimePool {
 
     #[cfg(test)]
     pub fn diagnostics(&self) -> crate::scheduler::SchedulerDiagnostics {
-        self.scheduler_handle.diagnostics()
+        self.scheduler
+            .as_ref()
+            .expect("runtime pool is active")
+            .diagnostics()
     }
 
     pub fn is_released(&self, key: ExtensionKey) -> bool {

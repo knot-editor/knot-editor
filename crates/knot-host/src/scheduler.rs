@@ -653,8 +653,6 @@ struct Shared<W> {
     /// Signalled after every finished turn, apart from `ready` so a waiting
     /// caller never takes a wakeup meant for a worker.
     turn_finished: Condvar,
-    #[cfg(test)]
-    worker_count: usize,
 }
 
 /// Cloneable admission and wakeup side of a scheduler pool.
@@ -734,14 +732,6 @@ impl<W> SchedulerHandle<W> {
         );
         !result.timed_out()
     }
-
-    #[cfg(test)]
-    pub fn diagnostics(&self) -> SchedulerDiagnostics {
-        self.shared
-            .state
-            .lock()
-            .diagnostics(self.shared.worker_count)
-    }
 }
 
 /// Owns a fixed set of worker threads for its entire lifetime.
@@ -762,8 +752,6 @@ impl<W: Send + 'static> SchedulerPool<W> {
             state: Mutex::new(StateMachine::default()),
             ready: Condvar::new(),
             turn_finished: Condvar::new(),
-            #[cfg(test)]
-            worker_count: config.workers().get(),
         });
         let executor = Arc::new(executor);
         let mut workers = Vec::with_capacity(config.workers().get());
@@ -789,12 +777,13 @@ impl<W: Send + 'static> SchedulerPool<W> {
 
     #[cfg(test)]
     pub fn worker_count(&self) -> usize {
-        self.handle.shared.worker_count
+        self.workers.lock().len()
     }
 
     #[cfg(test)]
     pub fn diagnostics(&self) -> SchedulerDiagnostics {
-        self.handle.diagnostics()
+        let worker_count = self.worker_count();
+        self.handle.shared.state.lock().diagnostics(worker_count)
     }
 
     pub fn shutdown(self) {
