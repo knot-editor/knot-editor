@@ -761,11 +761,6 @@ impl TextBuffer {
         &self.edits[start..]
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn retained_edits(&self) -> usize {
-        self.edits.len()
-    }
-
     /// Discard every edit with sequence number `< seq`, once all observers
     /// have consumed them. `edit_seq` is unaffected.
     pub fn discard_edits_before(&mut self, seq: usize) {
@@ -878,29 +873,6 @@ impl TextBuffer {
             new_piece: right_id,
         });
     }
-
-    /// The pieces in text order, for tests.
-    #[cfg(test)]
-    fn pieces(&self) -> Vec<Piece> {
-        self.tree.pieces_from(0).map(|(_, piece)| piece).collect()
-    }
-
-    /// Assert the invariants of the tree and the line indexes: node sizes,
-    /// summaries, and every piece's cached summary against its text.
-    #[cfg(test)]
-    fn validate(&self) {
-        self.tree.validate();
-        self.backings.validate();
-        let mut ids = std::collections::HashSet::new();
-        for piece in self.pieces() {
-            assert!(ids.insert(piece.id), "duplicate piece id {}", piece.id);
-            assert_eq!(self.locators.get(&piece.id), Some(&piece.locator));
-            let text = self.backings.slice(&piece);
-            assert_eq!(piece.breaks, text.matches('\n').count());
-            assert_eq!(piece.utf16, backing::utf16_len(text));
-        }
-        assert_eq!(self.locators.len(), ids.len(), "map holds deleted pieces");
-    }
 }
 
 impl Default for TextBuffer {
@@ -915,5 +887,7 @@ impl Default for TextBuffer {
 
 #[cfg(test)]
 mod differential_tests;
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests;

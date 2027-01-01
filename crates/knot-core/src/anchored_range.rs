@@ -106,17 +106,6 @@ impl AnchoredRangeStore {
         }
     }
 
-    /// Number of anchored ranges currently held.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn len(&self) -> usize {
-        self.anchored_ranges.len()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn is_empty(&self) -> bool {
-        self.anchored_ranges.is_empty()
-    }
-
     fn insert_endpoint_index(&mut self, pos: Position, key: EndpointKey) {
         self.unanchored_endpoints.remove(&key);
         self.endpoints_by_piece
@@ -299,12 +288,6 @@ impl AnchoredRangeStore {
         let s = ann.start.resolve(buffer).unwrap_or(ann.idx_start);
         let e = ann.end.resolve(buffer).unwrap_or(ann.idx_end);
         if s <= e { Some(s..e) } else { Some(e..s) }
-    }
-
-    /// Iterate over all live anchored ranges.
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn iter_live(&self) -> impl Iterator<Item = (&AnchoredRangeId, &AnchoredRange)> {
-        self.anchored_ranges.iter()
     }
 
     /// Advance over every edit since the last `stabilize`, repairing only
@@ -535,5 +518,7 @@ impl Default for AnchoredRangeStore {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests;

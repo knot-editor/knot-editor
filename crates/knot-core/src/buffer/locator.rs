@@ -45,16 +45,17 @@ impl Locator {
         }
         Locator(digits.into())
     }
-
-    #[cfg(test)]
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Locator {
+        pub fn len(&self) -> usize {
+            self.0.len()
+        }
+    }
 
     fn check(lower: Option<&Locator>, upper: Option<&Locator>) -> Locator {
         let new = Locator::between(lower, upper);

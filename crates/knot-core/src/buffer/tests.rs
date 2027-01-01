@@ -1,5 +1,28 @@
 use super::*;
 
+impl TextBuffer {
+    /// The pieces in text order, for tests.
+    pub(super) fn pieces(&self) -> Vec<Piece> {
+        self.tree.pieces_from(0).map(|(_, piece)| piece).collect()
+    }
+
+    /// Assert the invariants of the tree and the line indexes: node sizes,
+    /// summaries, and every piece's cached summary against its text.
+    pub(super) fn validate(&self) {
+        self.tree.validate();
+        self.backings.validate();
+        let mut ids = std::collections::HashSet::new();
+        for piece in self.pieces() {
+            assert!(ids.insert(piece.id), "duplicate piece id {}", piece.id);
+            assert_eq!(self.locators.get(&piece.id), Some(&piece.locator));
+            let text = self.backings.slice(&piece);
+            assert_eq!(piece.breaks, text.matches('\n').count());
+            assert_eq!(piece.utf16, backing::utf16_len(text));
+        }
+        assert_eq!(self.locators.len(), ids.len(), "map holds deleted pieces");
+    }
+}
+
 /// Buffers under test use small chunks, so a few inserts seal them.
 pub(super) const CHUNK_SIZE: usize = 256;
 
