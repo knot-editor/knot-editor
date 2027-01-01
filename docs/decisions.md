@@ -21,6 +21,9 @@ touches.
 - [Views and extension UI](decisions/platform.md#views-and-extension-ui):
   extensions supply semantic data, never rendering callbacks; movement uses
   display cells, so views run headless.
+- [Test seams](decisions/platform.md#test-seams): inject what tests replace,
+  windows through a `WindowHost`, and count work with `tracing` events rather
+  than counter fields.
 - [Web views](decisions/platform.md#web-views): wry child views on the system
   engine, snapshots under overlays, pages over a CSP-guarded custom scheme.
 - [Product window chrome and failure notices](decisions/platform.md#product-window-chrome-and-failure-notices):

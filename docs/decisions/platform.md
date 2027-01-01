@@ -1,6 +1,6 @@
 # Platform and UI decisions
 
-The UI framework, platform targets, headless view state, and window chrome. The [decisions index](../decisions.md) lists every topic, and the
+The UI framework, platform targets, headless view state, test seams, and window chrome. The [decisions index](../decisions.md) lists every topic, and the
 [documentation guide](../README.md#decisions) sets the entry rules.
 
 ## Platform and UI
@@ -117,6 +117,24 @@ lines, which Knot's monospace text rarely shows.
 
 References: [semantic UI](../architecture/semantic-ui.md) and
 [editor views](../architecture/editor-and-languages.md#editor-views).
+
+## Test seams
+
+Tests run the code that ships: behavior a test replaces is injected as a value
+or trait object, never selected by a test gate, which would leave users running
+a branch no test covers. Windows are the case with the most state, so showing,
+activating, and ending one go through a `WindowHost`: the product compiles only
+`NativeWindows`, and the headless host lives in the test driver. Branching on
+whether a window is headless inside the window code was rejected for the same
+reason as any gate.
+
+Work that tests bound is counted as `tracing` events, which the application
+already emits for performance traces. Counter fields in production structs were
+rejected: they ship only for tests, and each new count changes the struct and
+its accessors.
+
+References: [windows](../architecture/workbench-and-lifecycle.md#windows) and
+[development](../development.md).
 
 ## Web views
 

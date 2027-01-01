@@ -132,27 +132,6 @@ behavior cases.
   `vim_integrations.rs`), and `crates/knot-terminal/tests/` compiles 6 separate
   binaries linking `libghostty-vt`.
 
-### Invasive `test-support` coupling and behavioral divergence
-
-- **303 `#[cfg(...feature = "test-support"...)]` gates across production code**
-  (`knot`: 130, `knot-host`: 106, `knot-model`: 55, `knot-protocol`: 8,
-  `knot-core`: 4).
-- **Silent production behavior mutation under `test-support`.**
-  `src/app/extensions/host/storage.rs:64-85` switches `ProductExtensionHost`
-  from user-root SQLite to in-memory via `#[cfg]` instead of dependency
-  injection; `crates/knot-host/src/scheduler.rs:188-203` allocates an extra
-  `mpsc` channel per completion; `marshal.rs:117-122` adds a lock check on every
-  V8 host request callback.
-- **`#[cfg(test)]` divergence.** `src/app/product/commands.rs:28-35` and
-  `src/app/product/stripes.rs:296-300` register native stand-ins for
-  `@knot/chrome` terminal commands only under `#[cfg(test)]`, so `knot` unit
-  tests exercise different command/stripe code than production and `knot-ext-*`
-  tests.
-- **4,679-LOC test driver compiled inside `knot`** (`src/app/product/driver/` +
-  `src/test_support/`, with `driver/window.rs` alone at 2,004 LOC) requiring 130
-  `pub(crate)` test-hook getters across `src/app/`. `benches/tree.rs` is also
-  coupled to `test-support` via `knot::test_support::LongTree`.
-
 ### Determinism, soundness, and hygiene
 
 - **Fake clock advanced inside `wait_until` loops** (violating
@@ -200,9 +179,8 @@ behavior cases.
   `crates/knot-app/tests/vcs_integrations.rs:163-253` duplicates `FakeRepository`
   and `include_str!`s `../../knot-ext-vcs/tests/vcs/fake.js`;
   `crates/knot-app/tests/vim_integrations.rs` duplicates `vim.rs` helpers;
-  `src/app/product/tests.rs` (709 LOC) maintains a second internal driver
-  paralleling `src/app/product/driver/`; `&'static [BundledSource]` and
-  `debug_bounds(&'static str)` force 70 `Box::leak` calls.
+  `&'static [BundledSource]` and `debug_bounds(&'static str)` force 70
+  `Box::leak` calls.
 - **Under-tested coupled areas:** `knot-webview` (12 unit tests, no native
   attachment/IPC test), `knot-cli` (4 arg-parse tests, no socket handoff test),
   and GPUI-coupled layout/view modules (`view_layout.rs`, `design_system.rs`,

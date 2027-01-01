@@ -157,8 +157,7 @@ hold the analyses that support some items.
   - Description: Test gates inside production functions make tests run
     different code than users do, and hundreds of test accessors sit in
     production files. Inject what tests need to vary, and keep test code in
-    test modules ([plan](plans/d323-test-seams.md),
-    [report](reports/architecture-review.md#invasive-test-support-coupling-and-behavioral-divergence)).
+    test modules ([plan](plans/d323-test-seams.md)).
 
 - **D324 — Rebalance tests down the pyramid and expand platform coverage**
   - Depends on: none

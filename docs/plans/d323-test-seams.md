@@ -1,7 +1,7 @@
 # Inject test seams instead of `cfg(test)` forks
 
 Status: 🚧 in progress. Roadmap item [D323](../roadmap.md), from the
-[architecture review](../reports/architecture-review.md#invasive-test-support-coupling-and-behavioral-divergence).
+[architecture review](../reports/architecture-review.md).
 
 ## Goal
 
