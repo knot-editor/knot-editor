@@ -124,16 +124,9 @@ macros expand to.
 Each owner has its own child `testing.rs`. Accessors that one unit-test module
 uses are in that module.
 
-### 13. Accessors of views and editors 🚧
+### 13. Accessors of views and editors ✅
 
-**Implementation context**
-- As the previous one, for `src/app/`: `tree_view.rs` (27 gates), `view_layout.rs`,
-  `layout_view.rs`, `composite_view.rs`, `picker.rs`, `web_view.rs`,
-  `popup_menu.rs`, `scrollbar.rs`, and `editor.rs` with `editor/`.
-
-**Validation:** as the previous one.
-
-**Model:** Sonnet.
+As the previous one.
 
 ### 14. Accessors of the product and extension host
 
