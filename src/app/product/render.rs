@@ -1280,8 +1280,7 @@ impl KnotWindow {
 
 impl Render for KnotWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        #[cfg(any(test, feature = "test-support"))]
-        crate::app::work_counts::draw();
+        knot_model::perf::trace_window_draw();
         self.attach_window(window, cx);
         self.observe_application_focus(window, cx);
         window.set_rem_size(px(zoom::BASE_REM * zoom::factor(cx)));

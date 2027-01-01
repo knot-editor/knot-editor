@@ -850,6 +850,10 @@ fn a_key_costs_few_draws_and_requests(cx: &mut TestAppContext) {
         .join("\n");
     for (counts, (draws, requests)) in counts.iter().zip(bounds) {
         assert!(
+            counts.draws > 0 && !counts.requests.is_empty(),
+            "the counts see the key's work\n{report}"
+        );
+        assert!(
             counts.draws <= draws && counts.requests.len() <= requests,
             "\n{report}"
         );

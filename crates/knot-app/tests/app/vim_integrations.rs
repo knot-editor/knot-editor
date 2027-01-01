@@ -571,6 +571,10 @@ fn a_key_costs_a_bounded_number_of_requests_across_extensions(cx: &mut TestAppCo
         .collect::<Vec<_>>()
         .join("\n");
     for (counts, bound) in counts.iter().zip(bounds) {
+        assert!(
+            !counts.requests.is_empty(),
+            "the count sees the key's requests\n{report}"
+        );
         assert!(counts.requests.len() <= bound, "\n{report}");
     }
 }

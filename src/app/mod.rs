@@ -70,8 +70,6 @@ mod view_tree;
 mod web_view;
 mod window_record;
 mod window_titles;
-#[cfg(any(test, feature = "test-support"))]
-mod work_counts;
 mod workbench;
 mod workspace_trust;
 mod zoom;

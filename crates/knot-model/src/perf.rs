@@ -103,6 +103,16 @@ pub fn trace_syntax_query(buffer: u64) {
     tracing::trace!(target: "knot::perf", mach_ms = mach_ms(), buffer, "syntax query");
 }
 
+/// Trace a render of a whole window's workbench.
+pub fn trace_window_draw() {
+    tracing::trace!(target: "knot::perf", mach_ms = mach_ms(), "window draw");
+}
+
+/// Trace an extension's request for the host `operation`.
+pub fn trace_host_request(operation: &str) {
+    tracing::trace!(target: "knot::perf", mach_ms = mach_ms(), operation, "host request");
+}
+
 fn since_start() -> Duration {
     START.get_or_init(Instant::now).elapsed()
 }

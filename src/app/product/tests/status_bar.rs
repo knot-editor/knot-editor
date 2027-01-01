@@ -8,6 +8,7 @@ use crate::app::{
     theme::{color, theme},
 };
 use crate::test_support::settle;
+use knot_model::perf::testing::TraceCounts;
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r##"
@@ -264,15 +265,22 @@ fn an_unchanged_update_redraws_nothing(cx: &mut TestAppContext) {
     loaded.lock().unwrap().take().unwrap().unwrap();
 
     for command in ["status.update", "status.override"] {
+        let counts = TraceCounts::start();
         run(&window, native_window, command, cx);
-        crate::app::work_counts::take();
-        run(&window, native_window, command, cx);
-        let counts = crate::app::work_counts::take();
         assert!(
-            counts.requests.contains(&"updateStatusItem"),
-            "{command}: {counts:?}"
+            counts.count("window draw") > 0,
+            "{command}: the count sees the changed item's draw"
         );
-        assert_eq!(counts.draws, 0, "{command}: {counts:?}");
+        drop(counts);
+
+        let counts = TraceCounts::start();
+        run(&window, native_window, command, cx);
+        let requests = counts.values("host request", "operation");
+        assert!(
+            requests.iter().any(|name| name == "updateStatusItem"),
+            "{command}: {requests:?}"
+        );
+        assert_eq!(counts.count("window draw"), 0, "{command}: {requests:?}");
     }
 }
 

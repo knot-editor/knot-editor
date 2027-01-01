@@ -11,6 +11,7 @@ use gpui::{
     AppContext, Bounds, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
     VisualTestContext,
 };
+use knot_model::perf::testing::TraceCounts;
 use knot_protocol::{Command, CommandArgumentValue, CommandOutcome};
 use serde_json::Value;
 
@@ -48,7 +49,7 @@ pub struct TestEditor {
 #[derive(Clone, Debug)]
 pub struct Work {
     pub draws: usize,
-    pub requests: Vec<&'static str>,
+    pub requests: Vec<String>,
 }
 
 impl TestEditor {
@@ -877,14 +878,13 @@ impl TestEditor {
     /// through the window and settled before the next.
     pub fn work_per_key(&self, keys: &[&str], cx: &mut TestAppContext) -> Vec<Work> {
         assert!(self.native_window.is_some(), "draws need a window");
-        crate::app::work_counts::take();
         keys.iter()
             .map(|key| {
+                let counts = TraceCounts::start();
                 self.press(key, cx);
-                let counts = crate::app::work_counts::take();
                 Work {
-                    draws: counts.draws,
-                    requests: counts.requests,
+                    draws: counts.count("window draw"),
+                    requests: counts.values("host request", "operation"),
                 }
             })
             .collect()

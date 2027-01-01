@@ -517,8 +517,7 @@ impl ProductExtensionHost {
             self.deferred_view_requests.push(request);
             return;
         }
-        #[cfg(any(test, feature = "test-support"))]
-        crate::app::work_counts::request(request.operation.descriptor.name);
+        knot_model::perf::trace_host_request(request.operation.descriptor.name);
         let operation = request.operation.clone();
         let context = handlers::HostContext::new(request.context(), cx);
         let pool = self.pool.clone();
