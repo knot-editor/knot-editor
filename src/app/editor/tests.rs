@@ -1682,7 +1682,7 @@ fn file_link_editor(
     OpenedFiles,
 ) {
     cx.update(|cx| {
-        crate::app::allow_thread_wakeups(cx);
+        cx.background_executor().allow_parking();
         let mut filesystems = knot_model::filesystem::FileSystemProviderRegistry::default();
         filesystems
             .register(

@@ -363,7 +363,6 @@ impl TerminalSession {
 
     /// Starts a process on a fresh terminal that first shows `carried`.
     fn start(&mut self, carried: Option<String>, cx: &mut Context<Self>) {
-        crate::app::allow_thread_wakeups(cx);
         self.generation += 1;
         self.reported_directory = None;
         self.title = None;

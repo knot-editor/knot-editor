@@ -76,18 +76,6 @@ mod zoom;
 
 use command_palette::CommandPalette;
 
-/// Lets real threads wake foreground tasks under gpui's deterministic test
-/// scheduler, which otherwise fails the test. Extension workers, PTY readers,
-/// and storage threads finish work that foreground tasks await.
-fn allow_thread_wakeups(cx: &App) {
-    #[cfg(any(test, feature = "test-support"))]
-    if cx.background_executor().is_test() {
-        cx.background_executor().allow_parking();
-    }
-    #[cfg(not(any(test, feature = "test-support")))]
-    let _ = cx;
-}
-
 const EDITOR_KEY_CONTEXT: &str = "editor";
 const TREE_KEY_CONTEXT: &str = "tree";
 const TERMINAL_KEY_CONTEXT: &str = "terminal";
@@ -179,10 +167,6 @@ impl CommandCompletion {
     }
 }
 
-#[cfg_attr(
-    not(test),
-    allow(dead_code, reason = "product callers read only the completion")
-)]
 struct CommandExecution {
     id: knot_protocol::CommandInvocationId,
     completion: tokio::sync::oneshot::Receiver<CommandOutcome>,

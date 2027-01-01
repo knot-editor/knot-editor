@@ -39,7 +39,6 @@ pub(crate) fn install_globals(cx: &mut TestAppContext) -> Entity<DocumentCollect
     cx.set_global(ApplicationTerminalSessions(RefCell::new(
         TerminalSessions::default(),
     )));
-    cx.update(|cx| crate::app::allow_thread_wakeups(cx));
     cx.update(install_test_shell);
     cx.update(|cx| {
         crate::app::extensions::process::install_test_environment(
@@ -82,7 +81,11 @@ pub(crate) fn install_globals(cx: &mut TestAppContext) -> Entity<DocumentCollect
 /// Run a plain shell in new terminal sessions. Tests may exit without dropping
 /// a session: a plain shell hangs up with its PTY, whereas the platform login
 /// wrapper survives and is orphaned.
+///
+/// Every test that starts a session calls this, so it also lets the PTY's
+/// threads wake foreground tasks.
 pub(crate) fn install_test_shell(cx: &mut App) {
+    allow_thread_wakeups(cx);
     let (program, name) = if cfg!(windows) {
         ("cmd.exe", "cmd")
     } else {
@@ -107,15 +110,24 @@ pub(crate) fn trust_test_folders(roots: &[&str], cx: &mut TestAppContext) {
     });
 }
 
+/// Lets real threads wake foreground tasks under gpui's deterministic test
+/// scheduler, which otherwise fails the test. Extension workers, PTY readers,
+/// and storage threads finish work that foreground tasks await.
+pub(crate) fn allow_thread_wakeups(cx: &App) {
+    cx.background_executor().allow_parking();
+}
+
 /// Install the extension host with its storage in memory, so bundled packages
 /// never read the developer's real records and every test starts empty.
 pub(crate) fn install_host(cx: &mut App) -> Entity<ProductExtensionHost> {
+    allow_thread_wakeups(cx);
     let storage = ExtensionStorage::in_memory(cx.background_executor().clone());
     super::host_events::install(storage, cx)
 }
 
 /// Install the extension host with its storage under `root`.
 pub(crate) fn install_host_with_storage(root: &Path, cx: &mut App) -> Entity<ProductExtensionHost> {
+    allow_thread_wakeups(cx);
     let storage = ExtensionStorage::new(root.to_owned(), cx.background_executor().clone());
     super::host_events::install(storage, cx)
 }

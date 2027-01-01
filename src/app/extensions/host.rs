@@ -173,7 +173,6 @@ pub(crate) fn start_pool(
         .validate_context::<handlers::HostContext>()
         .expect("valid application handler contexts");
     validate_requested_operations().expect("operations requested by the extension host");
-    crate::app::allow_thread_wakeups(cx);
     let timers = Arc::new(ExecutorTimers(cx.background_executor().clone()));
     let (pool, inbox) = ExtensionPool::new(PoolConfig::new(PoolConfig::default_workers(), timers));
     let events = futures::stream::unfold(inbox, async |mut inbox| {

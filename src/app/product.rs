@@ -761,10 +761,7 @@ enum OpenCommit {
     /// A document opened without a tab.
     Loaded(DocumentId),
     Workspace(
-        #[cfg_attr(
-            not(test),
-            allow(dead_code, reason = "tests inspect the installed workspace")
-        )]
+        #[allow(dead_code, reason = "tests inspect the installed workspace")]
         super::workspace::WorkspaceSnapshot,
     ),
 }
