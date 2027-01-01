@@ -60,24 +60,10 @@ files. `docs/development.md` states the rules, and a script run by `just lint`
 
 Each ends with `just check`. The review gate is the diff plus what is listed.
 
-### 1. Inject extension storage 🚧
+### 1. Inject extension storage ✅
 
-**Implementation context**
-- `src/app/extensions/host.rs` `install(cx)` and `ProductExtensionHost::new`
-  take the `Result<ExtensionStorage, String>`. `launch.rs` `run` passes the
-  user root. Delete both `test_storage` functions and
-  `set_test_storage_root` in `host/storage.rs`, and the `cfg_attr` on
-  `ExtensionStorage::user_root`.
-- About 190 tests call `host::install`; give them a driver `setup.rs` helper
-  that installs with in-memory storage, and a variant that takes a directory
-  for the callers of `set_test_storage_root`.
-
-**Validation:** existing storage and startup tests.
-
-**Review gate:** run Knot; extension state from before the change is still
-there.
-
-**Model:** Sonnet. Wide but mechanical.
+Tests install the host through the driver's `install_host` and
+`install_host_with_storage`. Not checked in the running app.
 
 ### 2. Inject the directories and the shell
 
