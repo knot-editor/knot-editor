@@ -13,9 +13,7 @@ const TERMINAL_BUTTON: &str = "stripe-button-builtin.terminal";
 fn explorer_shown(window: &Entity<KnotWindow>, cx: &TestAppContext) -> bool {
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
-        let explorer = workbench
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-            .unwrap();
+        let explorer = workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap();
         workbench.tool_visible(explorer)
     })
 }
@@ -93,9 +91,7 @@ fn stripes_group_tools_by_slot_toggle_on_click_and_move_by_drag(cx: &mut TestApp
     drop(visual);
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
-        let explorer = workbench
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-            .unwrap();
+        let explorer = workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap();
         assert_eq!(workbench.tool(explorer).unwrap().slot(), Slot::RightTop);
         assert!(workbench.tool_visible(explorer));
         let (pane, _) = workbench.tool_tab(explorer).unwrap();
@@ -144,7 +140,7 @@ fn a_badge_paints_a_dot_on_its_stripe_button(cx: &mut TestAppContext) {
     let dot = "stripe-badge-test.tool";
     let set = |badge: Option<ToolBadge>, cx: &mut TestAppContext| {
         window.update(cx, |window, cx| {
-            window.set_contributed_view_badge(crate::app::product::tools::TEST_TOOL_ID, badge, cx)
+            window.set_contributed_view_badge(TEST_TOOL_ID, badge, cx)
         });
     };
     let mut visual = VisualTestContext::from_window(native_window, cx);
@@ -219,7 +215,7 @@ await notes.setBadge("warning");
     let shown = |cx: &TestAppContext| {
         cx.read(|cx| {
             let workbench = window.read(cx).workbench.read(cx);
-            [crate::app::product::tools::TEST_TOOL_ID, "example.notes"].map(|id| {
+            [TEST_TOOL_ID, "example.notes"].map(|id| {
                 let tool = workbench.tool_by_stable_id(id).unwrap();
                 workbench.tool_visible(tool)
             })

@@ -77,7 +77,11 @@ See [windows](../architecture/workbench-and-lifecycle.md). A test that calls
 `headless_window` opens its later windows headless too. Not checked in the
 running app.
 
-### 4. Explicit test windows and tools
+### 4. Explicit test windows and tools 🚧
+
+Window IDs and the tool's move to the driver are done. `TestToolInEveryWindow`
+remains: `observe_new` runs at effect flush, after a restore has applied its
+layouts, so the restored tool entry is lost.
 
 **Implementation context**
 - `TEST_WINDOW_IDS` and `test_window_id` in `product.rs`: the driver and tests

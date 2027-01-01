@@ -11,9 +11,7 @@ fn stored(cx: &TestAppContext) -> ToolLayoutSnapshot {
 }
 
 fn explorer_stored(cx: &TestAppContext) -> Option<StoredTool> {
-    stored(cx)
-        .tool(crate::app::product::tools::TEST_TOOL_ID)
-        .cloned()
+    stored(cx).tool(TEST_TOOL_ID).cloned()
 }
 
 fn explorer_id(window: &Entity<KnotWindow>, cx: &gpui::App) -> ToolFrameId {
@@ -21,7 +19,7 @@ fn explorer_id(window: &Entity<KnotWindow>, cx: &gpui::App) -> ToolFrameId {
         .read(cx)
         .workbench
         .read(cx)
-        .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
+        .tool_by_stable_id(TEST_TOOL_ID)
         .unwrap()
 }
 
@@ -95,7 +93,7 @@ fn user_customization_becomes_the_fresh_window_default(cx: &mut TestAppContext) 
                 .read(cx)
                 .workbench
                 .read(cx)
-                .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
+                .tool_by_stable_id(TEST_TOOL_ID)
                 .is_none()
         );
     });
@@ -247,7 +245,7 @@ fn restore_skips_unknown_tools_without_blank_frames(cx: &mut TestAppContext) {
     };
     snapshot.tools = vec![
         record("knot.missing", Slot::RightTop),
-        record(crate::app::product::tools::TEST_TOOL_ID, Slot::BottomLeft),
+        record(TEST_TOOL_ID, Slot::BottomLeft),
     ];
     window.update(cx, |window, cx| {
         window

@@ -75,9 +75,7 @@ fn a_docked_tool_opens_resources_beside_it_and_has_a_nontext_snapshot(cx: &mut T
     let close = dispatch_product_command(&window, native_window, CLOSE_TAB_COMMAND, cx);
     assert_eq!(wait_for_command(close, cx), CommandOutcome::Completed);
     assert!(!cx.has_pending_prompt());
-    window.update(cx, |window, cx| {
-        window.toggle_tool(crate::app::product::tools::TEST_TOOL_ID, cx)
-    });
+    window.update(cx, |window, cx| window.toggle_tool(TEST_TOOL_ID, cx));
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
         assert_eq!(
@@ -91,9 +89,7 @@ fn a_docked_tool_opens_resources_beside_it_and_has_a_nontext_snapshot(cx: &mut T
 }
 
 fn id_of(workbench: &Workbench) -> crate::app::workbench::ToolFrameId {
-    workbench
-        .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-        .unwrap()
+    workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap()
 }
 
 #[gpui::test]
@@ -434,9 +430,7 @@ fn toggle_explorer_and_toggle_tool_show_focus_then_hide_to_the_center(cx: &mut T
     let state = |cx: &mut TestAppContext| {
         cx.read(|cx| {
             let workbench = window.read(cx).workbench.read(cx);
-            let explorer = workbench
-                .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-                .unwrap();
+            let explorer = workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap();
             (
                 workbench.tool_visible(explorer),
                 workbench.focused_pane_id() == Some(center),

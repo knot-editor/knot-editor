@@ -816,7 +816,7 @@ impl TestEditor {
     pub fn toggle_dock_tool(&self, cx: &mut TestAppContext) {
         self.window.update(cx, |window, cx| {
             window.ensure_test_tool(false, cx);
-            window.toggle_tool(crate::app::product::tools::TEST_TOOL_ID, cx);
+            window.toggle_tool(super::test_tool::TEST_TOOL_ID, cx);
         });
         settle(cx);
     }

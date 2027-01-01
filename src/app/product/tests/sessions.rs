@@ -1029,7 +1029,7 @@ fn terminal_sessions(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<Ta
 #[gpui::test]
 fn layouts_restore_splits_shared_views_docks_and_fresh_terminals(cx: &mut TestAppContext) {
     use crate::app::editor::EditorViewState;
-    cx.set_global(crate::app::product::tools::TestToolInEveryWindow);
+    cx.set_global(TestToolInEveryWindow);
     let h = harness(cx);
     // Long enough that restored scroll positions are not clamped by paint.
     let text = format!("first\nsecond\nthird\nfourth\n{}", "line\n".repeat(400));
@@ -1085,7 +1085,7 @@ fn layouts_restore_splits_shared_views_docks_and_fresh_terminals(cx: &mut TestAp
             .find(|tool| tool["tool"] == id)
             .cloned()
     };
-    let explorer = tool_entry(&layout, crate::app::product::tools::TEST_TOOL_ID).unwrap();
+    let explorer = tool_entry(&layout, TEST_TOOL_ID).unwrap();
     assert_eq!(explorer["slot"], "leftTop");
     assert_eq!(explorer["size"], 310.);
     assert_eq!(explorer["shown"], true);
@@ -1147,7 +1147,7 @@ fn layouts_restore_splits_shared_views_docks_and_fresh_terminals(cx: &mut TestAp
         pane
     });
     let shared = capture_layout(restored_window, cx);
-    let hidden = tool_entry(&shared, crate::app::product::tools::TEST_TOOL_ID).unwrap();
+    let hidden = tool_entry(&shared, TEST_TOOL_ID).unwrap();
     assert_eq!(hidden["slot"], "bottomLeft");
     assert_eq!(hidden["shown"], false);
     let result = h
@@ -1251,7 +1251,7 @@ fn restored_terminals_start_in_their_recorded_directory(cx: &mut TestAppContext)
 fn layouts_prune_unknown_tabs_hide_unnamed_tools_and_ignore_unsupported_versions(
     cx: &mut TestAppContext,
 ) {
-    cx.set_global(crate::app::product::tools::TestToolInEveryWindow);
+    cx.set_global(TestToolInEveryWindow);
     let h = harness(cx);
     let (one, _, window) = h.file_window("a/one.txt", cx);
     let untitled = h.untitled("loose", cx);
@@ -1269,7 +1269,7 @@ fn layouts_prune_unknown_tabs_hide_unnamed_tools_and_ignore_unsupported_versions
                 { "kind": "document", "document": "not-an-entry", "uri": null, "view": view },
             ] } },
         "tools": [
-            { "tool": crate::app::product::tools::TEST_TOOL_ID, "slot": "leftTop",
+            { "tool": TEST_TOOL_ID, "slot": "leftTop",
               "shown": true, "sidebar": true, "size": 200, "share": 0.5, "root": null },
             { "tool": "@example/gone.view", "slot": "bottomLeft",
               "shown": true, "sidebar": true, "size": 220, "share": 0.5, "root": null },
@@ -1312,10 +1312,7 @@ fn layouts_prune_unknown_tabs_hide_unnamed_tools_and_ignore_unsupported_versions
     };
     assert_eq!(named("@example/gone.view"), None);
     assert_eq!(h.texts(&pruned, cx), ["one", "loose"]);
-    assert_eq!(
-        named(crate::app::product::tools::TEST_TOOL_ID).unwrap()["size"],
-        200.
-    );
+    assert_eq!(named(TEST_TOOL_ID).unwrap()["size"], 200.);
     // The ignored layout falls back to the entries-only arrangement.
     let (fallback, _) = created(&result, 1, cx);
     assert_eq!(h.texts(&fallback, cx), ["two"]);

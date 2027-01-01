@@ -224,9 +224,7 @@ fn dock_and_main(
 ) -> (crate::app::workbench::PaneId, crate::app::workbench::PaneId) {
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
-        let tool = workbench
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-            .unwrap();
+        let tool = workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap();
         let dock = workbench.area_panes(crate::app::workbench::Area::Tool(tool))[0];
         (dock, workbench.center_pane().unwrap())
     })
@@ -498,9 +496,7 @@ fn a_full_width_bottom_dock_runs_under_the_side_docks(cx: &mut TestAppContext) {
 fn hiding_a_dock_keeps_its_maximized_pane_for_the_next_show(cx: &mut TestAppContext) {
     use crate::app::commands::dispatch::{HIDE_ACTIVE_TOOL_COMMAND, TOGGLE_MAXIMIZE_PANE_COMMAND};
     let show = |window: &Entity<KnotWindow>, cx: &mut TestAppContext| {
-        window.update(cx, |window, cx| {
-            window.toggle_tool(crate::app::product::tools::TEST_TOOL_ID, cx)
-        });
+        window.update(cx, |window, cx| window.toggle_tool(TEST_TOOL_ID, cx));
     };
     let (window, native_window) = docked_window(cx);
     let (dock, main) = dock_and_main(&window, cx);
@@ -534,9 +530,7 @@ fn tool_state(
 ) -> (bool, crate::app::workbench::Slot, f32) {
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
-        let tool = workbench
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-            .unwrap();
+        let tool = workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap();
         let frame = workbench.tool(tool).unwrap();
         (frame.is_shown(), frame.slot(), frame.size())
     })

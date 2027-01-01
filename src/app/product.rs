@@ -1326,7 +1326,7 @@ impl KnotWindow {
     /// contributed frames, which needs no native window.
     pub(crate) fn observe_application(&mut self, cx: &mut Context<Self>) {
         #[cfg(test)]
-        if cx.has_global::<tools::TestToolInEveryWindow>() {
+        if cx.has_global::<driver::test_tool::TestToolInEveryWindow>() {
             self.ensure_test_tool(false, cx);
         }
         self.application_observer = Some(cx.observe(&cx.entity(), |this, _, cx| {

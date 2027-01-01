@@ -104,7 +104,7 @@ fn only_the_focused_pane_draws_the_focus_ring(cx: &mut TestAppContext) {
             .read(cx)
             .workbench
             .read(cx)
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
+            .tool_by_stable_id(TEST_TOOL_ID)
             .unwrap()
     });
     let dock = pane(Area::Tool(tool), cx);

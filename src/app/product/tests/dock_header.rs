@@ -17,9 +17,7 @@ use std::rc::Rc;
 fn test_tool_pane(window: &Entity<KnotWindow>, cx: &TestAppContext) -> (u64, u64, TreeView2) {
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
-        let tool = workbench
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-            .unwrap();
+        let tool = workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap();
         let (pane, tab) = workbench.tool_tab(tool).unwrap();
         let Some(ToolContent::Extension(crate::app::workbench::ExtensionView::Tree(tree))) =
             workbench.tool_content(tool)
@@ -68,7 +66,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
     });
     tree.update(cx, |tree, cx| {
         tree.register_provider(
-            crate::app::product::tools::TEST_TOOL_ID,
+            TEST_TOOL_ID,
             TreeProviderIdentity {
                 owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1)),
                 registration: TreeProviderRegistrationId::new(1),
@@ -112,7 +110,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
             .read(cx)
             .workbench
             .read(cx)
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
+            .tool_by_stable_id(TEST_TOOL_ID)
             .unwrap()
             .value()
     });
@@ -231,9 +229,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
     settle(&mut visual);
     cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
-        let tool = workbench
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-            .unwrap();
+        let tool = workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap();
         assert!(!workbench.tool_visible(tool));
     });
 }
@@ -266,7 +262,7 @@ fn a_tree_frame_action_ignores_clicks_while_its_commands_condition_is_false(
     });
     tree.update(cx, |tree, cx| {
         tree.register_provider(
-            crate::app::product::tools::TEST_TOOL_ID,
+            TEST_TOOL_ID,
             TreeProviderIdentity {
                 owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1)),
                 registration: TreeProviderRegistrationId::new(1),
@@ -468,7 +464,7 @@ fn the_options_button_opens_the_windows_menu(cx: &mut TestAppContext) {
             .read(cx)
             .workbench
             .read(cx)
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
+            .tool_by_stable_id(TEST_TOOL_ID)
             .unwrap()
     });
     let mut visual = VisualTestContext::from_window(native_window, cx);
@@ -552,7 +548,7 @@ fn menu_only_frame_actions_lead_the_options_menu(cx: &mut TestAppContext) {
             .read(cx)
             .workbench
             .read(cx)
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
+            .tool_by_stable_id(TEST_TOOL_ID)
             .unwrap()
             .value()
     });
@@ -567,7 +563,7 @@ fn menu_only_frame_actions_lead_the_options_menu(cx: &mut TestAppContext) {
     });
     tree.update(cx, |tree, cx| {
         tree.register_provider(
-            crate::app::product::tools::TEST_TOOL_ID,
+            TEST_TOOL_ID,
             TreeProviderIdentity {
                 owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1)),
                 registration: TreeProviderRegistrationId::new(1),
@@ -671,9 +667,7 @@ fn menu_only_frame_actions_lead_the_options_menu(cx: &mut TestAppContext) {
     window.read_with(cx, |window, cx| {
         let workbench = window.workbench.read(cx);
         let pane = workbench.focused_pane().unwrap().id();
-        let id = workbench
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-            .unwrap();
+        let id = workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap();
         assert_eq!(workbench.pane_tool(pane), Some(id));
     });
     click_row("Compact", cx);
@@ -695,9 +689,7 @@ fn the_show_tool_options_command_opens_the_focused_windows_menu(cx: &mut TestApp
     let (_, _, tree) = test_tool_pane(&window, cx);
     let pane = cx.read(|cx| {
         let workbench = window.read(cx).workbench.read(cx);
-        let tool = workbench
-            .tool_by_stable_id(crate::app::product::tools::TEST_TOOL_ID)
-            .unwrap();
+        let tool = workbench.tool_by_stable_id(TEST_TOOL_ID).unwrap();
         workbench.tool_tab(tool).unwrap().0
     });
     let commands = Rc::new(RefCell::new(Vec::new()));
@@ -711,7 +703,7 @@ fn the_show_tool_options_command_opens_the_focused_windows_menu(cx: &mut TestApp
     });
     tree.update(cx, |tree, cx| {
         tree.register_provider(
-            crate::app::product::tools::TEST_TOOL_ID,
+            TEST_TOOL_ID,
             TreeProviderIdentity {
                 owner: ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1)),
                 registration: TreeProviderRegistrationId::new(1),
