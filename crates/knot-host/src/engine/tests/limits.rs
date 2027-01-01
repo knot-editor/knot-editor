@@ -345,8 +345,12 @@ fn heap_exhaustion_probe_child() {
                 && failure.task() == Some("entry module file:///fixtures/heap.js")
     ));
     assert!(
-        pool.evaluate_personal_config_phase(exhausted, ConfigPhase::PreInit)
-            .is_err()
+        pool.invoke_command(
+            exhausted,
+            command_invocation(exhausted, 910, registration),
+            None,
+        )
+        .is_err()
     );
 
     let error = pool
