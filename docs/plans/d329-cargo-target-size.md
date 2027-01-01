@@ -70,8 +70,8 @@ cycles, affecting CI, or imposing local Cargo settings on other contributors.
   at the end of `just test` (which `just check` runs).
 - **Local shared `build.build-dir`.** Document in
   [docs/development.md](../development.md) how a developer with sibling
-  worktrees can set `build.build-dir = "../target"` in a local
-  `../.cargo/config.toml` (outside the repository, never committed) so worktrees
+  worktrees can set `build.build-dir = "target"` (relative to the folder
+  containing `.cargo`) in a local `../.cargo/config.toml` (outside the repository, never committed) so worktrees
   share compiled dependencies while keeping per-worktree `target/debug/knot`,
   `Knot.app`, and `target/nextest/` separate.
 
@@ -109,7 +109,7 @@ CI job's new test command has only been run on macOS locally, not on Windows.
 `just check-ci-setup` and CI run its tests. It has only been dry-run against a
 real build directory, on macOS; no real sweep has run yet.
 
-### 3. Wire `just sweep`, automatic cleanup, and local worktree docs
+### 3. 🚧 Wire `just sweep`, automatic cleanup, and local worktree docs
 
 **Deliverables**
 - `just sweep` recipe and automatic sweep at the end of `just test`.
@@ -122,7 +122,7 @@ real build directory, on macOS; no real sweep has run yet.
   `just test` and `just check` run it automatically).
 - `docs/development.md`: note that `just test` / `just check` run
   `scripts/sweep-target.mjs` (and `just sweep` runs it directly), and document
-  configuring `build.build-dir = "../target"` in a local, uncommitted
+  configuring `build.build-dir = "target"` in a local, uncommitted
   `../.cargo/config.toml` when working with multiple git worktrees.
 
 **Tests:** `just check`, followed by a second `cargo nextest run -p knot-core`

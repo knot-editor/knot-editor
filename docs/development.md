@@ -60,6 +60,20 @@ build one, `tests/<name>/main.rs`, and a target without unit tests sets
 `test = false` and `bench = false`. The suite does not run with
 `--all-targets`, which ignores both settings and also links every example.
 
+Cargo never deletes old build output, so `just test`, and with it `just check`,
+ends by running `scripts/sweep-target.mjs`, which deletes stale debug artifacts
+and keeps the debug build under about 20 GB. `just sweep` runs it alone, and
+`node scripts/sweep-target.mjs --help` lists its limits and `--dry-run`.
+
+Sibling git worktrees can share compiled dependencies, while each keeps its own
+`target/` for final binaries and reports, with a `.cargo/config.toml` in their
+parent folder, outside the repository:
+
+```toml
+[build]
+build-dir = "target" # relative to the folder that contains .cargo
+```
+
 The [CI workflow](../.github/workflows/ci.yml) runs on pull requests and pushes
 to `main`:
 

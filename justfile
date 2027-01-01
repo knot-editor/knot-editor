@@ -15,9 +15,14 @@ lint: ext-deps
     cargo clippy --locked --workspace --all-targets -- -D warnings
     scripts/check-test-calls.sh
 
-# Run all Rust tests, each in its own process
+# Run all Rust tests, each in its own process, then sweep the build directory
 test: ext-deps
     cargo nextest run --workspace --tests
+    node scripts/sweep-target.mjs
+
+# Delete stale artifacts from Cargo's build directory
+sweep:
+    node scripts/sweep-target.mjs
 
 # Lint the GitHub Actions workflows and test the cask, release notes, and sweep scripts
 check-ci-setup:
