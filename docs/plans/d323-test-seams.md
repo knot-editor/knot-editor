@@ -124,7 +124,7 @@ macros expand to.
 Each owner has its own child `testing.rs`. Accessors that one unit-test module
 uses are in that module.
 
-### 13. Accessors of views and editors
+### 13. Accessors of views and editors 🚧
 
 **Implementation context**
 - As the previous one, for `src/app/`: `tree_view.rs` (27 gates), `view_layout.rs`,

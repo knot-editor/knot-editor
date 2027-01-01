@@ -369,21 +369,6 @@ impl TreeView {
         self.state.item(self.state.selected()?)?.resource.clone()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn selected_label(&self) -> Option<String> {
-        Some(self.state.item(self.state.selected()?)?.label.text.clone())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn select_item(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
-        if self.state.item(id).is_none() {
-            return false;
-        }
-        self.select(Some(id.to_owned()), cx);
-        cx.notify();
-        true
-    }
-
     /// Select row `id`, which is loaded, or none.
     fn select(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         let effect = self.state.select(id);
@@ -460,64 +445,6 @@ impl TreeView {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn activate_row_for_test(&mut self, id: &str, cx: &mut Context<Self>) {
-        self.activate(id, TreeGesture::Click, cx);
-    }
-
-    /// Activate row `id` with the gesture named as the API names it.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn activate_row_as_for_test(
-        &mut self,
-        id: &str,
-        gesture: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let gesture = [
-            TreeGesture::Click,
-            TreeGesture::DoubleClick,
-            TreeGesture::MiddleClick,
-            TreeGesture::RightClick,
-            TreeGesture::Enter,
-        ]
-        .into_iter()
-        .find(|candidate| candidate.name() == gesture)
-        .expect("a known gesture");
-        self.activate(id, gesture, cx);
-    }
-
-    /// The ID of the first visible row labelled `label`.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn row_id_for_test(&self, label: &str) -> Option<String> {
-        self.state
-            .rows()
-            .items()
-            .find(|(_, item)| item.label.text == label)
-            .map(|(_, item)| item.id.clone())
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn muted_for_test(&self, id: &str) -> bool {
-        self.state.item(id).is_some_and(|item| item.muted)
-    }
-
-    /// The ID of the selected row.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn selected_id_for_test(&self) -> Option<String> {
-        self.state.selected().map(str::to_owned)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn owns_provider(
-        &self,
-        registration: TreeProviderRegistrationId,
-        owner: ExtensionKey,
-    ) -> bool {
-        self.state.provider().is_some_and(|provider| {
-            provider.registration == registration && provider.owner == owner
-        })
-    }
-
     pub(crate) fn register_provider(
         &mut self,
         view_id: &str,
@@ -579,36 +506,6 @@ impl TreeView {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn is_loading(&self) -> bool {
-        self.state.is_loading()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn root_generation(&self) -> u64 {
-        self.state.generation(None)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn lifecycle_state(&self) -> (bool, usize, bool, usize) {
-        let (parents, failed) = self.state.parent_counts();
-        (
-            self.state.provider().is_some(),
-            parents,
-            self.is_loading(),
-            failed,
-        )
-    }
-
-    #[cfg(test)]
-    pub(crate) fn root_labels(&self) -> Vec<String> {
-        self.state
-            .children(&None)
-            .iter()
-            .map(|item| item.label.text.clone())
-            .collect()
-    }
-
     pub(crate) fn remove_lifecycle(&mut self, owner: ExtensionKey, cx: &mut Context<Self>) {
         if self.state.remove_lifecycle(owner) {
             self.provider_cleared(cx);
@@ -659,12 +556,6 @@ impl TreeView {
         cx.notify();
     }
 
-    /// The rows the tree shows, before scrolling.
-    #[cfg(test)]
-    pub(crate) fn row_count(&self) -> usize {
-        self.state.rows().len()
-    }
-
     /// The height of the first `limit` rows at 100% zoom; a row with detail
     /// text counts as its least height.
     pub(crate) fn natural_height(&self, limit: usize) -> f32 {
@@ -696,73 +587,6 @@ impl TreeView {
             })
             .sum::<f32>()
             + design_system::list::ROW_INSET
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn visible_labels(&self) -> Vec<String> {
-        self.state
-            .rows()
-            .items()
-            .map(|(_, item)| item.label.text.clone())
-            .collect()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn context_menu_rows_for_test(&self, cx: &App) -> Vec<String> {
-        self.context_menu
-            .as_ref()
-            .map(|menu| menu.rows_for_test(cx))
-            .unwrap_or_default()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn context_menu_for_test(&self) -> Option<&crate::app::popup_menu::PopupMenu> {
-        self.context_menu.as_ref()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn actions_for_row_for_test(&self, id: &str) -> Vec<TreeAction> {
-        self.state.actions_for_row(id)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn frame_actions_for_test(&self) -> Vec<TreeAction> {
-        self.state.frame_actions().to_vec()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn status_for_test(&self, id: &str) -> Option<(Option<String>, Option<String>)> {
-        self.state
-            .item(id)
-            .map(|item| (item.status_text.clone(), item.badge.clone()))
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn loading_for_test(&self, id: &str) -> bool {
-        self.state.item(id).is_some_and(|item| item.loading)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn decoration_for_test(&self, id: &str, cx: &App) -> Option<ResolvedDecoration> {
-        row_decoration(self.state.item(id)?, cx)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn description_for_test(&self, id: &str) -> Option<String> {
-        self.state
-            .item(id)
-            .and_then(|item| item.description.clone())
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn detail_for_test(&self, id: &str) -> Option<String> {
-        self.state.item(id).and_then(|item| item.detail.clone())
-    }
-
-    /// The command row `row` is running.
-    #[cfg(test)]
-    pub(crate) fn running_for_test(&self, row: &str) -> Option<String> {
-        self.state.running(row).map(str::to_owned)
     }
 
     /// The frame actions the options menu of the pane showing this tree
@@ -1051,11 +875,6 @@ impl TreeView {
             cx.emit(TreeViewEvent::ContextMenuClosed);
             cx.notify();
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn context_menu_open(&self) -> bool {
-        self.context_menu.is_some()
     }
 
     /// Give the open context menu a key the keymap left; false when no menu
@@ -1984,6 +1803,9 @@ impl Render for TreeView {
             .when_some(context_menu, |container, menu| container.child(menu))
     }
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 
 #[cfg(test)]
 mod tests;

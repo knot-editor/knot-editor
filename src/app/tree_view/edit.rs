@@ -17,6 +17,9 @@ use crate::app::text_input::{TextInput, TextInputEvent};
 use crate::app::transient::TransientOutcome;
 use knot_model::tree::{EditDecision, EditTarget, VisibleRow, typed_character};
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+
 /// The field of an inline edit. The tree's state holds its target and decides
 /// how it ends.
 pub(super) struct TreeEdit {
@@ -96,11 +99,6 @@ impl TreeView {
             completion: settled,
             changes: watched,
         })
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn is_editing(&self) -> bool {
-        self.edit.is_some()
     }
 
     fn edit_text(&self, cx: &App) -> Option<String> {
@@ -233,15 +231,5 @@ impl TreeView {
             let input = edit.input.clone();
             input.update(cx, |input, cx| input.insert_text(None, text, cx));
         }
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn edit_text_for_test(&self, cx: &App) -> Option<String> {
-        self.edit_text(cx)
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn edit_message_for_test(&self) -> Option<String> {
-        self.state.edit_message().map(str::to_owned)
     }
 }
