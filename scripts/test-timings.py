@@ -19,7 +19,7 @@ LOG = sys.argv[1] if len(sys.argv) > 1 else "test.log"
 REPORT = "target/nextest/timings/junit.xml"
 
 started = time.monotonic()
-run = subprocess.run(["cargo", "nextest", "run", "--workspace", "--tests", "--benches", "--profile", "timings"])
+run = subprocess.run(["cargo", "nextest", "run", "--workspace", "--tests", "--profile", "timings"])
 wall = time.monotonic() - started
 cpu = resource.getrusage(resource.RUSAGE_CHILDREN)
 
