@@ -108,24 +108,10 @@ Gates are V8 callbacks in `engine/testing.rs`, `RuntimePool::new` takes a hook
 run at the start of each turn, and only the tests of `knot-host` pass the
 unprotected platform.
 
-### 10. Engine tests load real modules 🚧
+### 10. Engine tests load real modules ✅
 
-**Implementation context**
-- Delete `EngineWork::Script`, `EngineWork::FixtureModule`,
-  `RootEvaluation::Script`, and the test-only `source: Option<Arc<str>>`
-  branch in `RootEvaluation::Module` (`engine/execution.rs`, `engine/capsule.rs`).
-- `execute_fixture_module` loads a single-file `ModuleGraph` through the real
-  package loader.
-- `execute` calls that inspect JS expression values after a turn move to an
-  `eval_script` helper in `engine/testing.rs` outside `EngineWork` and
-  `RootEvaluation` (works even after `load_package`, without mutating
-  `ModuleRegistry`). The remaining calls that specifically test queued or
-  concurrent worker turns use a single-file `ModuleGraph` or a registered
-  command.
-
-**Validation:** the engine and pool tests.
-
-**Model:** Opus. Script and module evaluation differ in scope and timing.
+Every runtime has a module graph. `eval_script` in `engine/testing.rs` inspects
+values between turns; tests of turns evaluate graph modules or commands.
 
 ### 11. The remaining gates in bodies
 
