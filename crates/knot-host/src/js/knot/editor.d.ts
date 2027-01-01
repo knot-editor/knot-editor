@@ -228,6 +228,9 @@ declare module "knot" {
      * returns to it, however short the move. Moves of more than 10 lines
      * record without it. */
     readonly jump?: boolean;
+    /** Move only if the buffer is still at this revision, for offsets read
+     * from it earlier, such as a match `buffer.find` returned. */
+    readonly ifRevision?: number;
   }
   /** A single-line text field of an editor bar. */
   export interface EditorBarField {
@@ -376,7 +379,8 @@ declare module "knot" {
      * Move the selection. Not an edit: it ends the current typing undo group,
      * as other caret moves do, and changes no revision.
      * @throws HostError with InvalidTarget, InvalidRange for an offset past the
-     * end or splitting a UTF-8 scalar, or Cancelled; TypeError for an invalid reveal.
+     * end or splitting a UTF-8 scalar, RevisionConflict when `ifRevision` is not
+     * the current revision, or Cancelled; TypeError for an invalid reveal.
      */
     setSelection(selection: EditorSelection, options?: SetSelectionOptions): Promise<void>;
     /**

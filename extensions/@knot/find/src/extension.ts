@@ -7,7 +7,7 @@ import { commands, errorCode, icons, keymaps, platform, storage, workbench } fro
 import type { Buffer, ByteRange, CommandContext, Disposable, Editor, EditorHandle, ViewNodeTarget } from "knot";
 import { HISTORY_LIMIT, remembered } from "./history.js";
 import { endOf, highlights, invalidPattern, matchBefore, matchFrom, rebase, sameRange, summary } from "./search.js";
-import type { Options } from "./search.js";
+import type { Match, Options } from "./search.js";
 
 export const FIND = "editor.find";
 export const REPLACE = "editor.replace";
@@ -294,7 +294,7 @@ async function showBar(session: Session, message: string | null) {
 /** Select the first match at or after the start of `selection`, and refresh. */
 async function select(session: Session, selection: { anchor: number; caret: number }) {
   if (query !== "") {
-    let match: ByteRange | null = null;
+    let match: Match | null = null;
     try {
       match = await matchFrom(session.buffer, query, options, selectedRange(selection).startByteOffset, session.scope);
     } catch (error) {
@@ -307,10 +307,22 @@ async function select(session: Session, selection: { anchor: number; caret: numb
 }
 
 /** Select `match`, centered, and refresh. */
-async function reveal(session: Session, match: ByteRange) {
-  const selection = { anchor: match.startByteOffset, caret: match.endByteOffset };
-  await session.editor.setSelection(selection, { reveal: "center" });
-  await refresh(session, selection);
+async function reveal(session: Session, match: Match) {
+  await selectMatch(session.editor, match, false);
+  await refresh(session, await session.editor.selection());
+}
+
+/** Select `match`, centered, unless an edit since the search made its range
+ * stale. */
+async function selectMatch(editor: Pick<Editor, "setSelection">, { range, revision }: Match, jump: boolean) {
+  try {
+    await editor.setSelection(
+      { anchor: range.startByteOffset, caret: range.endByteOffset },
+      { reveal: "center", jump, ifRevision: revision },
+    );
+  } catch (error) {
+    if (errorCode(error) !== "RevisionConflict") throw error;
+  }
 }
 
 async function open(context: CommandContext, withReplace: boolean) {
@@ -349,7 +361,7 @@ async function step(context: CommandContext, forward: boolean) {
   if (query === "") return open(context, false);
   remember("queries", query);
   const selection = selectedRange(await editor.selection());
-  let match: ByteRange | null;
+  let match: Match | null;
   try {
     match = forward
       ? await matchFrom(buffer, query, options, selection.endByteOffset, scope)
@@ -363,9 +375,9 @@ async function step(context: CommandContext, forward: boolean) {
     if (session !== undefined) await showBars(session, session.message);
     return;
   }
-  await editor.setSelection({ anchor: match.startByteOffset, caret: match.endByteOffset }, { reveal: "center", jump: true });
+  await selectMatch(editor, match, true);
   const session = await openSession(context);
-  if (session !== undefined) await refresh(session, { anchor: match.startByteOffset, caret: match.endByteOffset });
+  if (session !== undefined) await refresh(session, await editor.selection());
 }
 
 /** Flip an option and search again from the current selection. */

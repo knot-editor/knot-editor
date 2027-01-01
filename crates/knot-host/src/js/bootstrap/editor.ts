@@ -43,8 +43,8 @@ export function editorFor(authority: Native) {
       return request("editorPreparePaste", { authority, text, range });
     },
     async setSelection(selection: Native, options?: Opts) {
-      const { reveal, jump } = options ?? {};
-      await request("editorSetSelection", { authority, selection, reveal, jump });
+      const { reveal, jump, ifRevision } = options ?? {};
+      await request("editorSetSelection", { authority, selection, reveal, jump, ifRevision });
     },
     async viewport() {
       const value = await request("editorViewport", { authority });

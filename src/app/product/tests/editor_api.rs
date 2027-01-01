@@ -177,6 +177,10 @@ await commands.register("api.editor", async ({ editor, buffer }) => {
   const moved = await editor.selection();
   check(moved.anchor === target && moved.caret === target, "moved selection");
   await expectCode(() => editor.setSelection({ anchor: 0, caret: 1_000_000 }), "InvalidRange");
+  const { revision } = await buffer.snapshot({ startByteOffset: 0, endByteOffset: 0 });
+  await editor.setSelection({ anchor: target, caret: target }, { ifRevision: revision });
+  await expectCode(() => editor.setSelection({ anchor: 0, caret: 0 }, { ifRevision: revision + 1 }), "RevisionConflict");
+  check((await editor.selection()).caret === target, "a conflict moves nothing");
 });
 await commands.register("api.step", async ({ editor, buffer }) => {
   const target = (await buffer.lineRange(3)).startByteOffset;

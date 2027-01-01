@@ -569,6 +569,30 @@ fn the_replace_count_clears_when_the_replacement_changes(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn replacing_while_the_typed_query_is_still_being_selected_selects_nothing(
+    cx: &mut TestAppContext,
+) {
+    let product = TestProduct::start(only(&["@knot/find"]), cx);
+    let editor = product.windowed_editor("a b a\n", cx);
+
+    // The match found for the typed query is selected only after Replace All
+    // changed the text under it.
+    product.hold_requests("editorSetSelection", cx);
+    open_replace(&editor, "a", "xyz", cx);
+    product.wait_for_held_requests(1, cx);
+    editor.press_unsettled(REPLACE_ALL, cx);
+    wait_until_eq(
+        cx,
+        |cx| replace_message(&editor, cx),
+        Some("Replaced 2".to_owned()),
+    );
+    product.release_held_requests(cx);
+    editor.settle(cx);
+
+    assert_eq!(editor.marked(cx), "xyz‸ b xyz\n");
+}
+
+#[gpui::test]
 fn up_recalls_earlier_queries_and_replacements_after_a_restart(cx: &mut TestAppContext) {
     let product = TestProduct::start(only(&["@knot/find"]), cx);
     let editor = product.windowed_editor("ab ab\n", cx);

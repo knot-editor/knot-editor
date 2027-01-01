@@ -23,6 +23,9 @@ export function highlights(
   return buffer.find(query, { ...options, ...(scope && { range: scope }), limit: HIGHLIGHT_LIMIT });
 }
 
+/** A match and the buffer revision it was found at. */
+export type Match = { range: ByteRange; revision: number };
+
 export async function endOf(buffer: Buffer): Promise<number> {
   const last = await buffer.lineRange((await buffer.lineCount()) - 1);
   return last.endByteOffset;
@@ -36,7 +39,7 @@ export async function matchFrom(
   options: Options,
   from: number,
   scope: ByteRange | null,
-): Promise<ByteRange | null> {
+): Promise<Match | null> {
   const bounds = scope ?? { startByteOffset: 0, endByteOffset: await endOf(buffer) };
   const start = Math.max(bounds.startByteOffset, Math.min(from, bounds.endByteOffset));
   const after = await buffer.find(query, {
@@ -44,9 +47,9 @@ export async function matchFrom(
     range: { startByteOffset: start, endByteOffset: bounds.endByteOffset },
     limit: 1,
   });
-  if (after.matches.length > 0) return after.matches[0]!;
+  if (after.matches.length > 0) return { range: after.matches[0]!, revision: after.revision };
   const first = await buffer.find(query, { ...options, range: bounds, limit: 1 });
-  return first.matches[0] ?? null;
+  return first.matches.length > 0 ? { range: first.matches[0]!, revision: first.revision } : null;
 }
 
 /** The last match ending at or before `before`, wrapping to the last match of
@@ -58,7 +61,7 @@ export async function matchBefore(
   options: Options,
   before: number,
   scope: ByteRange | null,
-): Promise<ByteRange | null> {
+): Promise<Match | null> {
   const bounds = scope ?? { startByteOffset: 0, endByteOffset: await endOf(buffer) };
   const end = Math.max(bounds.startByteOffset, Math.min(before, bounds.endByteOffset));
   const preceding = await buffer.find(query, {
@@ -66,9 +69,9 @@ export async function matchBefore(
     range: { startByteOffset: bounds.startByteOffset, endByteOffset: end },
     limit: READ_LIMIT,
   });
-  if (preceding.matches.length > 0) return preceding.matches.at(-1)!;
+  if (preceding.matches.length > 0) return { range: preceding.matches.at(-1)!, revision: preceding.revision };
   const all = await buffer.find(query, { ...options, range: bounds, limit: READ_LIMIT });
-  return all.matches.at(-1) ?? null;
+  return all.matches.length > 0 ? { range: all.matches.at(-1)!, revision: all.revision } : null;
 }
 
 /** `scope` after `edits`, which are in the scope's own coordinates, or `null`

@@ -848,6 +848,7 @@ interface HostOperations {
     selection: SelectionOffsets;
     reveal?: "nearest" | "center" | "always-center" | "top" | "bottom" | null | undefined;
     jump?: boolean | null | undefined;
+    ifRevision?: number | null | undefined;
   };
   editorUnfold: {
     authority: number;

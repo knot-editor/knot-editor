@@ -347,6 +347,8 @@ pub(crate) struct SetSelectionArguments {
     /// Announce the move as a jump, however short.
     #[argument(default)]
     pub jump: bool,
+    /// The buffer revision the offsets were read at; unchecked when absent.
+    pub if_revision: Option<u64>,
 }
 
 /// Move the captured editor's selection. Offsets must lie on character
@@ -359,6 +361,13 @@ pub(crate) async fn editor_set_selection(
     let request = context.request;
     context.foreground(|host, cx| {
         let editor = host.contextual_editor(&request, arguments.authority, cx)?;
+        let revision = editor.read(cx).model().read(cx).revision();
+        if arguments
+            .if_revision
+            .is_some_and(|expected| expected != revision)
+        {
+            return Err(EditorError::RevisionConflict);
+        }
         let moved = editor.update(cx, |editor, cx| {
             let SelectionOffsets { anchor, caret } = arguments.selection;
             let reveal = arguments
