@@ -1,12 +1,19 @@
 use super::*;
 
+/// Buffers under test use small chunks, so a few inserts seal them.
+pub(super) const CHUNK_SIZE: usize = 256;
+
+pub(super) fn buffer(text: impl Into<Arc<str>>) -> TextBuffer {
+    TextBuffer::with_chunk_size(text, CHUNK_SIZE)
+}
+
 fn s(b: &TextBuffer) -> String {
     b.read_range(0..b.len())
 }
 
 #[test]
 fn empty_buffer() {
-    let b = TextBuffer::new();
+    let b = buffer("");
     assert!(b.is_empty());
     assert_eq!(b.len(), 0);
     assert_eq!(s(&b), "");
@@ -15,7 +22,7 @@ fn empty_buffer() {
 
 #[test]
 fn from_text_round_trips() {
-    let b = TextBuffer::from_text("hello world");
+    let b = buffer("hello world");
     assert_eq!(b.len(), 11);
     assert_eq!(s(&b), "hello world");
     assert_eq!(b.read_range(0..5), "hello");
@@ -25,7 +32,7 @@ fn from_text_round_trips() {
 
 #[test]
 fn read_range_empty() {
-    let b = TextBuffer::from_text("abc");
+    let b = buffer("abc");
     assert_eq!(b.read_range(0..0), "");
     assert_eq!(b.read_range(1..1), "");
     assert_eq!(b.read_range(3..3), "");
@@ -33,28 +40,28 @@ fn read_range_empty() {
 
 #[test]
 fn insert_at_start() {
-    let mut b = TextBuffer::from_text("world");
+    let mut b = buffer("world");
     b.insert(0, "hello ");
     assert_eq!(s(&b), "hello world");
 }
 
 #[test]
 fn insert_at_end() {
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     b.insert(5, " world");
     assert_eq!(s(&b), "hello world");
 }
 
 #[test]
 fn insert_at_interior() {
-    let mut b = TextBuffer::from_text("hello world");
+    let mut b = buffer("hello world");
     b.insert(5, ",");
     assert_eq!(s(&b), "hello, world");
 }
 
 #[test]
 fn insert_empty_is_noop() {
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     b.insert(2, "");
     assert_eq!(s(&b), "hello");
     assert_eq!(b.len(), 5);
@@ -62,7 +69,7 @@ fn insert_empty_is_noop() {
 
 #[test]
 fn insert_into_empty_buffer() {
-    let mut b = TextBuffer::new();
+    let mut b = buffer("");
     b.insert(0, "first");
     assert_eq!(s(&b), "first");
     b.insert(0, "second ");
@@ -73,7 +80,7 @@ fn insert_into_empty_buffer() {
 
 #[test]
 fn delete_whole_piece() {
-    let mut b = TextBuffer::from_text("hello world");
+    let mut b = buffer("hello world");
     b.delete(6..11);
     assert_eq!(s(&b), "hello ");
     assert_eq!(b.len(), 6);
@@ -83,28 +90,28 @@ fn delete_whole_piece() {
 fn delete_interior_split_left() {
     // "hello world" (len 11): delete indices 2..8 removes "llo wo",
     // leaving "he" + "rld" = "herld".
-    let mut b = TextBuffer::from_text("hello world");
+    let mut b = buffer("hello world");
     b.delete(2..8);
     assert_eq!(s(&b), "herld");
 }
 
 #[test]
 fn delete_start_boundary() {
-    let mut b = TextBuffer::from_text("hello world");
+    let mut b = buffer("hello world");
     b.delete(0..6);
     assert_eq!(s(&b), "world");
 }
 
 #[test]
 fn delete_empty_is_noop() {
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     b.delete(2..2);
     assert_eq!(s(&b), "hello");
 }
 
 #[test]
 fn delete_entire_buffer() {
-    let mut b = TextBuffer::from_text("abc");
+    let mut b = buffer("abc");
     b.delete(0..3);
     assert!(b.is_empty());
     assert_eq!(s(&b), "");
@@ -112,28 +119,28 @@ fn delete_entire_buffer() {
 
 #[test]
 fn replace_basic() {
-    let mut b = TextBuffer::from_text("hello world");
+    let mut b = buffer("hello world");
     b.replace(0..5, "goodbye");
     assert_eq!(s(&b), "goodbye world");
 }
 
 #[test]
 fn replace_empty_range_inserts() {
-    let mut b = TextBuffer::from_text("hello world");
+    let mut b = buffer("hello world");
     b.replace(5..5, ",");
     assert_eq!(s(&b), "hello, world");
 }
 
 #[test]
 fn replace_with_empty_deletes() {
-    let mut b = TextBuffer::from_text("hello, world");
+    let mut b = buffer("hello, world");
     b.replace(5..6, "");
     assert_eq!(s(&b), "hello world");
 }
 
 #[test]
 fn repeated_inserts_preserve_text() {
-    let mut b = TextBuffer::from_text("abc");
+    let mut b = buffer("abc");
     for (i, ch) in "def".chars().enumerate() {
         b.insert(3 + i, &ch.to_string());
     }
@@ -142,7 +149,7 @@ fn repeated_inserts_preserve_text() {
 
 #[test]
 fn interleaved_insert_delete() {
-    let mut b = TextBuffer::from_text("the quick brown fox");
+    let mut b = buffer("the quick brown fox");
     b.insert(0, "ADDED ");
     assert_eq!(s(&b), "ADDED the quick brown fox");
     b.delete(0..6);
@@ -153,7 +160,7 @@ fn interleaved_insert_delete() {
 
 #[test]
 fn multi_byte_utf8() {
-    let mut b = TextBuffer::from_text("héllo"); // é is 2 bytes
+    let mut b = buffer("héllo"); // é is 2 bytes
     assert_eq!(b.len(), 6); // h(1)+é(2)+l(1)+l(1)+o(1)
     assert_eq!(s(&b), "héllo");
     b.insert(1, "X"); // insert at byte 1, before é
@@ -164,7 +171,7 @@ fn multi_byte_utf8() {
 
 #[test]
 fn read_range_multibyte() {
-    let b = TextBuffer::from_text("αβγδε"); // 5 chars, 10 bytes
+    let b = buffer("αβγδε"); // 5 chars, 10 bytes
     assert_eq!(b.len(), 10);
     assert_eq!(b.read_range(0..2), "α");
     assert_eq!(b.read_range(2..4), "β");
@@ -174,7 +181,7 @@ fn read_range_multibyte() {
 
 #[test]
 fn delete_multibyte() {
-    let mut b = TextBuffer::from_text("αβγδε");
+    let mut b = buffer("αβγδε");
     b.delete(2..4); // delete β
     assert_eq!(s(&b), "αγδε");
     assert_eq!(b.len(), 8);
@@ -184,7 +191,7 @@ fn delete_multibyte() {
 fn piece_chain_grows_under_interior_edits() {
     // Multiple interior inserts force several splits; the chain grows
     // but the logical text stays correct.
-    let mut b = TextBuffer::from_text("aaaa");
+    let mut b = buffer("aaaa");
     b.insert(1, "b"); // "abaaa"
     b.insert(3, "c"); // "abacaa"
     b.insert(5, "d"); // "abacada"
@@ -201,7 +208,7 @@ fn piece_chain_grows_under_interior_edits() {
 
 #[test]
 fn piece_ids_are_monotonic() {
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     let id0 = b.pieces()[0].id;
     b.insert(2, "X");
     // The original split: left half retains id0, right half gets a
@@ -217,7 +224,7 @@ fn piece_ids_are_monotonic() {
 
 #[test]
 fn left_half_retains_id_on_split() {
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     let orig_id = b.pieces()[0].id;
     b.insert(2, "X");
     // First piece is the left half: same id, shortened to len 2.
@@ -228,14 +235,14 @@ fn left_half_retains_id_on_split() {
 
 #[test]
 fn boundary_insert_elides_split() {
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     b.insert(0, "X");
     // No new piece from splitting — original piece intact, inserted piece
     // spliced in front.
     assert_eq!(b.pieces().len(), 2);
     assert_eq!(s(&b), "Xhello");
 
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     b.insert(5, "X");
     assert_eq!(b.pieces().len(), 2);
     assert_eq!(s(&b), "helloX");
@@ -244,7 +251,7 @@ fn boundary_insert_elides_split() {
 #[test]
 fn delete_crossing_multiple_pieces() {
     // Build a multi-piece buffer then delete across piece boundaries.
-    let mut b = TextBuffer::from_text("abcdefghij");
+    let mut b = buffer("abcdefghij");
     b.insert(3, "1"); // "abc1defghij"
     b.insert(7, "2"); // "abc1def2ghij"
     assert_eq!(s(&b), "abc1def2ghij");
@@ -274,7 +281,7 @@ fn assert_index_matches_text(b: &TextBuffer) {
 
 #[test]
 fn line_index_empty_buffer() {
-    let b = TextBuffer::new();
+    let b = buffer("");
     assert_eq!(b.line_count(), 1);
     assert_eq!(b.line_start(0), 0);
     assert_eq!(b.line_of_offset(0), 0);
@@ -283,7 +290,7 @@ fn line_index_empty_buffer() {
 
 #[test]
 fn line_index_single_line() {
-    let b = TextBuffer::from_text("hello");
+    let b = buffer("hello");
     assert_eq!(b.line_count(), 1);
     assert_eq!(b.line_start(0), 0);
     for off in 0..=b.len() {
@@ -294,7 +301,7 @@ fn line_index_single_line() {
 
 #[test]
 fn line_index_multi_line() {
-    let b = TextBuffer::from_text("ab\ncd\nef");
+    let b = buffer("ab\ncd\nef");
     // Bytes: a(0) b(1) \n(2) c(3) d(4) \n(5) e(6) f(7). len 8.
     assert_eq!(b.line_count(), 3);
     assert_eq!(b.line_start(0), 0);
@@ -312,7 +319,7 @@ fn line_index_multi_line() {
 
 #[test]
 fn line_index_trailing_newline_creates_empty_last_line() {
-    let b = TextBuffer::from_text("abc\n");
+    let b = buffer("abc\n");
     assert_eq!(b.line_count(), 2);
     assert_eq!(b.line_start(0), 0);
     assert_eq!(b.line_start(1), 4);
@@ -321,7 +328,7 @@ fn line_index_trailing_newline_creates_empty_last_line() {
 
 #[test]
 fn line_index_tracks_utf16_starts_across_edits() {
-    let mut b = TextBuffer::from_text("a😀\nβ\n日本\n");
+    let mut b = buffer("a😀\nβ\n日本\n");
     assert_index_matches_text(&b);
     b.insert(1, "é\n🎉");
     assert_index_matches_text(&b);
@@ -337,7 +344,7 @@ fn line_index_tracks_utf16_starts_across_edits() {
 
 #[test]
 fn utf16_conversions_round_trip_and_round_up_inside_pairs() {
-    let b = TextBuffer::from_text("a😀\nβc");
+    let b = buffer("a😀\nβc");
     // a(0) 😀(1..5) \n(5) β(6..8) c(8); UTF-16: a 0, 😀 1..3, \n 3, β 4, c 5.
     for (byte, utf16) in [(0, 0), (1, 1), (5, 3), (6, 4), (8, 5), (9, 6)] {
         assert_eq!(b.utf16_of_offset(byte), utf16, "byte {byte}");
@@ -349,7 +356,7 @@ fn utf16_conversions_round_trip_and_round_up_inside_pairs() {
 
 #[test]
 fn line_index_insert_with_newlines_interior() {
-    let mut b = TextBuffer::from_text("abcdef"); // starts [0]
+    let mut b = buffer("abcdef"); // starts [0]
     b.insert(3, "X\nY");
     // "abcX\nYdef": a(0) b(1) c(2) X(3) \n(4) Y(5) d(6) e(7) f(8). len 9.
     assert_eq!(s(&b), "abcX\nYdef");
@@ -362,7 +369,7 @@ fn line_index_insert_with_newlines_interior() {
 #[test]
 fn line_index_insert_at_existing_line_start() {
     // Inserting right at a line start must preserve that line start.
-    let mut b = TextBuffer::from_text("ab\ncd"); // starts [0, 3]
+    let mut b = buffer("ab\ncd"); // starts [0, 3]
     b.insert(3, "x"); // "ab\nxcd"
     assert_eq!(s(&b), "ab\nxcd");
     assert_eq!(b.line_count(), 2);
@@ -373,7 +380,7 @@ fn line_index_insert_at_existing_line_start() {
 
 #[test]
 fn line_index_insert_newline_at_offset_zero() {
-    let mut b = TextBuffer::from_text("abc\ndef\nghi"); // [0, 4, 8]
+    let mut b = buffer("abc\ndef\nghi"); // [0, 4, 8]
     b.insert(0, "\n");
     // "\nabc\ndef\nghi" → \n(0) a(1) b(2) c(3) \n(4) d(5) e(6) f(7) \n(8) g(9) h(10) i(11)
     assert_eq!(s(&b), "\nabc\ndef\nghi");
@@ -383,7 +390,7 @@ fn line_index_insert_newline_at_offset_zero() {
 
 #[test]
 fn line_index_delete_removes_newline_in_span() {
-    let mut b = TextBuffer::from_text("abc\ndef\nghi"); // [0, 4, 8]
+    let mut b = buffer("abc\ndef\nghi"); // [0, 4, 8]
     // Delete "\ndef" (offsets 3..8), collapse to one line "abcghi"
     b.delete(3..8);
     assert_eq!(s(&b), "abcghi");
@@ -395,7 +402,7 @@ fn line_index_delete_removes_newline_in_span() {
 fn line_index_delete_to_end_keeps_trailing_empty_line() {
     // "ab\ncd" → delete [3, 5) (deletes "cd"), leaving "ab\n".
     // The trailing '\n' demarcates an empty final line.
-    let mut b = TextBuffer::from_text("ab\ncd"); // [0, 3]
+    let mut b = buffer("ab\ncd"); // [0, 3]
     b.delete(3..5);
     assert_eq!(s(&b), "ab\n");
     assert_eq!(b.line_count(), 2);
@@ -404,7 +411,7 @@ fn line_index_delete_to_end_keeps_trailing_empty_line() {
 
 #[test]
 fn line_index_delete_entire_buffer() {
-    let mut b = TextBuffer::from_text("ab\ncd\nef"); // [0, 3, 6]
+    let mut b = buffer("ab\ncd\nef"); // [0, 3, 6]
     b.delete(0..8);
     assert_eq!(s(&b), "");
     assert!(b.is_empty());
@@ -414,7 +421,7 @@ fn line_index_delete_entire_buffer() {
 
 #[test]
 fn line_index_delete_inside_one_line_no_change_to_index() {
-    let mut b = TextBuffer::from_text("ab\ncd\nef"); // [0, 3, 6]
+    let mut b = buffer("ab\ncd\nef"); // [0, 3, 6]
     b.delete(4..5); // delete 'd' from line 1 → "ab\nc\nef"
     assert_eq!(s(&b), "ab\nc\nef");
     assert_eq!(b.line_count(), 3);
@@ -423,7 +430,7 @@ fn line_index_delete_inside_one_line_no_change_to_index() {
 
 #[test]
 fn line_index_replace_with_multiline_text() {
-    let mut b = TextBuffer::from_text("abc\ndef\nghi"); // [0, 4, 8]
+    let mut b = buffer("abc\ndef\nghi"); // [0, 4, 8]
     // Replace "\ndef" → "X\nY": result "abcX\nYghi", starts [0, 5]
     b.replace(3..8, "X\nY");
     assert_eq!(s(&b), "abcX\nYghi");
@@ -433,7 +440,7 @@ fn line_index_replace_with_multiline_text() {
 
 #[test]
 fn line_index_replace_collapsing_lines() {
-    let mut b = TextBuffer::from_text("abc\ndef\nghi"); // [0, 4, 8]
+    let mut b = buffer("abc\ndef\nghi"); // [0, 4, 8]
     // Replace "\ndef\n" (offsets 3..8) with "": result "abcghi", 1 line.
     b.replace(3..8, "");
     assert_eq!(s(&b), "abcghi");
@@ -443,7 +450,7 @@ fn line_index_replace_collapsing_lines() {
 
 #[test]
 fn line_index_replace_inserts_new_lines_at_start() {
-    let mut b = TextBuffer::from_text("abc"); // [0]
+    let mut b = buffer("abc"); // [0]
     // Replace whole buffer with multi-line content.
     b.replace(0..3, "ab\ncd\nef");
     assert_eq!(s(&b), "ab\ncd\nef");
@@ -453,7 +460,7 @@ fn line_index_replace_inserts_new_lines_at_start() {
 
 #[test]
 fn line_index_append_newline_at_end() {
-    let mut b = TextBuffer::from_text("abc"); // [0]
+    let mut b = buffer("abc"); // [0]
     b.insert(3, "\n"); // "abc\n" → [0, 4]
     assert_eq!(b.line_count(), 2);
     assert_eq!(ls(&b), &[0, 4]);
@@ -463,13 +470,13 @@ fn line_index_append_newline_at_end() {
 
 #[test]
 fn position_at_empty_buffer_returns_none() {
-    let b = TextBuffer::new();
+    let b = buffer("");
     assert!(b.position_at(0).is_none());
 }
 
 #[test]
 fn position_at_zero_is_first_piece_offset_zero() {
-    let b = TextBuffer::from_text("abc");
+    let b = buffer("abc");
     let p = b.position_at(0).unwrap();
     assert_eq!(p.piece(), b.pieces()[0].id);
     assert_eq!(p.offset(), 0);
@@ -479,7 +486,7 @@ fn position_at_zero_is_first_piece_offset_zero() {
 #[test]
 fn position_at_end_is_last_piece_len_sticky_left() {
     // Single piece "abc": at==3 returns (piece0, 3).
-    let b = TextBuffer::from_text("abc");
+    let b = buffer("abc");
     let p = b.position_at(3).unwrap();
     assert_eq!(p.piece(), b.pieces()[0].id);
     assert_eq!(p.offset(), 3);
@@ -488,7 +495,7 @@ fn position_at_end_is_last_piece_len_sticky_left() {
 
 #[test]
 fn position_at_interior_of_piece() {
-    let b = TextBuffer::from_text("abcde");
+    let b = buffer("abcde");
     let p = b.position_at(2).unwrap();
     assert_eq!(p.piece(), b.pieces()[0].id);
     assert_eq!(p.offset(), 2);
@@ -503,7 +510,7 @@ fn position_at_piece_boundary_is_sticky_left() {
     //   piece C "X"  (id 4 — the latest insert)
     //   piece B "cd" (id 3)
     // Boundary between A and C is offset 2; sticky-left → (A, 2).
-    let mut b = TextBuffer::from_text("ab");
+    let mut b = buffer("ab");
     b.insert(2, "cd"); // "abcd": A=ab, B=cd
     b.insert(2, "X"); // "abXcd": elided inserts in front of B
     // Layout: pieces = [A(ab), X("X"), B(cd)]. Find offsets.
@@ -523,7 +530,7 @@ fn position_at_piece_boundary_is_sticky_left() {
 
 #[test]
 fn position_round_trips_through_resolve_for_all_offsets() {
-    let b = TextBuffer::from_text("ab\ncd\nef");
+    let b = buffer("ab\ncd\nef");
     for off in 0..=b.len() {
         let p = b.position_at(off).unwrap();
         assert_eq!(b.resolve(p), Some(off), "offset {off}");
@@ -532,7 +539,7 @@ fn position_round_trips_through_resolve_for_all_offsets() {
 
 #[test]
 fn resolve_unknown_piece_id_returns_none() {
-    let b = TextBuffer::from_text("abc");
+    let b = buffer("abc");
     let bogus = Position {
         piece: 999,
         offset: 0,
@@ -543,7 +550,7 @@ fn resolve_unknown_piece_id_returns_none() {
 #[test]
 fn resolve_offset_past_piece_len_returns_none() {
     // Construct a stale position past the piece's current length.
-    let b = TextBuffer::from_text("abc");
+    let b = buffer("abc");
     let stale = Position {
         piece: b.pieces()[0].id,
         offset: 99,
@@ -557,7 +564,7 @@ fn left_half_position_survives_interior_split_unchanged() {
     // left half retains id (len 2), right half is a fresh piece.
     // A position anchored to the left half stays valid and resolves
     // to the same byte offset.
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     let left_pos = b.position_at(1).unwrap(); // (id0, 1) — left half
     b.insert(2, "X");
     assert_eq!(s(&b), "heXllo");
@@ -570,7 +577,7 @@ fn right_half_position_becomes_stale_after_split() {
     // "hello" (id0, len 5). A position at offset 4 sits in the right
     // half of an interior split at offset 2: id0 is shortened to len 2,
     // so (id0, 4) is now stale (offset > current len).
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     let right_pos = b.position_at(4).unwrap(); // (id0, 4) — right half
     assert_eq!(right_pos.piece(), b.pieces()[0].id);
     assert_eq!(right_pos.offset(), 4);
@@ -583,7 +590,7 @@ fn right_half_position_becomes_stale_after_split() {
 fn position_in_deleted_piece_resolves_none() {
     // Build a multi-piece buffer so we can have the token anchored in
     // a piece that gets drained wholesale by a later delete.
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     b.insert(5, "world"); // pieces: id0 "hello", id1 "world"
     assert_eq!(s(&b), "helloworld");
     // Position anchored in id1 at offset 2 (= logical offset 7).
@@ -600,7 +607,7 @@ fn position_in_deleted_piece_resolves_none() {
 fn position_survives_unrelated_edit() {
     // A position is stable across edits elsewhere: insert at one end
     // of the buffer, position anchored at the other end stays valid.
-    let mut b = TextBuffer::from_text("abc");
+    let mut b = buffer("abc");
     let p = b.position_at(0).unwrap();
     b.insert(3, "XYZ");
     assert_eq!(s(&b), "abcXYZ");
@@ -611,7 +618,7 @@ fn position_survives_unrelated_edit() {
 
 #[test]
 fn edit_seq_starts_at_zero_and_increments() {
-    let mut b = TextBuffer::from_text("abc");
+    let mut b = buffer("abc");
     assert_eq!(b.edit_seq(), 0);
     b.insert(3, "X");
     assert_eq!(b.edit_seq(), 1);
@@ -625,7 +632,7 @@ fn edit_seq_starts_at_zero_and_increments() {
 
 #[test]
 fn edits_since_returns_incremental_slice() {
-    let mut b = TextBuffer::from_text("abc");
+    let mut b = buffer("abc");
     b.insert(3, "X");
     b.insert(0, "Y");
     let after_one = b.edit_seq() - 1;
@@ -640,7 +647,7 @@ fn edits_since_returns_incremental_slice() {
 
 #[test]
 fn discarding_edits_keeps_sequence_numbers() {
-    let mut b = TextBuffer::from_text("abc");
+    let mut b = buffer("abc");
     b.insert(3, "X");
     b.delete(0..1);
     b.discard_edits_before(1);
@@ -660,7 +667,7 @@ fn discarding_edits_keeps_sequence_numbers() {
 #[test]
 #[should_panic(expected = "were discarded")]
 fn reading_discarded_edits_panics() {
-    let mut b = TextBuffer::from_text("abc");
+    let mut b = buffer("abc");
     b.insert(3, "X");
     b.discard_edits_before(1);
     b.edits_since(0);
@@ -668,7 +675,7 @@ fn reading_discarded_edits_panics() {
 
 #[test]
 fn insert_emits_insert_event_with_correct_at_and_len() {
-    let mut b = TextBuffer::from_text("abc");
+    let mut b = buffer("abc");
     // Insert at the very end: boundary-elided, no split.
     b.insert(3, "XY");
     let edits = b.edits_since(0);
@@ -690,7 +697,7 @@ fn insert_emits_insert_event_with_correct_at_and_len() {
 
 #[test]
 fn contiguous_typing_coalesces_into_one_piece() {
-    let mut b = TextBuffer::new();
+    let mut b = buffer("");
     for (at, ch) in "hello".char_indices() {
         b.insert(at, &ch.to_string());
     }
@@ -713,7 +720,7 @@ fn contiguous_typing_coalesces_into_one_piece() {
 #[test]
 fn inserts_not_at_the_sink_end_do_not_coalesce() {
     // Original-backed pieces never extend.
-    let mut b = TextBuffer::from_text("ab");
+    let mut b = buffer("ab");
     b.insert(2, "c");
     assert_eq!(b.pieces().len(), 2);
     // A typed piece no longer ends at the sink once something else was
@@ -734,7 +741,7 @@ fn inserts_not_at_the_sink_end_do_not_coalesce() {
 
 #[test]
 fn interior_insert_emits_one_split() {
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     let id0 = b.pieces()[0].id;
     b.insert(2, "X"); // strict interior split at offset 2
     let edits = b.edits_since(0);
@@ -756,7 +763,7 @@ fn interior_insert_emits_one_split() {
 
 #[test]
 fn boundary_insert_emits_no_splits() {
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     b.insert(0, "X"); // boundary, elided
     match &b.edits_since(0)[0] {
         BufferEdit::Insert { splits, .. } => {
@@ -775,7 +782,7 @@ fn boundary_insert_emits_no_splits() {
 
 #[test]
 fn delete_emits_delete_event_with_correct_range() {
-    let mut b = TextBuffer::from_text("hello world");
+    let mut b = buffer("hello world");
     // Delete the whole content: both ends are piece-boundary-elided,
     // so the event carries the correct `range` and zero splits.
     b.delete(0..11);
@@ -791,7 +798,7 @@ fn delete_emits_delete_event_with_correct_range() {
 
 #[test]
 fn delete_with_two_interior_ends_emits_two_splits() {
-    let mut b = TextBuffer::from_text("abcdefghij");
+    let mut b = buffer("abcdefghij");
     let id0 = b.pieces()[0].id;
     // Two interior splits: range.start=2 on the original piece, and
     // range.end=8 on the right half (R1) created by the first split.
@@ -817,7 +824,7 @@ fn delete_with_two_interior_ends_emits_two_splits() {
 
 #[test]
 fn replace_emits_delete_then_insert_pair() {
-    let mut b = TextBuffer::from_text("hello world");
+    let mut b = buffer("hello world");
     b.replace(0..5, "goodbye");
     let edits = b.edits_since(0);
     assert_eq!(edits.len(), 2);
@@ -842,7 +849,7 @@ fn replace_emits_delete_then_insert_pair() {
 /// the original token pointed at.
 #[test]
 fn stale_right_half_position_remaps_via_edit_log() {
-    let mut b = TextBuffer::from_text("hello");
+    let mut b = buffer("hello");
     // Token at byte offset 3 (the second 'l').
     let original = b.position_at(3).unwrap();
     assert_eq!(original.offset(), 3);
@@ -913,7 +920,7 @@ fn remap_walks_multiple_splits_in_order() {
     // right half (which became a fresh piece) is split again later.
     // A position at the far right of the original piece should
     // remap through both splits.
-    let mut b = TextBuffer::from_text("abcdefghij"); // id0, len 10
+    let mut b = buffer("abcdefghij"); // id0, len 10
     let original = b.position_at(9).unwrap(); // anchored at id0, offset 9
     // Split at offset 2: id0 shortens to 2; right half (offsets 2..10) becomes a fresh piece R1.
     b.insert(2, "X"); // "abXcdefghij"
@@ -936,8 +943,8 @@ fn remap_walks_multiple_splits_in_order() {
 
 #[test]
 fn full_add_tail_seals_and_stops_coalescing() {
-    let mut b = TextBuffer::new();
-    b.insert(0, &"a".repeat(ADD_CHUNK_SIZE - 1));
+    let mut b = buffer("");
+    b.insert(0, &"a".repeat(CHUNK_SIZE - 1));
     assert!(b.backings.sealed.is_empty());
     b.insert(b.len(), "b");
     assert_eq!(b.backings.sealed.len(), 1, "a full tail seals");
@@ -947,21 +954,21 @@ fn full_add_tail_seals_and_stops_coalescing() {
     b.insert(b.len(), "c");
     b.insert(b.len(), "d");
     assert_eq!(b.pieces().len(), 2, "typing starts a piece in the new tail");
-    assert_eq!(b.read_range(ADD_CHUNK_SIZE - 1..b.len()), "bcd");
+    assert_eq!(b.read_range(CHUNK_SIZE - 1..b.len()), "bcd");
 
-    b.insert(1, &"z".repeat(3 * ADD_CHUNK_SIZE));
+    b.insert(1, &"z".repeat(3 * CHUNK_SIZE));
     assert_eq!(
         b.backings.sealed.len(),
         2,
         "an oversized insert seals at once"
     );
-    assert_eq!(b.len(), 4 * ADD_CHUNK_SIZE + 2);
+    assert_eq!(b.len(), 4 * CHUNK_SIZE + 2);
     assert_eq!(b.read_range(0..3), "azz");
 }
 
 #[test]
 fn many_pieces_grow_and_shrink_the_tree() {
-    let mut b = TextBuffer::from_text("line\n".repeat(3000));
+    let mut b = buffer("line\n".repeat(3000));
     for line in (0..3000).rev() {
         b.insert(line * 5 + 2, "x");
     }

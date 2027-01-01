@@ -1,5 +1,5 @@
 use super::*;
-use crate::buffer::ADD_CHUNK_SIZE;
+use crate::buffer::tests::{CHUNK_SIZE, buffer};
 
 fn whole(snapshot: &TextSnapshot) -> String {
     snapshot.read_range(0..snapshot.len())
@@ -25,7 +25,7 @@ fn snapshot_is_send_and_sync() {
 
 #[test]
 fn empty_buffer_snapshot() {
-    let snapshot = TextBuffer::new().snapshot();
+    let snapshot = buffer("").snapshot();
     assert!(snapshot.is_empty());
     assert_eq!(whole(&snapshot), "");
     assert_eq!(snapshot.chunk_at(0), "");
@@ -33,7 +33,7 @@ fn empty_buffer_snapshot() {
 
 #[test]
 fn snapshot_is_unchanged_by_later_edits() {
-    let mut b = TextBuffer::from_text("fn main() {}\n");
+    let mut b = buffer("fn main() {}\n");
     b.insert(11, "\n    let");
     let snapshot = b.snapshot();
     let text = whole(&snapshot);
@@ -42,7 +42,7 @@ fn snapshot_is_unchanged_by_later_edits() {
     b.insert(19, " x = 1;");
     b.insert(3, "αβ");
     b.delete(0..2);
-    b.insert(b.len(), &"y".repeat(ADD_CHUNK_SIZE));
+    b.insert(b.len(), &"y".repeat(CHUNK_SIZE));
     b.replace(0..b.len(), "gone");
 
     assert_eq!(whole(&snapshot), text);
@@ -52,7 +52,7 @@ fn snapshot_is_unchanged_by_later_edits() {
 
 #[test]
 fn chunk_at_reads_from_inside_a_piece() {
-    let mut b = TextBuffer::from_text("hello world");
+    let mut b = buffer("hello world");
     b.insert(5, ",");
     let snapshot = b.snapshot();
     assert_eq!(snapshot.chunk_at(0), "hello");

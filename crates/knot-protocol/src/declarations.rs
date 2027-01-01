@@ -238,7 +238,6 @@ impl DeclaredRequest {
         self.arguments.provider_mutation()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn new<H: Handler>(arguments: H::Arguments) -> Self {
         let descriptor = registry().get(H::NAME).expect("registered handler");
         assert_eq!((descriptor.handler_type)(), std::any::TypeId::of::<H>());
@@ -271,7 +270,6 @@ pub struct OperationDescriptor {
     /// The TypeScript type of the operation's arguments, if it takes any.
     pub typescript: fn(&mut crate::arguments::NamedTypes) -> Option<String>,
     context_type: fn() -> std::any::TypeId,
-    #[cfg(any(test, feature = "test-support"))]
     handler_type: fn() -> std::any::TypeId,
     argument_type: fn() -> std::any::TypeId,
 }
@@ -314,7 +312,6 @@ impl OperationDescriptor {
             error_codes: H::Error::codes,
             typescript: H::Arguments::typescript,
             context_type: std::any::TypeId::of::<H::Context>,
-            #[cfg(any(test, feature = "test-support"))]
             handler_type: std::any::TypeId::of::<H>,
             argument_type: std::any::TypeId::of::<H::Arguments>,
         }

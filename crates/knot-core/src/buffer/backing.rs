@@ -11,7 +11,7 @@ use std::mem;
 use std::sync::Arc;
 
 use super::locator::Locator;
-use super::{ADD_CHUNK_SIZE, Backing, Piece};
+use super::{Backing, Piece};
 
 /// Start of one line within a backing, as UTF-8 byte and UTF-16 code-unit
 /// offsets from the backing's start.
@@ -31,6 +31,8 @@ pub(super) struct Backings {
     /// Unsealed end of the add sink. Appended spans are never overwritten or
     /// moved; only new bytes go at the end.
     pub tail: String,
+    /// Length at which `tail` is sealed.
+    chunk_size: usize,
     /// UTF-16 length of `tail`.
     tail_utf16: usize,
     /// Line starts after each `'\n'`, per backing: the original text, then
@@ -39,13 +41,14 @@ pub(super) struct Backings {
 }
 
 impl Backings {
-    pub fn new(original: Arc<str>) -> Self {
+    pub fn new(original: Arc<str>, chunk_size: usize) -> Self {
         let mut starts = Vec::new();
         scan_line_starts(&original, LineStart { byte: 0, utf16: 0 }, &mut starts);
         Backings {
             original,
             sealed: Arc::from(Vec::new()),
             tail: String::new(),
+            chunk_size,
             tail_utf16: 0,
             lines: vec![starts, Vec::new()],
         }
@@ -93,10 +96,10 @@ impl Backings {
         (start, breaks, utf16)
     }
 
-    /// Seal the tail into an immutable chunk once it reaches
-    /// `ADD_CHUNK_SIZE`; the tail's line index moves with it.
+    /// Seal the tail into an immutable chunk once it reaches the chunk size;
+    /// the tail's line index moves with it.
     pub fn seal_full_tail(&mut self) {
-        if self.tail.len() < ADD_CHUNK_SIZE {
+        if self.tail.len() < self.chunk_size {
             return;
         }
         let mut chunks = self.sealed.to_vec();

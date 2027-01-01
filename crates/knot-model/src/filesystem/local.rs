@@ -13,6 +13,9 @@ use super::{
 };
 use crate::resource::ResourceUri;
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+
 /// A provider for one trusted local folder.
 ///
 /// Containment is lexical. Filesystem operations follow symlinks, including
@@ -21,7 +24,7 @@ use crate::resource::ResourceUri;
 pub struct LocalFileSystemProvider {
     root: Option<ResourceUri>,
     mutation_lock: Arc<Mutex<()>>,
-    trash: Trash,
+    trash: Arc<dyn Trash>,
     /// Whether a watch listens to the operating system. Starting an OS watch
     /// takes about 100 ms on macOS, so test providers leave it off unless a
     /// test needs real file events.
@@ -29,87 +32,28 @@ pub struct LocalFileSystemProvider {
 }
 
 /// Where a delete that is not permanent puts the entry.
-#[derive(Clone)]
-enum Trash {
-    /// The operating system's trash.
-    System,
-    /// A scratch directory owned by the provider, so tests never touch the
-    /// user's trash.
-    #[cfg(any(test, feature = "test-support"))]
-    Scratch(Arc<tempfile::TempDir>),
+trait Trash: Send + Sync {
+    fn put(&self, path: &Path) -> Result<(), ResourceError>;
 }
 
-impl Trash {
+/// The operating system's trash.
+struct SystemTrash;
+
+impl Trash for SystemTrash {
     fn put(&self, path: &Path) -> Result<(), ResourceError> {
-        match self {
-            Self::System => trash::delete(path).map_err(|error| ResourceError::io("trash", error)),
-            #[cfg(any(test, feature = "test-support"))]
-            Self::Scratch(directory) => {
-                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-                let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let name = path.file_name().unwrap_or_default().to_string_lossy();
-                // The scratch directory can sit on another filesystem than the
-                // entry, where a rename fails; the entry is then removed, which
-                // is all a test can observe of a trash.
-                std::fs::rename(path, directory.path().join(format!("{n}-{name}")))
-                    .or_else(|_| {
-                        if path.is_dir() {
-                            std::fs::remove_dir_all(path)
-                        } else {
-                            std::fs::remove_file(path)
-                        }
-                    })
-                    .map_err(|error| ResourceError::io("trash", error))
-            }
-        }
+        trash::delete(path).map_err(|error| ResourceError::io("trash", error))
     }
 }
 
 impl LocalFileSystemProvider {
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn new(root_path: impl AsRef<Path>) -> Result<Self, ResourceError> {
-        let root_path = root_path.as_ref().to_path_buf();
-        if !root_path.is_absolute() {
-            return Err(ResourceError::InvalidUri {
-                uri: root_path.display().to_string(),
-                reason: "local provider root must be an absolute path".into(),
-            });
-        }
-        let root_url = Url::from_file_path(&root_path).map_err(|_| ResourceError::InvalidUri {
-            uri: root_path.display().to_string(),
-            reason: "local provider root cannot be represented as a file URI".into(),
-        })?;
-        let root = normalize_file_uri(ResourceUri::from_url(root_url))?;
-        Ok(Self {
-            root: Some(root),
-            mutation_lock: Arc::default(),
-            trash: Self::scratch_trash()?,
-            os_events: true,
-        })
-    }
-
     /// Creates the application-wide provider for user-selected local resources.
     /// Workspace containment remains a workspace consumer concern.
     pub fn unrestricted() -> Self {
         Self {
             root: None,
             mutation_lock: Arc::default(),
-            trash: Trash::System,
+            trash: Arc::new(SystemTrash),
             os_events: true,
-        }
-    }
-
-    /// Like [`unrestricted`](Self::unrestricted), but a delete that is not
-    /// permanent moves the entry to a scratch directory that lives as long as
-    /// the provider.
-    ///
-    /// Its watches report nothing until [`with_os_events`](Self::with_os_events).
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn unrestricted_with_scratch_trash() -> Self {
-        Self {
-            trash: Self::scratch_trash().expect("a scratch trash directory"),
-            os_events: false,
-            ..Self::unrestricted()
         }
     }
 
@@ -120,13 +64,6 @@ impl LocalFileSystemProvider {
             os_events: true,
             ..self
         }
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    fn scratch_trash() -> Result<Trash, ResourceError> {
-        tempfile::tempdir()
-            .map(|directory| Trash::Scratch(Arc::new(directory)))
-            .map_err(|error| ResourceError::io("trash", error))
     }
 
     #[cfg(any(test, feature = "test-support"))]

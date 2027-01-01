@@ -130,12 +130,7 @@ mod tree;
 ///
 /// Snapshots copy the tail, so this bounds their per-call copy; a single
 /// larger insert seals as soon as it is appended.
-#[cfg(not(test))]
 const ADD_CHUNK_SIZE: usize = 16 * 1024;
-
-/// Tests use small chunks, so a few inserts seal them.
-#[cfg(test)]
-const ADD_CHUNK_SIZE: usize = 256;
 
 /// Monotonically-issued identity for each `TextBuffer` instance.
 ///
@@ -366,9 +361,15 @@ impl TextBuffer {
     /// references the whole span. The `Add` sink starts empty. No `\r`
     /// normalization is performed — the bytes are stored verbatim.
     pub fn from_text(text: impl Into<Arc<str>>) -> Self {
+        Self::with_chunk_size(text, ADD_CHUNK_SIZE)
+    }
+
+    /// [`from_text`](Self::from_text), sealing the `Add` sink's tail at
+    /// `chunk_size` bytes.
+    fn with_chunk_size(text: impl Into<Arc<str>>, chunk_size: usize) -> Self {
         let original = text.into();
         let len = original.len();
-        let backings = Backings::new(original);
+        let backings = Backings::new(original, chunk_size);
         let mut buf = TextBuffer {
             instance_id: NEXT_BUFFER_ID.fetch_add(1, Ordering::Relaxed),
             backings,

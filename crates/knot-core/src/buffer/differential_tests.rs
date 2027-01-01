@@ -4,6 +4,7 @@
 //! minimal sequence of edits. Chunks are small under test, so a few large
 //! inserts seal add chunks.
 
+use super::tests::{CHUNK_SIZE, buffer};
 use super::*;
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -357,7 +358,7 @@ proptest! {
         initial in initial_text(),
         ops in vec(op(true), 1..=40),
     ) {
-        let mut b = TextBuffer::from_text(initial.as_str());
+        let mut b = buffer(initial.as_str());
         let mut model = initial;
         for op in &ops {
             apply(&mut b, &mut model, op);
@@ -379,7 +380,7 @@ proptest! {
             4..=12,
         ),
     ) {
-        let mut b = TextBuffer::from_text(initial.as_str());
+        let mut b = buffer(initial.as_str());
         let mut model = initial;
         let mut inserted = 0;
         for op in &ops {
@@ -387,7 +388,7 @@ proptest! {
             b.validate();
             check_buffer(&b, &model);
         }
-        if inserted >= ADD_CHUNK_SIZE {
+        if inserted >= CHUNK_SIZE {
             prop_assert!(!b.backings.sealed.is_empty(), "{inserted} bytes inserted, none sealed");
         }
     }
@@ -399,7 +400,7 @@ proptest! {
         initial in initial_text(),
         steps in vec((op(true), any::<bool>()), 1..=30),
     ) {
-        let mut b = TextBuffer::from_text(initial.as_str());
+        let mut b = buffer(initial.as_str());
         let mut model = initial;
         let mut snapshots = vec![(b.snapshot(), model.clone())];
         for (op, snap) in &steps {
@@ -423,7 +424,7 @@ proptest! {
         initial in initial_text(),
         ops in vec(op(false), 1..=30),
     ) {
-        let mut b = TextBuffer::from_text(initial.as_str());
+        let mut b = buffer(initial.as_str());
         let mut model = initial;
         let mut tracked: Vec<Tracked> = Vec::new();
         for op in &ops {
@@ -455,7 +456,7 @@ proptest! {
             }
         }
 
-        let mut b = TextBuffer::from_text(initial.as_str());
+        let mut b = buffer(initial.as_str());
         let mut text = initial;
         for op in &ops {
             let seq = b.edit_seq();
