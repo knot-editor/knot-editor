@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui::{AppContext, Subscription, TestAppContext};
 
-use super::{EditSession, TreeView, TreeViewEvent};
+use super::{DropCommands, EditSession, TreeView, TreeViewEvent};
 use knot_model::tree::{EditTarget, TreeProviderIdentity};
 use knot_protocol::{
     CommandArgumentValue, ExtensionId, ExtensionLifecycleId, TreeAction, TreeChildrenPage,
@@ -763,7 +763,10 @@ impl DragFixture {
         fixture
             .window
             .update(cx, |tree, _, _| {
-                tree.set_drop_command(Some("example.drop".into()));
+                tree.set_drop_commands(DropCommands {
+                    rows: Some("example.drop".into()),
+                    files: Some("example.dropFiles".into()),
+                });
             })
             .unwrap();
         let mut rows = Vec::new();
@@ -859,6 +862,39 @@ impl DragFixture {
         self.move_to(cx, end, modifiers);
         self.release(cx, end, modifiers);
         settle(cx);
+    }
+
+    /// Drag files of another application into the window, over `at`.
+    fn enter_files(&self, cx: &mut TestAppContext, at: gpui::Point<gpui::Pixels>) {
+        let paths = ["/tmp/a b.txt", "/tmp/folder"].map(std::path::PathBuf::from);
+        self.file_event(
+            cx,
+            gpui::FileDropEvent::Entered {
+                position: at,
+                paths: gpui::ExternalPaths(paths.into_iter().collect()),
+            },
+        );
+    }
+
+    fn file_event(&self, cx: &mut TestAppContext, event: gpui::FileDropEvent) {
+        let mut visual = gpui::VisualTestContext::from_window(self.fixture.window.into(), cx);
+        visual.simulate_event(event);
+        drop(visual);
+        draw(cx, self.fixture.window);
+    }
+
+    fn expanded(&self, cx: &mut TestAppContext, id: &str) -> bool {
+        self.fixture
+            .window
+            .update(cx, |tree, _, _| tree.state.is_expanded(id))
+            .unwrap()
+    }
+
+    fn top(&self, cx: &mut TestAppContext) -> usize {
+        self.fixture
+            .window
+            .update(cx, |tree, _, _| tree.list.logical_scroll_top().item_ix)
+            .unwrap()
     }
 
     fn dragging(&self, cx: &mut TestAppContext) -> bool {
@@ -1074,6 +1110,100 @@ fn a_drag_near_the_bottom_edge_scrolls_the_list(cx: &mut TestAppContext) {
     let settled = top(cx);
     advance(cx, super::drag::EDGE_TICK * 5);
     assert_eq!(top(cx), settled);
+}
+
+#[gpui::test]
+fn files_dropped_on_a_target_run_the_file_drop_command(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    let at = drag.center(cx, 0);
+    drag.enter_files(cx, at);
+    drag.file_event(cx, gpui::FileDropEvent::Submit { position: at });
+    let expected = serde_json::json!({
+        "files": ["file:///tmp/a%20b.txt", "file:///tmp/folder"],
+        "target": { "id": "dir", "arguments": "args-dir" },
+    });
+    assert_eq!(
+        *drag.commands.borrow(),
+        [("example.dropFiles".to_owned(), expected.into())]
+    );
+    // The drop ends the hover that would expand the row.
+    advance(cx, super::drag::EXPAND_DELAY * 2);
+    assert!(!drag.expanded(cx, "dir"));
+}
+
+#[gpui::test]
+fn files_dropped_on_a_row_that_is_no_target_do_nothing(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    let at = drag.center(cx, 2);
+    drag.enter_files(cx, at);
+    drag.file_event(cx, gpui::FileDropEvent::Submit { position: at });
+    assert!(drag.commands.borrow().is_empty());
+}
+
+#[gpui::test]
+fn a_tree_without_a_file_drop_command_ignores_files(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    drag.fixture
+        .window
+        .update(cx, |tree, _, cx| {
+            tree.set_drop_commands(DropCommands {
+                rows: Some("example.drop".into()),
+                files: None,
+            });
+            cx.notify();
+        })
+        .unwrap();
+    draw(cx, drag.fixture.window);
+    let at = drag.center(cx, 0);
+    drag.enter_files(cx, at);
+    advance(cx, super::drag::EXPAND_DELAY * 2);
+    assert!(!drag.expanded(cx, "dir"));
+    drag.file_event(cx, gpui::FileDropEvent::Submit { position: at });
+    assert!(drag.commands.borrow().is_empty());
+}
+
+#[gpui::test]
+fn files_resting_on_a_collapsed_target_expand_it(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    let at = drag.center(cx, 0);
+    // Leaving the window forgets the hover, and coming back starts it again.
+    drag.enter_files(cx, at);
+    advance(cx, super::drag::EXPAND_DELAY / 2);
+    drag.file_event(cx, gpui::FileDropEvent::Exited);
+    advance(cx, super::drag::EXPAND_DELAY * 2);
+    assert!(!drag.expanded(cx, "dir"));
+    drag.enter_files(cx, at);
+    advance(cx, super::drag::EXPAND_DELAY * 2);
+    assert!(drag.expanded(cx, "dir"));
+}
+
+#[gpui::test]
+fn files_near_the_bottom_edge_scroll_the_list_until_the_drag_ends(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    let rows = (0..300).map(|n| plain(&format!("r{n}"))).collect();
+    drag.fixture.load(cx, rows);
+    let bottom = drag
+        .fixture
+        .window
+        .update(cx, |tree, _, _| tree.list.viewport_bounds().bottom())
+        .unwrap();
+    let edge = gpui::point(drag.center(cx, 0).x, bottom - gpui::px(4.));
+    // No row here takes the drop, so only the end of the drag stops it.
+    for end in [
+        gpui::FileDropEvent::Exited,
+        gpui::FileDropEvent::Submit { position: edge },
+    ] {
+        let before = drag.top(cx);
+        drag.enter_files(cx, edge);
+        for _ in 0..10 {
+            advance(cx, super::drag::EDGE_TICK);
+        }
+        assert!(drag.top(cx) > before);
+        drag.file_event(cx, end);
+        let settled = drag.top(cx);
+        advance(cx, super::drag::EDGE_TICK * 5);
+        assert_eq!(drag.top(cx), settled);
+    }
 }
 
 impl EditFixture {

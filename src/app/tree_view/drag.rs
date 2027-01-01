@@ -1,8 +1,10 @@
-//! Dragging a row onto another row of the same tree.
+//! Dragging a row, or files of another application, onto a row of a tree.
 //!
-//! A `draggable` row starts a drag; a `dropTarget` row accepts it. Dropping
-//! runs the tree's `drop` command, which decides what the drop means.
+//! A `draggable` row starts a drag; a `dropTarget` row accepts it, along with
+//! files. Dropping runs the tree's `drop` or `dropFiles` command, which decides
+//! what the drop means.
 
+use std::path::Path;
 use std::time::Duration;
 
 use gpui::{prelude::FluentBuilder, *};
@@ -13,6 +15,7 @@ use super::{
 };
 use crate::app::convert::ThemePaint as _;
 use crate::app::zoom;
+use knot_model::entry::OpenRequest;
 
 /// How long a drag rests on a collapsed target before it expands.
 pub(super) const EXPAND_DELAY: Duration = Duration::from_millis(700);
@@ -56,11 +59,26 @@ impl Render for TreeDragLabel {
     }
 }
 
+/// The commands a contribution runs for drops on its trees.
+#[derive(Clone, Default)]
+pub(crate) struct DropCommands {
+    /// For another row of the tree.
+    pub(crate) rows: Option<String>,
+    /// For files of another application.
+    pub(crate) files: Option<String>,
+}
+
+/// What the `dropTarget` rows of a tree accept.
+#[derive(Clone, Copy)]
+pub(super) struct TakesDrops {
+    pub(super) rows: bool,
+    pub(super) files: bool,
+}
+
 /// Drag and drop state of a tree.
 #[derive(Default)]
 pub(super) struct DragState {
-    /// The `drop` command of the contribution.
-    pub(super) command: Option<String>,
+    commands: DropCommands,
     /// The row the pointer rests on, and a count that invalidates its timer.
     hover: Option<String>,
     hover_epoch: u64,
@@ -75,7 +93,7 @@ pub(super) fn row_hooks(
     entity: &Entity<TreeView>,
     item: &TreeItem,
     view: ViewId,
-    can_drop: bool,
+    takes: TakesDrops,
     highlight: Hsla,
 ) -> Stateful<Div> {
     let id = item.id.clone();
@@ -100,14 +118,52 @@ pub(super) fn row_hooks(
             })
         })
     });
-    if !(can_drop && item.drop_target) {
+    if !item.drop_target {
         return row;
     }
-    let accepts = move |drag: &TreeDrag| drag.view == view && drag.id != id;
-    let target = item.id.clone();
+    let target = &item.id;
+    row.when(takes.rows, |row| {
+        let accepts = move |drag: &TreeDrag| drag.view == view && drag.id != id;
+        target_hooks(
+            row,
+            entity,
+            target,
+            highlight,
+            accepts,
+            |tree, drag, target, window, cx| {
+                tree.drop_on(drag, target, window.modifiers().alt, cx);
+            },
+        )
+    })
+    .when(takes.files, |row| {
+        target_hooks(
+            row,
+            entity,
+            target,
+            highlight,
+            |_: &ExternalPaths| true,
+            |tree, files, target, _, cx| {
+                // No label ends the drag of another application.
+                tree.end_drag(cx);
+                tree.drop_files_on(files, target, cx);
+            },
+        )
+    })
+}
+
+/// Make `row` the target `target` of the drags of a `T` it `accepts`.
+fn target_hooks<T: 'static>(
+    row: Stateful<Div>,
+    entity: &Entity<TreeView>,
+    target: &str,
+    highlight: Hsla,
+    accepts: impl Fn(&T) -> bool + Clone + 'static,
+    drop: impl Fn(&mut TreeView, &T, &str, &mut Window, &mut Context<TreeView>) + 'static,
+) -> Stateful<Div> {
+    let target = target.to_owned();
     let hovered = entity.clone();
     let dropped = entity.clone();
-    row.drag_over::<TreeDrag>({
+    row.drag_over::<T>({
         let accepts = accepts.clone();
         move |style, drag, _, _| {
             if accepts(drag) {
@@ -117,7 +173,7 @@ pub(super) fn row_hooks(
             }
         }
     })
-    .on_drag_move::<TreeDrag>({
+    .on_drag_move::<T>({
         let target = target.clone();
         let accepts = accepts.clone();
         move |event, _, cx| {
@@ -128,15 +184,25 @@ pub(super) fn row_hooks(
             hovered.update(cx, |tree, cx| tree.drag_hover(&target, inside, cx));
         }
     })
-    .on_drop::<TreeDrag>(move |drag, window, cx| {
+    .on_drop::<T>(move |drag, window, cx| {
         if accepts(drag) {
-            let copy = window.modifiers().alt;
             dropped.update(cx, |tree, cx| {
                 tree.focus_handle(cx).focus(window, cx);
-                tree.drop_on(drag, &target, copy, cx);
+                drop(tree, drag, &target, window, cx);
             });
         }
     })
+}
+
+/// A row as the commands of drops receive it.
+fn row_argument(id: &str, arguments: &CommandArgumentValue) -> CommandArgumentValue {
+    CommandArgumentValue::Object(
+        [
+            ("id".to_owned(), CommandArgumentValue::String(id.to_owned())),
+            ("arguments".to_owned(), arguments.clone()),
+        ]
+        .into(),
+    )
 }
 
 /// The scroll direction a drag at `y` asks of a list spanning `bounds`.
@@ -151,28 +217,41 @@ fn edge_direction(bounds: Bounds<Pixels>, y: Pixels) -> i8 {
 }
 
 impl TreeView {
-    /// Set the command a drop runs; none when the tree takes no drops.
-    pub(crate) fn set_drop_command(&mut self, command: Option<String>) {
-        self.drag.command = command;
+    /// Set the commands drops run.
+    pub(crate) fn set_drop_commands(&mut self, commands: DropCommands) {
+        self.drag.commands = commands;
     }
 
-    /// Whether rows of this tree accept drops.
-    pub(super) fn takes_drops(&self) -> bool {
-        self.drag.command.is_some() && self.state.provider().is_some()
+    /// What the target rows of this tree accept now.
+    pub(super) fn takes_drops(&self) -> TakesDrops {
+        let provided = self.state.provider().is_some();
+        TakesDrops {
+            rows: provided && self.drag.commands.rows.is_some(),
+            files: provided && self.drag.commands.files.is_some(),
+        }
     }
 
-    /// The pointer of a drag moved over the tree, which scrolls it near an
-    /// edge.
-    pub(super) fn drag_moved(
+    /// The pointer of a row's drag moved.
+    pub(super) fn row_drag_moved(
         &mut self,
         drag: &TreeDrag,
         bounds: Bounds<Pixels>,
         position: Point<Pixels>,
         cx: &mut Context<Self>,
     ) {
-        if drag.view != self.state.view() {
-            return;
+        if drag.view == self.state.view() {
+            self.drag_moved(bounds, position, cx);
         }
+    }
+
+    /// The pointer of a drag this tree accepts moved, which scrolls the list
+    /// near an edge.
+    pub(super) fn drag_moved(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        position: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
         self.drag.edge = if bounds.contains(&position) {
             edge_direction(bounds, position.y)
         } else {
@@ -186,7 +265,8 @@ impl TreeView {
                 cx.background_executor().timer(EDGE_TICK).await;
                 let scrolling = this.update(cx, |tree, cx| {
                     let direction = tree.drag.edge;
-                    if direction == 0 {
+                    // A drag of files can end where the tree hears nothing.
+                    if direction == 0 || !cx.has_active_drag() {
                         tree.drag.edge_task = None;
                         return false;
                     }
@@ -238,29 +318,57 @@ impl TreeView {
 
     /// Run the drop command for `drag` dropped onto row `target`.
     fn drop_on(&mut self, drag: &TreeDrag, target: &str, copy: bool, cx: &mut Context<Self>) {
-        let (Some(provider), Some(command)) = (self.state.provider(), self.drag.command.clone())
-        else {
-            return;
-        };
-        let Some(target_item) = self.state.item(target).filter(|item| item.drop_target) else {
-            return;
-        };
-        let row = |id: &str, arguments: &CommandArgumentValue| {
-            CommandArgumentValue::Object(
-                [
-                    ("id".to_owned(), CommandArgumentValue::String(id.to_owned())),
-                    ("arguments".to_owned(), arguments.clone()),
-                ]
-                .into(),
-            )
-        };
-        let arguments = CommandArgumentValue::Object(
+        let source = row_argument(&drag.id, &drag.arguments);
+        self.run_drop(
+            self.drag.commands.rows.clone(),
+            target,
             [
-                ("source".to_owned(), row(&drag.id, &drag.arguments)),
-                ("target".to_owned(), row(target, &target_item.arguments)),
+                ("source".to_owned(), source),
                 ("copy".to_owned(), CommandArgumentValue::Boolean(copy)),
-            ]
-            .into(),
+            ],
+            cx,
+        );
+    }
+
+    /// Run the file drop command for `files` dropped onto row `target`.
+    fn drop_files_on(&mut self, files: &ExternalPaths, target: &str, cx: &mut Context<Self>) {
+        let uris = files
+            .paths()
+            .iter()
+            .filter_map(|path| OpenRequest::from_path(path, Path::new("/")).ok())
+            .map(|request| CommandArgumentValue::String(request.uri().to_string()))
+            .collect::<Vec<_>>();
+        if uris.is_empty() {
+            return;
+        }
+        self.run_drop(
+            self.drag.commands.files.clone(),
+            target,
+            [("files".to_owned(), CommandArgumentValue::Array(uris))],
+            cx,
+        );
+    }
+
+    /// Run `command` for a drop onto row `target`, which joins its `fields`.
+    fn run_drop<const N: usize>(
+        &mut self,
+        command: Option<String>,
+        target: &str,
+        fields: [(String, CommandArgumentValue); N],
+        cx: &mut Context<Self>,
+    ) {
+        let (Some(provider), Some(command)) = (self.state.provider(), command) else {
+            return;
+        };
+        let Some(item) = self.state.item(target).filter(|item| item.drop_target) else {
+            return;
+        };
+        let target = row_argument(target, &item.arguments);
+        let arguments = CommandArgumentValue::Object(
+            fields
+                .into_iter()
+                .chain([("target".to_owned(), target)])
+                .collect(),
         );
         cx.emit(TreeViewEvent::InvokeCommand {
             provider,
@@ -273,8 +381,8 @@ impl TreeView {
         });
     }
 
-    /// The drag ended, by a drop or a cancel.
-    fn end_drag(&mut self, cx: &mut Context<Self>) {
+    /// The drag ended, by a drop or a cancel, or left the window.
+    pub(super) fn end_drag(&mut self, cx: &mut Context<Self>) {
         self.drag.hover = None;
         self.drag.hover_epoch += 1;
         self.drag.edge = 0;

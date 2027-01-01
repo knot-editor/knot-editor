@@ -792,7 +792,8 @@ pub struct TreeItem {
     /// The row can be dragged onto a `drop_target` row of its tree.
     #[argument(default)]
     pub draggable: bool,
-    /// A dragged row can be dropped onto this row.
+    /// A dragged row, or files of another application, can be dropped onto
+    /// this row.
     #[argument(default)]
     pub drop_target: bool,
     /// The resource the row stands for: commands invoked on the row act on

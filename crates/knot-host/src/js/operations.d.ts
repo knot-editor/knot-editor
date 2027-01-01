@@ -1127,6 +1127,7 @@ interface HostOperations {
     actions?: ReadonlyArray<TreeAction> | null | undefined;
     newTab?: string | null | undefined;
     drop?: string | null | undefined;
+    dropFiles?: string | null | undefined;
     embedded?: boolean | null | undefined;
   };
   registerViewCommand: {

@@ -389,7 +389,7 @@ async function exerciseViewsAndDocuments() {
       draggable: true, dropTarget: true, resource: { uri: `${homeUri ?? "file:///tmp"}/x`, kind: "file" },
     }, { id: "group", label: "Group", collapsibleState: "expanded", kind: "group",
       description: null, detail: null, detailMaxLines: null, icon: null, command: null }] : [] } },
-    drop: "coverage.command",
+    drop: "coverage.command", dropFiles: "coverage.command",
     actions: [{ label: "Refresh", icon: "action.refresh", command: "coverage.command" }],
     placement: { location: "rightBottom", order: 5, visible: true },
   });

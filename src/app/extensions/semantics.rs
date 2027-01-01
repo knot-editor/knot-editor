@@ -25,7 +25,10 @@ use crate::app::extensions::host::handlers::{
 use crate::app::workbench::Slot;
 use knot_protocol::declarations::HostError;
 
-use crate::app::{layout_view::LayoutView, tree_view::TreeView};
+use crate::app::{
+    layout_view::LayoutView,
+    tree_view::{DropCommands, TreeView},
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, HostError)]
 pub(crate) enum SemanticError {
@@ -94,8 +97,8 @@ pub(crate) struct ViewDefinition {
 struct TreeRegistration {
     definition: ViewDefinition,
     identity: TreeProviderIdentity,
-    /// A tree's command that runs when a row is dropped onto another.
-    drop: Option<String>,
+    /// A tree's commands for drops on its rows.
+    drops: DropCommands,
     /// How a tree shows its rows; absent for another content.
     look: Option<TreeLook>,
     /// What the last update to every window set on a layout, which windows
@@ -228,11 +231,11 @@ impl ExtensionSemanticBridge {
             .find(|entry| entry.definition.id == kind)
         {
             let actions = registration.definition.actions.clone();
-            let drop = registration.drop.clone();
+            let drops = registration.drops.clone();
             let look = registration.look.clone();
             view.update(cx, |tree, cx| {
                 tree.register_provider(&kind, registration.identity, actions, cx)?;
-                tree.set_drop_command(drop);
+                tree.set_drop_commands(drops);
                 if let Some(look) = &look {
                     apply_look(tree, look, cx);
                 }
@@ -307,8 +310,13 @@ impl ExtensionSemanticBridge {
             actions,
             new_tab,
             drop,
+            drop_files,
             embedded,
         } = arguments;
+        let drops = DropCommands {
+            rows: drop,
+            files: drop_files,
+        };
         let empty_center = placement.location == ViewLocation::EmptyCenter;
         let (content, look) = match content {
             None => (ViewContentKind::Container, None),
@@ -358,7 +366,7 @@ impl ExtensionSemanticBridge {
             for view in self.live_tree_views(&id, None) {
                 view.update(cx, |tree, cx| {
                     tree.register_provider(&id, identity, actions.clone(), cx)?;
-                    tree.set_drop_command(drop.clone());
+                    tree.set_drop_commands(drops.clone());
                     apply_look(tree, look, cx);
                     Ok(())
                 })
@@ -374,7 +382,7 @@ impl ExtensionSemanticBridge {
             TreeRegistration {
                 definition,
                 identity,
-                drop,
+                drops,
                 look,
                 layout: RetainedLayout::default(),
                 selection: None,
@@ -953,6 +961,7 @@ mod tests {
             actions: Vec::new(),
             new_tab: None,
             drop: None,
+            drop_files: None,
             embedded: false,
         }
     }

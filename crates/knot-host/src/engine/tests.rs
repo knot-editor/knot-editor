@@ -295,6 +295,7 @@ fn install_semantic_providers(
             actions: Vec::new(),
             new_tab: None,
             drop: None,
+            drop_files: None,
             embedded: false,
         })
     );

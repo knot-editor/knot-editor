@@ -1,7 +1,8 @@
-//! Dropping a row onto another row of an extension tree reaches the view's
-//! `drop` command with both rows and the copy flag.
+//! Drops on the rows of an extension tree reach the view's `drop` and
+//! `dropFiles` commands with their arguments.
 use super::*;
 use crate::test_support::settle;
+use gpui::{ExternalPaths, FileDropEvent};
 use knot_protocol::ExtensionKey;
 
 const SOURCE: &str = r#"
@@ -10,6 +11,7 @@ await workbench.registerView({
   id: "example.drag",
   title: "Drag",
   drop: "test.drop",
+  dropFiles: "test.dropFiles",
   content: { kind: "tree", provider: {
     getChildren(parentId) {
       return parentId === null ? [
@@ -21,9 +23,11 @@ await workbench.registerView({
     },
   } },
 });
-await commands.register("test.drop", async (drop) => {
-  await workbench.writeClipboardText(JSON.stringify(drop.arguments));
-});
+for (const name of ["test.drop", "test.dropFiles"]) {
+  await commands.register(name, async (drop) => {
+    await workbench.writeClipboardText(JSON.stringify(drop.arguments));
+  });
+}
 "#;
 
 fn load_source(
@@ -44,8 +48,8 @@ fn load_source(
     loaded.lock().unwrap().take().unwrap().unwrap();
 }
 
-#[gpui::test]
-fn a_drop_reaches_the_view_command_with_both_rows_and_the_copy_flag(cx: &mut TestAppContext) {
+/// A window showing the tree of [`SOURCE`], laid out.
+fn tree_window(cx: &mut TestAppContext) -> gpui::AnyWindowHandle {
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
     let host = cx.update(super::super::super::extensions::host::install);
@@ -63,17 +67,34 @@ fn a_drop_reaches_the_view_command_with_both_rows_and_the_copy_flag(cx: &mut Tes
     .unwrap();
     settle(cx);
     cx.refresh().unwrap();
+    native_window
+}
 
-    let center = |index: usize, cx: &mut TestAppContext| {
-        VisualTestContext::from_window(native_window, cx)
-            .debug_bounds(Box::leak(
-                format!("extension-tree-row-{index}").into_boxed_str(),
-            ))
-            .expect("the row is laid out")
-            .center()
-    };
-    let from = center(1, cx);
-    let to = center(0, cx);
+fn center(
+    native_window: gpui::AnyWindowHandle,
+    index: usize,
+    cx: &mut TestAppContext,
+) -> gpui::Point<gpui::Pixels> {
+    VisualTestContext::from_window(native_window, cx)
+        .debug_bounds(Box::leak(
+            format!("extension-tree-row-{index}").into_boxed_str(),
+        ))
+        .expect("the row is laid out")
+        .center()
+}
+
+fn wait_for_clipboard(expected: &str, cx: &mut TestAppContext) {
+    wait_for_api_condition(cx, |cx| {
+        cx.read_from_clipboard()
+            .is_some_and(|item| item.text().as_deref() == Some(expected))
+    });
+}
+
+#[gpui::test]
+fn a_drop_reaches_the_view_command_with_both_rows_and_the_copy_flag(cx: &mut TestAppContext) {
+    let native_window = tree_window(cx);
+    let from = center(native_window, 1, cx);
+    let to = center(native_window, 0, cx);
     let option = Modifiers {
         alt: true,
         ..Default::default()
@@ -87,12 +108,27 @@ fn a_drop_reaches_the_view_command_with_both_rows_and_the_copy_flag(cx: &mut Tes
     visual.simulate_mouse_up(to, MouseButton::Left, option);
     drop(visual);
 
-    wait_for_api_condition(cx, |cx| {
-        cx.read_from_clipboard().is_some_and(|item| {
-            item.text().as_deref()
-                == Some(
-                    r#"{"copy":true,"source":{"arguments":{"path":"file"},"id":"file"},"target":{"arguments":{"path":"folder"},"id":"folder"}}"#,
-                )
-        })
+    wait_for_clipboard(
+        r#"{"copy":true,"source":{"arguments":{"path":"file"},"id":"file"},"target":{"arguments":{"path":"folder"},"id":"folder"}}"#,
+        cx,
+    );
+}
+
+#[gpui::test]
+fn dropped_files_reach_the_view_command_with_their_uris_and_the_row(cx: &mut TestAppContext) {
+    let native_window = tree_window(cx);
+    let position = center(native_window, 0, cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    visual.simulate_event(FileDropEvent::Entered {
+        position,
+        paths: ExternalPaths(["/tmp/a b.txt".into(), "/tmp/c".into()].into()),
     });
+    visual.refresh().unwrap();
+    visual.simulate_event(FileDropEvent::Submit { position });
+    drop(visual);
+
+    wait_for_clipboard(
+        r#"{"files":["file:///tmp/a%20b.txt","file:///tmp/c"],"target":{"arguments":{"path":"folder"},"id":"folder"}}"#,
+        cx,
+    );
 }

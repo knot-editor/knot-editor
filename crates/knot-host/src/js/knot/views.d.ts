@@ -155,7 +155,9 @@ declare module "knot" {
     /** Whether the row can be dragged onto a `dropTarget` row of its tree.
      * Needs the contribution's `drop` command. */
     readonly draggable?: boolean;
-    /** Whether a dragged row can be dropped onto this row. */
+    /** Whether a dragged row, or files dragged from another application, can
+     * be dropped onto this row. Needs the contribution's `drop` or `dropFiles`
+     * command. */
     readonly dropTarget?: boolean;
     /** The resource the row stands for: commands invoked on the row get it
      * as `CommandContext.resource`, and a `draggable` row with one can be
@@ -209,6 +211,13 @@ declare module "knot" {
     readonly target: { readonly id: string; readonly arguments: JsonValue };
     /** Whether Option was held at drop time, asking for a copy. */
     readonly copy: boolean;
+  }
+  /** The argument value of a tree's `dropFiles` command. */
+  export interface TreeFileDrop {
+    /** The `file:` URIs of the dropped files and folders; never empty. */
+    readonly files: readonly string[];
+    /** The row they were dropped onto. */
+    readonly target: { readonly id: string; readonly arguments: JsonValue };
   }
   /** Explicit live context supplied to a contributed view's provider. */
   export interface ViewContext {
@@ -334,6 +343,10 @@ declare module "knot" {
      * `dropTarget` row; it receives a {@link TreeDrop} and rejects a drop it
      * cannot do. */
     readonly drop?: string;
+    /** A tree's command that runs when files or folders dragged from another
+     * application are dropped onto a `dropTarget` row; it receives a
+     * {@link TreeFileDrop} and rejects a drop it cannot do. */
+    readonly dropFiles?: string;
     /** Actions shown in the frame toolbar; only meaningful for tree frames. */
     readonly actions?: readonly TreeAction[];
     readonly placement?: ViewPlacement;

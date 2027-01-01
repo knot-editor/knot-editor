@@ -26,7 +26,7 @@ mod rows;
 mod style;
 use crate::app::zoom;
 use drag::DragState;
-pub(crate) use drag::TreeDrag;
+pub(crate) use drag::{DropCommands, TreeDrag};
 pub(crate) use edit::EditSession;
 use edit::TreeEdit;
 pub(crate) use style::TreeDensity;
@@ -1276,7 +1276,7 @@ impl Render for TreeView {
         let instance = self.state.view();
         let unavailable =
             crate::app::product::unavailable_for_view(self.state.window(), self.state.kind(), cx);
-        let can_drop = self.takes_drops();
+        let takes_drops = self.takes_drops();
         let density = self.density;
         let focused = self.focus.contains_focused(window, cx);
         let highlight = theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND);
@@ -1744,7 +1744,7 @@ impl Render for TreeView {
                                 }),
                         );
                     }
-                    row = drag::row_hooks(row, &entity, item, instance, can_drop, highlight);
+                    row = drag::row_hooks(row, &entity, item, instance, takes_drops, highlight);
                     // Hover is state the next render reads, never a hover
                     // style that adds an element: one that changes between
                     // prepaint and paint would paint what was never laid out.
@@ -1939,9 +1939,18 @@ impl Render for TreeView {
             .on_drag_move::<TreeDrag>(cx.listener(
                 |tree, event: &DragMoveEvent<TreeDrag>, _, cx| {
                     let drag = event.drag(cx).clone();
-                    tree.drag_moved(&drag, event.bounds, event.event.position, cx);
+                    tree.row_drag_moved(&drag, event.bounds, event.event.position, cx);
                 },
             ))
+            .when(takes_drops.files, |container| {
+                container
+                    .on_drag_move::<ExternalPaths>(cx.listener(
+                        |tree, event: &DragMoveEvent<ExternalPaths>, _, cx| {
+                            tree.drag_moved(event.bounds, event.event.position, cx);
+                        },
+                    ))
+                    .on_file_drop_exit(cx.listener(|tree, _, _, cx| tree.end_drag(cx)))
+            })
             .size_full()
             .flex()
             .flex_col()

@@ -249,6 +249,7 @@ pub(super) struct ViewArguments {
     pub actions: Vec<TreeAction>,
     pub new_tab: Option<String>,
     pub drop: Option<String>,
+    pub drop_files: Option<String>,
     #[argument(default)]
     pub embedded: bool,
 }

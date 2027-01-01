@@ -19,7 +19,7 @@ const viewsShown = new Map<number, ViewShownEntry>();
 export const embeddedViews = new WeakMap<object, { id: string; owned: { assertActive(): void } }>();
 
 export async function registerView(contribution: unknown) {
-  const { id, title, content, placement, actions, newTab, drop, embedded }: Opts =
+  const { id, title, content, placement, actions, newTab, drop, dropFiles, embedded }: Opts =
     record(contribution, "workbench.registerView requires a contribution object");
   let provider: { getChildren: Fn } | null = null;
   let columns = 0;
@@ -31,7 +31,7 @@ export async function registerView(contribution: unknown) {
   }
   const registration = await registerCallable(
     (registration: number) => { if (provider !== null) treeProviders.set(registration, { provider, columns }); },
-    () => request("registerView", { id, title, content, placement, actions, newTab, drop, embedded }));
+    () => request("registerView", { id, title, content, placement, actions, newTab, drop, dropFiles, embedded }));
   const selection: TreeSelectionEntry = { listeners: new Set(), watching: null };
   treeSelections.set(registration, selection);
   const shown: ViewShownEntry = { listeners: new Map() };

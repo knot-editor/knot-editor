@@ -214,6 +214,12 @@ also be dropped onto the editor area, which opens it as a tab in the pane or
 new split under the pointer. The explorer moves files by dropping them on
 folders and copies them with Option.
 
+Files and folders dragged from another application land on the same
+`dropTarget` rows when the view has a `dropFiles` command, which receives a
+`TreeFileDrop`: `{ files, target: { id, arguments } }`, where `files` are
+`file:` URIs. It has no `copy`, since the system reports no modifiers for these
+drags.
+
 ### Read-only generated text
 
 Generated text is an ordinary editor on a read-only buffer, so it has selection,

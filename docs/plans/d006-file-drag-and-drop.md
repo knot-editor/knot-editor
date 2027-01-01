@@ -68,7 +68,7 @@ files, so the folder's window ends up focused. See
 Dropped paths are quoted by `quote_paths` in `knot-terminal` and pasted by the
 terminal view. See [terminal](../architecture/terminal.md).
 
-### 4. Trees accept dropped files
+### 4. Trees accept dropped files 🚧
 
 **Implementation context**
 - `dropFiles` follows `drop` through `crates/knot-host/src/js/knot/views.d.ts`

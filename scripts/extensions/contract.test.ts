@@ -113,6 +113,7 @@ const tree = await workbench.registerView({
   },
   actions: [{ label: "Refresh", command: "check.refresh", arguments: {} }],
   drop: "check.drop",
+  dropFiles: "check.dropFiles",
   placement: { location: "leftTop", order: 1, visible: true },
 });
 // @ts-expect-error views are tools and live only in docks
