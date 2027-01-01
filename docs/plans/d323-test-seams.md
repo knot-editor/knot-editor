@@ -92,7 +92,7 @@ Product tests open terminals with `open_docked_terminal` and
 The commands are tested against `@knot/chrome` in `knot-ext-workbench`. Product
 tests of the stripe and the new-tab button contribute their own container.
 
-### 7. Count with `tracing`
+### 7. Count with `tracing` 🚧
 
 **Implementation context**
 - Replace `work_counts.rs`, `paint_count` (`editor/view.rs`, `paint.rs`),

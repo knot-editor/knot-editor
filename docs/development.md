@@ -48,6 +48,10 @@ Every event's `mach_ms` is the mach uptime in milliseconds, the clock
 `perf-latency -v` prints as `post` and `frame` for each press, so a press's
 events are those from its `post` to its `frame`, and the press is visible
 from the first `paint` of the new revision.
+Work whose amount tests bound (window draws, host requests, whole-text reads,
+syntax queries) is `trace` events under the same target. Tests count them with
+`knot_model::perf::testing::TraceCounts`; check in the same test that the count
+sees the event, since one that is never emitted also reads zero.
 [Performance](reports/performance.md) holds the comparison with other editors.
 `scripts/test-timings.py` runs the suite under the `timings` profile and prints the
 slowest tests and the totals per binary and module; compare runs on one
