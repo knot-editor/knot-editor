@@ -798,6 +798,12 @@ a window near the pointer. Preview rendering, hit-test thresholds, divider
 drag handling, and coordinate fallbacks live in the [relocation
 code](../../src/app/product/tab_drag.rs).
 
+Files dragged from another application have the same targets and previews inside
+a window. They open one after another in the pane they are dropped on, even when
+another pane or window already shows them, and an edge drop splits once. Folders
+in the drop go through [launch placement](#product-application-launch) instead
+and never split or change the window's workspace.
+
 ## Automatic tool-layout memory
 
 One application-owned `ToolLayoutStore` holds a single versioned tool-only

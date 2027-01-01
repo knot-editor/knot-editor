@@ -107,7 +107,8 @@ touches.
 - [Extension tree content and actions](decisions/semantic-ui.md#extension-tree-content-and-actions):
   one frame registration; general
   gesture, reveal, speed search, and inline editing rather than explorer-only;
-  long trees page after a row, not by offset; drops run a command on rows only.
+  long trees page after a row, not by offset; drops run a command on rows only,
+  a separate one for files from other apps.
 - [Resource decorations](decisions/semantic-ui.md#resource-decorations): push
   sources instead of a pull provider; native painting on any row or tab with a
   resource; icon or text badges, none on tabs; selection keeps its foreground.
@@ -276,7 +277,8 @@ touches.
 
 - [Workbench layout and view lifetime](decisions/workbench-and-lifecycle.md#workbench-layout-and-view-lifetime):
   a center and six slots of tool windows as split trees, protected closure,
-  terminals in a container and tasks in their own, stripes that replace within a slot.
+  terminals in a container and tasks in their own, stripes that replace within a slot;
+  dropped files open where previewed, dropped folders through launch placement.
 - [Start surface in the empty center](decisions/workbench-and-lifecycle.md#start-surface-in-the-empty-center):
   a package's layout view in the empty center, with sections from other
   packages through a contract; no web view, Welcome tab, or native list.

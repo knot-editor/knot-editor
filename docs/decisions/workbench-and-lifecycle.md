@@ -14,6 +14,11 @@ Empty-workbench replacement is window policy rather than a layout invariant.
 Application-wide drag coordination exists because macOS delivers a pressed drag
 to the window it started in, so no single window can hit-test the destination.
 
+Dropped files open in the pane under the pointer rather than in the window whose
+roots contain them, as launched files do, because the drop preview showed that
+pane. Dropped folders do follow launch placement: replacing the window's roots
+or adding to them would change a workspace on an imprecise gesture.
+
 A window is a center of documents surrounded by six dock slots, each showing
 at most one tool window, and a tool window is the same split tree of tabbed
 panes as the center, as IntelliJ's. Every surface then has a home, so toggle
