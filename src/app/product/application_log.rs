@@ -3,6 +3,7 @@
 //! captured target's window.
 
 use super::*;
+use crate::app::app_directories::ApplicationDirectories;
 use knot_protocol::CommandOutcome;
 
 /// Open the current log file where the captured target opens documents.
@@ -12,8 +13,11 @@ pub(crate) fn dispatch_open_log(
     cx: &mut App,
 ) -> Result<(), CommandOutcome> {
     let window = target.window(cx).ok_or(CommandOutcome::InvalidTarget)?;
-    let path = crate::app::logging::log_directory()
-        .map(|directory| crate::app::logging::log_file(&directory))
+    let path = cx
+        .global::<ApplicationDirectories>()
+        .log
+        .as_deref()
+        .map(crate::app::logging::log_file)
         .ok_or_else(|| CommandOutcome::HandlerFailure {
             message: "cannot determine the log directory".into(),
         })?;
@@ -34,7 +38,10 @@ pub(crate) fn dispatch_open_personal_config(
     cx: &mut App,
 ) -> Result<(), CommandOutcome> {
     let window = target.window(cx).ok_or(CommandOutcome::InvalidTarget)?;
-    let path = crate::app::personal_config::user_config_root()
+    let path = cx
+        .global::<ApplicationDirectories>()
+        .config
+        .clone()
         .map(|root| root.join(crate::app::personal_config::ConfigPhase::PostInit.entry()))
         .map_err(|message| CommandOutcome::HandlerFailure { message })?;
     let request = OpenRequest::from_path(&path, Path::new("/"))

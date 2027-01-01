@@ -828,12 +828,15 @@ pub(crate) async fn reveal_log_folder(
     context: CommandContext,
     (): (),
 ) -> Result<(), CommandOutcome> {
-    let directory =
-        crate::app::logging::log_directory().ok_or_else(|| CommandOutcome::HandlerFailure {
-            message: "cannot determine the log directory".into(),
-        })?;
     context
         .foreground(move |_, cx| {
+            let directory = cx
+                .global::<crate::app::app_directories::ApplicationDirectories>()
+                .log
+                .clone()
+                .ok_or_else(|| CommandOutcome::HandlerFailure {
+                    message: "cannot determine the log directory".into(),
+                })?;
             cx.reveal_path(&directory);
             Ok(())
         })

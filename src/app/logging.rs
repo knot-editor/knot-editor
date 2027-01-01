@@ -30,10 +30,6 @@ const FILE_COUNT: usize = 10;
 /// Keeps the file writer's thread alive until it is flushed.
 static GUARD: Mutex<Option<WorkerGuard>> = Mutex::new(None);
 
-/// Makes `log_directory` answer a test directory.
-#[cfg(test)]
-pub(crate) static TEST_DIRECTORY: Mutex<Option<PathBuf>> = Mutex::new(None);
-
 /// Keeps a second dispatcher alive for the whole test process.
 #[cfg(test)]
 static SECOND_DISPATCHER: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
@@ -51,10 +47,6 @@ pub(crate) fn keep_callsites_visible_to_scoped_subscribers() {
 
 /// The directory that holds the log files.
 pub(crate) fn log_directory() -> Option<PathBuf> {
-    #[cfg(test)]
-    if let Some(directory) = TEST_DIRECTORY.lock().unwrap().clone() {
-        return Some(directory);
-    }
     #[cfg(target_os = "macos")]
     {
         directories::BaseDirs::new().map(|dirs| dirs.home_dir().join("Library/Logs/Knot"))
@@ -134,11 +126,11 @@ where
         .with(filter(directive))
 }
 
-/// Install the application subscriber. Failures to open the file leave
+/// Install the application subscriber, logging to a file in `log_directory`. Failures to open the file leave
 /// stderr output only.
-pub(crate) fn install() {
+pub(crate) fn install(log_directory: Option<&Path>) {
     let directive = std::env::var(FILTER_VARIABLE).ok();
-    let file = log_directory().and_then(|directory| open_log(&directory).ok());
+    let file = log_directory.and_then(|directory| open_log(directory).ok());
     let stderr = io::stderr().is_terminal();
     let (writer, guard) = match file {
         Some(file) => {

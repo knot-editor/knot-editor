@@ -593,7 +593,10 @@ fn reload_personal_config_reruns_the_edited_file(cx: &mut TestAppContext) {
     let fixture = start(&[], cx);
     let config = tempfile::tempdir().unwrap();
     let post_init = config.path().join("post-init.js");
-    *crate::app::personal_config::TEST_ROOT.lock().unwrap() = Some(config.path().to_path_buf());
+    cx.set_global(crate::app::app_directories::ApplicationDirectories {
+        config: Ok(config.path().to_path_buf()),
+        log: None,
+    });
     let reload = |cx: &mut TestAppContext| {
         let before = notices(cx).len();
         let execution = fixture.command(super::super::commands::RELOAD_PERSONAL_CONFIG_COMMAND, cx);
@@ -621,7 +624,6 @@ fn reload_personal_config_reruns_the_edited_file(cx: &mut TestAppContext) {
     );
     assert!(notice.message.contains("boom"), "{}", notice.message);
     assert!(!resolves("config.ping", cx));
-    *crate::app::personal_config::TEST_ROOT.lock().unwrap() = None;
 }
 
 #[gpui::test]

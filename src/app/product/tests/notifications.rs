@@ -489,7 +489,10 @@ fn open_personal_configuration_opens_post_init(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(directory.path().join("post-init.js"), "// personal\n").unwrap();
-    *crate::app::personal_config::TEST_ROOT.lock().unwrap() = Some(directory.path().to_path_buf());
+    cx.set_global(crate::app::app_directories::ApplicationDirectories {
+        config: Ok(directory.path().to_path_buf()),
+        log: None,
+    });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems
         .register(
@@ -508,7 +511,6 @@ fn open_personal_configuration_opens_post_init(cx: &mut TestAppContext) {
         cx,
     );
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    *crate::app::personal_config::TEST_ROOT.lock().unwrap() = None;
     settle(cx);
     let texts = cx.read(|cx| {
         documents

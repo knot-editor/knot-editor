@@ -6,6 +6,7 @@ use knot_protocol::CommandOutcome;
 
 use gpui::*;
 
+mod app_directories;
 mod application_observation;
 mod assets;
 mod autosave;
@@ -218,7 +219,8 @@ pub fn run(
         }
         entry::LaunchCommand::Open(batch) => batch,
     };
-    logging::install();
+    let directories = app_directories::ApplicationDirectories::resolve();
+    logging::install(directories.log.as_deref());
     knot_model::perf::milestone("logging installed");
     if knot_model::launch_socket::forward(&batch) || launcher::start_bundle(&batch) {
         return;
@@ -232,5 +234,5 @@ pub fn run(
     // Icons load their glyphs by asset path.
     let application = create_application().with_assets(assets::KnotAssets);
     knot_model::perf::milestone("application created");
-    product::run(application, batch, listener, packages);
+    product::run(application, batch, listener, packages, directories);
 }

@@ -65,7 +65,7 @@ Each ends with `just check`. The review gate is the diff plus what is listed.
 Tests install the host through the driver's `install_host` and
 `install_host_with_storage`. Not checked in the running app.
 
-### 2. Inject the directories and the shell
+### 2. Inject the directories and the shell 🚧
 
 **Implementation context**
 - `app::run` resolves the config and log directories before `logging::install`

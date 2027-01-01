@@ -904,7 +904,10 @@ fn open_log_opens_the_log_file_as_a_document(cx: &mut TestAppContext) {
         "WARN knot::config: font missing\n",
     )
     .unwrap();
-    *crate::app::logging::TEST_DIRECTORY.lock().unwrap() = Some(directory.path().to_path_buf());
+    cx.set_global(crate::app::app_directories::ApplicationDirectories {
+        config: Err("this test has no configuration directory".into()),
+        log: Some(directory.path().to_path_buf()),
+    });
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems
         .register(
@@ -923,7 +926,6 @@ fn open_log_opens_the_log_file_as_a_document(cx: &mut TestAppContext) {
         cx,
     );
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
-    *crate::app::logging::TEST_DIRECTORY.lock().unwrap() = None;
     settle(cx);
     let texts = cx.read(|cx| {
         documents

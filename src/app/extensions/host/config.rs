@@ -1,6 +1,7 @@
 //! Product startup and the personal configuration lifecycle.
 
 use super::*;
+use crate::app::app_directories::ApplicationDirectories;
 
 impl ProductExtensionHost {
     pub(crate) fn start_product_startup(
@@ -159,8 +160,9 @@ impl ProductExtensionHost {
             self.remove_lifecycle(key, cx);
         }
         let next_extension_id = self.next_extension_id.clone();
+        let root = cx.global::<ApplicationDirectories>().config.clone();
         let capture = cx.background_executor().spawn(async move {
-            let root = personal_config::user_config_root().map_err(|cause| {
+            let root = root.map_err(|cause| {
                 ConfigDiagnostic::new(None, std::path::Path::new("<user configuration>"), cause)
             })?;
             personal_config::capture(&root).map(|sources| (root, sources))

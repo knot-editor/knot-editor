@@ -2,6 +2,7 @@
 
 use super::surface_menu::command_label;
 use super::*;
+use crate::app::app_directories::ApplicationDirectories;
 use crate::app::extensions::storage::ExtensionStorage;
 use crate::app::menus::{ApplicationMenus, CommandLabel, MenuEntry, MenuLocation, MenuScope};
 
@@ -582,6 +583,7 @@ pub(crate) fn run(
     initial_batch: LaunchBatch,
     listener: Option<knot_model::launch_socket::Listener>,
     packages: &'static [knot_bundled::BundledSource],
+    directories: ApplicationDirectories,
 ) {
     let (open_requests, mut incoming_requests) = tokio::sync::mpsc::unbounded_channel();
     if let Some(listener) = listener {
@@ -609,6 +611,7 @@ pub(crate) fn run(
         dispatch_launch_request(None, cx);
     });
     application.run(move |cx| {
+        cx.set_global(directories);
         cx.set_global(crate::app::perf::ApplicationPerf::from_environment());
         notifications::install_system(cx);
         let documents = cx.new(|_| DocumentCollection::new());
@@ -681,7 +684,7 @@ pub(crate) fn run(
             }
         })
         .detach();
-        let config_root = crate::app::personal_config::user_config_root();
+        let config_root = cx.global::<ApplicationDirectories>().config.clone();
         let extensions_root = crate::app::extensions::package::user_extensions_root();
         crate::app::extensions::process::start_environment_resolution(cx);
         extension_host.update(cx, |host, cx| {
