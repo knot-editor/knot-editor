@@ -34,7 +34,9 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
                     if (!Object.isFrozen(event) || event.target !== context.signal || event.type !== "abort") throw new Error("invalid abort event");
                     globalThis.abortListenerRan = true;
                   });
-                  await context.buffer.snapshot();
+                  const snapshot = context.buffer.snapshot();
+                  globalThis.__knotTestBarrier?.();
+                  await snapshot;
                   globalThis.cancelledCommandResumed = true;
                 });
                 globalThis.__knotCancelCommand = () => { throw new Error("untrusted dispatch replacement"); };
@@ -52,14 +54,13 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
     .unwrap();
     setup.wait().unwrap();
 
-    let gate = Arc::new(std::sync::Barrier::new(2));
+    // The command is published once its handler first awaits, so a handler held
+    // before that has not been published.
+    let gate = Arc::new(TestGate::default());
     if cancel_before_publication {
-        *pool
-            .capsule(runtime)
+        pool.capsule(runtime)
             .unwrap()
-            .local_state
-            .command_start_gate
-            .lock() = Some(gate.clone());
+            .install_test_barrier(Arc::clone(&gate));
     }
     let invocation = CommandInvocationId::new(905);
     let execution = pool
@@ -81,11 +82,12 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
         .unwrap();
     assert_eq!(suspended.invocation, Some(invocation));
     if cancel_before_publication {
-        gate.wait();
+        gate.wait_until_entered();
     }
     pool.cancel_command(runtime, invocation).unwrap();
     if cancel_before_publication {
         gate.wait();
+        assert!(!gate.timed_out.load(Ordering::Acquire));
     }
     assert_eq!(execution.wait().unwrap(), CommandOutcome::Cancelled);
     assert_eq!(
@@ -243,19 +245,11 @@ await commands.register("cancel-response", async () => {
     let gate = Arc::new(TestGate::default());
     pool.capsule(blocker)
         .unwrap()
-        .install_test_barrier(gate.clone());
+        .install_test_barrier(Arc::clone(&gate));
     let blocked = pool
         .execute(blocker, "block-worker.js", "__knotTestBarrier()")
         .unwrap();
-    {
-        let mut entered = gate.entered.lock();
-        let timeout = gate.ready.wait_while_for(
-            &mut entered,
-            |entered| *entered == 0,
-            Duration::from_secs(1),
-        );
-        assert!(!timeout.timed_out());
-    }
+    gate.wait_until_entered();
     pool.cancel_command(runtime, invocation).unwrap();
     pool.respond(HostResponse {
         key: runtime,
@@ -320,19 +314,11 @@ fn block_the_worker(
     let gate = Arc::new(TestGate::default());
     pool.capsule(blocker)
         .unwrap()
-        .install_test_barrier(gate.clone());
+        .install_test_barrier(Arc::clone(&gate));
     let blocked = pool
         .execute(blocker, "block-worker.js", "__knotTestBarrier()")
         .unwrap();
-    {
-        let mut entered = gate.entered.lock();
-        let timeout = gate.ready.wait_while_for(
-            &mut entered,
-            |entered| *entered == 0,
-            Duration::from_secs(1),
-        );
-        assert!(!timeout.timed_out());
-    }
+    gate.wait_until_entered();
     (gate, blocked)
 }
 

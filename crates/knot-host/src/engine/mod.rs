@@ -19,14 +19,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[cfg(test)]
-use parking_lot::Condvar;
 use parking_lot::Mutex;
 
 use url::Url;
-
-#[cfg(test)]
-use std::sync::mpsc;
 
 use super::{
     lifecycle::{Failure, FailureCause},
@@ -321,17 +316,11 @@ pub struct RuntimeLocalState {
     /// The label of the task the current turn serves, which a whole-package
     /// failure during the turn names.
     running_task: Mutex<Option<Arc<str>>>,
-    #[cfg(test)]
-    pub command_start_gate: Mutex<Option<Arc<std::sync::Barrier>>>,
     keybinding_mutations: Mutex<Vec<KeybindingMutation>>,
     keybinding_batch_pending: Mutex<Option<RequestId>>,
     deferred_responses: Mutex<Vec<HostResponse>>,
     /// Set once the capsule joins a pool, and dropped at teardown.
     timers: Mutex<Option<TimerTable>>,
-    #[cfg(test)]
-    barrier: Mutex<Option<Arc<TestGate>>>,
-    #[cfg(test)]
-    pub entered: Mutex<Option<mpsc::Sender<()>>>,
 }
 
 impl RuntimeLocalState {
@@ -366,16 +355,10 @@ impl RuntimeLocalState {
             buffer_changes: Mutex::new(BufferChangeQueueState::default()),
             cancelled_commands: Mutex::new(HashSet::new()),
             running_task: Mutex::new(None),
-            #[cfg(test)]
-            command_start_gate: Mutex::new(None),
             keybinding_mutations: Mutex::new(Vec::new()),
             keybinding_batch_pending: Mutex::new(None),
             deferred_responses: Mutex::new(Vec::new()),
             timers: Mutex::new(None),
-            #[cfg(test)]
-            barrier: Mutex::new(None),
-            #[cfg(test)]
-            entered: Mutex::new(None),
         }
     }
 
@@ -749,29 +732,6 @@ impl ModuleCompileFailure {
     }
 }
 
-#[cfg(test)]
-#[derive(Default)]
-pub struct TestGate {
-    pub entered: Mutex<usize>,
-    pub ready: Condvar,
-    pub timed_out: AtomicBool,
-}
-
-#[cfg(test)]
-impl TestGate {
-    pub fn wait(&self) {
-        let mut entered = self.entered.lock();
-        *entered += 1;
-        self.ready.notify_all();
-        let timeout =
-            self.ready
-                .wait_while_for(&mut entered, |entered| *entered < 2, Duration::from_secs(2));
-        if timeout.timed_out() {
-            self.timed_out.store(true, Ordering::Release);
-        }
-    }
-}
-
 struct RejectionReport {
     promise: v8::Global<v8::Promise>,
     message: String,
@@ -796,6 +756,8 @@ mod execution;
 mod marshal;
 mod modules;
 mod pool;
+#[cfg(test)]
+mod testing;
 
 pub use capsule::*;
 pub use execution::*;
@@ -807,6 +769,8 @@ pub use marshal::{
 pub use modules::validate_module_graph_entry;
 use modules::*;
 pub use pool::*;
+#[cfg(test)]
+pub use testing::*;
 
 #[cfg(test)]
 mod tests;

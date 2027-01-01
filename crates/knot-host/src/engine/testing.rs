@@ -1,0 +1,93 @@
+//! Controls through which tests hold and observe running JavaScript.
+
+use std::sync::mpsc;
+
+use parking_lot::Condvar;
+
+use super::*;
+
+/// Where a turn and the test holding it meet: the turn stays at [`Self::wait`]
+/// until the test calls it too.
+#[derive(Default)]
+pub struct TestGate {
+    entered: Mutex<usize>,
+    ready: Condvar,
+    pub timed_out: AtomicBool,
+}
+
+impl TestGate {
+    pub fn wait(&self) {
+        let mut entered = self.entered.lock();
+        *entered += 1;
+        self.ready.notify_all();
+        let timeout =
+            self.ready
+                .wait_while_for(&mut entered, |entered| *entered < 2, Duration::from_secs(2));
+        if timeout.timed_out() {
+            self.timed_out.store(true, Ordering::Release);
+        }
+    }
+
+    /// Waits until a turn is at the gate, without releasing it.
+    pub fn wait_until_entered(&self) {
+        let mut entered = self.entered.lock();
+        let timeout = self.ready.wait_while_for(
+            &mut entered,
+            |entered| *entered == 0,
+            Duration::from_secs(1),
+        );
+        assert!(!timeout.timed_out(), "no turn reached the gate");
+    }
+}
+
+type TestFunction = Box<dyn Fn() + Send + Sync>;
+
+impl RuntimeCapsule {
+    /// Defines `__knotTestBarrier()`, which holds the calling turn at `gate`.
+    pub fn install_test_barrier(&self, gate: Arc<TestGate>) {
+        self.install_test_function("__knotTestBarrier", move || gate.wait());
+    }
+
+    /// Defines `__knotTestEntered()`, which reports the call on `entered`.
+    pub fn install_test_entered_signal(&self, entered: mpsc::Sender<()>) {
+        self.install_test_function("__knotTestEntered", move || {
+            let _ = entered.send(());
+        });
+    }
+
+    /// Defines the global function `name`, which runs `function` on the worker
+    /// that calls it.
+    fn install_test_function(&self, name: &str, function: impl Fn() + Send + Sync + 'static) {
+        // V8 doesn't own what an external value points to, so the function
+        // lives as long as the test process.
+        let function: TestFunction = Box::new(function);
+        let function: &'static TestFunction = Box::leak(Box::new(function));
+        let data = self.data.lock();
+        let data = data.as_ref().unwrap();
+        let mut locker = data.isolate.lock();
+        let scope = pin!(v8::HandleScope::new(&mut *locker));
+        let mut scope = scope.init();
+        let context = v8::Local::new(&scope, &data.context);
+        let scope = &mut v8::ContextScope::new(&mut scope, context);
+        let name = v8::String::new(scope, name).unwrap();
+        let external = v8::External::new(scope, ptr::from_ref(function).cast_mut().cast());
+        let function = v8::Function::builder(test_function_callback)
+            .data(external.into())
+            .build(scope)
+            .unwrap();
+        context
+            .global(scope)
+            .set(scope, name.into(), function.into());
+    }
+}
+
+fn test_function_callback(
+    _scope: &mut v8::PinnedRef<'_, v8::HandleScope>,
+    arguments: v8::FunctionCallbackArguments,
+    _result: v8::ReturnValue,
+) {
+    let function = v8::Local::<v8::External>::try_from(arguments.data()).unwrap();
+    // SAFETY: `install_test_function` stored a leaked `TestFunction` here.
+    let function = unsafe { &*function.value().cast::<TestFunction>() };
+    function();
+}

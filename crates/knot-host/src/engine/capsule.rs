@@ -566,11 +566,6 @@ impl RuntimeCapsule {
             }
         };
         promise.mark_as_handled();
-        #[cfg(test)]
-        if let Some(gate) = self.local_state.command_start_gate.lock().take() {
-            gate.wait();
-            gate.wait();
-        }
         let cancelled = {
             // Cancellation either sees the published command or is consumed here.
             let mut cancelled = self.local_state.cancelled_commands.lock();
@@ -1714,40 +1709,6 @@ impl RuntimeCapsule {
     pub(super) fn status_error(&self) -> RuntimeError {
         self.local_state.status_error()
     }
-
-    #[cfg(test)]
-    pub fn install_test_barrier(&self, barrier: Arc<TestGate>) {
-        *self.local_state.barrier.lock() = Some(barrier);
-        let data = self.data.lock();
-        let data = data.as_ref().unwrap();
-        let mut locker = data.isolate.lock();
-        let scope = pin!(v8::HandleScope::new(&mut *locker));
-        let mut scope = scope.init();
-        let context = v8::Local::new(&scope, &data.context);
-        let scope = &mut v8::ContextScope::new(&mut scope, context);
-        let name = v8::String::new(scope, "__knotTestBarrier").unwrap();
-        let function = v8::Function::new(scope, test_barrier_callback).unwrap();
-        context
-            .global(scope)
-            .set(scope, name.into(), function.into());
-    }
-
-    #[cfg(test)]
-    pub fn install_test_entered_signal(&self, entered: mpsc::Sender<()>) {
-        *self.local_state.entered.lock() = Some(entered);
-        let data = self.data.lock();
-        let data = data.as_ref().unwrap();
-        let mut locker = data.isolate.lock();
-        let scope = pin!(v8::HandleScope::new(&mut *locker));
-        let mut scope = scope.init();
-        let context = v8::Local::new(&scope, &data.context);
-        let scope = &mut v8::ContextScope::new(&mut scope, context);
-        let name = v8::String::new(scope, "__knotTestEntered").unwrap();
-        let function = v8::Function::new(scope, test_entered_callback).unwrap();
-        context
-            .global(scope)
-            .set(scope, name.into(), function.into());
-    }
 }
 
 impl Drop for RuntimeCapsule {
@@ -2072,35 +2033,4 @@ pub(super) unsafe extern "C" fn drop_external_utf16(buffer: *mut u16, length: us
     // SAFETY: this exactly rebuilds the Arc slice converted in
     // `hold_external_utf16`, consuming its one transferred strong reference.
     drop(unsafe { Arc::<[u16]>::from_raw(slice) });
-}
-
-#[cfg(test)]
-pub(super) fn test_barrier_callback(
-    scope: &mut v8::PinnedRef<'_, v8::HandleScope>,
-    _arguments: v8::FunctionCallbackArguments,
-    mut result: v8::ReturnValue,
-) {
-    let state = scope.get_slot::<Arc<RuntimeLocalState>>().cloned();
-    let barrier = state
-        .as_ref()
-        .and_then(|state| state.barrier.lock().clone());
-    if let Some(barrier) = barrier {
-        barrier.wait();
-    }
-    result.set(v8::undefined(scope).into());
-}
-
-#[cfg(test)]
-pub(super) fn test_entered_callback(
-    scope: &mut v8::PinnedRef<'_, v8::HandleScope>,
-    _arguments: v8::FunctionCallbackArguments,
-    mut result: v8::ReturnValue,
-) {
-    let entered = scope
-        .get_slot::<Arc<RuntimeLocalState>>()
-        .and_then(|state| state.entered.lock().clone());
-    if let Some(entered) = entered {
-        let _ = entered.send(());
-    }
-    result.set(v8::undefined(scope).into());
 }
