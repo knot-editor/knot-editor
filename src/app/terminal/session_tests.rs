@@ -1027,7 +1027,7 @@ fn mouse_reporting_default_off_starts_quiet_but_toggle_still_flips(cx: &mut Test
         cx.global_mut::<ApplicationSettings>()
             .0
             .set(
-                TERMINAL_MOUSE_REPORTING_ENABLED,
+                TERMINAL_MOUSE_REPORTING_ENABLED.key(),
                 false.into(),
                 SettingsScope::default(),
             )
@@ -1054,7 +1054,7 @@ fn cursor_style_setting_shapes_new_sessions_but_the_program_still_wins(cx: &mut 
         cx.global_mut::<ApplicationSettings>()
             .0
             .set(
-                TERMINAL_CURSOR_STYLE,
+                TERMINAL_CURSOR_STYLE.key(),
                 "sideways".into(),
                 SettingsScope::default(),
             )
@@ -1063,7 +1063,7 @@ fn cursor_style_setting_shapes_new_sessions_but_the_program_still_wins(cx: &mut 
         cx.global_mut::<ApplicationSettings>()
             .0
             .set(
-                TERMINAL_CURSOR_STYLE,
+                TERMINAL_CURSOR_STYLE.key(),
                 "bar".into(),
                 SettingsScope::default(),
             )

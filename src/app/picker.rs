@@ -472,7 +472,7 @@ impl Picker {
 }
 
 fn completion_styles(cx: &App) -> Vec<MatchStyle> {
-    styles_from_names(&crate::app::settings::strings(
+    styles_from_names(&crate::app::settings::value(
         crate::app::settings::COMPLETION_STYLES,
         cx,
     ))
@@ -1043,7 +1043,7 @@ mod tests {
                 cx.default_global::<crate::app::settings::ApplicationSettings>()
                     .0
                     .set(
-                        crate::app::settings::COMPLETION_STYLES,
+                        crate::app::settings::COMPLETION_STYLES.key(),
                         styles,
                         Default::default(),
                     )

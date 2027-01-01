@@ -110,7 +110,7 @@ fn an_edit_restarts_the_delay(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_zero_delay_disables_the_trigger(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
-    set(FILES_AUTO_SAVE_AFTER_DELAY, 0.into(), cx);
+    set(FILES_AUTO_SAVE_AFTER_DELAY.key(), 0.into(), cx);
     f.edit("a", cx);
     advance(cx, Duration::from_millis(DELAY * 4));
     assert!(f.dirty(cx));
@@ -150,7 +150,7 @@ fn an_untitled_document_is_left_alone(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_document_changed_on_disk_stays_dirty(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
-    set(FILES_WATCH_DOCUMENTS, false.into(), cx);
+    set(FILES_WATCH_DOCUMENTS.key(), false.into(), cx);
     f.documents.update(cx, |documents, _| {
         assert!(documents.mark_deleted(f.document));
     });
@@ -163,7 +163,7 @@ fn a_document_changed_on_disk_stays_dirty(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_failed_write_leaves_the_document_dirty_without_a_notice(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
-    set(FILES_WATCH_DOCUMENTS, false.into(), cx);
+    set(FILES_WATCH_DOCUMENTS.key(), false.into(), cx);
     f.provider.seed_file(f.uri.clone(), "elsewhere\n").unwrap();
     f.edit("a", cx);
     advance(cx, Duration::from_millis(DELAY));
@@ -182,7 +182,7 @@ struct Pair {
 
 fn pair(cx: &mut TestAppContext) -> Pair {
     let f = fixture(cx, BufferModel::from_text("one\n"));
-    set(FILES_AUTO_SAVE_AFTER_DELAY, 0.into(), cx);
+    set(FILES_AUTO_SAVE_AFTER_DELAY.key(), 0.into(), cx);
     let uri = ResourceUri::parse("mem://product/other.txt").unwrap();
     f.provider.seed_file(uri.clone(), "two\n").unwrap();
     let opened = pollster::block_on(f.provider.read(uri.clone())).unwrap();
@@ -252,7 +252,7 @@ fn leaving_an_editor_for_another_tab_saves_its_document(cx: &mut TestAppContext)
 #[gpui::test]
 fn the_focus_setting_off_keeps_the_document_dirty(cx: &mut TestAppContext) {
     let p = pair(cx);
-    set(FILES_AUTO_SAVE_ON_FOCUS_CHANGE, false.into(), cx);
+    set(FILES_AUTO_SAVE_ON_FOCUS_CHANGE.key(), false.into(), cx);
     p.f.edit("a", cx);
     p.open_other(cx);
     assert!(p.f.dirty(cx));
@@ -273,7 +273,7 @@ fn an_overlay_is_not_a_focus_change(cx: &mut TestAppContext) {
 #[gpui::test]
 async fn leaving_an_editor_for_a_terminal_saves_its_document(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
-    set(FILES_AUTO_SAVE_AFTER_DELAY, 0.into(), cx);
+    set(FILES_AUTO_SAVE_AFTER_DELAY.key(), 0.into(), cx);
     let (window, native_window) = product_window(f.document, f.model.clone(), cx);
     f.edit("a", cx);
     let command =
@@ -287,7 +287,7 @@ async fn leaving_an_editor_for_a_terminal_saves_its_document(cx: &mut TestAppCon
 #[gpui::test]
 fn a_window_deactivating_saves_every_dirty_document(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
-    set(FILES_AUTO_SAVE_AFTER_DELAY, 0.into(), cx);
+    set(FILES_AUTO_SAVE_AFTER_DELAY.key(), 0.into(), cx);
     let (window, native_window) = product_window(f.document, f.model.clone(), cx);
     let _ = window;
     let mut visual = VisualTestContext::from_window(native_window, cx);
@@ -354,8 +354,8 @@ fn a_recovered_document_waits_for_an_explicit_save(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_window_setting_off_keeps_documents_dirty(cx: &mut TestAppContext) {
     let f = fixture(cx, BufferModel::from_text("one\n"));
-    set(FILES_AUTO_SAVE_AFTER_DELAY, 0.into(), cx);
-    set(FILES_AUTO_SAVE_ON_WINDOW_CHANGE, false.into(), cx);
+    set(FILES_AUTO_SAVE_AFTER_DELAY.key(), 0.into(), cx);
+    set(FILES_AUTO_SAVE_ON_WINDOW_CHANGE.key(), false.into(), cx);
     f.edit("a", cx);
     cx.update(crate::app::autosave::window_deactivated);
     assert!(f.dirty(cx));

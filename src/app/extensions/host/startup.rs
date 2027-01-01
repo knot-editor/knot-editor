@@ -277,7 +277,7 @@ impl ProductExtensionHost {
         self._startup_task = Some(cx.spawn(async move |this, cx| {
             let discovered = discovery.await;
             let disabled = cx.update(|cx| {
-                crate::app::settings::strings(crate::app::settings::EXTENSIONS_DISABLED, cx)
+                crate::app::settings::value(crate::app::settings::EXTENSIONS_DISABLED, cx)
             });
             let mut not_loaded =
                 knot_model::extensions::disabled::not_loaded(&discovered.packages, &disabled);
@@ -543,7 +543,7 @@ impl ProductExtensionHost {
                 .into_iter()
                 .find(|package| package.manifest.name == name);
             let disabled = cx.update(|cx| {
-                crate::app::settings::strings(crate::app::settings::EXTENSIONS_DISABLED, cx)
+                crate::app::settings::value(crate::app::settings::EXTENSIONS_DISABLED, cx)
             });
             let blocked = match &found {
                 Some(package) => match knot_model::extensions::disabled::cause(&name, &disabled) {

@@ -22,7 +22,7 @@ fn saved_document(cx: &mut TestAppContext, model: BufferModel) -> Saved {
     let documents = install_globals(cx);
     cx.set_global(ApplicationSettings::default());
     set(
-        FILES_TRIM_TRAILING_WHITESPACE,
+        FILES_TRIM_TRAILING_WHITESPACE.key(),
         "all".into(),
         SettingsScope::default(),
         cx,
@@ -106,19 +106,19 @@ fn a_language_or_document_setting_can_opt_out(cx: &mut TestAppContext) {
         ..Default::default()
     };
     set(
-        FILES_TRIM_TRAILING_WHITESPACE,
+        FILES_TRIM_TRAILING_WHITESPACE.key(),
         "off".into(),
         scope.clone(),
         cx,
     );
-    set(FILES_INSERT_FINAL_NEWLINE, false.into(), scope, cx);
+    set(FILES_INSERT_FINAL_NEWLINE.key(), false.into(), scope, cx);
     save(&saved, cx);
     assert_eq!(written(&saved), DIRTY.as_bytes());
 
     // A document's own value beats the language's.
     let document = cx.read(|cx| saved.model.read(cx).document()).unwrap();
     set(
-        FILES_INSERT_FINAL_NEWLINE,
+        FILES_INSERT_FINAL_NEWLINE.key(),
         true.into(),
         SettingsScope {
             document: Some(document.to_string()),
@@ -137,12 +137,12 @@ fn save_with_cleanup_off_at(glob: &str, cx: &mut TestAppContext) -> Vec<u8> {
         ..Default::default()
     };
     set(
-        FILES_TRIM_TRAILING_WHITESPACE,
+        FILES_TRIM_TRAILING_WHITESPACE.key(),
         "off".into(),
         scope.clone(),
         cx,
     );
-    set(FILES_INSERT_FINAL_NEWLINE, false.into(), scope, cx);
+    set(FILES_INSERT_FINAL_NEWLINE.key(), false.into(), scope, cx);
     save(&saved, cx);
     written(&saved)
 }

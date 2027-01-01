@@ -65,7 +65,7 @@ impl KnotWindow {
         cx: &mut Context<Self>,
     ) -> (Option<Stateful<Div>>, Option<Stateful<Div>>) {
         use crate::app::settings;
-        if !settings::boolean(settings::WORKBENCH_TOOL_STRIPES, cx) {
+        if !settings::value(settings::WORKBENCH_TOOL_STRIPES, cx) {
             return (None, None);
         }
         let workbench = self.workbench.read(cx);

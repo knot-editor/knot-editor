@@ -68,7 +68,7 @@ pub(crate) fn reapply(cx: &mut App) {
 }
 
 fn apply(cx: &mut App, force: bool) {
-    let selection = settings::text(KEYMAP_PRESET, cx);
+    let selection = settings::value(KEYMAP_PRESET, cx);
     let Some(bindings) = cx
         .default_global::<ApplicationKeymapPresets>()
         .0

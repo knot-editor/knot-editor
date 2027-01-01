@@ -22,7 +22,8 @@ pub(crate) fn chrome(cx: &App) -> Chrome {
     let mut chrome = theme(cx).chrome;
     for known in CHROME_KEYS {
         let setting = format!("{}{}", crate::app::settings::CHROME_PREFIX, known.key);
-        if let Some(value) = crate::app::settings::number(&setting, cx).filter(|value| *value >= 0.)
+        if let Some(value) =
+            crate::app::settings::chrome_value(&setting, cx).filter(|value| *value >= 0.)
         {
             chrome.set(known.key, value);
         }

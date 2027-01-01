@@ -93,7 +93,7 @@ fn set_restore(on: bool, cx: &mut TestAppContext) {
         cx.default_global::<crate::app::settings::ApplicationSettings>()
             .0
             .set(
-                crate::app::settings::WORKBENCH_RESTORE_VIEW_STATE,
+                crate::app::settings::WORKBENCH_RESTORE_VIEW_STATE.key(),
                 on.into(),
                 crate::app::settings::SettingsScope::default(),
             )

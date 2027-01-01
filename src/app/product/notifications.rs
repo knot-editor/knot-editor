@@ -33,9 +33,7 @@ const ENTER: Duration = Duration::from_millis(240);
 const EXIT: Duration = Duration::from_millis(160);
 /// How often a running ring repaints.
 const RING_FRAME: Duration = Duration::from_millis(50);
-const DEFAULT_TIMEOUT: f32 = 8.;
-const MIN_TIMEOUT: f32 = 0.5;
-const DEFAULT_MAX_VISIBLE: usize = 3;
+const MIN_TIMEOUT: f64 = 0.5;
 
 /// The bundle identifier in `packaging/macos/Info.plist`, which also names
 /// Knot to the notification center on Windows.
@@ -184,9 +182,8 @@ impl KnotWindow {
     /// that need one, and start the exit of cards that left.
     pub(super) fn sync_notices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let key = window_id(cx.entity_id());
-        let popups = if settings::boolean(settings::NOTIFICATIONS_POPUPS, cx) {
-            let limit = settings::number(settings::NOTIFICATIONS_MAX_VISIBLE, cx)
-                .map_or(DEFAULT_MAX_VISIBLE, |count| count.max(0.) as usize);
+        let popups = if settings::value(settings::NOTIFICATIONS_POPUPS, cx) {
+            let limit = settings::value(settings::NOTIFICATIONS_MAX_VISIBLE, cx).max(0) as usize;
             cx.try_global::<ApplicationNotifications>()
                 .map(|notifications| notifications.0.popups(&key, limit))
                 .unwrap_or_default()
@@ -223,10 +220,8 @@ impl KnotWindow {
             self.notices.hovered = false;
         }
         let now = cx.background_executor().now();
-        let timeout = Duration::from_secs_f32(
-            settings::number(settings::NOTIFICATIONS_TIMEOUT, cx)
-                .unwrap_or(DEFAULT_TIMEOUT)
-                .max(MIN_TIMEOUT),
+        let timeout = Duration::from_secs_f64(
+            settings::value(settings::NOTIFICATIONS_TIMEOUT, cx).max(MIN_TIMEOUT),
         );
         self.notices.timeout = timeout;
         let timed = self
@@ -351,7 +346,7 @@ impl KnotWindow {
         if self.notices.cards.is_empty() || self.history_shown(cx) {
             return None;
         }
-        let position = Position::parse(&settings::text(settings::NOTIFICATIONS_POSITION, cx));
+        let position = Position::parse(&settings::value(settings::NOTIFICATIONS_POSITION, cx));
         let mut cards = self
             .notices
             .cards

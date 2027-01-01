@@ -3,7 +3,7 @@ use super::editor_api::active_editor;
 use super::*;
 use crate::app::documents::{DocumentDirty, ExternalChange};
 use crate::app::product::document_watch;
-use crate::app::settings::{FILES_WATCH_DOCUMENTS, set_boolean};
+use crate::app::settings::{FILES_WATCH_DOCUMENTS, set_value};
 use crate::test_support::settle;
 use crate::test_support::wait_until;
 
@@ -296,7 +296,7 @@ async fn turning_watch_documents_off_releases_watches_and_on_rechecks(cx: &mut T
     let f = fixture(cx).await;
     assert_eq!(f.provider.watch_count(), 1);
 
-    cx.update(|cx| set_boolean(FILES_WATCH_DOCUMENTS, false, cx));
+    cx.update(|cx| set_value(FILES_WATCH_DOCUMENTS, false, cx));
     settle(cx);
     assert_eq!(f.provider.watch_count(), 0);
     f.provider.seed_file(f.uri.clone(), "changed\n").unwrap();
@@ -304,7 +304,7 @@ async fn turning_watch_documents_off_releases_watches_and_on_rechecks(cx: &mut T
     settle(cx);
     assert_eq!(f.text(cx), TEXT);
 
-    cx.update(|cx| set_boolean(FILES_WATCH_DOCUMENTS, true, cx));
+    cx.update(|cx| set_value(FILES_WATCH_DOCUMENTS, true, cx));
     settle(cx);
     assert_eq!(f.provider.watch_count(), 1);
     assert_eq!(f.text(cx), "changed\n");
@@ -436,7 +436,7 @@ async fn a_deleted_file_keeps_the_document_dirty_and_saving_recreates_it(cx: &mu
 #[gpui::test]
 async fn with_auto_reload_off_a_clean_document_is_marked_and_asks(cx: &mut TestAppContext) {
     let f = fixture(cx).await;
-    cx.update(|cx| set_boolean(crate::app::settings::FILES_AUTO_RELOAD, false, cx));
+    cx.update(|cx| set_value(crate::app::settings::FILES_AUTO_RELOAD, false, cx));
 
     f.provider.seed_file(f.uri.clone(), "external\n").unwrap();
     wait_for_prompt(cx);
@@ -563,7 +563,7 @@ async fn show_difference_in_a_save_conflict_cancels_the_save(cx: &mut TestAppCon
     let f = fixture(cx).await;
     let _probe = load_probe(cx);
     edit_locally(&f, cx);
-    cx.update(|cx| set_boolean(FILES_WATCH_DOCUMENTS, false, cx));
+    cx.update(|cx| set_value(FILES_WATCH_DOCUMENTS, false, cx));
     f.provider.seed_file(f.uri.clone(), "external\n").unwrap();
     let execution = dispatch_product_command(&f.window, f.native_window, SAVE_COMMAND, cx);
     wait_for_prompt(cx);

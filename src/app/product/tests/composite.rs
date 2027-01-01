@@ -1135,7 +1135,7 @@ fn previews_off_opens_regular_composite_tabs(cx: &mut TestAppContext) {
     let mut settings = crate::app::settings::SettingsStore::default();
     settings
         .set(
-            crate::app::settings::WORKBENCH_PREVIEW_TABS,
+            crate::app::settings::WORKBENCH_PREVIEW_TABS.key(),
             false.into(),
             Default::default(),
         )

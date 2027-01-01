@@ -61,8 +61,8 @@ fn pill_painted(native_window: gpui::AnyWindowHandle, cx: &mut TestAppContext) -
 fn a_message_replaces_the_current_one_and_hides_after_its_timeout(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = new_window(&documents, cx);
-    set_setting(MESSAGES_TIMEOUT, serde_json::json!(5), cx);
-    set_setting(MESSAGES_PLACEMENT, serde_json::json!("statusBar"), cx);
+    set_setting(MESSAGES_TIMEOUT.key(), serde_json::json!(5), cx);
+    set_setting(MESSAGES_PLACEMENT.key(), serde_json::json!("statusBar"), cx);
     show(&window, "first", cx);
     assert!(painted(native_window, cx));
 
@@ -81,7 +81,7 @@ fn the_message_shows_in_the_window_that_received_it(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (first, first_native) = new_window(&documents, cx);
     let (second, second_native) = new_window(&documents, cx);
-    set_setting(MESSAGES_PLACEMENT, serde_json::json!("statusBar"), cx);
+    set_setting(MESSAGES_PLACEMENT.key(), serde_json::json!("statusBar"), cx);
     show(&second, "only here", cx);
     assert_eq!(current(&first, cx), None);
     assert!(!painted(first_native, cx));
@@ -92,15 +92,15 @@ fn the_message_shows_in_the_window_that_received_it(cx: &mut TestAppContext) {
 fn off_shows_nothing_and_a_hidden_status_bar_paints_nothing(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = new_window(&documents, cx);
-    set_setting(MESSAGES_PLACEMENT, serde_json::json!("off"), cx);
+    set_setting(MESSAGES_PLACEMENT.key(), serde_json::json!("off"), cx);
     show(&window, "quiet", cx);
     assert_eq!(current(&window, cx), None);
     assert!(!painted(native_window, cx));
 
-    set_setting(MESSAGES_PLACEMENT, serde_json::json!("statusBar"), cx);
+    set_setting(MESSAGES_PLACEMENT.key(), serde_json::json!("statusBar"), cx);
     show(&window, "loud", cx);
     assert!(painted(native_window, cx));
-    set_setting(STATUS_BAR_VISIBLE, serde_json::json!(false), cx);
+    set_setting(STATUS_BAR_VISIBLE.key(), serde_json::json!(false), cx);
     assert!(!painted(native_window, cx));
 }
 
@@ -114,21 +114,21 @@ fn editor_placement_paints_the_pill_and_not_the_slot(cx: &mut TestAppContext) {
     assert!(!painted(native_window, cx));
 
     // A placement change moves the shown message.
-    set_setting(MESSAGES_PLACEMENT, serde_json::json!("statusBar"), cx);
+    set_setting(MESSAGES_PLACEMENT.key(), serde_json::json!("statusBar"), cx);
     assert!(painted(native_window, cx));
     assert!(!pill_painted(native_window, cx));
-    set_setting(MESSAGES_PLACEMENT, serde_json::json!("editor"), cx);
+    set_setting(MESSAGES_PLACEMENT.key(), serde_json::json!("editor"), cx);
     assert!(pill_painted(native_window, cx));
     assert!(!painted(native_window, cx));
 
     // The pill does not depend on the status bar.
-    set_setting(STATUS_BAR_VISIBLE, serde_json::json!(false), cx);
+    set_setting(STATUS_BAR_VISIBLE.key(), serde_json::json!(false), cx);
     assert!(pill_painted(native_window, cx));
-    set_setting(STATUS_BAR_VISIBLE, serde_json::json!(true), cx);
+    set_setting(STATUS_BAR_VISIBLE.key(), serde_json::json!(true), cx);
     assert!(pill_painted(native_window, cx));
     assert!(!painted(native_window, cx));
 
-    set_setting(MESSAGES_PLACEMENT, serde_json::json!("off"), cx);
+    set_setting(MESSAGES_PLACEMENT.key(), serde_json::json!("off"), cx);
     assert!(!pill_painted(native_window, cx));
 }
 

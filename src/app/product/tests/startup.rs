@@ -1329,11 +1329,15 @@ fn code_free_packages_register_declarative_contributions_without_isolates(cx: &m
     cx.update(|cx| {
         cx.global_mut::<ApplicationSettings>()
             .0
-            .set(THEME_DARK, "Ocean".into(), SettingsScope::default())
+            .set(THEME_DARK.key(), "Ocean".into(), SettingsScope::default())
             .unwrap();
         cx.global_mut::<ApplicationSettings>()
             .0
-            .set(KEYMAP_PRESET, "derived".into(), SettingsScope::default())
+            .set(
+                KEYMAP_PRESET.key(),
+                "derived".into(),
+                SettingsScope::default(),
+            )
             .unwrap();
     });
     settle(cx);

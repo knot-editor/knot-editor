@@ -684,10 +684,14 @@ fn restart_reloads_the_edited_files_of_a_code_free_package(cx: &mut TestAppConte
     cx.update(|cx| {
         let settings = &mut cx.global_mut::<ApplicationSettings>().0;
         settings
-            .set(THEME_DARK, "Ocean".into(), SettingsScope::default())
+            .set(THEME_DARK.key(), "Ocean".into(), SettingsScope::default())
             .unwrap();
         settings
-            .set(KEYMAP_PRESET, "derived".into(), SettingsScope::default())
+            .set(
+                KEYMAP_PRESET.key(),
+                "derived".into(),
+                SettingsScope::default(),
+            )
             .unwrap();
     });
 

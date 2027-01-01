@@ -38,7 +38,7 @@ impl ApplicationPickerQueries {
 /// The query the picker titled `picker` reopens with in `workspace`; `None`
 /// when the setting is off or nothing is remembered.
 pub(crate) fn recall(workspace: &str, picker: &str, cx: &App) -> Option<String> {
-    if !settings::boolean(settings::PICKER_RESTORE_QUERY, cx) {
+    if !settings::value(settings::PICKER_RESTORE_QUERY, cx) {
         return None;
     }
     cx.try_global::<ApplicationPickerQueries>()?
@@ -49,7 +49,7 @@ pub(crate) fn recall(workspace: &str, picker: &str, cx: &App) -> Option<String> 
 
 /// Remember the query a picker held when it settled.
 pub(crate) fn remember(workspace: &str, picker: &str, query: &str, cx: &mut App) {
-    if !settings::boolean(settings::PICKER_RESTORE_QUERY, cx)
+    if !settings::value(settings::PICKER_RESTORE_QUERY, cx)
         || !cx.has_global::<ApplicationPickerQueries>()
     {
         return;

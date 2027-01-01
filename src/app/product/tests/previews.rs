@@ -151,7 +151,11 @@ fn turning_previews_off_opens_regular_tabs(cx: &mut TestAppContext) {
     let (window, native_window) = explorer_window(cx);
     let mut settings = SettingsStore::default();
     settings
-        .set(WORKBENCH_PREVIEW_TABS, false.into(), Default::default())
+        .set(
+            WORKBENCH_PREVIEW_TABS.key(),
+            false.into(),
+            Default::default(),
+        )
         .unwrap();
     cx.set_global(ApplicationSettings(settings));
     click(&window, native_window, "notes.txt", true, cx);

@@ -122,7 +122,7 @@ impl EditorView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if !settings::boolean(settings::BREADCRUMBS_VISIBLE, cx) {
+        if !settings::value(settings::BREADCRUMBS_VISIBLE, cx) {
             return None;
         }
         let (path, _) = self.breadcrumb_path(cx)?;
@@ -147,7 +147,7 @@ impl EditorView {
                 .into_iter()
                 .map(|symbol| (symbol.label, IconRef::Name(symbol.kind.icon()))),
         );
-        let icons = settings::boolean(settings::BREADCRUMBS_ICONS, cx);
+        let icons = settings::value(settings::BREADCRUMBS_ICONS, cx);
         let theme = theme(cx);
         let muted = theme.paint_color(color::BREADCRUMBS_FOREGROUND);
         let active = theme.paint_color(color::BREADCRUMBS_ACTIVE_FOREGROUND);
@@ -298,7 +298,7 @@ impl EditorView {
     ) -> Option<BreadcrumbClick> {
         let (path, current) = self.breadcrumb_path(cx)?;
         let symbols = self.symbol_segments(cx);
-        let shown = settings::boolean(settings::BREADCRUMBS_VISIBLE, cx);
+        let shown = settings::value(settings::BREADCRUMBS_VISIBLE, cx);
         let bounds = self.breadcrumb_bounds.borrow();
         let anchors = (0..path.len() + symbols.len())
             .map(|segment| match bounds.get(segment) {

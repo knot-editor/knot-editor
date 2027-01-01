@@ -732,7 +732,7 @@ fn pickers_open_empty_when_restoring_queries_is_off(cx: &mut TestAppContext) {
     dismiss_picker(&window, native_window, completion, cx);
     install_root(&window, "mem://one/", cx);
     cx.update(|cx| {
-        crate::app::settings::set_boolean(crate::app::settings::PICKER_RESTORE_QUERY, false, cx)
+        crate::app::settings::set_value(crate::app::settings::PICKER_RESTORE_QUERY, false, cx)
     });
 
     let (picker, completion) = reopen_preview(&window, native_window, cx);
@@ -744,7 +744,7 @@ fn pickers_open_empty_when_restoring_queries_is_off(cx: &mut TestAppContext) {
 
     // Nothing was stored while it was off.
     cx.update(|cx| {
-        crate::app::settings::set_boolean(crate::app::settings::PICKER_RESTORE_QUERY, true, cx)
+        crate::app::settings::set_value(crate::app::settings::PICKER_RESTORE_QUERY, true, cx)
     });
     let (picker, completion) = reopen_preview(&window, native_window, cx);
     picker.read_with(cx, |picker, _| assert_eq!(picker.query(), ""));
@@ -1962,7 +1962,7 @@ fn completion_match_follows_the_styles_setting_and_reports_utf16_ranges(cx: &mut
         cx.default_global::<crate::app::settings::ApplicationSettings>()
             .0
             .set(
-                crate::app::settings::COMPLETION_STYLES,
+                crate::app::settings::COMPLETION_STYLES.key(),
                 serde_json::json!(["prefix"]),
                 Default::default(),
             )
@@ -1973,7 +1973,7 @@ fn completion_match_follows_the_styles_setting_and_reports_utf16_ranges(cx: &mut
         cx.default_global::<crate::app::settings::ApplicationSettings>()
             .0
             .set(
-                crate::app::settings::COMPLETION_STYLES,
+                crate::app::settings::COMPLETION_STYLES.key(),
                 serde_json::json!(["substring"]),
                 Default::default(),
             )

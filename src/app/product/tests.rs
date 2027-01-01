@@ -220,7 +220,7 @@ pub(super) fn save_without_cleanup() -> crate::app::settings::ApplicationSetting
     settings
         .0
         .set(
-            FILES_TRIM_TRAILING_WHITESPACE,
+            FILES_TRIM_TRAILING_WHITESPACE.key(),
             "off".into(),
             SettingsScope::default(),
         )
@@ -228,7 +228,7 @@ pub(super) fn save_without_cleanup() -> crate::app::settings::ApplicationSetting
     settings
         .0
         .set(
-            FILES_INSERT_FINAL_NEWLINE,
+            FILES_INSERT_FINAL_NEWLINE.key(),
             false.into(),
             SettingsScope::default(),
         )
@@ -451,7 +451,7 @@ fn disable_focus_autosave(cx: &mut TestAppContext) {
         cx.global_mut::<crate::app::settings::ApplicationSettings>()
             .0
             .set(
-                crate::app::settings::FILES_AUTO_SAVE_ON_FOCUS_CHANGE,
+                crate::app::settings::FILES_AUTO_SAVE_ON_FOCUS_CHANGE.key(),
                 false.into(),
                 crate::app::settings::SettingsScope::default(),
             )

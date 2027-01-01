@@ -80,7 +80,7 @@ async fn search_files(
         (
             KnotWindow::filesystems(cx),
             crate::app::settings::files_ignore_policy(cx),
-            crate::app::settings::strings(crate::app::settings::COMPLETION_STYLES, cx),
+            crate::app::settings::value(crate::app::settings::COMPLETION_STYLES, cx),
         )
     })?;
     let query = Query::new(&arguments.query, &styles_from_names(&styles));

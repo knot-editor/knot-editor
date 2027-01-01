@@ -51,7 +51,7 @@ pub(crate) fn update<R>(cx: &mut App, change: impl FnOnce(&mut NotificationStore
 /// ID.
 pub(crate) fn raise(spec: NoticeSpec, cx: &mut App) -> u64 {
     let id = update(cx, |store| store.raise(spec, SystemTime::now()));
-    let enabled = super::settings::boolean(super::settings::NOTIFICATIONS_SYSTEM, cx);
+    let enabled = super::settings::value(super::settings::NOTIFICATIONS_SYSTEM, cx);
     let active = cx.active_window().is_some();
     let text = cx
         .global::<ApplicationNotifications>()

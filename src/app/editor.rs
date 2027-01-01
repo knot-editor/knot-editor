@@ -1224,12 +1224,12 @@ fn editor_settings(kind: &str, model: &BufferModel, cx: &App) -> EditorSettings 
         scroll_beyond_last_line: settings::editor_scroll_beyond_last_line(&scope, cx),
         trim_trailing_whitespace: settings::files_trim_trailing_whitespace(&scope, cx),
         insert_final_newline: settings::files_insert_final_newline(&scope, cx),
-        completion_styles: knot_model::matching::styles_from_names(&settings::strings(
+        completion_styles: knot_model::matching::styles_from_names(&settings::value(
             settings::COMPLETION_STYLES,
             cx,
         )),
-        completion_auto: settings::boolean(settings::COMPLETION_AUTO, cx),
-        completion_delay_ms: settings::integer(settings::COMPLETION_DELAY, cx).max(0) as u64,
+        completion_auto: settings::value(settings::COMPLETION_AUTO, cx),
+        completion_delay_ms: settings::value(settings::COMPLETION_DELAY, cx).max(0) as u64,
     }
 }
 

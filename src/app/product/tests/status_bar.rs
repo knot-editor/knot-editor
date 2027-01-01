@@ -52,7 +52,7 @@ fn texts(
 ) -> (Vec<String>, Vec<String>) {
     let key = crate::app::product::test_window_id(native_window);
     cx.read(|cx| {
-        let hidden = crate::app::settings::strings(STATUS_BAR_HIDDEN_ITEMS, cx);
+        let hidden = crate::app::settings::value(STATUS_BAR_HIDDEN_ITEMS, cx);
         let view = knot_model::folder_config::WindowView {
             window: &key,
             roots: &[],
@@ -157,7 +157,7 @@ fn registered_items_paint_in_order_follow_settings_and_run_their_command(cx: &mu
         cx.default_global::<ApplicationSettings>()
             .0
             .set(
-                STATUS_BAR_HIDDEN_ITEMS,
+                STATUS_BAR_HIDDEN_ITEMS.key(),
                 serde_json::json!(["language"]),
                 SettingsScope::default(),
             )
@@ -168,7 +168,7 @@ fn registered_items_paint_in_order_follow_settings_and_run_their_command(cx: &mu
     cx.update(|cx| {
         cx.default_global::<ApplicationSettings>()
             .0
-            .reset(STATUS_BAR_HIDDEN_ITEMS, &SettingsScope::default());
+            .reset(STATUS_BAR_HIDDEN_ITEMS.key(), &SettingsScope::default());
     });
     assert_eq!(edge(cx), before);
 

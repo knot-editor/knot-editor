@@ -12,8 +12,7 @@ use crate::app::theme::{color, theme};
 use crate::app::{design_system, settings, zoom};
 use knot_model::messages::{MessageSlot, Placement};
 
-const DEFAULT_TIMEOUT: f32 = 4.;
-const MIN_TIMEOUT: f32 = 0.5;
+const MIN_TIMEOUT: f64 = 0.5;
 
 #[derive(Default)]
 pub(super) struct WindowMessage {
@@ -36,10 +35,8 @@ impl KnotWindow {
             return;
         }
         let generation = self.message.slot.show(text);
-        let timeout = Duration::from_secs_f32(
-            settings::number(settings::MESSAGES_TIMEOUT, cx)
-                .unwrap_or(DEFAULT_TIMEOUT)
-                .max(MIN_TIMEOUT),
+        let timeout = Duration::from_secs_f64(
+            settings::value(settings::MESSAGES_TIMEOUT, cx).max(MIN_TIMEOUT),
         );
         self.message.timer = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(timeout).await;
@@ -104,5 +101,5 @@ impl KnotWindow {
 }
 
 fn message_placement(cx: &App) -> Placement {
-    Placement::parse(&settings::text(settings::MESSAGES_PLACEMENT, cx))
+    Placement::parse(&settings::value(settings::MESSAGES_PLACEMENT, cx))
 }

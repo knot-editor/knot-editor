@@ -19,7 +19,7 @@ impl Global for ApplicationThemes {}
 
 /// The theme the selection settings name, for the current system appearance.
 fn selection(cx: &App) -> Selection {
-    let appearance = match settings::text(THEME_MODE, cx).as_str() {
+    let appearance = match settings::value(THEME_MODE, cx).as_str() {
         "light" => Appearance::Light,
         "system" => match cx.window_appearance() {
             WindowAppearance::Light | WindowAppearance::VibrantLight => Appearance::Light,
@@ -27,7 +27,7 @@ fn selection(cx: &App) -> Selection {
         },
         _ => Appearance::Dark,
     };
-    let name = settings::text(
+    let name = settings::value(
         match appearance {
             Appearance::Dark => THEME_DARK,
             Appearance::Light => THEME_LIGHT,

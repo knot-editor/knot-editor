@@ -391,7 +391,7 @@ fn typing_a_word_opens_the_list_after_the_delay_and_more_typing_restarts_it(
     // Deleting opens nothing.
     press_keys(&window, "escape", cx);
     set_completion_setting(
-        crate::app::settings::COMPLETION_DELAY,
+        crate::app::settings::COMPLETION_DELAY.key(),
         serde_json::json!(100),
         cx,
     );
@@ -416,7 +416,7 @@ fn completion_auto_off_keeps_typing_from_opening_the_list(cx: &mut TestAppContex
     let window = fixture.window().clone();
     let editor = fixture.editor(cx);
     set_completion_setting(
-        crate::app::settings::COMPLETION_AUTO,
+        crate::app::settings::COMPLETION_AUTO.key(),
         serde_json::json!(false),
         cx,
     );

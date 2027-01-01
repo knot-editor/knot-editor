@@ -170,7 +170,7 @@ fn the_tool_stripes_setting_hides_both_stripes(cx: &mut TestAppContext) {
     let mut visual = VisualTestContext::from_window(window, cx);
     assert!(visual.debug_bounds("stripe-left").is_some());
     visual.update(|_, cx| {
-        crate::app::settings::set_boolean(crate::app::settings::WORKBENCH_TOOL_STRIPES, false, cx);
+        crate::app::settings::set_value(crate::app::settings::WORKBENCH_TOOL_STRIPES, false, cx);
     });
     settle(&mut visual);
     assert!(visual.debug_bounds("stripe-left").is_none());

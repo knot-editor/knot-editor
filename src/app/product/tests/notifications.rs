@@ -115,7 +115,7 @@ fn a_notice_raised_before_any_window_pops_up_when_one_opens(cx: &mut TestAppCont
 fn an_info_popup_times_out_and_leaves_its_notice_unread(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = new_window(&documents, cx);
-    set_setting(NOTIFICATIONS_TIMEOUT, serde_json::json!(5), cx);
+    set_setting(NOTIFICATIONS_TIMEOUT.key(), serde_json::json!(5), cx);
     let info = raise(spec("info", Severity::Info), cx);
     let sticky = raise(spec("sticky", Severity::Warning), cx);
     assert_eq!(shown(&window, cx), [sticky, info]);
@@ -137,7 +137,7 @@ fn an_info_popup_times_out_and_leaves_its_notice_unread(cx: &mut TestAppContext)
 fn pointing_at_the_stack_pauses_its_timers(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = new_window(&documents, cx);
-    set_setting(NOTIFICATIONS_TIMEOUT, serde_json::json!(5), cx);
+    set_setting(NOTIFICATIONS_TIMEOUT.key(), serde_json::json!(5), cx);
     let id = raise(spec("info", Severity::Info), cx);
     let card = bounds(native_window, "notice-stack", cx).expect("the stack is painted");
     crate::app::web_view::assert_overlay(native_window, "notice-stack", cx);
@@ -184,7 +184,7 @@ fn point_at(
 fn the_countdown_ring_follows_the_timeout_and_stands_still_while_hovered(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = new_window(&documents, cx);
-    set_setting(NOTIFICATIONS_TIMEOUT, serde_json::json!(10), cx);
+    set_setting(NOTIFICATIONS_TIMEOUT.key(), serde_json::json!(10), cx);
     let info = raise(spec("info", Severity::Info), cx);
     let sticky = raise(spec("sticky", Severity::Warning), cx);
     let stack = bounds(native_window, "notice-stack", cx).expect("the stack is painted");
@@ -245,11 +245,11 @@ fn an_action_runs_its_command_in_the_popups_window_and_closes_it(cx: &mut TestAp
         },
         cx,
     );
-    assert!(cx.read(|cx| crate::app::settings::boolean(STATUS_BAR_VISIBLE, cx)));
+    assert!(cx.read(|cx| crate::app::settings::value(STATUS_BAR_VISIBLE, cx)));
     let action = bounds(native_window, "notice-action-1-0", cx).expect("the action is painted");
     click(native_window, action.center(), cx);
     settle(cx);
-    assert!(!cx.read(|cx| crate::app::settings::boolean(STATUS_BAR_VISIBLE, cx)));
+    assert!(!cx.read(|cx| crate::app::settings::value(STATUS_BAR_VISIBLE, cx)));
     assert!(is_read(id, cx));
     assert_eq!(shown(&window, cx), Vec::<u64>::new());
 }
@@ -258,7 +258,7 @@ fn an_action_runs_its_command_in_the_popups_window_and_closes_it(cx: &mut TestAp
 fn the_limit_collapses_older_popups_into_a_count(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = new_window(&documents, cx);
-    set_setting(NOTIFICATIONS_MAX_VISIBLE, serde_json::json!(2), cx);
+    set_setting(NOTIFICATIONS_MAX_VISIBLE.key(), serde_json::json!(2), cx);
     let ids = ["a", "b", "c", "d"].map(|message| raise(spec(message, Severity::Warning), cx));
     assert_eq!(shown(&window, cx), [ids[3], ids[2]]);
     assert_eq!(cx.read(|cx| window.read(cx).notices.more()), 2);
@@ -280,7 +280,11 @@ fn the_position_decides_the_corner_the_stack_grows_from(cx: &mut TestAppContext)
         .update_window(native_window, |_, window, _| window.bounds())
         .unwrap();
     let corner = |position: &str, cx: &mut TestAppContext| {
-        set_setting(NOTIFICATIONS_POSITION, serde_json::json!(position), cx);
+        set_setting(
+            NOTIFICATIONS_POSITION.key(),
+            serde_json::json!(position),
+            cx,
+        );
         let card = bounds(native_window, "notice-stack", cx).unwrap();
         (
             card.center().x > window_bounds.center().x,
@@ -299,14 +303,14 @@ fn the_position_decides_the_corner_the_stack_grows_from(cx: &mut TestAppContext)
 fn disabling_popups_records_notices_without_showing_them(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (window, native_window) = new_window(&documents, cx);
-    set_setting(NOTIFICATIONS_POPUPS, serde_json::json!(false), cx);
+    set_setting(NOTIFICATIONS_POPUPS.key(), serde_json::json!(false), cx);
     let id = raise(spec("quiet", Severity::Error), cx);
     assert_eq!(shown(&window, cx), Vec::<u64>::new());
     assert_eq!(cx.read(|cx| window.read(cx).notices.painted()), 0);
     assert!(!is_read(id, cx));
 
     // Turning them on shows what is still unread.
-    set_setting(NOTIFICATIONS_POPUPS, serde_json::json!(true), cx);
+    set_setting(NOTIFICATIONS_POPUPS.key(), serde_json::json!(true), cx);
     assert_eq!(shown(&window, cx), [id]);
     assert!(bounds(native_window, "notice-1", cx).is_some());
 }
@@ -562,7 +566,7 @@ pub(super) fn click_system(tag: gpui::SharedString, cx: &mut TestAppContext) {
 }
 
 fn status_bar(cx: &TestAppContext) -> bool {
-    cx.read(|cx| crate::app::settings::boolean(STATUS_BAR_VISIBLE, cx))
+    cx.read(|cx| crate::app::settings::value(STATUS_BAR_VISIBLE, cx))
 }
 
 #[gpui::test]
@@ -576,12 +580,12 @@ fn only_an_inactive_knot_posts_the_notices_that_ask_for_it(cx: &mut TestAppConte
 
     deactivate(cx);
     raise(spec("not asked", Severity::Error), cx);
-    set_setting(NOTIFICATIONS_SYSTEM, serde_json::json!(false), cx);
+    set_setting(NOTIFICATIONS_SYSTEM.key(), serde_json::json!(false), cx);
     raise(system_spec(None), cx);
     assert!(delivered(cx).is_empty());
 
-    set_setting(NOTIFICATIONS_SYSTEM, serde_json::json!(true), cx);
-    set_setting(NOTIFICATIONS_POPUPS, serde_json::json!(false), cx);
+    set_setting(NOTIFICATIONS_SYSTEM.key(), serde_json::json!(true), cx);
+    set_setting(NOTIFICATIONS_POPUPS.key(), serde_json::json!(false), cx);
     raise(system_spec(None), cx);
     assert_eq!(delivered(cx), [("Build".into(), "all green".into())]);
 }

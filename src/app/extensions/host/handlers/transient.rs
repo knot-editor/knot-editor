@@ -623,7 +623,7 @@ async fn match_candidates(
     let names = match styles {
         Some(names) => names,
         None => context.foreground(|_, cx| {
-            crate::app::settings::strings(crate::app::settings::COMPLETION_STYLES, cx)
+            crate::app::settings::value(crate::app::settings::COMPLETION_STYLES, cx)
         })?,
     };
     let query = Query::new(&query, &styles_from_names(&names));

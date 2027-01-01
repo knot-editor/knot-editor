@@ -3729,7 +3729,7 @@ impl KnotWindow {
         let window = window_id(cx.entity_id());
         let previous_focus = self.workbench.read(cx).focused_pane_id();
         let preview = preview
-            && crate::app::settings::boolean(crate::app::settings::WORKBENCH_PREVIEW_TABS, cx);
+            && crate::app::settings::value(crate::app::settings::WORKBENCH_PREVIEW_TABS, cx);
         let (pane, tab, replaced) = self.workbench.update(cx, |workbench, cx| {
             workbench.open_composite_in_center(tab, layout, preview, beside, &window, cx)
         });

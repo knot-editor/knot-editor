@@ -1001,7 +1001,7 @@ impl KnotWindow {
             roots: &roots,
             owners: &owners,
         };
-        let hidden = settings::strings(settings::STATUS_BAR_HIDDEN_ITEMS, cx);
+        let hidden = settings::value(settings::STATUS_BAR_HIDDEN_ITEMS, cx);
         let items = cx
             .try_global::<ApplicationStatusBar>()
             .map(|bar| bar.0.toolbar_items(&view, &hidden))
@@ -1144,7 +1144,7 @@ impl KnotWindow {
     /// The status bar below the workbench, unless the setting hides it.
     fn render_status_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         use crate::app::{settings, status_bar::ApplicationStatusBar};
-        if !settings::boolean(settings::STATUS_BAR_VISIBLE, cx) {
+        if !settings::value(settings::STATUS_BAR_VISIBLE, cx) {
             return None;
         }
         let window_key = window_id(cx.entity_id());
@@ -1155,7 +1155,7 @@ impl KnotWindow {
             roots: &roots,
             owners: &owners,
         };
-        let hidden = settings::strings(settings::STATUS_BAR_HIDDEN_ITEMS, cx);
+        let hidden = settings::value(settings::STATUS_BAR_HIDDEN_ITEMS, cx);
         let items = cx
             .try_global::<ApplicationStatusBar>()
             .map(|bar| bar.0.items(&view, &hidden))

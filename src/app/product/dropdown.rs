@@ -233,7 +233,7 @@ impl KnotWindow {
     }
 
     fn match_styles(cx: &App) -> Vec<knot_model::matching::MatchStyle> {
-        knot_model::matching::styles_from_names(&crate::app::settings::strings(
+        knot_model::matching::styles_from_names(&crate::app::settings::value(
             crate::app::settings::COMPLETION_STYLES,
             cx,
         ))

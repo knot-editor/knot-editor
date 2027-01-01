@@ -99,7 +99,7 @@ fn the_pack_setting_selects_the_pack_and_follows_changes(cx: &mut TestAppContext
     cx.update(|cx| {
         cx.global_mut::<ApplicationSettings>()
             .0
-            .set(ICONS_PACK, "Red".into(), SettingsScope::default())
+            .set(ICONS_PACK.key(), "Red".into(), SettingsScope::default())
             .unwrap();
     });
     settle(cx);
@@ -114,7 +114,7 @@ fn the_pack_setting_selects_the_pack_and_follows_changes(cx: &mut TestAppContext
         );
         cx.global_mut::<ApplicationSettings>()
             .0
-            .set(ICONS_PACK, "".into(), SettingsScope::default())
+            .set(ICONS_PACK.key(), "".into(), SettingsScope::default())
             .unwrap();
     });
     settle(cx);

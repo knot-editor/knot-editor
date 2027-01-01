@@ -186,7 +186,7 @@ native default reads back through its typed key.
 
 **Model:** Opus; the type design decides checkpoint 8.
 
-### 8. Typed keys for the other settings
+### ✅ 8. Typed keys for the other settings
 
 **Implementation context**
 - Convert the remaining constants and their readers in `src/app`: files,

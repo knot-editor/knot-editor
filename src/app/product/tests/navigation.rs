@@ -476,7 +476,7 @@ fn a_full_width_bottom_dock_runs_under_the_side_docks(cx: &mut TestAppContext) {
         cx.default_global::<crate::app::settings::ApplicationSettings>()
             .0
             .set(
-                crate::app::settings::WORKBENCH_BOTTOM_DOCK_LAYOUT,
+                crate::app::settings::WORKBENCH_BOTTOM_DOCK_LAYOUT.key(),
                 "full".into(),
                 Default::default(),
             )

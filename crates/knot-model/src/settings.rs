@@ -76,73 +76,78 @@ pub const EDITOR_FOLD_REVEAL_LINES: Setting<i64> = Setting::new("editor.foldReve
 pub const EDITOR_SHOW_FOLDING_CONTROLS: Setting<String> =
     Setting::new("editor.showFoldingControls");
 /// Whether saving trims trailing whitespace: `off`, `modified`, or `all`.
-pub const FILES_TRIM_TRAILING_WHITESPACE: &str = "files.trimTrailingWhitespace";
+pub const FILES_TRIM_TRAILING_WHITESPACE: Setting<String> =
+    Setting::new("files.trimTrailingWhitespace");
 /// Whether saving ends a non-empty file with a line terminator.
-pub const FILES_INSERT_FINAL_NEWLINE: &str = "files.insertFinalNewline";
+pub const FILES_INSERT_FINAL_NEWLINE: Setting<bool> = Setting::new("files.insertFinalNewline");
 /// Names and patterns of entries file listings and walks never show.
-pub const FILES_HIDDEN: &str = "files.hidden";
+pub const FILES_HIDDEN: Setting<Vec<String>> = Setting::new("files.hidden");
 /// Extra patterns of entries that listings mark ignored and walks skip.
-pub const FILES_IGNORED: &str = "files.ignored";
+pub const FILES_IGNORED: Setting<Vec<String>> = Setting::new("files.ignored");
 /// Whether `.gitignore`, `.ignore`, and the Git excludes files mark entries ignored.
-pub const FILES_RESPECT_GITIGNORE: &str = "files.respectGitignore";
+pub const FILES_RESPECT_GITIGNORE: Setting<bool> = Setting::new("files.respectGitignore");
 /// Whether open documents are watched for changes made outside Knot.
-pub const FILES_WATCH_DOCUMENTS: &str = "files.watchDocuments";
+pub const FILES_WATCH_DOCUMENTS: Setting<bool> = Setting::new("files.watchDocuments");
 /// Whether a clean document reloads when its file changes, rather than asking.
-pub const FILES_AUTO_RELOAD: &str = "files.autoReload";
+pub const FILES_AUTO_RELOAD: Setting<bool> = Setting::new("files.autoReload");
 /// Whether a document saves itself when its editor loses Knot-side focus.
-pub const FILES_AUTO_SAVE_ON_FOCUS_CHANGE: &str = "files.autoSave.onFocusChange";
+pub const FILES_AUTO_SAVE_ON_FOCUS_CHANGE: Setting<bool> =
+    Setting::new("files.autoSave.onFocusChange");
 /// Whether every unsaved document saves when a Knot window stops being active.
-pub const FILES_AUTO_SAVE_ON_WINDOW_CHANGE: &str = "files.autoSave.onWindowChange";
+pub const FILES_AUTO_SAVE_ON_WINDOW_CHANGE: Setting<bool> =
+    Setting::new("files.autoSave.onWindowChange");
 /// Milliseconds without an edit after which a document saves itself; 0 disables it.
-pub const FILES_AUTO_SAVE_AFTER_DELAY: &str = "files.autoSave.afterDelay";
+pub const FILES_AUTO_SAVE_AFTER_DELAY: Setting<i64> = Setting::new("files.autoSave.afterDelay");
 /// Which appearance's theme applies: `dark`, `light`, or `system`.
-pub const THEME_MODE: &str = "theme.mode";
+pub const THEME_MODE: Setting<String> = Setting::new("theme.mode");
 /// The theme name used in dark mode.
-pub const THEME_DARK: &str = "theme.dark";
+pub const THEME_DARK: Setting<String> = Setting::new("theme.dark");
 /// The theme name used in light mode.
-pub const THEME_LIGHT: &str = "theme.light";
+pub const THEME_LIGHT: Setting<String> = Setting::new("theme.light");
 /// The icon pack that restyles icons; empty means no pack.
-pub const ICONS_PACK: &str = "icons.pack";
+pub const ICONS_PACK: Setting<String> = Setting::new("icons.pack");
 /// The keymap preset that supplies default bindings.
-pub const KEYMAP_PRESET: &str = "keymap.preset";
+pub const KEYMAP_PRESET: Setting<String> = Setting::new("keymap.preset");
 /// Whether documents browsed from the explorer and search open as previews.
-pub const WORKBENCH_PREVIEW_TABS: &str = "workbench.previewTabs";
+pub const WORKBENCH_PREVIEW_TABS: Setting<bool> = Setting::new("workbench.previewTabs");
 /// Whether a reopened file's editor gets back its last selection, scroll, and folds.
-pub const WORKBENCH_RESTORE_VIEW_STATE: &str = "workbench.restoreViewState";
+pub const WORKBENCH_RESTORE_VIEW_STATE: Setting<bool> = Setting::new("workbench.restoreViewState");
 /// Where the bottom dock sits: `contained` between the side docks or `full` width.
-pub const WORKBENCH_BOTTOM_DOCK_LAYOUT: &str = "workbench.bottomDockLayout";
+pub const WORKBENCH_BOTTOM_DOCK_LAYOUT: Setting<String> =
+    Setting::new("workbench.bottomDockLayout");
 /// Whether windows show the tool stripes on the left and right edges.
-pub const WORKBENCH_TOOL_STRIPES: &str = "workbench.toolStripes";
+pub const WORKBENCH_TOOL_STRIPES: Setting<bool> = Setting::new("workbench.toolStripes");
 /// Whether windows show the status bar.
-pub const STATUS_BAR_VISIBLE: &str = "statusBar.visible";
+pub const STATUS_BAR_VISIBLE: Setting<bool> = Setting::new("statusBar.visible");
 /// Whether editors of files show the breadcrumb strip above their text.
-pub const BREADCRUMBS_VISIBLE: &str = "breadcrumbs.visible";
+pub const BREADCRUMBS_VISIBLE: Setting<bool> = Setting::new("breadcrumbs.visible");
 /// Whether breadcrumb segments show an icon before their label.
-pub const BREADCRUMBS_ICONS: &str = "breadcrumbs.icons";
+pub const BREADCRUMBS_ICONS: Setting<bool> = Setting::new("breadcrumbs.icons");
 /// IDs of status items the bar skips.
-pub const STATUS_BAR_HIDDEN_ITEMS: &str = "statusBar.hiddenItems";
+pub const STATUS_BAR_HIDDEN_ITEMS: Setting<Vec<String>> = Setting::new("statusBar.hiddenItems");
 /// Whether notices pop up as cards in the window.
-pub const NOTIFICATIONS_POPUPS: &str = "notifications.popups";
+pub const NOTIFICATIONS_POPUPS: Setting<bool> = Setting::new("notifications.popups");
 /// Whether notices that ask for it reach the system's notification center
 /// while Knot is not the active app.
-pub const NOTIFICATIONS_SYSTEM: &str = "notifications.system";
+pub const NOTIFICATIONS_SYSTEM: Setting<bool> = Setting::new("notifications.system");
 /// The window corner or edge popups stack from: `bottomRight`, `bottomLeft`,
 /// `topRight`, `topLeft`, or `topCenter`.
-pub const NOTIFICATIONS_POSITION: &str = "notifications.position";
+pub const NOTIFICATIONS_POSITION: Setting<String> = Setting::new("notifications.position");
 /// Seconds before an auto-dismissed popup hides.
-pub const NOTIFICATIONS_TIMEOUT: &str = "notifications.timeout";
+pub const NOTIFICATIONS_TIMEOUT: Setting<f64> = Setting::new("notifications.timeout");
 /// How many popups show at once.
-pub const NOTIFICATIONS_MAX_VISIBLE: &str = "notifications.maxVisible";
+pub const NOTIFICATIONS_MAX_VISIBLE: Setting<i64> = Setting::new("notifications.maxVisible");
 /// Seconds before a message hides.
-pub const MESSAGES_TIMEOUT: &str = "messages.timeout";
+pub const MESSAGES_TIMEOUT: Setting<f64> = Setting::new("messages.timeout");
 /// Where a window paints its message: `statusBar`, `editor`, or `off`.
-pub const MESSAGES_PLACEMENT: &str = "messages.placement";
+pub const MESSAGES_PLACEMENT: Setting<String> = Setting::new("messages.placement");
 /// Whether new terminals report mouse input to the running program.
-pub const TERMINAL_MOUSE_REPORTING_ENABLED: &str = "terminal.mouseReportingEnabled";
+pub const TERMINAL_MOUSE_REPORTING_ENABLED: Setting<bool> =
+    Setting::new("terminal.mouseReportingEnabled");
 /// Whether Esc in a terminal focuses the editor instead of reaching the shell.
 /// The cursor shape new terminals start with: `block`, `bar`, `underline`, or
 /// `hollow`.
-pub const TERMINAL_CURSOR_STYLE: &str = "terminal.cursorStyle";
+pub const TERMINAL_CURSOR_STYLE: Setting<String> = Setting::new("terminal.cursorStyle");
 
 /// The prefix of the settings that override a theme's chrome values; the rest
 /// of a key is a `theme::CHROME_KEYS` name.
@@ -151,15 +156,15 @@ pub const CHROME_PREFIX: &str = "chrome.";
 pub const CHROME_FOLLOWS_THEME: i64 = -1;
 /// The match styles the picker, input completion, and `completion.match` use,
 /// in order: `prefix`, `substring`, `flex`, or `orderless`.
-pub const COMPLETION_STYLES: &str = "completion.styles";
+pub const COMPLETION_STYLES: Setting<Vec<String>> = Setting::new("completion.styles");
 /// Whether typing opens the editor's completion list by itself.
-pub const COMPLETION_AUTO: &str = "completion.auto";
+pub const COMPLETION_AUTO: Setting<bool> = Setting::new("completion.auto");
 /// Milliseconds of no typing before typing a word opens the completion list.
-pub const COMPLETION_DELAY: &str = "completion.delay";
+pub const COMPLETION_DELAY: Setting<i64> = Setting::new("completion.delay");
 /// Whether a picker reopens with the query it last held in the workspace.
-pub const PICKER_RESTORE_QUERY: &str = "picker.restoreQuery";
+pub const PICKER_RESTORE_QUERY: Setting<bool> = Setting::new("picker.restoreQuery");
 /// Package names that startup and Restart Extension keep from loading.
-pub const EXTENSIONS_DISABLED: &str = "extensions.disabled";
+pub const EXTENSIONS_DISABLED: Setting<Vec<String>> = Setting::new("extensions.disabled");
 
 /// The value type a definition accepts.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, knot_protocol::declarations::HostArguments)]
@@ -527,12 +532,6 @@ fn strings(items: &[&str]) -> Vec<String> {
 }
 
 fn native_definitions() -> Vec<SettingDefinition> {
-    let text = |key: &str, default: &str, description: &str| SettingDefinition {
-        key: key.into(),
-        value_type: SettingType::String,
-        default: default.into(),
-        description: description.into(),
-    };
     vec![
         native(FONT_SIZE, 14., "Text size in pixels; scope it to { view: \"terminal\" } to size terminals separately"),
         native(FONT_FAMILY, crate::typography::DEFAULT_FAMILY.into(), "Primary font family of editors, text inputs, and terminals; scope it to { view: \"terminal\" } or a language to vary it"),
@@ -556,185 +555,38 @@ fn native_definitions() -> Vec<SettingDefinition> {
         native(EDITOR_FOLDING, true, "Show the fold lane in the editor gutter"),
         native(EDITOR_FOLD_REVEAL_LINES, 20, "Lines that revealing above or below a hidden fold shows"),
         native(EDITOR_SHOW_FOLDING_CONTROLS, "mouseover".into(), "When the fold lane shows chevrons on foldable lines: \"mouseover\" while the pointer is over the gutter, or \"always\"; collapsed folds always show one"),
-        text(
-            FILES_TRIM_TRAILING_WHITESPACE,
-            "modified",
-            "Trim trailing spaces and tabs when saving, never on the cursor's line: \"modified\" for the lines changed from the version-control baseline, \"all\" for every line, or \"off\"",
-        ),
-        SettingDefinition {
-            key: FILES_INSERT_FINAL_NEWLINE.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "End a non-empty file with a line terminator when saving".into(),
-        },
-        SettingDefinition {
-            key: FILES_HIDDEN.into(),
-            value_type: SettingType::Strings,
-            default: Value::Array(
-                crate::files::DEFAULT_HIDDEN
-                    .iter()
-                    .map(|name| Value::String((*name).into()))
-                    .collect(),
-            ),
-            description: "Gitignore-style patterns of entries that file listings and walks never show".into(),
-        },
-        SettingDefinition {
-            key: FILES_IGNORED.into(),
-            value_type: SettingType::Strings,
-            default: Value::Array(Vec::new()),
-            description: "Gitignore-style patterns of entries that listings mark ignored and walks skip, in addition to the repository ignore files".into(),
-        },
-        SettingDefinition {
-            key: FILES_RESPECT_GITIGNORE.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Treat entries that .gitignore, .ignore, .git/info/exclude, and the global Git excludes file match as ignored".into(),
-        },
-        SettingDefinition {
-            key: FILES_WATCH_DOCUMENTS.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Watch open documents for changes made outside Knot and reload clean ones".into(),
-        },
-        SettingDefinition {
-            key: FILES_AUTO_RELOAD.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Reload a clean document whose file changed outside Knot instead of asking".into(),
-        },
-        SettingDefinition {
-            key: FILES_AUTO_SAVE_ON_FOCUS_CHANGE.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Save a document when its editor loses focus to another tab, pane, tool window, or editor".into(),
-        },
-        SettingDefinition {
-            key: FILES_AUTO_SAVE_ON_WINDOW_CHANGE.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Save every unsaved document when a Knot window stops being active".into(),
-        },
-        SettingDefinition {
-            key: FILES_AUTO_SAVE_AFTER_DELAY.into(),
-            value_type: SettingType::Integer,
-            default: 15000.into(),
-            description: "Milliseconds without an edit after which a document saves itself; 0 disables it".into(),
-        },
-        text(
-            THEME_MODE,
-            "dark",
-            "Which theme applies: \"dark\", \"light\", or \"system\" to follow the system appearance",
-        ),
-        text(THEME_DARK, "Knot Islands Dark", "The theme used in dark mode"),
-        text(THEME_LIGHT, "Knot Islands Light", "The theme used in light mode"),
-        text(
-            ICONS_PACK,
-            "",
-            "The name of the icon pack that restyles icons; empty uses the default icons",
-        ),
-        text(
-            KEYMAP_PRESET,
-            "knot",
-            "The keymap preset that supplies default key bindings",
-        ),
-        SettingDefinition {
-            key: WORKBENCH_PREVIEW_TABS.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Open documents browsed from the explorer or search, and diffs, as preview tabs that the next preview replaces".into(),
-        },
-        SettingDefinition {
-            key: WORKBENCH_RESTORE_VIEW_STATE.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Reopen a file with the selection, scroll position, and folds its last editor had".into(),
-        },
-        text(
-            WORKBENCH_BOTTOM_DOCK_LAYOUT,
-            "contained",
-            "Where the bottom dock sits: \"contained\" under the center between the side docks, or \"full\" across the window width under them",
-        ),
-        SettingDefinition {
-            key: WORKBENCH_TOOL_STRIPES.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Show a stripe of tool buttons on the left and right window edges".into(),
-        },
-        SettingDefinition {
-            key: STATUS_BAR_VISIBLE.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Show the status bar below the workbench".into(),
-        },
-        SettingDefinition {
-            key: BREADCRUMBS_VISIBLE.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Show the path of a file above its editor's text".into(),
-        },
-        SettingDefinition {
-            key: BREADCRUMBS_ICONS.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Show an icon before each breadcrumb segment".into(),
-        },
-        SettingDefinition {
-            key: STATUS_BAR_HIDDEN_ITEMS.into(),
-            value_type: SettingType::Strings,
-            default: Value::Array(Vec::new()),
-            description: "IDs of status bar items the bar skips; hidden items keep running".into(),
-        },
-        SettingDefinition {
-            key: NOTIFICATIONS_POPUPS.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Show notices as popup cards; with false they are only recorded".into(),
-        },
-        SettingDefinition {
-            key: NOTIFICATIONS_SYSTEM.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Send the notices that ask for it, such as a terminal's or a failed push, to the system's notification center while Knot is not the active app".into(),
-        },
-        text(
-            NOTIFICATIONS_POSITION,
-            "bottomRight",
-            "Where popups stack from: \"bottomRight\", \"bottomLeft\", \"topRight\", \"topLeft\", or \"topCenter\"",
-        ),
-        SettingDefinition {
-            key: NOTIFICATIONS_TIMEOUT.into(),
-            value_type: SettingType::Number,
-            default: 8.into(),
-            description: "Seconds before a popup that dismisses itself hides".into(),
-        },
-        SettingDefinition {
-            key: MESSAGES_TIMEOUT.into(),
-            value_type: SettingType::Number,
-            default: 4.into(),
-            description: "Seconds before a message about a command's outcome hides".into(),
-        },
-        text(
-            MESSAGES_PLACEMENT,
-            "editor",
-            "Where messages show: \"statusBar\", \"editor\", or \"off\"",
-        ),
-        SettingDefinition {
-            key: NOTIFICATIONS_MAX_VISIBLE.into(),
-            value_type: SettingType::Integer,
-            default: 3.into(),
-            description: "How many popups show at once; the rest collapse into a count".into(),
-        },
-        SettingDefinition {
-            key: TERMINAL_MOUSE_REPORTING_ENABLED.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Report mouse input to the program in new terminals; the toggle still flips it per session".into(),
-        },
-        text(
-            TERMINAL_CURSOR_STYLE,
-            "block",
-            "The cursor shape new terminals start with: \"block\", \"bar\", \"underline\", or \"hollow\"; a program's own shape still wins",
-        ),
+        native(FILES_TRIM_TRAILING_WHITESPACE, "modified".into(), "Trim trailing spaces and tabs when saving, never on the cursor's line: \"modified\" for the lines changed from the version-control baseline, \"all\" for every line, or \"off\""),
+        native(FILES_INSERT_FINAL_NEWLINE, true, "End a non-empty file with a line terminator when saving"),
+        native(FILES_HIDDEN, strings(&crate::files::DEFAULT_HIDDEN), "Gitignore-style patterns of entries that file listings and walks never show"),
+        native(FILES_IGNORED, Vec::new(), "Gitignore-style patterns of entries that listings mark ignored and walks skip, in addition to the repository ignore files"),
+        native(FILES_RESPECT_GITIGNORE, true, "Treat entries that .gitignore, .ignore, .git/info/exclude, and the global Git excludes file match as ignored"),
+        native(FILES_WATCH_DOCUMENTS, true, "Watch open documents for changes made outside Knot and reload clean ones"),
+        native(FILES_AUTO_RELOAD, true, "Reload a clean document whose file changed outside Knot instead of asking"),
+        native(FILES_AUTO_SAVE_ON_FOCUS_CHANGE, true, "Save a document when its editor loses focus to another tab, pane, tool window, or editor"),
+        native(FILES_AUTO_SAVE_ON_WINDOW_CHANGE, true, "Save every unsaved document when a Knot window stops being active"),
+        native(FILES_AUTO_SAVE_AFTER_DELAY, 15000, "Milliseconds without an edit after which a document saves itself; 0 disables it"),
+        native(THEME_MODE, "dark".into(), "Which theme applies: \"dark\", \"light\", or \"system\" to follow the system appearance"),
+        native(THEME_DARK, "Knot Islands Dark".into(), "The theme used in dark mode"),
+        native(THEME_LIGHT, "Knot Islands Light".into(), "The theme used in light mode"),
+        native(ICONS_PACK, "".into(), "The name of the icon pack that restyles icons; empty uses the default icons"),
+        native(KEYMAP_PRESET, "knot".into(), "The keymap preset that supplies default key bindings"),
+        native(WORKBENCH_PREVIEW_TABS, true, "Open documents browsed from the explorer or search, and diffs, as preview tabs that the next preview replaces"),
+        native(WORKBENCH_RESTORE_VIEW_STATE, true, "Reopen a file with the selection, scroll position, and folds its last editor had"),
+        native(WORKBENCH_BOTTOM_DOCK_LAYOUT, "contained".into(), "Where the bottom dock sits: \"contained\" under the center between the side docks, or \"full\" across the window width under them"),
+        native(WORKBENCH_TOOL_STRIPES, true, "Show a stripe of tool buttons on the left and right window edges"),
+        native(STATUS_BAR_VISIBLE, true, "Show the status bar below the workbench"),
+        native(BREADCRUMBS_VISIBLE, true, "Show the path of a file above its editor's text"),
+        native(BREADCRUMBS_ICONS, true, "Show an icon before each breadcrumb segment"),
+        native(STATUS_BAR_HIDDEN_ITEMS, Vec::new(), "IDs of status bar items the bar skips; hidden items keep running"),
+        native(NOTIFICATIONS_POPUPS, true, "Show notices as popup cards; with false they are only recorded"),
+        native(NOTIFICATIONS_SYSTEM, true, "Send the notices that ask for it, such as a terminal's or a failed push, to the system's notification center while Knot is not the active app"),
+        native(NOTIFICATIONS_POSITION, "bottomRight".into(), "Where popups stack from: \"bottomRight\", \"bottomLeft\", \"topRight\", \"topLeft\", or \"topCenter\""),
+        native(NOTIFICATIONS_TIMEOUT, 8., "Seconds before a popup that dismisses itself hides"),
+        native(MESSAGES_TIMEOUT, 4., "Seconds before a message about a command's outcome hides"),
+        native(MESSAGES_PLACEMENT, "editor".into(), "Where messages show: \"statusBar\", \"editor\", or \"off\""),
+        native(NOTIFICATIONS_MAX_VISIBLE, 3, "How many popups show at once; the rest collapse into a count"),
+        native(TERMINAL_MOUSE_REPORTING_ENABLED, true, "Report mouse input to the program in new terminals; the toggle still flips it per session"),
+        native(TERMINAL_CURSOR_STYLE, "block".into(), "The cursor shape new terminals start with: \"block\", \"bar\", \"underline\", or \"hollow\"; a program's own shape still wins"),
     ]
     .into_iter()
     .chain(crate::theme::CHROME_KEYS.iter().map(|chrome| SettingDefinition {
@@ -747,36 +599,11 @@ fn native_definitions() -> Vec<SettingDefinition> {
         ),
     }))
     .chain([
-        SettingDefinition {
-            key: COMPLETION_STYLES.into(),
-            value_type: SettingType::Strings,
-            default: Value::Array(vec!["prefix".into(), "flex".into()]),
-            description: "How pickers and completion lists match, in order: prefix, substring, flex, or orderless".into(),
-        },
-        SettingDefinition {
-            key: COMPLETION_AUTO.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Open the editor's completion list while typing; Show Completions still opens it".into(),
-        },
-        SettingDefinition {
-            key: COMPLETION_DELAY.into(),
-            value_type: SettingType::Integer,
-            default: 30.into(),
-            description: "Milliseconds of no typing before typing a word opens the completion list; a provider's trigger character opens it at once".into(),
-        },
-        SettingDefinition {
-            key: PICKER_RESTORE_QUERY.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Reopen a picker with the query it last held in the workspace, selected so typing replaces it".into(),
-        },
-        SettingDefinition {
-            key: EXTENSIONS_DISABLED.into(),
-            value_type: SettingType::Strings,
-            default: Value::Array(Vec::new()),
-            description: "Names of packages, bundled or installed, that do not load; set it in pre-init, before packages start".into(),
-        },
+        native(COMPLETION_STYLES, strings(&["prefix", "flex"]), "How pickers and completion lists match, in order: prefix, substring, flex, or orderless"),
+        native(COMPLETION_AUTO, true, "Open the editor's completion list while typing; Show Completions still opens it"),
+        native(COMPLETION_DELAY, 30, "Milliseconds of no typing before typing a word opens the completion list; a provider's trigger character opens it at once"),
+        native(PICKER_RESTORE_QUERY, true, "Reopen a picker with the query it last held in the workspace, selected so typing replaces it"),
+        native(EXTENSIONS_DISABLED, Vec::new(), "Names of packages, bundled or installed, that do not load; set it in pre-init, before packages start"),
     ])
     .collect()
 }

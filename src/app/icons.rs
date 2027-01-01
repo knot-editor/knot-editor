@@ -36,7 +36,7 @@ pub(crate) fn apply_at_startup(cx: &mut App) {
 }
 
 fn apply(cx: &mut App) {
-    let pack = settings::text(ICONS_PACK, cx);
+    let pack = settings::value(ICONS_PACK, cx);
     if cx.default_global::<ApplicationIcons>().0.select_pack(&pack) {
         cx.refresh_windows();
     }

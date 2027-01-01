@@ -61,11 +61,14 @@ fn native_definitions_resolve_their_default() {
 fn terminal_settings_resolve_their_defaults() {
     let store = SettingsStore::default();
     assert_eq!(
-        store.get(TERMINAL_MOUSE_REPORTING_ENABLED, &SettingsScope::default()),
+        store.get(
+            TERMINAL_MOUSE_REPORTING_ENABLED.key(),
+            &SettingsScope::default()
+        ),
         Some(&json!(true))
     );
     assert_eq!(
-        store.get(TERMINAL_CURSOR_STYLE, &SettingsScope::default()),
+        store.get(TERMINAL_CURSOR_STYLE.key(), &SettingsScope::default()),
         Some(&json!("block"))
     );
 }
@@ -74,26 +77,30 @@ fn terminal_settings_resolve_their_defaults() {
 fn text_lists_accept_only_strings() {
     let mut store = SettingsStore::default();
     assert_eq!(
-        store.get(STATUS_BAR_HIDDEN_ITEMS, &SettingsScope::default()),
+        store.get(STATUS_BAR_HIDDEN_ITEMS.key(), &SettingsScope::default()),
         Some(&json!([]))
     );
     store
         .set(
-            STATUS_BAR_HIDDEN_ITEMS,
+            STATUS_BAR_HIDDEN_ITEMS.key(),
             json!(["position", "language"]),
             SettingsScope::default(),
         )
         .unwrap();
     for invalid in [json!("position"), json!(["position", 3])] {
         assert_eq!(
-            store.set(STATUS_BAR_HIDDEN_ITEMS, invalid, SettingsScope::default()),
+            store.set(
+                STATUS_BAR_HIDDEN_ITEMS.key(),
+                invalid,
+                SettingsScope::default()
+            ),
             Err(SettingsError::TypeMismatch {
                 expected: SettingType::Strings
             })
         );
     }
     assert_eq!(
-        store.get(STATUS_BAR_HIDDEN_ITEMS, &SettingsScope::default()),
+        store.get(STATUS_BAR_HIDDEN_ITEMS.key(), &SettingsScope::default()),
         Some(&json!(["position", "language"]))
     );
 }
@@ -474,29 +481,29 @@ fn file_cleanup_settings_default_on_and_read_any_other_text_as_modified() {
     let mut store = SettingsStore::default();
     let context = rust_editor();
     assert_eq!(
-        store.get(FILES_TRIM_TRAILING_WHITESPACE, &context),
+        store.get(FILES_TRIM_TRAILING_WHITESPACE.key(), &context),
         Some(&json!("modified"))
     );
     assert_eq!(
-        store.get(FILES_INSERT_FINAL_NEWLINE, &context),
+        store.get(FILES_INSERT_FINAL_NEWLINE.key(), &context),
         Some(&json!(true))
     );
     store
         .set(
-            FILES_TRIM_TRAILING_WHITESPACE,
+            FILES_TRIM_TRAILING_WHITESPACE.key(),
             json!("off"),
             scope(Some("markdown"), None),
         )
         .unwrap();
     assert_eq!(
         store.get(
-            FILES_TRIM_TRAILING_WHITESPACE,
+            FILES_TRIM_TRAILING_WHITESPACE.key(),
             &scope(Some("markdown"), Some("editor"))
         ),
         Some(&json!("off"))
     );
     assert_eq!(
-        store.get(FILES_TRIM_TRAILING_WHITESPACE, &context),
+        store.get(FILES_TRIM_TRAILING_WHITESPACE.key(), &context),
         Some(&json!("modified"))
     );
 }
@@ -506,7 +513,7 @@ fn file_ignore_settings_default_to_the_shared_policy() {
     let store = SettingsStore::default();
     let context = rust_editor();
     assert_eq!(
-        store.get(FILES_HIDDEN, &context),
+        store.get(FILES_HIDDEN.key(), &context),
         Some(&json!([
             ".git",
             ".hg",
@@ -517,9 +524,9 @@ fn file_ignore_settings_default_to_the_shared_policy() {
             "Thumbs.db"
         ]))
     );
-    assert_eq!(store.get(FILES_IGNORED, &context), Some(&json!([])));
+    assert_eq!(store.get(FILES_IGNORED.key(), &context), Some(&json!([])));
     assert_eq!(
-        store.get(FILES_RESPECT_GITIGNORE, &context),
+        store.get(FILES_RESPECT_GITIGNORE.key(), &context),
         Some(&json!(true))
     );
 }
@@ -898,6 +905,52 @@ fn native_defaults_read_back_through_their_typed_keys() {
         store.value(EDITOR_SHOW_FOLDING_CONTROLS, &context),
         "mouseover"
     );
+    assert_eq!(
+        store.value(FILES_TRIM_TRAILING_WHITESPACE, &context),
+        "modified"
+    );
+    assert!(store.value(FILES_INSERT_FINAL_NEWLINE, &context));
+    assert_eq!(
+        store.value(FILES_HIDDEN, &context),
+        crate::files::DEFAULT_HIDDEN
+    );
+    assert!(store.value(FILES_IGNORED, &context).is_empty());
+    assert!(store.value(FILES_RESPECT_GITIGNORE, &context));
+    assert!(store.value(FILES_WATCH_DOCUMENTS, &context));
+    assert!(store.value(FILES_AUTO_RELOAD, &context));
+    assert!(store.value(FILES_AUTO_SAVE_ON_FOCUS_CHANGE, &context));
+    assert!(store.value(FILES_AUTO_SAVE_ON_WINDOW_CHANGE, &context));
+    assert_eq!(store.value(FILES_AUTO_SAVE_AFTER_DELAY, &context), 15000);
+    assert_eq!(store.value(THEME_MODE, &context), "dark");
+    assert_eq!(store.value(THEME_DARK, &context), "Knot Islands Dark");
+    assert_eq!(store.value(THEME_LIGHT, &context), "Knot Islands Light");
+    assert_eq!(store.value(ICONS_PACK, &context), "");
+    assert_eq!(store.value(KEYMAP_PRESET, &context), "knot");
+    assert!(store.value(WORKBENCH_PREVIEW_TABS, &context));
+    assert!(store.value(WORKBENCH_RESTORE_VIEW_STATE, &context));
+    assert!(store.value(WORKBENCH_TOOL_STRIPES, &context));
+    assert!(store.value(STATUS_BAR_VISIBLE, &context));
+    assert!(store.value(BREADCRUMBS_VISIBLE, &context));
+    assert!(store.value(BREADCRUMBS_ICONS, &context));
+    assert!(store.value(NOTIFICATIONS_POPUPS, &context));
+    assert!(store.value(NOTIFICATIONS_SYSTEM, &context));
+    assert!(store.value(TERMINAL_MOUSE_REPORTING_ENABLED, &context));
+    assert!(store.value(COMPLETION_AUTO, &context));
+    assert!(store.value(PICKER_RESTORE_QUERY, &context));
+    assert_eq!(
+        store.value(WORKBENCH_BOTTOM_DOCK_LAYOUT, &context),
+        "contained"
+    );
+    assert!(store.value(STATUS_BAR_HIDDEN_ITEMS, &context).is_empty());
+    assert_eq!(store.value(NOTIFICATIONS_POSITION, &context), "bottomRight");
+    assert_eq!(store.value(NOTIFICATIONS_TIMEOUT, &context), 8.);
+    assert_eq!(store.value(NOTIFICATIONS_MAX_VISIBLE, &context), 3);
+    assert_eq!(store.value(MESSAGES_TIMEOUT, &context), 4.);
+    assert_eq!(store.value(MESSAGES_PLACEMENT, &context), "editor");
+    assert_eq!(store.value(TERMINAL_CURSOR_STYLE, &context), "block");
+    assert_eq!(store.value(COMPLETION_STYLES, &context), ["prefix", "flex"]);
+    assert_eq!(store.value(COMPLETION_DELAY, &context), 30);
+    assert!(store.value(EXTENSIONS_DISABLED, &context).is_empty());
 }
 
 #[test]

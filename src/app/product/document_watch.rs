@@ -89,7 +89,7 @@ pub(super) fn install(cx: &mut App) {
     let signal = application_observation::signal(cx);
     cx.observe(&signal, |_, cx| sync(cx)).detach();
     cx.observe_global::<ApplicationSettings>(|cx| {
-        let enabled = settings::boolean(settings::FILES_WATCH_DOCUMENTS, cx);
+        let enabled = settings::value(settings::FILES_WATCH_DOCUMENTS, cx);
         let was_enabled =
             std::mem::replace(&mut cx.global_mut::<DocumentWatches>().enabled, enabled);
         sync(cx);
@@ -99,7 +99,7 @@ pub(super) fn install(cx: &mut App) {
     })
     .detach();
     cx.global_mut::<DocumentWatches>().enabled =
-        settings::boolean(settings::FILES_WATCH_DOCUMENTS, cx);
+        settings::value(settings::FILES_WATCH_DOCUMENTS, cx);
     sync(cx);
 }
 
@@ -124,7 +124,7 @@ fn persisted_documents(cx: &App) -> Vec<(DocumentId, ResourceUri)> {
 /// Make the watches match the persisted documents: one on each document's
 /// parent directory, none when the setting is off.
 fn sync(cx: &mut App) {
-    let wanted = if settings::boolean(settings::FILES_WATCH_DOCUMENTS, cx) {
+    let wanted = if settings::value(settings::FILES_WATCH_DOCUMENTS, cx) {
         persisted_documents(cx)
     } else {
         Vec::new()
@@ -193,7 +193,7 @@ fn sync(cx: &mut App) {
 
 /// Recheck every persisted document, as when the application becomes active.
 pub(super) fn recheck_all(cx: &mut App) {
-    if !settings::boolean(settings::FILES_WATCH_DOCUMENTS, cx) {
+    if !settings::value(settings::FILES_WATCH_DOCUMENTS, cx) {
         return;
     }
     for (id, _) in persisted_documents(cx) {
@@ -305,7 +305,7 @@ fn apply(id: DocumentId, snapshot: &Snapshot, text: &str, version: ResourceVersi
     if check == FileCheck::Unchanged {
         return;
     }
-    let reload_now = !snapshot.dirty && settings::boolean(settings::FILES_AUTO_RELOAD, cx);
+    let reload_now = !snapshot.dirty && settings::value(settings::FILES_AUTO_RELOAD, cx);
     if check == FileCheck::Changed && !reload_now {
         if documents.update(cx, |documents, _| documents.mark_changed(id, version)) {
             application_observation::changed(cx);

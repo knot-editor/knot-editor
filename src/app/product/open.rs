@@ -503,7 +503,7 @@ impl KnotWindow {
                     .map(|tab| (pane.id(), tab.id()))
             });
         let preview = options.preview
-            && crate::app::settings::boolean(crate::app::settings::WORKBENCH_PREVIEW_TABS, cx);
+            && crate::app::settings::value(crate::app::settings::WORKBENCH_PREVIEW_TABS, cx);
         let (pane, tab) = if let Some((pane, tab)) = existing {
             // Opening a document again without a preview keeps its tab.
             self.workbench.update(cx, |workbench, _| {

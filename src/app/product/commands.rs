@@ -1405,13 +1405,8 @@ pub(crate) async fn toggle_status_bar(
 ) -> Result<(), CommandOutcome> {
     context
         .window(|_, _, cx| {
-            let visible =
-                crate::app::settings::boolean(crate::app::settings::STATUS_BAR_VISIBLE, cx);
-            crate::app::settings::set_boolean(
-                crate::app::settings::STATUS_BAR_VISIBLE,
-                !visible,
-                cx,
-            );
+            let visible = crate::app::settings::value(crate::app::settings::STATUS_BAR_VISIBLE, cx);
+            crate::app::settings::set_value(crate::app::settings::STATUS_BAR_VISIBLE, !visible, cx);
             Ok(())
         })
         .await
@@ -1425,8 +1420,8 @@ pub(crate) async fn toggle_breadcrumbs(
     context
         .window(|_, _, cx| {
             let visible =
-                crate::app::settings::boolean(crate::app::settings::BREADCRUMBS_VISIBLE, cx);
-            crate::app::settings::set_boolean(
+                crate::app::settings::value(crate::app::settings::BREADCRUMBS_VISIBLE, cx);
+            crate::app::settings::set_value(
                 crate::app::settings::BREADCRUMBS_VISIBLE,
                 !visible,
                 cx,

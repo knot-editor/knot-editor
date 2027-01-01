@@ -35,7 +35,7 @@ fn set_icons(value: bool, cx: &mut TestAppContext) {
         cx.global_mut::<crate::app::settings::ApplicationSettings>()
             .0
             .set(
-                crate::app::settings::BREADCRUMBS_ICONS,
+                crate::app::settings::BREADCRUMBS_ICONS.key(),
                 value.into(),
                 crate::app::settings::SettingsScope::default(),
             )
@@ -97,12 +97,12 @@ fn a_files_editor_lays_out_the_strip_and_an_untitled_one_does_not(cx: &mut TestA
     set_icons(true, cx);
 
     // Toggle Breadcrumbs flips the setting and the strip leaves the layout.
-    assert!(cx.read(|cx| crate::app::settings::boolean(BREADCRUMBS_VISIBLE, cx)));
+    assert!(cx.read(|cx| crate::app::settings::value(BREADCRUMBS_VISIBLE, cx)));
     let execution =
         dispatch_product_command(&window, native_window, "workbench.toggle-breadcrumbs", cx);
     assert_eq!(wait_for_command(execution, cx), CommandOutcome::Completed);
     settle(cx);
-    assert!(!cx.read(|cx| crate::app::settings::boolean(BREADCRUMBS_VISIBLE, cx)));
+    assert!(!cx.read(|cx| crate::app::settings::value(BREADCRUMBS_VISIBLE, cx)));
     assert!(bounds(native_window, "breadcrumbs", cx).is_none());
 }
 

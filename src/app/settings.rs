@@ -256,47 +256,33 @@ pub(crate) fn files_trim_trailing_whitespace(
     context: &SettingsScope,
     cx: &App,
 ) -> TrimTrailingWhitespace {
-    match resolve(FILES_TRIM_TRAILING_WHITESPACE, context, cx, |value| {
-        value.as_str().map(str::to_owned)
-    })
-    .as_deref()
-    {
-        Some("off") => TrimTrailingWhitespace::Off,
-        Some("all") => TrimTrailingWhitespace::All,
+    match value_in(FILES_TRIM_TRAILING_WHITESPACE, context, cx).as_str() {
+        "off" => TrimTrailingWhitespace::Off,
+        "all" => TrimTrailingWhitespace::All,
         _ => TrimTrailingWhitespace::Modified,
     }
 }
 
 /// Whether saving a document in `context` ends it with a line terminator.
 pub(crate) fn files_insert_final_newline(context: &SettingsScope, cx: &App) -> bool {
-    resolve(FILES_INSERT_FINAL_NEWLINE, context, cx, Value::as_bool)
-        .expect("files.insertFinalNewline is a native boolean setting")
+    value_in(FILES_INSERT_FINAL_NEWLINE, context, cx)
 }
 
 /// Whether a document in `context` saves itself when its editor loses focus.
 pub(crate) fn files_auto_save_on_focus_change(context: &SettingsScope, cx: &App) -> bool {
-    resolve(FILES_AUTO_SAVE_ON_FOCUS_CHANGE, context, cx, Value::as_bool)
-        .expect("files.autoSave.onFocusChange is a native boolean setting")
+    value_in(FILES_AUTO_SAVE_ON_FOCUS_CHANGE, context, cx)
 }
 
 /// Whether a document in `context` saves itself when a window stops being
 /// active.
 pub(crate) fn files_auto_save_on_window_change(context: &SettingsScope, cx: &App) -> bool {
-    resolve(
-        FILES_AUTO_SAVE_ON_WINDOW_CHANGE,
-        context,
-        cx,
-        Value::as_bool,
-    )
-    .expect("files.autoSave.onWindowChange is a native boolean setting")
+    value_in(FILES_AUTO_SAVE_ON_WINDOW_CHANGE, context, cx)
 }
 
 /// Milliseconds a document in `context` waits without an edit before it saves
 /// itself; zero disables the delay.
 pub(crate) fn files_auto_save_after_delay(context: &SettingsScope, cx: &App) -> i64 {
-    resolve(FILES_AUTO_SAVE_AFTER_DELAY, context, cx, Value::as_i64)
-        .expect("files.autoSave.afterDelay is a native integer setting")
-        .max(0)
+    value_in(FILES_AUTO_SAVE_AFTER_DELAY, context, cx).max(0)
 }
 
 /// How many lines revealing above or below a hidden fold shows in an editor
@@ -318,8 +304,7 @@ pub(crate) fn editor_folding(context: &SettingsScope, cx: &App) -> Folding {
 
 /// Whether a document in `context` remembers and restores its view state.
 pub(crate) fn workbench_restore_view_state(context: &SettingsScope, cx: &App) -> bool {
-    resolve(WORKBENCH_RESTORE_VIEW_STATE, context, cx, Value::as_bool)
-        .expect("workbench.restoreViewState is a native boolean setting")
+    value_in(WORKBENCH_RESTORE_VIEW_STATE, context, cx)
 }
 
 /// What the editor gutter's fold lane shows.
@@ -353,106 +338,56 @@ fn value_in<T: SettingValue>(setting: Setting<T>, context: &SettingsScope, cx: &
     store(cx).value(setting, context)
 }
 
-fn resolve<T>(
-    key: &str,
-    context: &SettingsScope,
-    cx: &App,
-    read: impl Fn(&Value) -> Option<T>,
-) -> Option<T> {
-    store(cx).get(key, context).and_then(read)
+/// The value of a native setting, unscoped.
+pub(crate) fn value<T: SettingValue>(setting: Setting<T>, cx: &App) -> T {
+    value_in(setting, &SettingsScope::default(), cx)
 }
 
-/// The value of a native boolean setting, unscoped.
-pub(crate) fn boolean(key: &str, cx: &App) -> bool {
-    resolve(key, &SettingsScope::default(), cx, Value::as_bool).expect("a native boolean setting")
+/// The value of a theme's `chrome.*` setting, whose key is built at run time.
+pub(crate) fn chrome_value(key: &str, cx: &App) -> Option<f32> {
+    store(cx)
+        .get(key, &SettingsScope::default())
+        .and_then(f64::read)
+        .map(|value| value as f32)
 }
 
-/// The value of a native integer setting, unscoped.
-pub(crate) fn integer(key: &str, cx: &App) -> i64 {
-    resolve(key, &SettingsScope::default(), cx, Value::as_i64).expect("a native integer setting")
-}
-
-/// The value of a native number setting, unscoped.
-pub(crate) fn number(key: &str, cx: &App) -> Option<f32> {
-    resolve(key, &SettingsScope::default(), cx, Value::as_f64).map(|value| value as f32)
-}
-
-/// The value of a native text setting, unscoped.
-pub(crate) fn text(key: &str, cx: &App) -> String {
-    resolve(key, &SettingsScope::default(), cx, |value| {
-        value.as_str().map(str::to_owned)
-    })
-    .expect("a native text setting")
+/// Write a native setting's value for every context.
+pub(crate) fn set_value<T: SettingValue>(setting: Setting<T>, value: T, cx: &mut App) {
+    cx.default_global::<ApplicationSettings>().0.set_value(
+        setting,
+        value,
+        SettingsScope::default(),
+    );
 }
 
 /// Where windows place the bottom dock.
 pub(crate) fn bottom_dock_layout(cx: &App) -> knot_model::workbench::BottomDockLayout {
-    knot_model::workbench::BottomDockLayout::parse(&text(WORKBENCH_BOTTOM_DOCK_LAYOUT, cx))
+    knot_model::workbench::BottomDockLayout::parse(&value(WORKBENCH_BOTTOM_DOCK_LAYOUT, cx))
 }
 
 /// The cursor shape a new terminal starts with; unknown text means `block`.
 pub(crate) fn terminal_cursor_style(cx: &App) -> knot_terminal::CursorStyle {
     use knot_terminal::CursorStyle;
-    match resolve(
-        TERMINAL_CURSOR_STYLE,
-        &SettingsScope::default(),
-        cx,
-        |value| value.as_str().map(str::to_owned),
-    )
-    .as_deref()
-    {
-        Some("bar") => CursorStyle::Bar,
-        Some("underline") => CursorStyle::Underline,
-        Some("hollow") => CursorStyle::BlockHollow,
+    match value(TERMINAL_CURSOR_STYLE, cx).as_str() {
+        "bar" => CursorStyle::Bar,
+        "underline" => CursorStyle::Underline,
+        "hollow" => CursorStyle::BlockHollow,
         _ => CursorStyle::Block,
     }
 }
 
 /// Whether new terminals report mouse input to the running program.
 pub(crate) fn terminal_mouse_reporting(cx: &App) -> bool {
-    resolve(
-        TERMINAL_MOUSE_REPORTING_ENABLED,
-        &SettingsScope::default(),
-        cx,
-        Value::as_bool,
-    )
-    .expect("terminal.mouseReportingEnabled is a native boolean setting")
-}
-
-/// Write a native boolean setting for every context.
-pub(crate) fn set_boolean(key: &str, value: bool, cx: &mut App) {
-    cx.default_global::<ApplicationSettings>()
-        .0
-        .set(key, Value::Bool(value), SettingsScope::default())
-        .expect("a native boolean setting");
+    value(TERMINAL_MOUSE_REPORTING_ENABLED, cx)
 }
 
 /// The ignore policy the `files.*` settings select.
 pub(crate) fn files_ignore_policy(cx: &App) -> knot_model::files::IgnorePolicy {
     knot_model::files::IgnorePolicy {
-        hidden: strings(FILES_HIDDEN, cx),
-        ignored: strings(FILES_IGNORED, cx),
-        respect_gitignore: resolve(
-            FILES_RESPECT_GITIGNORE,
-            &SettingsScope::default(),
-            cx,
-            Value::as_bool,
-        )
-        .expect("files.respectGitignore is a native boolean setting"),
+        hidden: value(FILES_HIDDEN, cx),
+        ignored: value(FILES_IGNORED, cx),
+        respect_gitignore: value(FILES_RESPECT_GITIGNORE, cx),
     }
-}
-
-/// The value of a native text-list setting, unscoped.
-pub(crate) fn strings(key: &str, cx: &App) -> Vec<String> {
-    resolve(key, &SettingsScope::default(), cx, |value| {
-        value.as_array().map(|items| {
-            items
-                .iter()
-                .filter_map(|item| item.as_str().map(str::to_owned))
-                .collect()
-        })
-    })
-    .expect("a native text-list setting")
 }
 
 #[cfg(test)]
@@ -471,7 +406,7 @@ mod tests {
                 cx.global_mut::<ApplicationSettings>()
                     .0
                     .set(
-                        FILES_TRIM_TRAILING_WHITESPACE,
+                        FILES_TRIM_TRAILING_WHITESPACE.key(),
                         value.into(),
                         SettingsScope::default(),
                     )

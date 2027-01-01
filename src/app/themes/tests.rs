@@ -39,9 +39,11 @@ fn startup_applies_the_selection_and_settings_writes_switch_it(cx: &mut TestAppC
         let scope = settings::SettingsScope::default();
         let settings = &mut cx.global_mut::<ApplicationSettings>().0;
         settings
-            .set(THEME_LIGHT, "Paper".into(), scope.clone())
+            .set(THEME_LIGHT.key(), "Paper".into(), scope.clone())
             .unwrap();
-        settings.set(THEME_MODE, "light".into(), scope).unwrap();
+        settings
+            .set(THEME_MODE.key(), "light".into(), scope)
+            .unwrap();
     });
     settle(cx);
     cx.update(|cx| {
@@ -62,7 +64,7 @@ fn system_mode_follows_the_window_appearance(cx: &mut TestAppContext) {
         let mut settings = ApplicationSettings::default();
         settings
             .0
-            .set(THEME_MODE, "system".into(), Default::default())
+            .set(THEME_MODE.key(), "system".into(), Default::default())
             .unwrap();
         cx.set_global(settings);
         let expected = match cx.window_appearance() {
