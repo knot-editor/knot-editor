@@ -25,73 +25,8 @@ pub(crate) async fn new(context: CommandContext, (): ()) -> Result<(), CommandOu
 
 /// The terminal commands `@knot/chrome` registers, named here for the menus
 /// and keymaps that bind them.
-#[cfg(not(test))]
 pub(crate) const NEW_TERMINAL_COMMAND: &str = "terminal.new";
-#[cfg(not(test))]
 pub(crate) const TOGGLE_TERMINAL_COMMAND: &str = "builtin.terminal.toggle";
-
-/// Stand-ins for chrome's terminal commands in the tests of this crate, which
-/// load no packages: they open in the test Terminal container, in the
-/// focused terminal's directory.
-#[cfg(test)]
-async fn open_new_terminal(
-    context: CommandContext,
-    location: operations::TerminalLocation,
-) -> Result<(), CommandOutcome> {
-    context
-        .window(move |window, target, cx| {
-            let focused = window
-                .workbench
-                .read(cx)
-                .focused_pane()
-                .map(|pane| pane.active_tab().surface_id());
-            let directory = match focused {
-                Some(TabSurfaceId::Terminal(id)) => KnotWindow::terminal_session_directory(id, cx),
-                _ => None,
-            };
-            window
-                .new_terminal_running_in_pane(
-                    target.tab.map(|tab| tab.pane),
-                    &location,
-                    directory,
-                    None,
-                    cx,
-                )
-                .map(|_| ())
-                .ok_or(CommandOutcome::InvalidTarget)
-        })
-        .await
-}
-
-#[cfg(test)]
-#[command("terminal.new", title = "New Terminal", keywords = ["shell", "console"], description = "Open a terminal.", id = NEW_TERMINAL_COMMAND, participant = Workbench)]
-pub(crate) async fn new_terminal(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
-    open_new_terminal(
-        context,
-        operations::TerminalLocation::Container(crate::app::terminal::TERMINAL_TOOL_ID.into()),
-    )
-    .await
-}
-
-#[cfg(test)]
-#[command("terminal.new-in-center", title = "New Terminal in Editor", icon = "terminal", keywords = ["shell", "console"], description = "Open a terminal in the editor.", id = NEW_TERMINAL_IN_CENTER_COMMAND, participant = Workbench)]
-pub(crate) async fn new_terminal_in_center(
-    context: CommandContext,
-    (): (),
-) -> Result<(), CommandOutcome> {
-    open_new_terminal(context, operations::TerminalLocation::Center).await
-}
-
-#[cfg(test)]
-#[command("builtin.terminal.toggle", title = "Toggle Terminal", keywords = ["shell", "console"], description = "Toggle the Terminal window.", id = TOGGLE_TERMINAL_COMMAND, participant = Workbench)]
-pub(crate) async fn toggle_terminal(context: CommandContext, (): ()) -> Result<(), CommandOutcome> {
-    context
-        .window(|window, _, cx| {
-            window.toggle_tool(crate::app::terminal::TERMINAL_TOOL_ID, cx);
-            Ok(())
-        })
-        .await
-}
 
 #[command("workbench.close-tab", title = "Close Tab", icon = "tab.close", description = "Close the focused tab, or the window when no tab has focus.", id = CLOSE_TAB_COMMAND, participant = Workbench)]
 pub(crate) async fn close_tab(

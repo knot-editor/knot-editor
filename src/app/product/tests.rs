@@ -106,14 +106,13 @@ use super::{
     ApplicationProductCommands, ApplicationProtectedClosure, ApplicationSaveDialog,
     ApplicationTerminalSessions, ApplicationWindows, Buffer, BufferModel, CLOSE_TAB_COMMAND,
     CLOSE_WINDOW_COMMAND, DocumentCollection, Entity, KnotWindow, LaunchBatch, LaunchGate,
-    NEW_COMMAND, NEW_TERMINAL_COMMAND, OpenDialogFuture, OpenDialogOutcome, OpenRequest,
-    OpenTarget, ProductCommandSource, ProductOpenDialog, ProductSaveDialog, QUIT_COMMAND,
-    REDO_COMMAND, RefCell, SAVE_AS_COMMAND, SAVE_COMMAND, SPLIT_HORIZONTAL_COMMAND,
-    SaveDialogFuture, SaveDialogOutcome, SplitDirection, UNDO_COMMAND, Workbench, WorkbenchLayout,
+    NEW_COMMAND, OpenDialogFuture, OpenDialogOutcome, OpenRequest, OpenTarget,
+    ProductCommandSource, ProductOpenDialog, ProductSaveDialog, QUIT_COMMAND, REDO_COMMAND,
+    RefCell, SAVE_AS_COMMAND, SAVE_COMMAND, SPLIT_HORIZONTAL_COMMAND, SaveDialogFuture,
+    SaveDialogOutcome, SplitDirection, UNDO_COMMAND, Workbench, WorkbenchLayout,
     create_untitled_document, install_protected_window_close, open_tab_transfer_window,
     product_filesystems,
 };
-use crate::app::commands::dispatch::{NEW_TERMINAL_IN_CENTER_COMMAND, TOGGLE_TERMINAL_COMMAND};
 use crate::app::{
     documents::DocumentState,
     filesystem::{

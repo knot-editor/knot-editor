@@ -1084,18 +1084,6 @@ impl KnotWindow {
         cx.global::<ApplicationWindows>()
             .register(cx.weak_entity(), &workbench);
         document_watch::install(cx);
-        #[cfg(test)]
-        {
-            let stored = Self::stored_tool_layout(cx);
-            workbench.update(cx, |workbench, _| {
-                let id = workbench.register_container(
-                    crate::app::terminal::TERMINAL_TOOL_ID,
-                    "Terminal",
-                    crate::app::terminal::TERMINAL_SLOT,
-                );
-                workbench.place_registered_tool(id, stored.as_ref(), false);
-            });
-        }
         Self {
             workbench,
             native_window: None,

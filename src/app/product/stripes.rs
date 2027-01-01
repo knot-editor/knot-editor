@@ -292,17 +292,7 @@ impl KnotWindow {
         else {
             return;
         };
-        #[cfg(test)]
-        let fallback = (stable_id == crate::app::terminal::TERMINAL_TOOL_ID)
-            .then(|| Some("terminal.new".to_owned()));
-        #[cfg(not(test))]
-        let fallback = None;
-        let Some(Some(command)) = self
-            .contributed_containers
-            .get(&stable_id)
-            .cloned()
-            .or(fallback)
-        else {
+        let Some(Some(command)) = self.contributed_containers.get(&stable_id).cloned() else {
             return;
         };
         self.dispatch_source(

@@ -87,7 +87,7 @@ Tests derive window IDs from the window. `install_test_tool_windows` wraps the
 Product tests open terminals with `open_docked_terminal` and
 `open_center_terminal`, and register the Terminal container themselves.
 
-### 6. Test the real terminal commands and delete the stand-ins
+### 6. Test the real terminal commands and delete the stand-ins 🚧
 
 **Implementation context**
 - Move the tests of `terminal.new`, `terminal.new-in-center`, and
