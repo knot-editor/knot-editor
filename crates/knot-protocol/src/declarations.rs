@@ -247,13 +247,6 @@ impl DeclaredRequest {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn arguments<H: Handler>(&self) -> Option<&H::Arguments> {
-        (self.descriptor.name == H::NAME)
-            .then(|| self.arguments.as_any().downcast_ref::<H::Arguments>())
-            .flatten()
-    }
-
     pub fn run<C: 'static>(self, context: C) -> HandlerFuture<DeclaredResponse> {
         (self.descriptor.invoke)(Box::new(context), self.arguments)
     }
@@ -422,6 +415,9 @@ pub fn registry() -> &'static OperationRegistry {
     REGISTRY
         .get_or_init(|| OperationRegistry::discover().expect("valid host operation declarations"))
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 
 #[cfg(test)]
 mod tests {
