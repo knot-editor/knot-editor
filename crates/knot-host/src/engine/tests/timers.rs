@@ -2,7 +2,7 @@ use super::*;
 
 fn timer_pool() -> (RuntimePool, crate::timers::ManualTimers, ExtensionKey) {
     let timers = crate::timers::ManualTimers::new();
-    let pool = RuntimePool::new(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
+    let pool = runtime_pool(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
     let runtime = key(300);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     pool.execute(runtime, "file:///timers/log.js", "globalThis.log = [];")
@@ -62,7 +62,7 @@ fn an_invocation_awaiting_its_own_timer_does_not_block_the_isolate() {
 #[test]
 fn a_package_awaiting_its_own_timer_at_top_level_lets_other_work_run() {
     let timers = crate::timers::ManualTimers::new();
-    let pool = RuntimePool::new(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
+    let pool = runtime_pool(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
     let runtime = key(301);
     let graph = package_graph(
         "file:///extensions/%40example/waits/",
@@ -294,7 +294,7 @@ fn a_failing_callback_is_logged_with_package_task_position_and_stack() {
     captured.install();
     {
         let timers = crate::timers::ManualTimers::new();
-        let pool = RuntimePool::new(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
+        let pool = runtime_pool(PoolConfig::new(NonZeroUsize::MIN, Arc::new(timers.clone())));
         let runtime = key(301);
         pool.load(
             runtime,

@@ -49,7 +49,7 @@ fn install_buffer_listener(
 
 #[test]
 fn facade_rejects_malformed_coordinates_revisions_and_json_before_transport() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(190);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = execute_captured_fixture(
@@ -144,7 +144,7 @@ fn facade_rejects_malformed_coordinates_revisions_and_json_before_transport() {
 
 #[test]
 fn native_integers_are_checked_before_v8_conversion() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(193);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = execute_captured_fixture(
@@ -187,7 +187,7 @@ fn native_integers_are_checked_before_v8_conversion() {
 
 #[test]
 fn buffer_requests_and_typed_responses_round_trip() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(40);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = execute_captured_fixture(
@@ -366,7 +366,7 @@ fn buffer_requests_and_typed_responses_round_trip() {
 
 #[test]
 fn external_utf16_snapshot_storage_is_shared_and_released_on_unload() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtimes = [key(41), key(42)];
     let text: Arc<[u16]> = "héllo".encode_utf16().collect::<Vec<_>>().into();
     let weak = Arc::downgrade(&text);
@@ -417,7 +417,7 @@ fn external_utf16_snapshot_storage_is_shared_and_released_on_unload() {
 
 #[test]
 fn buffer_change_callbacks_are_serial_and_survive_listener_failure() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(44);
     let subscription = BufferSubscriptionId::new(9);
     pool.load(runtime, IsolateConfig::default()).unwrap();
@@ -472,7 +472,7 @@ fn buffer_change_callbacks_are_serial_and_survive_listener_failure() {
 
 #[test]
 fn finite_slow_buffer_change_burst_is_lossless_and_measured() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(45);
     let subscription = BufferSubscriptionId::new(10);
     pool.load(runtime, IsolateConfig::default()).unwrap();
@@ -545,7 +545,7 @@ fn finite_slow_buffer_change_burst_is_lossless_and_measured() {
 
 #[test]
 fn awaiting_buffer_listener_yields_single_worker_to_another_extension() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let waiting = key(46);
     let neighbor = key(47);
     let subscription = BufferSubscriptionId::new(11);
@@ -620,7 +620,7 @@ fn awaiting_buffer_listener_yields_single_worker_to_another_extension() {
 
 #[test]
 fn unloading_a_buffer_listener_awaiting_host_work_rejects_its_late_response() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(49);
     let subscription = BufferSubscriptionId::new(12);
     pool.load(runtime, IsolateConfig::default()).unwrap();

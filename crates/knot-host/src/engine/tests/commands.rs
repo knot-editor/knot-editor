@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 #[test]
 fn command_registration_delivers_arguments_and_captured_buffer() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(51);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let registration = CommandRegistrationId::new(81);
@@ -114,7 +114,7 @@ fn command_registration_delivers_arguments_and_captured_buffer() {
 
 #[test]
 fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(52);
     pool.load(runtime, IsolateConfig::default()).unwrap();
 
@@ -220,7 +220,7 @@ fn command_registration_errors_are_stable_and_disposal_removes_the_handler() {
 
 #[test]
 fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(53);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let outer_registration = CommandRegistrationId::new(83);
@@ -376,7 +376,7 @@ fn command_same_runtime_nesting_preserves_order_and_frame_attribution() {
 
 #[test]
 fn a_command_invoked_before_its_registration_reply_waits_for_its_handler() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(216);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let outer = CommandRegistrationId::new(87);
@@ -437,7 +437,7 @@ await commands.register("early.outer", async () => {
 
 #[test]
 fn an_early_call_runs_once_its_handler_is_installed_while_later_registrations_wait() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(217);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let outer = CommandRegistrationId::new(89);
@@ -498,7 +498,7 @@ await commands.register("early.outer", async () => {
 
 #[test]
 fn command_handlers_classify_invalid_arguments_and_failures() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(55);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let invalid_registration = CommandRegistrationId::new(86);
@@ -579,7 +579,7 @@ fn command_handlers_classify_invalid_arguments_and_failures() {
 
 #[test]
 fn command_forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
-    let pool = RuntimePool::new(PoolConfig::with_manual_timers(
+    let pool = runtime_pool(PoolConfig::with_manual_timers(
         NonZeroUsize::new(2).unwrap(),
     ));
     let runaway = key(56);

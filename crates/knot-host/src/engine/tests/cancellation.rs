@@ -11,7 +11,7 @@ fn command_cancellation_before_active_publication_is_not_lost() {
 }
 
 fn assert_command_cancellation(cancel_before_publication: bool) {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(54);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let registration = CommandRegistrationId::new(85);
@@ -118,7 +118,7 @@ fn assert_command_cancellation(cancel_before_publication: bool) {
 
 #[test]
 fn cancelling_one_command_leaves_the_others_and_reaches_one_not_started_yet() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(215);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let registration = CommandRegistrationId::new(86);
@@ -198,7 +198,7 @@ await commands.register("cancel-one", async () => {
 
 #[test]
 fn command_cancellation_consumes_an_already_queued_response_without_ending_the_lifecycle() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(213);
     let blocker = key(214);
     pool.load(runtime, IsolateConfig::default()).unwrap();
@@ -324,7 +324,7 @@ fn block_the_worker(
 
 #[test]
 fn queued_executions_that_never_started_report_unload_and_fatal_failure() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let unloaded = key(1);
     let terminated = key(2);
     pool.load(unloaded, IsolateConfig::default()).unwrap();
@@ -349,7 +349,7 @@ fn queued_executions_that_never_started_report_unload_and_fatal_failure() {
 
 #[test]
 fn awaited_outstanding_executions_report_shutdown_and_fatal_failure() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let (waiting, parked) = park_two_invocations(&pool, runtime);
@@ -361,7 +361,7 @@ fn awaited_outstanding_executions_report_shutdown_and_fatal_failure() {
         );
     }
 
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(2);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let (waiting, parked) = park_two_invocations(&pool, runtime);
@@ -377,7 +377,7 @@ fn awaited_outstanding_executions_report_shutdown_and_fatal_failure() {
 
 #[test]
 fn awaited_outstanding_executions_report_unload_cancellation() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     let tree_registration = TreeProviderRegistrationId::new(1);
     let registration = CommandRegistrationId::new(2);

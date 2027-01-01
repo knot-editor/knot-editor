@@ -40,6 +40,18 @@ impl TestGate {
     }
 }
 
+/// A pool whose turns start without a hook.
+pub fn runtime_pool(config: PoolConfig) -> RuntimePool {
+    RuntimePool::new(config, |_| {})
+}
+
+/// A pool where every turn of `failing` panics.
+pub fn runtime_pool_panicking_in(failing: ExtensionKey, config: PoolConfig) -> RuntimePool {
+    RuntimePool::new(config, move |key| {
+        assert_ne!(key, failing, "injected extension worker panic");
+    })
+}
+
 type TestFunction = Box<dyn Fn() + Send + Sync>;
 
 impl RuntimeCapsule {

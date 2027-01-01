@@ -3,7 +3,7 @@ use knot_protocol::IconRef;
 
 #[test]
 fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(194);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/self-disposal.js", r#"
@@ -135,7 +135,7 @@ fn provider_self_disposal_acknowledges_without_waiting_for_its_callback() {
 
 #[test]
 fn a_dropped_completion_call_aborts_its_signal() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(196);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool
@@ -216,7 +216,7 @@ fn a_dropped_completion_call_aborts_its_signal() {
 
 #[test]
 fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failures() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(61);
     let tree_registration = TreeProviderRegistrationId::new(91);
     let completion_registration = ProviderRegistrationId::new(92);
@@ -341,7 +341,7 @@ fn semantic_provider_callbacks_preserve_typed_generations_and_recover_from_failu
 
 #[test]
 fn a_waiting_provider_callback_does_not_hold_back_the_next_provider_call() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(62);
     let neighbor = key(63);
     let tree_registration = TreeProviderRegistrationId::new(93);
@@ -407,7 +407,7 @@ fn a_waiting_provider_callback_does_not_hold_back_the_next_provider_call() {
 
 #[test]
 fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(64);
     let tree_registration = TreeProviderRegistrationId::new(95);
     let completion_registration = ProviderRegistrationId::new(96);
@@ -562,7 +562,7 @@ fn dropped_removed_and_unloaded_provider_requests_release_runtime_state() {
 fn failing_commands_tree_providers_and_provider_calls_are_logged_with_a_stack() {
     let captured = CapturedLog::default();
     captured.install();
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(310);
     pool.load(
         runtime,

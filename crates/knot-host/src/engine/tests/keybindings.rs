@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn keybinding_calls_are_void_and_one_turn_sends_one_ordered_batch() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(180);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -67,7 +67,7 @@ fn keybinding_calls_are_void_and_one_turn_sends_one_ordered_batch() {
 
 #[test]
 fn keybinding_batch_settles_before_await_continuation_and_rejects_turn_errors() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(181);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -134,7 +134,7 @@ fn keybinding_batch_settles_before_await_continuation_and_rejects_turn_errors() 
 
 #[test]
 fn invalid_keybinding_input_is_queued_for_batch_diagnostics() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(182);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool

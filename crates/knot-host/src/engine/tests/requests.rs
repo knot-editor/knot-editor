@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 #[test]
 fn native_json_transport_preserves_deep_plain_data_without_custom_conversion() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(199);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = execute_captured_fixture(
@@ -67,7 +67,7 @@ fn native_json_transport_preserves_deep_plain_data_without_custom_conversion() {
 
 #[test]
 fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_requests() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(202);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let first = execute_captured_fixture(
@@ -138,7 +138,7 @@ fn private_dispatch_handles_ignore_author_globals_and_teardown_rejects_new_reque
 
 #[test]
 fn extensions_import_the_pure_helpers() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     pool.execute_fixture_module(
@@ -169,7 +169,7 @@ fn extensions_import_the_pure_helpers() {
 
 #[test]
 fn host_response_resumes_a_pending_root_and_drains_microtasks() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -256,7 +256,7 @@ fn declared_responses_preserve_structured_errors_precision_and_operation_pairing
             r#"if (error.code !== "UnsupportedOperation") throw error;"#,
         ),
     ];
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(719);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     for (name, response, check) in cases {
@@ -289,7 +289,7 @@ fn declared_responses_preserve_structured_errors_precision_and_operation_pairing
 
 #[test]
 fn multiple_host_requests_settle_out_of_order_exactly_once() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -354,7 +354,7 @@ fn multiple_host_requests_settle_out_of_order_exactly_once() {
 
 #[test]
 fn root_rejection_rejects_and_removes_sibling_request_resolvers() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -392,7 +392,7 @@ fn root_rejection_rejects_and_removes_sibling_request_resolvers() {
 
 #[test]
 fn response_identity_is_validated_without_consuming_the_request() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -434,7 +434,7 @@ fn response_identity_is_validated_without_consuming_the_request() {
 
 #[test]
 fn single_worker_progresses_while_another_extension_awaits_host_work() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let waiting = key(1);
     let neighbor = key(2);
     pool.load(waiting, IsolateConfig::default()).unwrap();
@@ -468,7 +468,7 @@ fn single_worker_progresses_while_another_extension_awaits_host_work() {
 
 #[test]
 fn sequential_host_requests_keep_the_root_active_until_the_last_response() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -520,7 +520,7 @@ fn sequential_host_requests_keep_the_root_active_until_the_last_response() {
 
 #[test]
 fn mismatched_typed_response_rejects_the_javascript_request() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -545,7 +545,7 @@ fn mismatched_typed_response_rejects_the_javascript_request() {
 
 #[test]
 fn unload_settles_waiting_execution_and_rejects_stale_responses() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let first = key(1);
     pool.load(first, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -604,7 +604,7 @@ fn unload_settles_waiting_execution_and_rejects_stale_responses() {
 
 #[test]
 fn shutdown_and_forced_termination_settle_pending_executions() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -622,7 +622,7 @@ fn shutdown_and_forced_termination_settle_pending_executions() {
         RuntimeErrorKind::Cancelled
     );
 
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(2);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -652,7 +652,7 @@ fn shutdown_and_forced_termination_settle_pending_executions() {
 
 #[test]
 fn host_error_response_rejects_the_request_and_propagates_from_the_root() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool
@@ -687,7 +687,7 @@ fn host_error_response_rejects_the_request_and_propagates_from_the_root() {
 
 #[test]
 fn a_host_error_reaches_javascript_with_a_stable_name_and_its_code() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(2);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let execution = pool

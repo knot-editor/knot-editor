@@ -38,7 +38,7 @@ fn capsule_preserves_globals_and_drains_microtasks() {
 
 #[test]
 fn scheduled_fixture_modules_resolve_static_imports_and_preserve_state() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
 
@@ -93,7 +93,7 @@ fn scheduled_fixture_modules_resolve_static_imports_and_preserve_state() {
 
 #[test]
 fn stale_lifecycle_cannot_dispatch_a_buffer_change() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let stale = key(48);
     pool.load(stale, IsolateConfig::default()).unwrap();
     pool.unload(stale).unwrap();
@@ -443,7 +443,7 @@ fn movement_stress_alternates_workers_before_disposal() {
 
 #[test]
 fn independent_isolates_execute_javascript_concurrently() {
-    let pool = RuntimePool::new(PoolConfig::with_manual_timers(
+    let pool = runtime_pool(PoolConfig::with_manual_timers(
         NonZeroUsize::new(2).unwrap(),
     ));
     let first = key(1);
@@ -474,7 +474,7 @@ fn independent_isolates_execute_javascript_concurrently() {
 
 #[test]
 fn command_arguments_reject_non_json_values_before_dispatch() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(58);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     pool.execute_fixture_module(
@@ -507,7 +507,7 @@ fn command_arguments_reject_non_json_values_before_dispatch() {
 
 #[test]
 fn forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
-    let pool = RuntimePool::new(PoolConfig::with_manual_timers(
+    let pool = runtime_pool(PoolConfig::with_manual_timers(
         NonZeroUsize::new(2).unwrap(),
     ));
     let runaway = key(1);
@@ -552,7 +552,7 @@ fn forced_termination_is_fatal_and_does_not_poison_a_neighbor() {
 
 #[test]
 fn unload_terminates_running_javascript_before_disposal() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let (entered_sender, entered) = mpsc::channel();
@@ -583,7 +583,7 @@ fn unload_terminates_running_javascript_before_disposal() {
 
 #[test]
 fn unload_releases_external_state_before_returning() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let text: Arc<[u16]> = "retained".encode_utf16().collect::<Vec<_>>().into();
@@ -601,7 +601,7 @@ fn unload_releases_external_state_before_returning() {
 
 #[test]
 fn stale_unload_cannot_dispose_a_replacement_lifecycle() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let old = key(1);
     let replacement = ExtensionKey::new(old.extension, ExtensionLifecycleId::new(2));
     pool.load(old, IsolateConfig::default()).unwrap();
@@ -637,7 +637,7 @@ fn used_heap(pool: &RuntimePool, runtime: ExtensionKey) -> usize {
 
 #[test]
 fn startup_garbage_is_released_once_the_package_settles() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     let graph = package_graph(
         "file:///extensions/%40example/burst/",
@@ -667,7 +667,7 @@ fn startup_garbage_is_released_once_the_package_settles() {
 
 #[test]
 fn a_long_allocating_turn_runs_normally_and_its_garbage_is_released() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let report = pool
@@ -758,13 +758,13 @@ fn executions_keep_waiting_for_completion_after_their_result_closes() {
 #[test]
 fn panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor() {
     let timers = crate::timers::ManualTimers::new();
-    let pool = RuntimePool::new(PoolConfig::new(
-        NonZeroUsize::new(2).unwrap(),
-        Arc::new(timers.clone()),
-    ));
-    let mut inbox = pool.take_event_inbox().unwrap();
     let failed = key(310);
     let neighbor = key(311);
+    let pool = runtime_pool_panicking_in(
+        failed,
+        PoolConfig::new(NonZeroUsize::new(2).unwrap(), Arc::new(timers.clone())),
+    );
+    let mut inbox = pool.take_event_inbox().unwrap();
     pool.load(failed, IsolateConfig::default()).unwrap();
     pool.load(neighbor, IsolateConfig::default()).unwrap();
 
@@ -787,7 +787,7 @@ fn panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor() {
     }));
     assert!(panicked.is_err());
 
-    let execution = pool.panic_worker_turn(failed).unwrap();
+    let execution = pool.execute(failed, "panicking.js", "1").unwrap();
     assert!(execution.wait().is_err());
     assert!(matches!(
         inbox.receive_timeout(Duration::from_secs(1)),
@@ -807,7 +807,7 @@ fn panic_while_holding_capsule_locks_disposes_cleanly_and_spares_neighbor() {
 
 #[test]
 fn public_facade_is_semantic_and_private_bindings_are_hidden() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(1);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     pool.execute_fixture_module(

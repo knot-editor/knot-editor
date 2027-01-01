@@ -5,7 +5,7 @@ fn editor_notifications_before_their_watch_reply_reach_the_new_listeners() {
     use knot_protocol::{
         ApplicationSnapshot, EditorEvent, PresentationTarget, WindowTarget, WorkbenchObservation,
     };
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(210);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool
@@ -128,7 +128,7 @@ log.push("bars subscribed");
 #[test]
 fn application_observation_installs_before_early_delivery_and_self_disposes() {
     use knot_protocol::{ApplicationSnapshot, WorkbenchObservation};
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(209);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/application-admission.js", r#"

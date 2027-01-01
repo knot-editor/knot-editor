@@ -99,7 +99,10 @@ pub struct ExtensionPool {
 
 impl ExtensionPool {
     pub fn new(config: PoolConfig) -> (Arc<Self>, ExtensionEventInbox) {
-        let engine = RuntimePool::new(config);
+        Self::over(RuntimePool::new(config, |_| {}))
+    }
+
+    fn over(engine: RuntimePool) -> (Arc<Self>, ExtensionEventInbox) {
         let inbox = engine
             .take_event_inbox()
             .expect("a new extension pool owns its event inbox");
@@ -157,14 +160,6 @@ impl ExtensionPool {
         phase: ConfigPhase,
     ) -> Result<ExtensionExecution, ExtensionPoolError> {
         self.engine.evaluate_personal_config_phase(key, phase)
-    }
-
-    #[cfg(test)]
-    fn panic_worker_turn(
-        &self,
-        key: ExtensionKey,
-    ) -> Result<ExtensionExecution, ExtensionPoolError> {
-        self.engine.panic_worker_turn(key)
     }
 
     pub fn invoke_command(
@@ -495,13 +490,18 @@ mod tests {
 
     #[test]
     fn worker_panic_finalizes_only_the_failed_lifecycle() {
-        let (pool, mut inbox) = ExtensionPool::new(PoolConfig::single_worker());
         let failed = key(1, 1);
         let neighbor = key(2, 1);
+        let (pool, mut inbox) = ExtensionPool::over(engine::runtime_pool_panicking_in(
+            failed,
+            PoolConfig::single_worker(),
+        ));
         pool.load(failed, ExtensionConfig::default()).unwrap();
         pool.load(neighbor, ExtensionConfig::default()).unwrap();
 
-        let execution = pool.panic_worker_turn(failed).unwrap();
+        let execution = pool
+            .execute_fixture_module(failed, "file:///fixtures/panicking.js", "")
+            .unwrap();
         assert!(execution.wait().is_err());
         assert!(matches!(
             inbox.receive_timeout(Duration::from_secs(1)),

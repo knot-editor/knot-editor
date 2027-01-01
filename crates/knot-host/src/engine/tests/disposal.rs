@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
     for failed in [false, true] {
-        let pool = RuntimePool::new(PoolConfig::single_worker());
+        let pool = runtime_pool(PoolConfig::single_worker());
         let runtime = key(191);
         pool.load(runtime, IsolateConfig::default()).unwrap();
         let setup = execute_captured_fixture(
@@ -159,7 +159,7 @@ fn every_disposer_shares_native_acknowledgement_and_retains_failure() {
 
 #[test]
 fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(192);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/ordering.js", r#"
@@ -238,7 +238,7 @@ fn invalidation_cleanup_waits_for_earlier_native_acknowledgements() {
 
 #[test]
 fn await_using_releases_a_handle_when_its_scope_exits() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(194);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/using.js", r#"
@@ -306,7 +306,7 @@ fn registration_response_racing_unload_cannot_publish_late_ownership() {
         "knot.completionContract.serve({ provideCompletions() { return { items: [] }; } })",
         "workbench.registerView({ id: 'example.outline', title: 'Outline', content: { kind: 'tree', provider: { getChildren() { return []; } } } })",
     ] {
-        let pool = RuntimePool::new(PoolConfig::single_worker());
+        let pool = runtime_pool(PoolConfig::single_worker());
         let runtime = key(196);
         pool.load(runtime, IsolateConfig::default()).unwrap();
         let source = format!(
@@ -362,7 +362,7 @@ fn registration_response_racing_unload_cannot_publish_late_ownership() {
 
 #[test]
 fn buffer_listener_self_disposal_rejects_queued_deliveries_without_deadlock() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(197);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = execute_captured_fixture(
@@ -444,7 +444,7 @@ fn buffer_listener_self_disposal_rejects_queued_deliveries_without_deadlock() {
 
 #[test]
 fn contribution_cleanup_waits_for_its_accepted_replacement_acknowledgement() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(198);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = execute_captured_fixture(

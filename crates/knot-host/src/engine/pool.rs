@@ -104,7 +104,12 @@ impl EngineEventInbox {
 }
 
 impl RuntimePool {
-    pub fn new(config: PoolConfig) -> Self {
+    /// `turn_starting` runs on the worker at the start of each turn, as part of
+    /// it: a panic there fails the turn's lifecycle.
+    pub fn new(
+        config: PoolConfig,
+        turn_starting: impl Fn(ExtensionKey) + Send + Sync + 'static,
+    ) -> Self {
         initialize();
         let timers = config.timers();
         let runtimes = Arc::new(Mutex::new(HashMap::new()));
@@ -115,7 +120,7 @@ impl RuntimePool {
         };
         let executor_finalizer = finalizer.clone();
         let scheduler = SchedulerPool::new(config, move |turn| {
-            execute_engine_turn(turn, &executor_finalizer)
+            execute_engine_turn(turn, &executor_finalizer, &turn_starting)
         });
         let scheduler_handle = scheduler.handle();
         Self {
@@ -349,28 +354,6 @@ impl RuntimePool {
                     },
                 },
             )?;
-        Ok(RuntimeExecution {
-            result: Some(result),
-            completion,
-        })
-    }
-
-    #[cfg(test)]
-    pub fn panic_worker_turn(
-        &self,
-        key: ExtensionKey,
-    ) -> Result<RuntimeExecution, RuntimePoolError> {
-        let capsule = self.capsule(key)?;
-        let (result_sender, result) = tokio::sync::oneshot::channel();
-        let (_, completion) = self.scheduler_handle.enqueue_root(
-            key,
-            EngineTurn {
-                capsule,
-                work: EngineWork::Panic {
-                    result: result_sender,
-                },
-            },
-        )?;
         Ok(RuntimeExecution {
             result: Some(result),
             completion,

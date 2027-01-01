@@ -7,7 +7,7 @@ fn heap_exhaustion_at_host_boundaries_child() {
     }
     use knot_protocol::declarations::{DeclaredResponse, EncodedValue};
 
-    let pool = RuntimePool::new(PoolConfig::with_manual_timers(
+    let pool = runtime_pool(PoolConfig::with_manual_timers(
         NonZeroUsize::new(2).unwrap(),
     ));
     let call_exhausted = key(320);
@@ -184,7 +184,7 @@ fn oversized_host_response_and_failure_strings_reject_only_the_offending_call() 
     // allocation while the isolate stays ACTIVE.
     let oversized = "x".repeat(536_870_912);
 
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(324);
     pool.load(runtime, IsolateConfig::default()).unwrap();
 
@@ -287,7 +287,7 @@ fn heap_exhaustion_probe_child() {
     if std::env::var_os("KNOT_RUN_HEAP_EXHAUSTION_PROBE").is_none() {
         return;
     }
-    let pool = RuntimePool::new(PoolConfig::with_manual_timers(
+    let pool = runtime_pool(PoolConfig::with_manual_timers(
         NonZeroUsize::new(2).unwrap(),
     ));
     let exhausted = key(1);

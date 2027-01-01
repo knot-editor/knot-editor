@@ -116,10 +116,6 @@ pub(super) enum EngineWork {
     Provider(ProviderCall),
     CancelProvider,
     Termination,
-    #[cfg(test)]
-    Panic {
-        result: ResultSender<ExecutionReport>,
-    },
 }
 
 /// Completion side of one scheduled JavaScript turn.

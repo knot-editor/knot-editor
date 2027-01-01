@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn package_modules_support_local_imports_and_top_level_await() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(50);
     let graph = package_graph(
         "file:///extensions/%40example/tools/",
@@ -45,7 +45,7 @@ fn package_modules_support_local_imports_and_top_level_await() {
 
 #[test]
 fn package_module_sources_are_isolated_per_lifecycle() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let first = key(51);
     let second = key(52);
     for (runtime, root, value) in [
@@ -100,7 +100,7 @@ fn package_module_sources_are_isolated_per_lifecycle() {
 
 #[test]
 fn package_module_imports_stay_within_the_supplied_graph() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     for (index, (source, expected)) in [
         ("import 'bare-package';", "must be relative"),
         ("import '../other/secret.js';", "escapes package"),
@@ -146,7 +146,7 @@ fn package_module_imports_stay_within_the_supplied_graph() {
 
 #[test]
 fn package_modules_import_the_contract_builder() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = package_graph(
         "file:///extensions/%40example/tools/",
         "main.js",
@@ -210,7 +210,7 @@ const GREETER: &str = r#"
 
 #[test]
 fn a_required_package_is_imported_as_its_contract_module_without_its_main() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = consumer_graph(
         r#"
             import { greeter } from "@example/provider";
@@ -235,7 +235,7 @@ fn a_required_package_is_imported_as_its_contract_module_without_its_main() {
 
 #[test]
 fn contracts_are_qualified_by_the_package_whose_module_defines_them() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     // The consumer's own definition of the same name is a different contract;
     // a second one under the provider's identity is a duplicate.
     let graph = consumer_graph(
@@ -272,7 +272,7 @@ fn contracts_are_qualified_by_the_package_whose_module_defines_them() {
 
 #[test]
 fn only_required_packages_are_importable() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     for (index, import) in ["@example/other", "@example/consumer"]
         .into_iter()
         .enumerate()
@@ -305,7 +305,7 @@ fn only_required_packages_are_importable() {
 
 #[test]
 fn importing_a_required_package_without_a_contract_says_so() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = package_graph(
         CONSUMER_ROOT,
         "main.js",
@@ -331,7 +331,7 @@ fn importing_a_required_package_without_a_contract_says_so() {
 
 #[test]
 fn a_static_import_of_an_absent_optional_package_points_to_import() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = package_graph(
         CONSUMER_ROOT,
         "main.js",
@@ -385,7 +385,7 @@ const GREETER_PROVIDER: &[(&str, &str)] = &[
 
 #[test]
 fn import_resolves_an_installed_optional_dependency_to_its_contract_module() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = optional_consumer_graph(
         &[
             ("main.js", "import './nested/check.js';"),
@@ -411,7 +411,7 @@ fn import_resolves_an_installed_optional_dependency_to_its_contract_module() {
 
 #[test]
 fn a_static_import_of_an_installed_optional_package_points_to_import() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = optional_consumer_graph(
         &[("main.js", "import { greeter } from \"@example/provider\";")],
         GREETER_PROVIDER,
@@ -428,7 +428,7 @@ fn a_static_import_of_an_installed_optional_package_points_to_import() {
 
 #[test]
 fn import_rejects_absent_optional_dependencies_and_other_specifiers() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = optional_consumer_graph(
         &[
             (
@@ -478,7 +478,7 @@ fn import_rejects_absent_optional_dependencies_and_other_specifiers() {
 
 #[test]
 fn import_rejects_with_the_error_a_contract_module_throws() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = optional_consumer_graph(
         &[(
             "main.js",
@@ -505,7 +505,7 @@ fn import_rejects_with_the_error_a_contract_module_throws() {
 
 #[test]
 fn a_dependencys_modules_cannot_import_the_consumers_optional_dependencies() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = optional_consumer_graph(
         &[(
             "main.js",
@@ -534,7 +534,7 @@ fn a_dependencys_modules_cannot_import_the_consumers_optional_dependencies() {
 
 #[test]
 fn a_failed_import_leaves_no_partial_module_graph() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     // Without rollback, the second import would find the half-compiled
     // contract module and fail to link instead.
     let graph = optional_consumer_graph(
@@ -566,7 +566,7 @@ fn a_failed_import_leaves_no_partial_module_graph() {
 
 #[test]
 fn a_contract_graph_imports_only_the_builder_and_its_own_modules() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     for (index, (helper, expected)) in [
         ("import 'knot';", "may import only knot/contract"),
         (
@@ -612,7 +612,7 @@ fn a_contract_graph_imports_only_the_builder_and_its_own_modules() {
 
 #[test]
 fn a_packages_own_contract_graph_is_checked_even_when_main_does_not_import_it() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let graph = package_graph(
         PROVIDER_ROOT,
         "main.js",
@@ -641,7 +641,7 @@ fn a_packages_own_contract_graph_is_checked_even_when_main_does_not_import_it() 
 
 #[test]
 fn package_module_errors_report_generated_locations_and_dynamic_import_rejection() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let root = "file:///extensions/%40example/tools/";
     let runtime = key(70);
     let graph = package_graph(
@@ -734,7 +734,7 @@ fn package_module_errors_report_generated_locations_and_dynamic_import_rejection
 
 #[test]
 fn failed_package_entry_can_be_rolled_back_and_pending_entry_unloaded() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let mut inbox = pool.take_event_inbox().unwrap();
     let root = "file:///extensions/%40example/tools/";
     let runtime = key(80);

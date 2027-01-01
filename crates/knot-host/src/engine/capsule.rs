@@ -1741,6 +1741,7 @@ pub(super) fn fatal_or_completed(error: &RuntimeError) -> TurnOutcome {
 pub(super) fn execute_engine_turn(
     turn: Turn<EngineTurn>,
     finalizer: &LifecycleFinalizer,
+    turn_starting: &impl Fn(ExtensionKey),
 ) -> TurnOutcome {
     let key = turn.key;
     let task_root = turn.root;
@@ -1760,97 +1761,95 @@ pub(super) fn execute_engine_turn(
     }
     *capsule.local_state.running_task.lock() = None;
     let started = Instant::now();
-    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match work.work {
-        #[cfg(test)]
-        EngineWork::Script {
-            source_name,
-            source,
-            result,
-        } => capsule.start_script_turn(root(), source_name, source, result),
-        #[cfg(test)]
-        EngineWork::FixtureModule {
-            specifier,
-            source,
-            result,
-        } => capsule.start_module_turn(root(), specifier, source, result),
-        EngineWork::PackageModule { entry, result } => {
-            capsule.start_package_turn(root(), entry, result)
-        }
-        EngineWork::HostResponse(response) => capsule.resume_response_turn(task_root, response),
-        EngineWork::BufferChange {
-            subscription,
-            change,
-            enqueued_at,
-        } => capsule.start_notification_turn(
-            root(),
-            subscription.value(),
-            ListenerNotification::Buffer(change),
-            enqueued_at,
-        ),
-        EngineWork::ApplicationChange {
-            subscription,
-            event,
-        } => capsule.start_notification_turn(
-            root(),
-            subscription.value(),
-            ListenerNotification::Application(Box::new(event)),
-            Instant::now(),
-        ),
-        EngineWork::EditorEvent { handle, event } => capsule.start_notification_turn(
-            root(),
-            handle,
-            ListenerNotification::Editor(event),
-            Instant::now(),
-        ),
-        EngineWork::Timer(expiry) => {
-            let current = capsule
-                .local_state
-                .timers
-                .lock()
-                .as_mut()
-                .is_some_and(|timers| timers.take(expiry));
-            if current {
-                capsule.start_notification_turn(
-                    root(),
-                    expiry.id,
-                    ListenerNotification::Timer,
-                    Instant::now(),
-                )
-            } else {
-                TurnOutcome::idle()
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        turn_starting(key);
+        match work.work {
+            #[cfg(test)]
+            EngineWork::Script {
+                source_name,
+                source,
+                result,
+            } => capsule.start_script_turn(root(), source_name, source, result),
+            #[cfg(test)]
+            EngineWork::FixtureModule {
+                specifier,
+                source,
+                result,
+            } => capsule.start_module_turn(root(), specifier, source, result),
+            EngineWork::PackageModule { entry, result } => {
+                capsule.start_package_turn(root(), entry, result)
             }
-        }
-        EngineWork::SettingChange { subscription, key } => capsule.start_notification_turn(
-            root(),
-            subscription.value(),
-            ListenerNotification::Setting(key),
-            Instant::now(),
-        ),
-        EngineWork::WatchChange { subscription, uris } => capsule.start_notification_turn(
-            root(),
-            subscription.value(),
-            ListenerNotification::Watch(uris),
-            Instant::now(),
-        ),
-        EngineWork::SymbolsChange { subscription } => capsule.start_notification_turn(
-            root(),
-            subscription.value(),
-            ListenerNotification::Symbols,
-            Instant::now(),
-        ),
-        EngineWork::CommandInvocation {
-            invocation,
-            active_buffer,
-            result,
-        } => capsule.start_command_turn(root(), invocation, active_buffer, result),
-        EngineWork::CancelCommand(invocation) => capsule.cancel_command_turn(invocation),
-        EngineWork::Provider(call) => capsule.start_provider_turn(root(), call),
-        EngineWork::CancelProvider => capsule.cancel_provider_turn(root()),
-        EngineWork::Termination => capsule.finish_termination_turn(),
-        #[cfg(test)]
-        EngineWork::Panic { result } => {
-            let _result = result;
-            panic!("injected extension worker panic")
+            EngineWork::HostResponse(response) => capsule.resume_response_turn(task_root, response),
+            EngineWork::BufferChange {
+                subscription,
+                change,
+                enqueued_at,
+            } => capsule.start_notification_turn(
+                root(),
+                subscription.value(),
+                ListenerNotification::Buffer(change),
+                enqueued_at,
+            ),
+            EngineWork::ApplicationChange {
+                subscription,
+                event,
+            } => capsule.start_notification_turn(
+                root(),
+                subscription.value(),
+                ListenerNotification::Application(Box::new(event)),
+                Instant::now(),
+            ),
+            EngineWork::EditorEvent { handle, event } => capsule.start_notification_turn(
+                root(),
+                handle,
+                ListenerNotification::Editor(event),
+                Instant::now(),
+            ),
+            EngineWork::Timer(expiry) => {
+                let current = capsule
+                    .local_state
+                    .timers
+                    .lock()
+                    .as_mut()
+                    .is_some_and(|timers| timers.take(expiry));
+                if current {
+                    capsule.start_notification_turn(
+                        root(),
+                        expiry.id,
+                        ListenerNotification::Timer,
+                        Instant::now(),
+                    )
+                } else {
+                    TurnOutcome::idle()
+                }
+            }
+            EngineWork::SettingChange { subscription, key } => capsule.start_notification_turn(
+                root(),
+                subscription.value(),
+                ListenerNotification::Setting(key),
+                Instant::now(),
+            ),
+            EngineWork::WatchChange { subscription, uris } => capsule.start_notification_turn(
+                root(),
+                subscription.value(),
+                ListenerNotification::Watch(uris),
+                Instant::now(),
+            ),
+            EngineWork::SymbolsChange { subscription } => capsule.start_notification_turn(
+                root(),
+                subscription.value(),
+                ListenerNotification::Symbols,
+                Instant::now(),
+            ),
+            EngineWork::CommandInvocation {
+                invocation,
+                active_buffer,
+                result,
+            } => capsule.start_command_turn(root(), invocation, active_buffer, result),
+            EngineWork::CancelCommand(invocation) => capsule.cancel_command_turn(invocation),
+            EngineWork::Provider(call) => capsule.start_provider_turn(root(), call),
+            EngineWork::CancelProvider => capsule.cancel_provider_turn(root()),
+            EngineWork::Termination => capsule.finish_termination_turn(),
         }
     }))
     .unwrap_or_else(|_| {

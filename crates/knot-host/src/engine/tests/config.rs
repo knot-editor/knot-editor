@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn personal_config_runtime_blocks_early_post_init_import() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(95);
     let graph = config_graph(
         &["pre-init.js", "post-init.js"],
@@ -28,7 +28,7 @@ fn personal_config_runtime_blocks_early_post_init_import() {
 
 #[test]
 fn personal_config_phase_errors_keep_their_source_and_can_be_unloaded() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     for (index, failing_phase) in [ConfigPhase::PreInit, ConfigPhase::PostInit]
         .into_iter()
         .enumerate()
@@ -90,7 +90,7 @@ fn personal_config_imports_the_contract_of_a_package_added_after_validation() {
     validate_module_graph_entry(&graph, "post-init.js")
         .expect("a package import is checked once the package is known");
 
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(97);
     pool.load_personal_config(runtime, IsolateConfig::default(), graph.clone())
         .unwrap();
@@ -137,7 +137,7 @@ fn personal_config_imports_the_contract_of_a_package_added_after_validation() {
 
 #[test]
 fn personal_config_can_have_only_post_init() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(93);
     let graph = config_graph(
         &["post-init.js"],
@@ -171,7 +171,7 @@ fn personal_config_can_have_only_post_init() {
 
 #[test]
 fn personal_config_phases_share_one_awaited_lifecycle() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let mut inbox = pool.take_event_inbox().unwrap();
     let runtime = key(90);
     let graph = config_graph(

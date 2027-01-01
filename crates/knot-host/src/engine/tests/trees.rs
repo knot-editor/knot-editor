@@ -3,7 +3,7 @@ use knot_protocol::{FontFace, StyledRange, TextStyle};
 
 #[test]
 fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(195);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/provider-data.js", r#"
@@ -78,7 +78,7 @@ fn tree_results_require_iterables_and_validate_only_recognized_item_fields() {
 
 #[test]
 fn a_tree_provider_answers_in_pages() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(198);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/pages.js", r#"
@@ -156,7 +156,7 @@ fn a_tree_provider_answers_in_pages() {
 
 #[test]
 fn tree_item_tooltip_reaches_native_and_must_be_text() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(197);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/tooltip.js", r#"
@@ -213,7 +213,7 @@ fn tree_item_tooltip_reaches_native_and_must_be_text() {
 
 #[test]
 fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(198);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/pieces.js", r#"
@@ -321,7 +321,7 @@ fn tree_item_label_pieces_join_into_the_label_with_their_styles() {
 fn tree_items_carry_a_graph_and_the_cells_their_view_has_columns_for() {
     use knot_protocol::{TreeGraph, TreeGraphDot, TreeGraphLine};
 
-    let pool = RuntimePool::new(PoolConfig::single_worker());
+    let pool = runtime_pool(PoolConfig::single_worker());
     let runtime = key(197);
     pool.load(runtime, IsolateConfig::default()).unwrap();
     let setup = pool.execute_fixture_module(runtime, "file:///fixtures/graph.js", r#"
