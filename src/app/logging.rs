@@ -100,17 +100,6 @@ where
         .with_target(true)
 }
 
-/// A subscriber that writes to `writer`.
-#[cfg(test)]
-pub(crate) fn subscriber<W>(writer: W, directive: Option<&str>) -> impl Subscriber
-where
-    W: for<'writer> MakeWriter<'writer> + 'static,
-{
-    tracing_subscriber::registry()
-        .with(layer(writer, false))
-        .with(filter(directive))
-}
-
 /// Install the application subscriber, logging to a file in `log_directory`.
 /// Failures to open the file leave stderr output only.
 pub(crate) fn install(log_directory: Option<&Path>) {
@@ -157,6 +146,10 @@ pub(crate) fn flush() {
     );
 }
 
+#[cfg(test)]
+mod testing;
+#[cfg(test)]
+pub(crate) use testing::subscriber;
 #[cfg(test)]
 mod tests {
     use super::*;

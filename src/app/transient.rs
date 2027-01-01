@@ -103,32 +103,6 @@ pub(crate) struct InputSpec {
     pub(crate) placeholder: Option<String>,
 }
 
-#[cfg(test)]
-impl InputSpec {
-    pub(crate) fn new(title: impl Into<String>, initial: impl Into<String>) -> Self {
-        Self {
-            title: title.into(),
-            initial: initial.into(),
-            ..Self::default()
-        }
-    }
-
-    pub(crate) fn prompt(mut self, prompt: impl Into<String>) -> Self {
-        self.prompt = Some(prompt.into());
-        self
-    }
-
-    pub(crate) fn history(mut self, history: Vec<String>) -> Self {
-        self.history = history;
-        self
-    }
-
-    pub(crate) fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
-        self.placeholder = Some(placeholder.into());
-        self
-    }
-}
-
 pub(crate) struct InputView {
     title: SharedString,
     /// Fixed text before the field, outside its value; with one, Backspace
@@ -299,33 +273,6 @@ impl InputView {
         self.input.update(cx, |input, cx| input.set_text(value, cx));
     }
 
-    /// Whether the caller watches the field and has not yet answered its
-    /// current text.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn awaiting_feedback(&self, cx: &App) -> bool {
-        self._changes.is_some() && self.answered.as_deref() != Some(self.text(cx).as_str())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn items(&self) -> &[InputCompletion] {
-        &self.items
-    }
-
-    #[cfg(test)]
-    pub(crate) fn selected(&self) -> usize {
-        self.selected
-    }
-
-    #[cfg(test)]
-    pub(crate) fn message(&self) -> Option<&str> {
-        self.message.as_ref().map(SharedString::as_ref)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn input(&self) -> &Entity<TextInput> {
-        &self.input
-    }
-
     /// Handle a key the keymap left unclaimed, the field first; false when
     /// the prompt ignores it.
     pub(crate) fn key_down(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
@@ -486,3 +433,6 @@ impl Render for InputView {
             .children(list)
     }
 }
+
+#[cfg(any(test, feature = "test-support"))]
+mod testing;

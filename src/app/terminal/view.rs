@@ -244,11 +244,6 @@ impl TerminalView {
         cx.notify();
     }
 
-    #[cfg(test)]
-    pub(crate) fn session(&self) -> &Entity<TerminalSession> {
-        &self.session
-    }
-
     pub(crate) fn is_attached_to(&self, session: &Entity<TerminalSession>) -> bool {
         self.attachment.is_some() && &self.session == session
     }
@@ -936,13 +931,10 @@ impl TerminalView {
         }
         true
     }
-
-    #[cfg(all(test, unix))]
-    pub(crate) fn interaction_bounds(&self) -> Bounds<Pixels> {
-        self.interaction_bounds
-    }
 }
 
+#[cfg(test)]
+mod testing;
 #[cfg(test)]
 mod tests;
 

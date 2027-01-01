@@ -40,14 +40,6 @@ impl LinkTarget {
     pub(crate) fn contains(&self, column: usize, row: usize) -> bool {
         self.cells.contains(&(column, row))
     }
-
-    #[cfg(test)]
-    pub(crate) fn url(&self) -> Option<&str> {
-        match &self.destination {
-            LinkDestination::Url(url) => Some(url),
-            LinkDestination::File(_) | LinkDestination::Files(_) => None,
-        }
-    }
 }
 
 /// A printed or OSC 8 file location whose existence is not yet known.
@@ -331,6 +323,8 @@ impl LinkGrid {
     }
 }
 
+#[cfg(test)]
+mod testing;
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -152,27 +152,6 @@ pub(crate) fn record(cx: &mut App) {
 }
 
 #[cfg(any(test, feature = "test-support"))]
-impl ApplicationWindowRecord {
-    pub(crate) fn publish_for_test(&self, record: WindowRecord) {
-        self.store.publish(record);
-    }
-}
-
-/// Stop recording as a crash would, without capturing the windows.
+mod testing;
 #[cfg(any(test, feature = "test-support"))]
-pub(crate) fn stop_for_test(cx: &App) {
-    if let Some(state) = cx.try_global::<ApplicationWindowRecord>() {
-        state.recording.set(Recording::Stopped);
-    }
-}
-
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) fn current(cx: &App) -> Option<WindowRecord> {
-    cx.try_global::<ApplicationWindowRecord>()
-        .and_then(|state| state.store.current())
-}
-
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) fn flush(cx: &App) -> Task<Result<(), String>> {
-    cx.global::<ApplicationWindowRecord>().store.flush()
-}
+pub(crate) use testing::{current, flush, stop_for_test};

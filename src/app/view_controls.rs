@@ -548,36 +548,6 @@ fn start(
 }
 
 impl ControlsView {
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn labels(&self) -> Vec<String> {
-        self.items
-            .iter()
-            .filter_map(|item| match item {
-                ControlItem::Label { text, .. } => Some(text.joined()),
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// Each button's label and whether it is disabled.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn buttons(&self) -> Vec<(String, bool)> {
-        self.items
-            .iter()
-            .filter_map(|item| match item {
-                ControlItem::Button {
-                    label, disabled, ..
-                } => Some((label.clone(), *disabled)),
-                _ => None,
-            })
-            .collect()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn running(&self) -> Option<usize> {
-        self.running
-    }
-
     pub(crate) fn new(
         items: Vec<ControlItem>,
         align: RowAlign,
@@ -1299,6 +1269,8 @@ fn icon_button(
         .tooltip(tooltip(label.to_owned()))
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests {
     use super::{ControlItem, Link, TextStyle, is_header, with_selection, word_at};

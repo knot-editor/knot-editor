@@ -58,21 +58,6 @@ impl RecoveryStore {
         }
     }
 
-    /// A store that lives only as long as this value, for tests that need
-    /// no file.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn in_memory(executor: BackgroundExecutor) -> Self {
-        Self {
-            store: plain::RecoveryStore::in_memory(),
-            executor,
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn last_error(&self) -> Option<String> {
-        self.store.last_error()
-    }
-
     /// Replace the automatic protection for a dirty document, coalescing through
     /// the debounce. Identical captures are skipped.
     pub(crate) fn submit_automatic(&self, draft: SnapshotDraft) {
@@ -128,14 +113,6 @@ impl RecoveryStore {
     /// Drain a capture still inside its debounce window. The quit path awaits it.
     pub(crate) fn flush(&self) -> Task<Result<(), String>> {
         self.run(|store| store.flush())
-    }
-
-    #[cfg(test)]
-    pub(crate) fn automatic(
-        &self,
-        document_id: uuid::Uuid,
-    ) -> Task<Result<Option<StoredSnapshot>, String>> {
-        self.snapshot(SnapshotKind::Automatic, document_id.to_string())
     }
 
     /// Read one snapshot by its retention role and capture key.
@@ -643,10 +620,18 @@ pub(crate) struct ApplicationRecovery(pub(crate) RecoveryService);
 
 impl Global for ApplicationRecovery {}
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::test_support::{advance, settle};
+
+    impl RecoveryStore {
+        pub(crate) fn last_error(&self) -> Option<String> {
+            self.store.last_error()
+        }
+    }
 
     #[gpui::test]
     async fn a_capture_is_written_after_its_delay(cx: &mut gpui::TestAppContext) {

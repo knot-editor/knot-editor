@@ -19,11 +19,6 @@ pub(crate) struct ProductCommandSource {
 }
 
 impl ProductCommandSource {
-    #[cfg(test)]
-    pub(crate) fn new(name: &'static str) -> Self {
-        Self { name: name.into() }
-    }
-
     pub(crate) fn command(&self) -> Command {
         command(&self.name)
     }
@@ -501,11 +496,6 @@ impl ProductCommandDispatcher {
         execution
     }
 
-    #[cfg(test)]
-    pub(crate) fn last_outcome(&self) -> Option<&CommandOutcome> {
-        self.last_outcome.as_ref()
-    }
-
     pub(crate) fn record_outcome(&mut self, outcome: CommandOutcome, cx: &mut Context<Self>) {
         self.last_outcome = Some(outcome);
         cx.notify();
@@ -705,8 +695,6 @@ pub(crate) fn dispatch_to_captured_target(
 }
 
 #[cfg(test)]
-pub(crate) fn product_command_names() -> impl Iterator<Item = &'static str> {
-    crate::app::commands::declarations::registry()
-        .definitions()
-        .map(|(name, _)| name)
-}
+mod testing;
+#[cfg(test)]
+pub(crate) use testing::product_command_names;

@@ -80,12 +80,6 @@ impl TextInput {
         &self.text
     }
 
-    /// The text's bounds as last painted.
-    #[cfg(test)]
-    pub(crate) fn painted_bounds(&self) -> Option<Bounds<Pixels>> {
-        self.bounds
-    }
-
     pub(crate) fn focus_handle(&self) -> FocusHandle {
         self.focus.clone()
     }
@@ -108,11 +102,6 @@ impl TextInput {
     /// Whether the caret sits after the last character with nothing selected.
     pub(crate) fn caret_at_end(&self) -> bool {
         self.caret == self.text.len() && self.anchor == self.caret
-    }
-
-    #[cfg(test)]
-    pub(crate) fn placeholder(&self) -> &str {
-        &self.placeholder
     }
 
     pub(crate) fn set_placeholder(
@@ -694,6 +683,8 @@ fn input_font(cx: &App) -> Font {
     ))
 }
 
+#[cfg(test)]
+mod testing;
 #[cfg(test)]
 mod tests {
     use crate::app::driver::window_view;

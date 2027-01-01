@@ -237,31 +237,6 @@ impl Workbench {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn new_for_document(
-        document_id: DocumentId,
-        model: Entity<Buffer>,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let mut workbench = Self {
-            layout: layout::Workbench::new_for_document(document_id),
-            views: HashMap::new(),
-            workspace_roots: Vec::new(),
-        };
-        let tab = workbench
-            .focused_pane()
-            .unwrap()
-            .active_tab()
-            .presentation();
-        workbench.attach_editor(tab, model, cx);
-        workbench
-    }
-
-    #[cfg(test)]
-    pub(crate) fn new(document: &super::documents::Document, cx: &mut Context<Self>) -> Self {
-        Self::new_for_document(document.id(), document.model().clone(), cx)
-    }
-
     /// The editor a document tab presents.
     pub(crate) fn editor(&self, tab: &WorkbenchTab) -> Option<&Entity<EditorView>> {
         match self.views.get(&tab.presentation())? {
@@ -334,12 +309,6 @@ impl Workbench {
         self.editor(self.focused_pane()?.active_tab())
     }
 
-    /// The view of the focused pane's active terminal tab.
-    #[cfg(test)]
-    pub(crate) fn focused_terminal_view(&self) -> Option<&Entity<TerminalView>> {
-        self.terminal_view(self.focused_pane()?.active_tab())
-    }
-
     pub(crate) fn focused_command_view(&self) -> Option<CommandView> {
         self.command_view(self.focused_pane()?.active_tab())
     }
@@ -375,25 +344,6 @@ impl Workbench {
             PresentationView::Composite(_, target, _) => target.command_view(),
             PresentationView::Tool(content) => return content.command_view(),
         })
-    }
-
-    /// Whether a view of the tab's presentation has the focus handle `focus`,
-    /// including any view of a layout tool window.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn tab_holds(&self, tab: &WorkbenchTab, focus: &FocusHandle, cx: &App) -> bool {
-        if let Some(PresentationView::Tool(ToolContent::Extension(ExtensionView::Layout(
-            view,
-            _,
-        )))) = self.views.get(&tab.presentation())
-        {
-            return view
-                .read(cx)
-                .leaves()
-                .iter()
-                .any(|leaf| leaf.focus_handle(cx) == *focus);
-        }
-        self.command_view(tab)
-            .is_some_and(|view| view.focus_handle(cx) == *focus)
     }
 
     /// The tool whose view is `content`.
@@ -898,6 +848,8 @@ impl Workbench {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests {
     use crate::test_support::settle;
@@ -906,6 +858,15 @@ mod tests {
     use super::*;
     use crate::app::documents::DocumentCollection;
     use crate::app::model::BufferModel;
+
+    impl Workbench {
+        pub(crate) fn new(
+            document: &crate::app::documents::Document,
+            cx: &mut Context<Self>,
+        ) -> Self {
+            Self::new_for_document(document.id(), document.model().clone(), cx)
+        }
+    }
 
     #[gpui::test]
     fn tabs_and_splits_own_distinct_views_of_one_model(cx: &mut TestAppContext) {

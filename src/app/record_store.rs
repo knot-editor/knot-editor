@@ -8,11 +8,6 @@ use serde::{Serialize, de::DeserializeOwned};
 
 use knot_model::state_database as plain;
 
-/// SQLite's name for a private in-memory database, which lives as long as
-/// its one connection.
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) const IN_MEMORY: &str = plain::IN_MEMORY;
-
 /// Shared handle to the application state database.
 #[derive(Clone)]
 pub(crate) struct StateDatabase {
@@ -25,13 +20,6 @@ impl StateDatabase {
         directories::ProjectDirs::from("", "", "Knot")
             .map(|dirs| dirs.data_local_dir().join("state.sqlite3"))
             .ok_or_else(|| "cannot determine the user application-data directory".into())
-    }
-
-    /// A database that lives only as long as this value, for tests that
-    /// need no file.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn in_memory(executor: BackgroundExecutor) -> Self {
-        Self::open(IN_MEMORY.into(), executor)
     }
 
     pub(crate) fn open(path: PathBuf, executor: BackgroundExecutor) -> Self {
@@ -120,11 +108,6 @@ where
         self.record.current()
     }
 
-    #[cfg(test)]
-    pub(crate) fn last_error(&self) -> Option<String> {
-        self.record.last_error()
-    }
-
     /// Replace the record and schedule a coalesced write. Publishing an equal
     /// value is a no-op.
     pub(crate) fn publish(&self, value: T) {
@@ -147,11 +130,10 @@ where
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
-pub(crate) fn test_schema(table: &str) -> String {
-    plain::test_schema(table)
-}
-
+pub(crate) use testing::test_schema;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +143,15 @@ mod tests {
     struct Value(u32);
 
     const DEBOUNCE: Duration = Duration::from_millis(300);
+
+    impl<T> RecordStore<T>
+    where
+        T: Clone + PartialEq + Serialize + DeserializeOwned + Send + 'static,
+    {
+        pub(crate) fn last_error(&self) -> Option<String> {
+            self.record.last_error()
+        }
+    }
 
     #[gpui::test]
     async fn a_publish_is_written_after_its_debounce_and_a_flush_writes_at_once(

@@ -11,10 +11,6 @@ use knot_protocol::{
     CommandName, CommandOutcome, CommandRegistrationId, ExtensionKey, RequestContext,
 };
 
-#[cfg(test)]
-use super::catalog::CommandCatalog;
-#[cfg(test)]
-use super::catalog::CommandDefinition;
 use crate::app::extensions::host::handlers::AccessError;
 use knot_protocol::declarations::HostError;
 
@@ -103,12 +99,6 @@ impl ExtensionCommandBridge {
     pub(crate) fn catalog(&self) -> SharedCommandCatalog {
         self.catalog.clone()
     }
-    #[cfg(test)]
-    pub(crate) fn new() -> Self {
-        Self::with_catalog(std::rc::Rc::new(std::cell::RefCell::new(
-            CommandCatalog::new(),
-        )))
-    }
 
     pub(crate) fn with_catalog(catalog: SharedCommandCatalog) -> Self {
         Self {
@@ -124,16 +114,6 @@ impl ExtensionCommandBridge {
 
     pub(crate) fn admit_lifecycle(&mut self, owner: ExtensionKey) {
         self.lifecycles.insert(owner);
-    }
-
-    #[cfg(test)]
-    pub(crate) fn definitions(&self) -> impl Iterator<Item = CommandDefinition> {
-        self.catalog
-            .borrow()
-            .definitions()
-            .cloned()
-            .collect::<Vec<_>>()
-            .into_iter()
     }
 
     pub(crate) fn enqueue_extension_root(
@@ -279,18 +259,6 @@ impl ExtensionCommandBridge {
             for child in node.children.clone() {
                 self.cancel_subtree(child);
             }
-        }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn cancel(&mut self, invocation: CommandInvocationId) {
-        self.cancel_subtree(invocation);
-        if self
-            .invocations
-            .get(&invocation)
-            .is_some_and(|node| !node.started)
-        {
-            self.complete(invocation, CommandOutcome::Cancelled);
         }
     }
 
@@ -642,13 +610,6 @@ impl ExtensionCommandBridge {
     }
 }
 
-#[cfg(test)]
-impl Default for ExtensionCommandBridge {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 fn map_catalog_error(error: CommandCatalogError) -> CommandError {
     match error {
         CommandCatalogError::NameInUse => CommandError::CommandNameInUse,
@@ -657,5 +618,7 @@ fn map_catalog_error(error: CommandCatalogError) -> CommandError {
     }
 }
 
+#[cfg(test)]
+mod testing;
 #[cfg(test)]
 mod tests;

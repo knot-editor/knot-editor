@@ -128,7 +128,7 @@ uses are in that module.
 
 As the previous one.
 
-### 14. Accessors of the product and extension host
+### 14. Accessors of the product and extension host 🚧
 
 **Implementation context**
 - As the previous one, for `product.rs`, `product/`, `extensions/`, and the rest of

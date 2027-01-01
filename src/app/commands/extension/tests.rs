@@ -4,9 +4,25 @@ use knot_protocol::{
 };
 
 use super::*;
+use crate::app::commands::catalog::CommandCatalog;
 use crate::app::declared_host as declared;
 use knot_protocol::declarations::{DeclaredRequest, Handler};
 use knot_protocol::{HostRequest, RequestId};
+
+impl ExtensionCommandBridge {
+    fn new() -> Self {
+        Self::with_catalog(std::rc::Rc::new(std::cell::RefCell::new(
+            CommandCatalog::new(),
+        )))
+    }
+}
+
+impl Default for ExtensionCommandBridge {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn operation<H: Handler>(args: H::Arguments) -> DeclaredRequest {
     DeclaredRequest::new::<H>(args)
 }

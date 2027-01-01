@@ -95,13 +95,6 @@ pub(crate) fn restore_document_values(
     }
 }
 
-/// Write a document's own `editor.tabSize` value, which beats language and
-/// global values.
-#[cfg(test)]
-pub(crate) fn set_document_tab_size(document: uuid::Uuid, size: usize, cx: &mut App) {
-    set_for_document(EDITOR_TAB_SIZE, size as i64, document, cx);
-}
-
 /// Write a document's own `editor.indentSize` value, which beats language and
 /// global values.
 pub(crate) fn set_document_indent_size(document: uuid::Uuid, size: usize, cx: &mut App) {
@@ -140,16 +133,6 @@ pub(crate) fn reset_document_indentation(document: uuid::Uuid, cx: &mut App) {
     let scope = document_scope(document);
     let store = &mut cx.default_global::<ApplicationSettings>().0;
     store.reset(EDITOR_INSERT_SPACES.key(), &scope);
-    store.reset(EDITOR_TAB_SIZE.key(), &scope);
-    store.reset(EDITOR_INDENT_SIZE.key(), &scope);
-}
-
-/// Drop a document's own `editor.indentSize` and `editor.tabSize`, so its
-/// sizes follow the language and global settings again.
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) fn reset_document_sizes(document: uuid::Uuid, cx: &mut App) {
-    let scope = document_scope(document);
-    let store = &mut cx.default_global::<ApplicationSettings>().0;
     store.reset(EDITOR_TAB_SIZE.key(), &scope);
     store.reset(EDITOR_INDENT_SIZE.key(), &scope);
 }
@@ -390,6 +373,12 @@ pub(crate) fn files_ignore_policy(cx: &App) -> knot_model::files::IgnorePolicy {
     }
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) use testing::reset_document_sizes;
+#[cfg(test)]
+pub(crate) use testing::set_document_tab_size;
 #[cfg(test)]
 mod tests {
     use super::*;

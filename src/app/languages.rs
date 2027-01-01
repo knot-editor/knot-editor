@@ -160,21 +160,6 @@ fn file_name(uri: &ResourceUri) -> Option<&str> {
     uri.as_url().path_segments()?.next_back()
 }
 
-/// The editing configuration of a registered language ID.
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) fn editing_configuration(
-    id: &str,
-    cx: &App,
-) -> Option<Arc<editing::EditingConfiguration>> {
-    cx.try_global::<ApplicationLanguages>()
-        .and_then(|languages| languages.registry.editing(id))
-}
-
-#[cfg(any(test, feature = "test-support"))]
-pub(crate) fn registry(cx: &App) -> &LanguageRegistry {
-    &cx.global::<ApplicationLanguages>().registry
-}
-
 pub(crate) fn list(cx: &App) -> Vec<LanguageInfo> {
     cx.try_global::<ApplicationLanguages>()
         .map(|languages| languages.registry.list())
@@ -323,5 +308,9 @@ fn refresh(cx: &mut App) {
     super::application_observation::changed(cx);
 }
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) use testing::{editing_configuration, registry};
 #[cfg(test)]
 mod tests;

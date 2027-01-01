@@ -163,24 +163,6 @@ impl DocumentCollection {
         true
     }
 
-    /// Record the model's current revision as the document's clean
-    /// baseline, as a save does, and tell recovery and observation. For a
-    /// buffer reset in place in tests.
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn mark_clean(&mut self, id: DocumentId, cx: &mut App) -> bool {
-        let Some(document) = self.0.get(id) else {
-            return false;
-        };
-        let revision = document.model().read(cx).revision();
-        if !self.0.mark_clean(id, revision) {
-            return false;
-        }
-        let document = self.0.get(id).expect("a re-baselined document is live");
-        super::recovery::publish(document, cx);
-        super::application_observation::changed(cx);
-        true
-    }
-
     /// Follow a rename the application performed: every persisted document at
     /// or under `from` moves to the matching URI under `to`, and takes the
     /// language its new name selects. Returns the documents that moved.
@@ -324,6 +306,8 @@ pub(crate) struct ApplicationDocuments(pub(crate) Entity<DocumentCollection>);
 
 impl Global for ApplicationDocuments {}
 
+#[cfg(any(test, feature = "test-support"))]
+mod testing;
 #[cfg(test)]
 mod tests {
     use gpui::{AppContext, TestAppContext};

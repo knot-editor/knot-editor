@@ -51,11 +51,6 @@ impl ToolLayoutStore {
             .unwrap_or_else(ToolLayoutSnapshot::product_default)
     }
 
-    #[cfg(test)]
-    pub(crate) fn last_error(&self) -> Option<String> {
-        self.record.last_error()
-    }
-
     /// Record a user-customized arrangement and schedule a coalesced write.
     /// Equal snapshots are no-ops, so divider release without movement and
     /// repeated identical publishes never touch SQLite. Any publish marks the
@@ -66,14 +61,6 @@ impl ToolLayoutStore {
         if self.current() != snapshot {
             self.record.publish(snapshot);
         }
-    }
-
-    /// Write the pending snapshot now, off the foreground; on failure the
-    /// snapshot stays pending for a later retry. Quit flushes it through
-    /// [`StateDatabase::flush`].
-    #[cfg(test)]
-    pub(crate) fn flush(&self) -> gpui::Task<Result<(), String>> {
-        self.record.flush()
     }
 }
 
@@ -86,6 +73,19 @@ mod tests {
     use super::*;
 
     use std::path::Path;
+
+    impl ToolLayoutStore {
+        pub(crate) fn last_error(&self) -> Option<String> {
+            self.record.last_error()
+        }
+
+        /// Write the pending snapshot now, off the foreground; on failure the
+        /// snapshot stays pending for a later retry. Quit flushes it through
+        /// [`StateDatabase::flush`].
+        pub(crate) fn flush(&self) -> gpui::Task<Result<(), String>> {
+            self.record.flush()
+        }
+    }
 
     fn open_store(path: &Path, cx: &gpui::TestAppContext) -> ToolLayoutStore {
         ToolLayoutStore::open(&StateDatabase::open(
