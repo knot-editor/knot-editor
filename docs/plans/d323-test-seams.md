@@ -128,15 +128,9 @@ uses are in that module.
 
 As the previous one.
 
-### 14. Accessors of the product and extension host 🚧
+### 14. Accessors of the product and extension host ✅
 
-**Implementation context**
-- As the previous one, for `product.rs`, `product/`, `extensions/`, and the rest of
-  `src/app/`.
-
-**Validation:** as the previous one; a search finds gated functions only in test modules.
-
-**Model:** Sonnet.
+As the previous one. Production files keep only gated `mod` and `use` lines.
 
 ### 15. One set of test helpers
 
