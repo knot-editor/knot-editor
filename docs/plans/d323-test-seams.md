@@ -102,21 +102,11 @@ Tests count `knot::perf` events with `TraceCounts`; see
 The driver wraps the stream of pool events to hold requests, and subscribes to
 the `ApplicationEvent`s the host emits (`product/driver/host_events.rs`).
 
-### 9. Engine gates, panics, and the V8 platform 🚧
+### 9. Engine gates, panics, and the V8 platform ✅
 
-**Implementation context**
-- `engine/mod.rs`: remove `barrier`, `entered`, and `command_start_gate` from
-  the local state. The two test callbacks carry their gate as V8 function data.
-  Tests that used `command_start_gate` block in such a callback instead.
-- `EngineWork::Panic`: a V8 callback cannot unwind, so inject one hook that
-  runs at the start of a turn.
-- `initialize` takes the V8 platform; tests pass the unprotected one.
-  Remove the gated `worker_count` field from `scheduler.rs` `Shared`;
-  `SchedulerPool::worker_count` reads `self.workers.lock().len()` directly.
-
-**Validation:** the engine, pool, and scheduler tests.
-
-**Model:** Opus. V8 and concurrency.
+Gates are V8 callbacks in `engine/testing.rs`, `RuntimePool::new` takes a hook
+run at the start of each turn, and only the tests of `knot-host` pass the
+unprotected platform.
 
 ### 10. Engine tests load real modules
 
