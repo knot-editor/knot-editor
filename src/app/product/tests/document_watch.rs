@@ -485,9 +485,8 @@ await commands.register("diff.compareWithSaved", async () => { await workbench.w
 fn load_probe(cx: &mut TestAppContext) -> (tempfile::TempDir, tempfile::TempDir) {
     let extensions = tempfile::tempdir().unwrap();
     let storage = tempfile::tempdir().unwrap();
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(|cx| install_host_with_storage(storage.path(), cx));
     host.update(cx, |host, cx| {
-        host.set_test_storage_root(storage.path().to_owned(), cx);
         host.set_bundled_packages(PROBE);
         host.start_installed_extensions(extensions.path().to_owned(), cx);
     });

@@ -82,7 +82,7 @@ fn config_and_packages_share_settings_across_phases_and_restart(cx: &mut TestApp
     // Product startup binds keys before packages start, so they can bind theirs.
     cx.update(super::super::launch::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -243,7 +243,7 @@ fn personal_config_associates_an_extension_and_open_documents_redetect(cx: &mut 
     cx.set_global(ApplicationOpenDialog(Arc::new(FixedOpenDialog(
         OpenDialogOutcome::Selected(source),
     ))));
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),

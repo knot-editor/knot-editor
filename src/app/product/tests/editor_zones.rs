@@ -130,7 +130,7 @@ impl Fixture {
         model.update(cx, |model, _| {
             model.replace(0..0, "one\ntwo\nthree\nfour\n").unwrap()
         });
-        cx.update(super::super::super::extensions::host::install);
+        cx.update(install_host);
         let (window, native_window) = product_window(document, model, cx);
         settle(cx);
         let editor = editor_api::active_editor(&window, cx);

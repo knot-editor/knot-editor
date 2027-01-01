@@ -69,7 +69,7 @@ await commands.register("api.cross", async (context) => {
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let first_document = cx.update(|cx| create_untitled_document(&documents, cx));
     let first_model = cx.read(|cx| {
         documents
@@ -225,7 +225,7 @@ await commands.register("api.nontext", async (context) => {
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         let execution = host
             .load_test_source(
@@ -382,7 +382,7 @@ throw new Error("closed buffer accepted operation");
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("owned")));
     let document = documents.update(cx, |documents, cx| {
         documents.create_untitled("Clean", model.clone(), cx)
@@ -473,7 +473,7 @@ await commands.register("api.owned-cleanup", async () => {
 "#;
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| model.replace(0..0, "owned").unwrap());
@@ -629,7 +629,7 @@ getChildren() { return [{ id: "root", label: "Deferred", collapsibleState: "none
 "#;
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(90), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
@@ -699,7 +699,7 @@ await commands.register("test.dispose-view-copy", async () => viewCopy[Symbol.as
 
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model.clone(), cx);
@@ -910,7 +910,7 @@ fn startup_script_command_cannot_borrow_the_focused_product_window(cx: &mut Test
     use knot_protocol::ExtensionKey;
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
@@ -970,7 +970,7 @@ fn extension_command_with_editor_prefix_keeps_its_arguments(cx: &mut TestAppCont
 
     let documents = install_globals(cx);
     cx.update(crate::app::commands::keymaps::install);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
@@ -1031,7 +1031,7 @@ fn command_list_reports_palette_commands_by_title(cx: &mut TestAppContext) {
 
     let documents = install_globals(cx);
     cx.update(crate::app::commands::keymaps::install);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
@@ -1112,7 +1112,7 @@ fn a_command_from_an_editor_tab_carries_that_tabs_view_target(cx: &mut TestAppCo
     use knot_protocol::ExtensionKey;
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
@@ -1177,7 +1177,7 @@ fn nested_script_waits_for_a_pending_native_command(cx: &mut TestAppContext) {
     cx.set_global(ApplicationOpenDialog(Arc::new(FixedOpenDialog(
         OpenDialogOutcome::Cancelled,
     ))));
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
@@ -1241,7 +1241,7 @@ await commands.registerForView("example.outline", "copy", async () => {
 "#;
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model.clone(), cx);
@@ -1356,7 +1356,7 @@ await commands.register("test.reveal", async () => { await view.reveal(["dir", "
 "#;
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -1472,7 +1472,7 @@ await commands.register("test.failing", async () => {
 "#;
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -1575,7 +1575,7 @@ await commands.register("wait.timer-and-event", async () => {
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
@@ -1627,7 +1627,7 @@ await commands.register("timers.arm", async () => {
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
@@ -1704,7 +1704,7 @@ await commands.register("marks.good", async ({ buffer }) => {
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("owned")));
     let document = documents.update(cx, |documents, cx| {
         documents.create_untitled("Clean", model.clone(), cx)
@@ -1786,7 +1786,7 @@ await commands.register("gate.expect-both", expectListed(true, true));
 "#;
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -1857,7 +1857,7 @@ await commands.register("lang.set", async ({ buffer }) => {
 "#;
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -1918,7 +1918,7 @@ await commands.register("lang.listed", async ({ target }) => {
 "#;
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -1993,7 +1993,7 @@ await workbench.writeClipboardText(`rejected ${rejected.length}`);
             move |url, _| opened.borrow_mut().push(url.to_owned()),
         )));
     });
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         let execution = host
             .load_test_source(
@@ -2042,7 +2042,7 @@ fn failed_commands_are_logged_whoever_started_them(cx: &mut TestAppContext) {
     ));
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
@@ -2263,7 +2263,7 @@ await commands.register("extension.arguments", async () => {
 /// error of its cases isn't the expected one.
 fn run_argument_cases(source: &str, cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = operations::install_operation_fixture(&host, source, "extension.arguments", cx);
     let (window, native_window) = operations::empty_headless_window(&documents, cx);
     assert_eq!(

@@ -57,32 +57,6 @@ pub(crate) fn quit_after_storage(cx: &mut App) {
     .detach();
 }
 
-/// Test hosts keep extension storage in memory, so bundled packages never
-/// read the developer's real records and every test starts empty.
-/// Production uses the platform application-data root.
-#[cfg(any(test, feature = "test-support"))]
-pub(super) fn test_storage(
-    cx: &mut Context<ProductExtensionHost>,
-) -> Result<crate::app::extensions::storage::ExtensionStorage, String> {
-    Ok(
-        crate::app::extensions::storage::ExtensionStorage::in_memory(
-            cx.background_executor().clone(),
-        ),
-    )
-}
-
-#[cfg(not(any(test, feature = "test-support")))]
-pub(super) fn test_storage(
-    cx: &mut Context<ProductExtensionHost>,
-) -> Result<crate::app::extensions::storage::ExtensionStorage, String> {
-    crate::app::extensions::storage::ExtensionStorage::user_root().map(|root| {
-        crate::app::extensions::storage::ExtensionStorage::new(
-            root,
-            cx.background_executor().clone(),
-        )
-    })
-}
-
 impl ProductExtensionHost {
     #[cfg(test)]
     pub(crate) fn storage_stopping(&self) -> bool {
@@ -120,13 +94,5 @@ impl ProductExtensionHost {
                 true
             })
             .collect();
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub(crate) fn set_test_storage_root(&mut self, root: PathBuf, cx: &Context<Self>) {
-        self.storage = Ok(crate::app::extensions::storage::ExtensionStorage::new(
-            root,
-            cx.background_executor().clone(),
-        ));
     }
 }

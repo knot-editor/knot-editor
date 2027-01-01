@@ -28,7 +28,7 @@ fn pooled_fixture_commands_and_completions_use_the_product_target(cx: &mut TestA
     let window = headless_window(document, model.clone(), cx);
     let native_window = Headless;
     let host = cx.update(|cx| {
-        let host = super::super::super::extensions::host::install(cx);
+        let host = install_host(cx);
         host.update(cx, |host, cx| host.start_test_fixture("product", cx));
         host
     });
@@ -349,7 +349,7 @@ keymaps.bind("ctrl-alt-f", "fixture.described");
 "#;
     let documents = install_globals(cx);
     cx.update(crate::app::commands::keymaps::install);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(712), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
@@ -415,7 +415,7 @@ await commands.register("workspace.search-everywhere", async ({ arguments: args 
 "#;
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(713), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();

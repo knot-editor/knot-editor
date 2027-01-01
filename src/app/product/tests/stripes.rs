@@ -184,7 +184,7 @@ fn a_stripe_click_replaces_the_window_in_its_slot_and_the_menu_removes_it_from_t
     use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
     let documents = install_globals(cx);
     cx.set_global(ApplicationFileSystems(memory_filesystems()));
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let (window, native_window) = empty_product_window(&documents, cx);
     host.update(cx, |host, cx| {
         let execution = host

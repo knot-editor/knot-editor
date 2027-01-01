@@ -68,7 +68,7 @@ impl Fixture {
     fn start(cx: &mut TestAppContext) -> Self {
         let documents = install_globals(cx);
         cx.update(super::super::bind_product_keys);
-        let host = cx.update(super::super::super::extensions::host::install);
+        let host = cx.update(install_host);
         let (filesystems, provider) = memory_filesystems_with_provider();
         cx.set_global(ApplicationFileSystems(filesystems));
         let uri = ResourceUri::parse(FILE).unwrap();

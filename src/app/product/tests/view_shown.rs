@@ -44,7 +44,7 @@ await command("stop-listening", () => listening[Symbol.asyncDispose]());
 fn start(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandle) {
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let window = open(cx);
     let key = ExtensionKey::new(ExtensionId::new(994), ExtensionLifecycleId::new(1));
     let loaded = Arc::new(Mutex::new(None));

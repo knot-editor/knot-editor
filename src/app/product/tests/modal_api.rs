@@ -88,7 +88,7 @@ fn setup(
         native_window.activate_window()
     })
     .unwrap();
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(733), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();

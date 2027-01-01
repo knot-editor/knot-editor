@@ -11,7 +11,7 @@ use crate::app::filesystem::{FileBatches, FileVisitor};
 #[gpui::test]
 fn wrong_arguments_reject_with_the_path_of_the_bad_field(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -61,7 +61,7 @@ fn files_read_list_and_stat_stored_resources_but_search_sees_unsaved_edits(
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -159,7 +159,7 @@ fn files_list_applies_the_ignore_settings_to_the_next_listing(cx: &mut TestAppCo
             .unwrap();
     }
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -210,7 +210,7 @@ fn files_watch_delivers_visible_batches_until_disposed_or_unloaded(cx: &mut Test
         .seed_directory(ResourceUri::parse("mem://product/src/.git").unwrap())
         .unwrap();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -316,7 +316,7 @@ fn files_on_index_changed_delivers_batches_a_listing_already_reflects(cx: &mut T
             .unwrap();
     }
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -390,7 +390,7 @@ fn files_search_ranks_several_directories_as_one_whether_or_not_they_are_indexed
     let documents = install_globals(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -438,7 +438,7 @@ fn files_search_text_finds_lines_in_several_directories_with_one_limit(cx: &mut 
     let documents = install_globals(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -528,7 +528,7 @@ fn an_indexed_root_scans_once_its_watch_runs(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -586,7 +586,7 @@ fn indexed_roots_answer_from_memory_follow_the_disk_and_release_with_the_root(
     let documents = install_globals(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -694,7 +694,7 @@ fn files_create_rename_and_delete_change_the_stored_resources(cx: &mut TestAppCo
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -760,7 +760,7 @@ fn open_documents_follow_a_rename_and_keep_their_edits_history_and_save_path(
         )
         .unwrap();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -850,7 +850,7 @@ fn deleting_a_file_marks_its_open_documents_deleted_and_keeps_their_text(cx: &mu
         )
         .unwrap();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -965,7 +965,7 @@ fn reloading_a_document_reverts_it_as_one_undo_step(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let source = format!(
         r#"
 import {{ commands, documents, windows }} from "knot";
@@ -1003,7 +1003,7 @@ fn saving_a_document_writes_in_place_or_retargets_it(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let source = format!(
         r#"
 import {{ commands, documents, files, windows, workbench }} from "knot";
@@ -1103,7 +1103,7 @@ fn workspaces_is_trusted_follows_native_decisions_and_reports_changes(cx: &mut T
     });
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -1252,7 +1252,7 @@ impl SteppedSearch {
             )
             .unwrap();
         cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
-        let host = cx.update(extensions::host::install);
+        let host = cx.update(install_host);
         let key = install_operation_fixture(
             &host,
             r#"

@@ -86,7 +86,7 @@ fn windowed_fixture(text: &str, cx: &mut TestAppContext) -> Fixture {
 fn fixture_in(text: &str, windowed: bool, cx: &mut TestAppContext) -> Fixture {
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(KEY, SOURCE).unwrap();
         cx.spawn(async move |_, _| execution.await.unwrap())

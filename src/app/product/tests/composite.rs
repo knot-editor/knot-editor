@@ -657,7 +657,7 @@ fn load(
     ExtensionKey,
 ) {
     use knot_protocol::{ExtensionId, ExtensionKey, ExtensionLifecycleId};
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(731), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();

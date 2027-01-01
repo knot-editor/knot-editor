@@ -2,11 +2,13 @@
 //! driver and the library's own tests.
 
 use super::settle;
-use std::{cell::RefCell, sync::Arc};
+use std::{cell::RefCell, path::Path, sync::Arc};
 
 use knot_model::filesystem::{FileSystemProviderRegistry, LocalFileSystemProvider};
 
-use gpui::{AppContext, Entity, TestAppContext};
+use gpui::{App, AppContext, Entity, TestAppContext};
+
+use crate::app::extensions::{host::ProductExtensionHost, storage::ExtensionStorage};
 
 use super::super::{
     ApplicationDocuments, ApplicationFileSystems, ApplicationLaunchGate,
@@ -82,6 +84,19 @@ pub(crate) fn trust_test_folders(roots: &[&str], cx: &mut TestAppContext) {
             );
         }
     });
+}
+
+/// Install the extension host with its storage in memory, so bundled packages
+/// never read the developer's real records and every test starts empty.
+pub(crate) fn install_host(cx: &mut App) -> Entity<ProductExtensionHost> {
+    let storage = ExtensionStorage::in_memory(cx.background_executor().clone());
+    crate::app::extensions::host::install(Ok(storage), cx)
+}
+
+/// Install the extension host with its storage under `root`.
+pub(crate) fn install_host_with_storage(root: &Path, cx: &mut App) -> Entity<ProductExtensionHost> {
+    let storage = ExtensionStorage::new(root.to_owned(), cx.background_executor().clone());
+    crate::app::extensions::host::install(Ok(storage), cx)
 }
 
 /// Hold launch until product startup finishes, as the application does.

@@ -66,7 +66,7 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
 ) {
     let documents = install_globals(cx);
     disable_focus_autosave(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("notes.txt");
     std::fs::write(&path, "native file").unwrap();
@@ -186,7 +186,7 @@ fn open_entry_points_share_document_identity_and_publish_only_committed_resource
 #[gpui::test]
 async fn stale_open_does_not_publish_or_leak_a_document(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let (_, provider) = memory_filesystems_with_provider();
     let (release, gate) = tokio::sync::oneshot::channel();
     let gated = Arc::new(GatedFileSystemProvider {
@@ -240,7 +240,7 @@ async fn save_as_and_racing_edits_publish_current_metadata_without_changing_iden
 ) {
     let documents = install_globals(cx);
     cx.set_global(save_without_cleanup());
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let (_, provider) = memory_filesystems_with_provider();
     let (release, gate) = tokio::sync::oneshot::channel();
     let gated = Arc::new(GatedFileSystemProvider {
@@ -352,7 +352,7 @@ async fn completed_save_remains_observable_when_a_later_close_prompt_is_cancelle
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let (filesystems, provider) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
     let uri = ResourceUri::parse("mem://product/notes.txt").unwrap();
@@ -428,7 +428,7 @@ async fn replaced_or_closed_open_presentations_cannot_accept_in_flight_results(
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     for close_window in [false, true] {
         let (_, provider) = memory_filesystems_with_provider();
         let (release, gate) = tokio::sync::oneshot::channel();
@@ -510,7 +510,7 @@ async fn reordering_retains_exact_targets_while_replacement_and_transfer_change_
             .unwrap()
     }
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model.clone(), cx);
@@ -658,7 +658,7 @@ fn empty_workbench_and_clean_untitled_documents_keep_their_actual_metadata(
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let opening = cx.update(open_tab_transfer_window);
     let handle = cx.foreground_executor().block_test(opening).unwrap();
     let native_window = handle.into();
@@ -730,7 +730,7 @@ fn empty_workbench_and_clean_untitled_documents_keep_their_actual_metadata(
 #[gpui::test]
 fn deactivation_publishes_null_targets_without_repaint_events(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, mut visual) = window_view(
@@ -781,7 +781,7 @@ fn deactivation_publishes_null_targets_without_repaint_events(cx: &mut TestAppCo
 fn application_metadata_and_buffer_listeners_share_each_edit_once(cx: &mut TestAppContext) {
     use knot_protocol::ExtensionKey;
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(709), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, r#"
@@ -870,7 +870,7 @@ fn installed_application_observer_tracks_zero_window_activation_and_native_commi
         )],
     );
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
@@ -1144,7 +1144,7 @@ await commands.register("observation.live", () => {});
 await commands.register("observation.install-for-unload", async () => { await workbench.observe(() => {}); });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(708), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
@@ -1240,7 +1240,7 @@ await commands.register("queries.terminal", async () => {
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(707), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
@@ -1290,7 +1290,7 @@ await commands.register("queries.terminal", async () => {
 fn view_state_changes_coalesce_into_one_settled_event_per_window(cx: &mut TestAppContext) {
     use crate::app::editor::EditorViewState;
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| {
@@ -1376,7 +1376,7 @@ fn document_scoped_settings_publish_document_changed_and_end_with_the_document(
     use knot_protocol::ExtensionKey;
     use knot_protocol::{IndentationInfo, IndentationStyle};
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(710), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host
@@ -1495,7 +1495,7 @@ fn tracked_documents_deliver_a_snapshot_then_new_documents_and_filter_changes(
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let before = cx.update(|cx| create_untitled_document(&documents, cx));
     let before_model = cx.read(|cx| documents.read(cx).get(before).unwrap().model().clone());
     let window = headless_window(before, before_model.clone(), cx);
@@ -1591,7 +1591,7 @@ await commands.register("track.dispose", async () => { await tracker[Symbol.asyn
 #[gpui::test]
 fn unloading_an_extension_ends_its_document_tracking(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let first = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(first).unwrap().model().clone());
     let window = headless_window(first, model, cx);

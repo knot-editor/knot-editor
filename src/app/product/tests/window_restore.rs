@@ -644,7 +644,7 @@ fn a_failed_config_launch_never_records_windows(cx: &mut TestAppContext) {
     .unwrap();
     let launch = Launch::windowed(cx);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -686,7 +686,7 @@ fn native_windows_and_recovery_restore_when_an_extension_fails_at_startup(cx: &m
         &[("main.js", "throw new Error('package failed');")],
     );
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -768,7 +768,7 @@ await languages.register({
     });
     install_launch_gate(cx);
     let config = tempfile::tempdir().unwrap();
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -863,7 +863,7 @@ fn document_settings_survive_hot_exit(cx: &mut TestAppContext) {
 fn closing_the_last_window_quits_and_restores_it_where_that_quits(cx: &mut TestAppContext) {
     let launch = Launch::new(cx);
     launch.start(Vec::new(), cx);
-    cx.update(crate::app::extensions::host::install);
+    cx.update(install_host);
     cx.update(super::super::launch::quit_with_last_window);
     let (_, window) = windows_by_creation(cx).remove(0);
     let run = |name: &'static str, cx: &mut TestAppContext| {
@@ -928,7 +928,7 @@ fn launch_logs_its_first_frame_once_and_quits_after_it_when_asked(cx: &mut TestA
         Some("knot::perf=info"),
     ));
     let launch = Launch::windowed(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     cx.set_global(crate::app::perf::ApplicationPerf::quitting_after_first_frame(true));
     launch.start(
         vec![OpenRequest::from_uri_for_product(uri("a/one.txt"))],
@@ -966,7 +966,7 @@ fn quits_once_painted(
     requests: Vec<OpenRequest>,
     cx: &mut TestAppContext,
 ) -> bool {
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     cx.set_global(crate::app::perf::ApplicationPerf::quitting_after_first_frame(true));
     launch.start(requests, cx);
     assert!(!cx.read(|cx| host.read(cx).storage_stopping()));
@@ -1013,7 +1013,7 @@ fn quit_switch_does_not_wait_for_a_file_another_covers(cx: &mut TestAppContext) 
 fn quit_records_terminal_directories_and_names(cx: &mut TestAppContext) {
     let launch = Launch::new(cx);
     launch.start(Vec::new(), cx);
-    cx.update(super::super::super::extensions::host::install);
+    cx.update(install_host);
     let (native_window, window) = windows_by_creation(cx).remove(0);
     let temp = tempfile::tempdir().unwrap();
     let directory = temp.path().canonicalize().unwrap();

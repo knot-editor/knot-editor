@@ -63,7 +63,7 @@ impl Fixture {
     fn start(cx: &mut TestAppContext) -> Self {
         let documents = install_globals(cx);
         cx.update(super::super::bind_product_keys);
-        let host = cx.update(super::super::super::extensions::host::install);
+        let host = cx.update(install_host);
         let document = cx.update(|cx| create_untitled_document(&documents, cx));
         let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
         let (window, native_window) = product_window(document, model, cx);
@@ -283,7 +283,7 @@ fn an_open_menu_has_its_own_focus_layer_that_dismissal_and_blur_release(cx: &mut
 fn a_window_without_a_native_window_opens_no_menu(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = cx.update(|cx| {
@@ -338,7 +338,7 @@ await workbench.registerView({
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);

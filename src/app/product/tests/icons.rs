@@ -62,7 +62,7 @@ fn definitions_packs_and_overrides_layer_and_teardown_reveals_the_previous_level
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -169,7 +169,7 @@ await commands.register("lang.rust", async ({ buffer }) => {
 #[gpui::test]
 fn tab_icons_follow_the_language_and_associations(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model.clone(), cx);

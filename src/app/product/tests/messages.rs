@@ -153,7 +153,7 @@ await commands.register("messages.show", async () => {
 fn extensions_show_a_message_in_the_active_or_a_targeted_window(cx: &mut TestAppContext) {
     use knot_protocol::ExtensionKey;
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(714), ExtensionLifecycleId::new(1));
     let (window, native_window) = new_window(&documents, cx);
     host.update(cx, |host, cx| {

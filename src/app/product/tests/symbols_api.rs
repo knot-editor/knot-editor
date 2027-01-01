@@ -61,7 +61,7 @@ fn document_symbols_read_nested_and_notify_after_edits_and_language_changes(
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| {

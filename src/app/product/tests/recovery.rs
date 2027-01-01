@@ -844,7 +844,7 @@ async fn launch_requests_open_alongside_recovery_when_an_extension_fails(cx: &mu
     };
     seed(&[&edited, &older], cx).await;
 
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     cx.update(|cx| super::super::dispatch_launch_request(Some(request.into()), cx));
     cx.update(|cx| super::super::dispatch_launch_request(Some(other.into()), cx));
     host.update(cx, |host, cx| {
@@ -1072,10 +1072,7 @@ fn extension_captures_are_owner_isolated_durable_and_survive_failure_and_restart
         &[("main.js", RECOVERY_OTHER)],
     );
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
-    host.update(cx, |host, cx| {
-        host.set_test_storage_root(storage.path().to_owned(), cx)
-    });
+    let host = cx.update(|cx| install_host_with_storage(storage.path(), cx));
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let identity = cx.read(|cx| {

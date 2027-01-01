@@ -6,7 +6,6 @@ use crate::test_support::settle;
 use super::operations::{empty_headless_window, empty_product_window, install_operation_fixture};
 use super::*;
 use crate::app::documents::DocumentDirty;
-use crate::app::extensions;
 use crate::app::product::{ProtectedCloseFailure, ProtectedCloseKind, ProtectedCloseRequest};
 
 const SOURCE: &str = r#"
@@ -95,7 +94,7 @@ fn public_close_preserves_cancel_and_invalidates_the_final_document_after_save_o
         cx.set_global(ApplicationSaveDialog(Arc::new(FixedSaveDialog(
             SaveDialogOutcome::Selected(destination.clone()),
         ))));
-        let host = cx.update(extensions::host::install);
+        let host = cx.update(install_host);
         let key = install_operation_fixture(&host, SOURCE, "close.invalid", cx);
         let (first, first_window) = empty_product_window(&documents, cx);
         let (control, control_window) = empty_product_window(&documents, cx);
@@ -164,7 +163,7 @@ fn public_close_preserves_cancel_and_invalidates_the_final_document_after_save_o
 #[gpui::test]
 fn public_close_keeps_a_shared_dirty_document_live_without_prompting(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(&host, SOURCE, "close.invalid", cx);
     let (first, first_window) = empty_product_window(&documents, cx);
     let (control, control_window) = empty_product_window(&documents, cx);
@@ -206,7 +205,7 @@ fn public_close_rejects_concurrent_closure_and_save_failure_without_removing_the
     cx.set_global(ApplicationSaveDialog(Arc::new(FixedSaveDialog(
         SaveDialogOutcome::Selected(ResourceUri::parse("mem://product/src").unwrap()),
     ))));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(&host, SOURCE, "close.invalid", cx);
     let (first, first_window) = empty_product_window(&documents, cx);
     let (control, control_window) = empty_product_window(&documents, cx);
@@ -252,7 +251,7 @@ fn public_close_rejects_concurrent_closure_and_save_failure_without_removing_the
 #[gpui::test]
 fn replacing_a_prompted_editor_cannot_close_its_replacement(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(&host, SOURCE, "close.invalid", cx);
     let (first, first_window) = empty_product_window(&documents, cx);
     let (control, control_window) = empty_product_window(&documents, cx);
@@ -300,7 +299,7 @@ fn replacing_a_prompted_editor_cannot_close_its_replacement(cx: &mut TestAppCont
 fn public_close_cancellation_before_commit_keeps_the_presentation(cx: &mut TestAppContext) {
     for (unload, answer) in [(false, "Don't Save"), (true, "Save")] {
         let documents = install_globals(cx);
-        let host = cx.update(extensions::host::install);
+        let host = cx.update(install_host);
         let key = install_operation_fixture(&host, SOURCE, "close.invalid", cx);
         let (first, first_window) = empty_product_window(&documents, cx);
         let (control, control_window) = empty_product_window(&documents, cx);
@@ -361,7 +360,7 @@ fn an_edit_racing_a_public_close_save_preserves_the_live_dirty_document(cx: &mut
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems.register("mem", gated.clone()).unwrap();
     cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(&host, SOURCE, "close.invalid", cx);
     let (first, first_window) = empty_product_window(&documents, cx);
     let (control, control_window) = empty_product_window(&documents, cx);
@@ -410,7 +409,7 @@ fn activation_can_close_the_final_tab_and_observe_an_empty_window(cx: &mut TestA
     let documents = install_globals(cx);
     let (window, _) = empty_headless_window(&documents, cx);
     let old_workbench = cx.read(|cx| window.read(cx).workbench.clone());
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -439,7 +438,7 @@ await commands.register("close.activation-ready", () => {});
 #[gpui::test]
 fn an_observation_listener_can_close_and_dispose_without_deadlocking(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -491,7 +490,7 @@ await commands.register("close.listener-trigger", async () => { resolveId((await
 #[gpui::test]
 fn a_transferred_presentation_cannot_be_closed_through_its_old_target(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(&host, SOURCE, "close.invalid", cx);
     let (first, first_window) = empty_headless_window(&documents, cx);
     let (control, _) = empty_headless_window(&documents, cx);
@@ -560,7 +559,7 @@ fn public_close_removes_a_terminal_without_closing_document_models(cx: &mut Test
         ),
         CommandOutcome::Completed
     );
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -1551,7 +1550,7 @@ async fn a_discarding_close_skips_the_prompt_and_recovery_keeps_the_text_until_i
 #[gpui::test]
 fn closing_the_last_window_quits_through_the_storage_drain(cx: &mut TestAppContext) {
     install_globals(cx);
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     cx.update(super::super::launch::quit_with_last_window);
     cx.update(|cx| {
         super::super::open_product_window(None, cx);

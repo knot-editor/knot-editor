@@ -42,7 +42,7 @@ fn harness(cx: &mut TestAppContext) -> Harness {
     let mut providers = FileSystemProviderRegistry::default();
     providers.register("mem", read_gate.clone()).unwrap();
     cx.set_global(ApplicationFileSystems(Arc::new(providers)));
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(901), ExtensionLifecycleId::new(1));
     host.update(cx, |host, _| host.load(key).unwrap());
     Harness {

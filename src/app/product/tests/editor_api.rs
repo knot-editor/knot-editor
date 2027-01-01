@@ -208,7 +208,7 @@ await commands.register("api.noeditor", async ({ editor }) => {
 
 fn load(cx: &mut TestAppContext) -> Entity<crate::app::extensions::host::ProductExtensionHost> {
     use knot_protocol::ExtensionKey;
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         let execution = host
             .load_test_source(
@@ -630,7 +630,7 @@ fn load_handle_extension(
     ExtensionKey,
 ) {
     use knot_protocol::ExtensionKey;
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(721), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, HANDLE_SOURCE).unwrap();
@@ -1158,7 +1158,7 @@ await commands.register("folds.hide-bad", async () => {
 fn hidden_folds_follow_the_api_and_every_fold_change_notifies(cx: &mut TestAppContext) {
     use knot_protocol::ExtensionKey;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(724), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, FOLDS_SOURCE).unwrap();
@@ -1240,7 +1240,7 @@ await commands.register("viewport.dispose", async () => { await listener[Symbol.
 fn viewport_notifications_follow_layouts_until_disposed(cx: &mut TestAppContext) {
     use knot_protocol::ExtensionKey;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(725), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, VIEWPORT_SOURCE).unwrap();
@@ -1369,7 +1369,7 @@ fn clipboard_text(cx: &gpui::App) -> Option<String> {
 fn selection_notifications_coalesce_and_carry_the_selection_at_turn_start(cx: &mut TestAppContext) {
     use knot_protocol::ExtensionKey;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(722), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SELECTION_SOURCE).unwrap();
@@ -1468,7 +1468,7 @@ fn undo_group_fixture(
 ) {
     use knot_protocol::ExtensionKey;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(722), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, UNDO_GROUP_SOURCE).unwrap();
@@ -1628,7 +1628,7 @@ fn recording_fixture(
     use knot_protocol::ExtensionKey;
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(723), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, RECORDING_SOURCE).unwrap();
@@ -1852,7 +1852,7 @@ fn a_command_on_a_document_tab_captures_its_root_editor_view(cx: &mut TestAppCon
 #[gpui::test]
 fn wrong_arguments_reject_with_the_path_of_the_bad_field(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"

@@ -348,7 +348,7 @@ await commands.register("transient.await-picker", async () => {
 });
 "#;
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(711), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
@@ -415,7 +415,7 @@ await workbench.observe(async (event) => {
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model, cx);
     let native_window = Headless;
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let picker = ExtensionKey::new(ExtensionId::new(712), ExtensionLifecycleId::new(1));
     let neighbor = ExtensionKey::new(ExtensionId::new(713), ExtensionLifecycleId::new(1));
     let loaded = Arc::new(Mutex::new(0));
@@ -478,7 +478,7 @@ await rejects(() => workbench.showConfirmation({ title: "Sure?" }), "ContextUnav
 await commands.register("transient.context-free-ok", () => {});
 "#;
     let _documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(712), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
@@ -550,7 +550,7 @@ fn start_preview(
     use knot_protocol::ExtensionKey;
 
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(713), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, PREVIEW_SOURCE).unwrap();
@@ -1256,13 +1256,11 @@ fn live_window(
 
     let documents = install_globals(cx);
     cx.update(crate::app::commands::keymaps::install);
-    let host = cx.update(crate::app::extensions::host::install);
-    let key = ExtensionKey::new(ExtensionId::new(714), ExtensionLifecycleId::new(1));
     let storage = tempfile::tempdir().unwrap();
-    let root = storage.path().to_owned();
+    let host = cx.update(|cx| install_host_with_storage(storage.path(), cx));
+    let key = ExtensionKey::new(ExtensionId::new(714), ExtensionLifecycleId::new(1));
     // The directory lives as long as the test's thread.
     STORAGE.with(|kept| kept.borrow_mut().push(storage));
-    host.update(cx, |host, cx| host.set_test_storage_root(root, cx));
     host.update(cx, |host, cx| {
         let execution = host
             .load_test_source_with_storage(key, LIVE_INPUT_SOURCE, "@test/live-input")

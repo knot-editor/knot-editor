@@ -169,7 +169,7 @@ fn turning_previews_off_opens_regular_tabs(cx: &mut TestAppContext) {
 #[gpui::test]
 fn public_open_presents_previews_on_request(cx: &mut TestAppContext) {
     let (window, native_window) = explorer_window(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = operations::install_operation_fixture(
         &host,
         r#"

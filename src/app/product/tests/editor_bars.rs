@@ -111,7 +111,7 @@ impl Fixture {
         let document = cx.update(|cx| create_untitled_document(&documents, cx));
         let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
         model.update(cx, |model, _| model.replace(0..0, "text").unwrap());
-        cx.update(super::super::super::extensions::host::install);
+        cx.update(install_host);
         let (window, native_window) = product_window(document, model.clone(), cx);
         settle(cx);
         let editor = editor_api::active_editor(&window, cx);

@@ -60,7 +60,7 @@ files. `docs/development.md` states the rules, and a script run by `just lint`
 
 Each ends with `just check`. The review gate is the diff plus what is listed.
 
-### 1. Inject extension storage
+### 1. Inject extension storage 🚧
 
 **Implementation context**
 - `src/app/extensions/host.rs` `install(cx)` and `ProductExtensionHost::new`

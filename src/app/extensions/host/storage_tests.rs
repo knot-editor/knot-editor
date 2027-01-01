@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::product::driver::install_host_with_storage;
 use crate::test_support::settle;
 use gpui::TestAppContext;
 use std::{future::Future, path::Path};
@@ -7,11 +8,7 @@ pub(super) fn host(root: &Path, cx: &mut TestAppContext) -> Entity<ProductExtens
     cx.update(|cx| {
         let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
         cx.set_global(ApplicationProductCommands(commands));
-        let host = install(cx);
-        host.update(cx, |host, cx| {
-            host.set_test_storage_root(root.to_owned(), cx);
-        });
-        host
+        install_host_with_storage(root, cx)
     })
 }
 

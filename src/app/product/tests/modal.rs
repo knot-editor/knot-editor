@@ -389,7 +389,7 @@ fn escape_reaches_a_binding_in_the_modal_context_before_it_closes_the_modal(
     "#;
     let (window, _, _, _) = window(cx);
     let key = ExtensionKey::new(ExtensionId::new(741), ExtensionLifecycleId::new(1));
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
         cx.spawn(async move |_, _| execution.await.unwrap())

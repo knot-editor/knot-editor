@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::editor::TestEditor;
 use super::settle;
-use super::setup::{install_globals, install_launch_gate, wait_for_product_startup};
+use super::setup::{install_globals, install_host, install_launch_gate, wait_for_product_startup};
 use crate::app::extensions::load::LoadResult;
 use crate::app::filesystem::{
     FileSystemProvider, FileSystemProviderRegistry, MemoryFileSystemProvider,
@@ -118,7 +118,7 @@ impl TestProduct {
         // Product startup binds keys before packages start, so they can bind theirs.
         cx.update(super::super::launch::bind_product_keys);
         install_launch_gate(cx);
-        let host = cx.update(crate::app::extensions::host::install);
+        let host = cx.update(install_host);
         host.update(cx, |host, cx| {
             host.set_bundled_packages(packages);
             host.start_product_startup(

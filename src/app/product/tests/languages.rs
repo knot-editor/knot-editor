@@ -168,7 +168,7 @@ fn registered_languages_detect_on_open_and_save_as_and_follow_teardown(cx: &mut 
             ResourceUri::parse(url::Url::from_file_path(&script).unwrap().as_str()).unwrap(),
         ),
     ))));
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let untitled = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     untitled.update(cx, |model, _| model.replace(0..0, "x = 1\n").unwrap());
@@ -252,7 +252,7 @@ fn registered_languages_detect_on_open_and_save_as_and_follow_teardown(cx: &mut 
 #[gpui::test]
 fn set_language_mode_picks_an_explicit_language_or_returns_to_detection(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| model.replace(0..0, "x = 1\n").unwrap());

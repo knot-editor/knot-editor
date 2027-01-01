@@ -55,7 +55,7 @@ fn script_keybindings_follow_config_phases_and_runtime_replacement(cx: &mut Test
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -211,7 +211,7 @@ fn config_remaps_product_keys_without_changing_menu_or_palette_dispatch(cx: &mut
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -297,7 +297,7 @@ fn config_global_copy_binding_routes_to_editor_and_extension_view(cx: &mut TestA
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -391,7 +391,7 @@ fn invalid_config_keybinding_batch_rolls_back_before_product_readiness(cx: &mut 
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -433,7 +433,7 @@ fn invalid_extension_keybinding_batch_does_not_block_other_extensions(cx: &mut T
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -468,7 +468,7 @@ fn unloading_a_script_lifecycle_removes_its_keybindings(cx: &mut TestAppContext)
 
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(91), ExtensionLifecycleId::new(1));
     let loaded = Arc::new(Mutex::new(false));
     let done = loaded.clone();
@@ -860,7 +860,7 @@ fn personal_config_ctrl_shift_p_opens_command_palette(cx: &mut TestAppContext) {
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -966,7 +966,7 @@ fn selected_contributed_preset_replaces_knot_beneath_extension_bindings(cx: &mut
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -1136,7 +1136,7 @@ fn a_key_falls_through_while_its_commands_condition_is_false(cx: &mut TestAppCon
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
     let key = ExtensionKey::new(ExtensionId::new(732), ExtensionLifecycleId::new(1));
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
         cx.spawn(async move |_, _| execution.await.unwrap())
@@ -1195,7 +1195,7 @@ fn editor_key_contexts_resolve_live_and_end_with_their_lifecycle(cx: &mut TestAp
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
     let key = ExtensionKey::new(ExtensionId::new(731), ExtensionLifecycleId::new(1));
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();
         cx.spawn(async move |_, _| execution.await.unwrap())
@@ -1309,7 +1309,7 @@ fn a_sequence_bound_in_another_context_leaves_keys_to_a_modal_package(cx: &mut T
     "#;
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     for (id, source) in [(741, MODAL), (742, CHORDS)] {
         let key = ExtensionKey::new(ExtensionId::new(id), ExtensionLifecycleId::new(1));
         host.update(cx, |host, cx| {

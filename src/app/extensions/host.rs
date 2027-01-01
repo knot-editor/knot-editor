@@ -64,6 +64,7 @@ use crate::app::{
     extensions::load::{DependencyPlan, LoadEntry, LoadReport, LoadResult, StartupAttempt},
     extensions::package::InstalledPackage,
     extensions::semantics::ExtensionSemanticBridge,
+    extensions::storage::ExtensionStorage,
     notifications,
     personal_config::{self, ConfigDiagnostic, ConfigPhase},
     product::{self, KnotWindow},
@@ -100,7 +101,6 @@ pub(crate) use startup::{
 #[cfg(test)]
 use startup::{graph_for_package, render_startup_report};
 pub(crate) use storage::quit_after_storage;
-use storage::test_storage;
 #[cfg(test)]
 pub(crate) use testing::QUITS;
 #[cfg(any(test, feature = "test-support"))]
@@ -163,7 +163,10 @@ impl TimerDriver for ExecutorTimers {
     }
 }
 
-pub(crate) fn install(cx: &mut App) -> Entity<ProductExtensionHost> {
+pub(crate) fn install(
+    storage: Result<ExtensionStorage, String>,
+    cx: &mut App,
+) -> Entity<ProductExtensionHost> {
     knot_protocol::declarations::registry()
         .validate_context::<handlers::HostContext>()
         .expect("valid application handler contexts");
@@ -171,7 +174,7 @@ pub(crate) fn install(cx: &mut App) -> Entity<ProductExtensionHost> {
     crate::app::allow_thread_wakeups(cx);
     let timers = Arc::new(ExecutorTimers(cx.background_executor().clone()));
     let (pool, inbox) = ExtensionPool::new(PoolConfig::new(PoolConfig::default_workers(), timers));
-    let host = cx.new(|cx| ProductExtensionHost::new(pool, inbox, cx));
+    let host = cx.new(|cx| ProductExtensionHost::new(pool, inbox, storage, cx));
     cx.set_global(ApplicationExtensionHost {
         _host: host.clone(),
     });
@@ -187,7 +190,7 @@ pub(crate) struct ProductExtensionHost {
     lifecycles: HashSet<ExtensionKey>,
     /// The text searches extensions read, stopped with their lifecycle.
     text_searches: handlers::text_search::TextSearches,
-    storage: Result<crate::app::extensions::storage::ExtensionStorage, String>,
+    storage: Result<ExtensionStorage, String>,
     storage_owners: HashMap<ExtensionKey, crate::app::extensions::storage::StorageOwner>,
     storage_stopping: bool,
     storage_callers: Vec<(
@@ -279,6 +282,7 @@ impl ProductExtensionHost {
     fn new(
         pool: Arc<ExtensionPool>,
         mut inbox: ExtensionEventInbox,
+        storage: Result<ExtensionStorage, String>,
         cx: &mut Context<Self>,
     ) -> Self {
         let application_signal = crate::app::application_observation::signal(cx);
@@ -325,7 +329,7 @@ impl ProductExtensionHost {
             recordings: HashMap::new(),
             next_recording: 0,
             next_editor_handle: 0,
-            storage: test_storage(cx),
+            storage,
             storage_owners: HashMap::new(),
             storage_stopping: false,
             storage_callers: Vec::new(),

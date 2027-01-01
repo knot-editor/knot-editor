@@ -13,7 +13,9 @@ use serde_json::Value;
 
 use super::product::TestProduct;
 use super::settle;
-use super::setup::{install_globals, install_launch_gate, wait_for_product_startup};
+use super::setup::{
+    install_globals, install_host_with_storage, install_launch_gate, wait_for_product_startup,
+};
 use super::window::TestWindow;
 use crate::app::extensions::storage::{ExtensionStorage, StorageOwner};
 use crate::app::filesystem::{
@@ -158,10 +160,9 @@ impl TestProduct {
                     .request(Some(batch))
             });
         }
-        let host = cx.update(crate::app::extensions::host::install);
         let storage = product.storage_root();
+        let host = cx.update(|cx| install_host_with_storage(&storage, cx));
         host.update(cx, |host, cx| {
-            host.set_test_storage_root(storage, cx);
             host.set_bundled_packages(packages);
             host.start_product_startup(
                 Ok(product.config.path().to_path_buf()),

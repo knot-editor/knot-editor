@@ -80,7 +80,7 @@ fn run(
 #[gpui::test]
 fn registered_items_paint_in_order_follow_settings_and_run_their_command(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -195,7 +195,7 @@ fn registered_items_paint_in_order_follow_settings_and_run_their_command(cx: &mu
 #[gpui::test]
 fn hovering_an_item_with_a_tooltip_shows_it_on_a_popover(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (_, window) = product_window(document, model, cx);
@@ -249,7 +249,7 @@ fn hovering_an_item_with_a_tooltip_shows_it_on_a_popover(cx: &mut TestAppContext
 #[gpui::test]
 fn an_unchanged_update_redraws_nothing(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -296,7 +296,7 @@ await workbench.registerStatusItem("position", { text: "Ln 1", side: "right" });
 #[gpui::test]
 fn toolbar_items_paint_in_the_toolbar_and_run_their_command(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -367,7 +367,7 @@ fn window_title(window: &Entity<KnotWindow>, cx: &mut TestAppContext) -> String 
 #[gpui::test]
 fn badges_paint_before_the_text_and_titles_compose_a_prefix_with_the_tab(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);

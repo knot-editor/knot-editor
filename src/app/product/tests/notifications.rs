@@ -353,7 +353,7 @@ await commands.register("notices.clear", async () => workbench.clearNotification
 fn extensions_raise_read_dismiss_and_clear_notices(cx: &mut TestAppContext) {
     use knot_protocol::ExtensionKey;
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(713), ExtensionLifecycleId::new(1));
     let (window, native_window) = new_window(&documents, cx);
     host.update(cx, |host, cx| {
@@ -453,7 +453,7 @@ fn a_setting_warning_raises_a_sticky_notice_that_waits_for_the_first_window(
     cx: &mut TestAppContext,
 ) {
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.report_setting_warning("Setting demo.flag: dropped the value".into(), cx)
     });
@@ -667,7 +667,7 @@ fn an_extension_notice_reaches_the_system_only_when_it_asks(cx: &mut TestAppCont
     use knot_protocol::ExtensionKey;
     let documents = install_globals(cx);
     cx.update(super::super::notifications::install_system);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = ExtensionKey::new(ExtensionId::new(714), ExtensionLifecycleId::new(1));
     let (window, native_window) = new_window(&documents, cx);
     host.update(cx, |host, cx| {

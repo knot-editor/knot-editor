@@ -60,7 +60,7 @@ fn personal_config_gates_product_windows_and_keeps_extension_failures_independen
     );
     install_globals(cx);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     cx.update(|cx| super::super::dispatch_launch_request(None, cx));
     assert!(cx.windows().is_empty());
     host.update(cx, |host, cx| {
@@ -136,7 +136,7 @@ fn queued_file_open_runs_only_after_configured_startup(cx: &mut TestAppContext) 
     // Product startup binds keys before packages start, so they can bind theirs.
     cx.update(super::super::launch::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     cx.update(|cx| super::super::dispatch_launch_request(Some(request.into()), cx));
     assert!(cx.windows().is_empty());
     host.update(cx, |host, cx| {
@@ -183,7 +183,7 @@ fn pre_init_failure_skips_extensions_and_opens_only_the_error_window(cx: &mut Te
     );
     install_globals(cx);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let queued = OpenRequest::from_uri_for_product(
         ResourceUri::parse("file:///never-open-on-failure.txt").unwrap(),
     );
@@ -230,7 +230,7 @@ fn invalid_config_import_prevents_extension_discovery(cx: &mut TestAppContext) {
     );
     install_globals(cx);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -272,7 +272,7 @@ fn post_init_failure_unloads_config_and_installed_extensions(cx: &mut TestAppCon
     );
     install_globals(cx);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -325,7 +325,7 @@ fn post_init_validation_failure_waits_for_installed_extensions(cx: &mut TestAppC
     );
     install_globals(cx);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -407,7 +407,7 @@ fn installed_api_version_rejection_prevents_evaluation_and_preserves_dependency_
         )],
     );
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let _shell = headless_window(document, model, cx);
@@ -505,7 +505,7 @@ fn checked_authoring_examples_run_as_an_installed_version_one_package(cx: &mut T
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
     let original_binding = cx.read(|cx| keymap_command(cx, "cmd-g", Some("editor")));
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| model.replace(0..0, "text").unwrap());
@@ -679,7 +679,7 @@ fn declared_api_options_are_accepted_by_the_real_host(cx: &mut TestAppContext) {
     });
     let documents = install_globals(cx);
     cx.update(super::super::bind_product_keys);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -790,7 +790,7 @@ fn on_disk_extensions_load_in_order_invoke_dependencies_and_isolate_failures(
     std::fs::write(invalid.join("knot.jsonc"), "{ invalid").unwrap();
 
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model.clone(), cx);
@@ -898,7 +898,7 @@ fn extension_startup_shows_known_outcomes_while_a_later_entry_is_pending(cx: &mu
     std::fs::write(invalid.join("knot.jsonc"), "{ invalid").unwrap();
 
     install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
@@ -954,7 +954,7 @@ fn extension_startup_rescans_changed_directories_and_cleans_old_registrations(
         )],
     );
     install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
@@ -1038,10 +1038,7 @@ fn installed_packages_run_through_the_product_command_bridge(cx: &mut TestAppCon
         &[("main.js", include_str!("fixtures/storage_demo.js"))],
     );
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
-    host.update(cx, |host, cx| {
-        host.set_test_storage_root(storage.path().to_owned(), cx)
-    });
+    let host = cx.update(|cx| install_host_with_storage(storage.path(), cx));
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let window = headless_window(document, model.clone(), cx);
@@ -1132,7 +1129,7 @@ await settings.set("extensions.disabled", ["@knot/disabled", "@example/entitled"
     entitlements::declare(extensions.path(), "@example/entitled", &["process"]);
     install_globals(cx);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.set_bundled_packages(DISABLED_BUNDLED);
         host.start_product_startup(
@@ -1262,7 +1259,7 @@ fn code_free_packages_register_declarative_contributions_without_isolates(cx: &m
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -1491,7 +1488,7 @@ fn hybrid_packages_and_post_init_layer_over_declarative_contributions(cx: &mut T
     install_globals(cx);
     cx.update(super::super::bind_product_keys);
     install_launch_gate(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -1755,7 +1752,7 @@ fn declarative_validation_and_hybrid_failures_roll_back_atomically_and_block_dep
     );
 
     install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });

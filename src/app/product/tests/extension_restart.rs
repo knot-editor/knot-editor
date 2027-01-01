@@ -149,11 +149,8 @@ pub(super) fn start_with_optional(
 
 fn start_installed(extensions: tempfile::TempDir, cx: &mut TestAppContext) -> Fixture {
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
     let storage = tempfile::tempdir().unwrap();
-    host.update(cx, |host, cx| {
-        host.set_test_storage_root(storage.path().to_owned(), cx)
-    });
+    let host = cx.update(|cx| install_host_with_storage(storage.path(), cx));
     let (window, native_window) = empty_product_window(&documents, cx);
     host.update(cx, |host, cx| {
         host.start_installed_extensions(extensions.path().to_owned(), cx)

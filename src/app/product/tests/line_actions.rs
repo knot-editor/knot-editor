@@ -67,7 +67,7 @@ impl Fixture {
         let document = cx.update(|cx| create_untitled_document(&documents, cx));
         let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
         let (window, native_window) = product_window(document, model, cx);
-        let host = cx.update(crate::app::extensions::host::install);
+        let host = cx.update(install_host);
         let key = ExtensionKey::new(ExtensionId::new(733), ExtensionLifecycleId::new(1));
         host.update(cx, |host, cx| {
             let execution = host.load_test_source(key, SOURCE).unwrap();

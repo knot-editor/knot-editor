@@ -224,6 +224,7 @@ pub(crate) enum OpenError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::product::driver::{install_host, install_host_with_storage};
     use crate::test_support::settle;
     use gpui::TestAppContext;
     use knot_protocol::RequestId;
@@ -234,7 +235,7 @@ mod tests {
         let (host, context) = cx.update(|cx| {
             let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
             cx.set_global(ApplicationProductCommands(commands));
-            let host = install(cx);
+            let host = install_host(cx);
             let context = host.update(cx, |host, cx| {
                 host.load(key).unwrap();
                 HostContext::new(
@@ -286,10 +287,9 @@ mod tests {
         cx.update(|cx| {
             let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
             cx.set_global(ApplicationProductCommands(commands));
-            let host = install(cx);
+            let host = install_host_with_storage(root, cx);
             let context = host.update(cx, |host, cx| {
                 host.load(key).unwrap();
-                host.set_test_storage_root(root.to_owned(), cx);
                 host.storage_owners.insert(
                     key,
                     crate::app::extensions::storage::StorageOwner::personal_config(),
@@ -443,7 +443,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let (host, context, key) = storage_context(root.path(), cx);
         host.update(cx, |host, _| {
-            host.storage = Ok(crate::app::extensions::storage::ExtensionStorage::new(
+            host.storage = Ok(ExtensionStorage::new(
                 root.path().to_owned(),
                 crate::app::extensions::storage::test_executor(),
             ));
@@ -459,7 +459,7 @@ mod tests {
         pollster::block_on(pending).unwrap();
         let drain = host.update(cx, |host, _| host.shutdown_storage().unwrap());
         pollster::block_on(drain);
-        let reopened = crate::app::extensions::storage::ExtensionStorage::new(
+        let reopened = ExtensionStorage::new(
             root.path().to_owned(),
             crate::app::extensions::storage::test_executor(),
         );
@@ -505,7 +505,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let (host, context, _) = storage_context(root.path(), cx);
         host.update(cx, |host, _| {
-            host.storage = Ok(crate::app::extensions::storage::ExtensionStorage::new(
+            host.storage = Ok(ExtensionStorage::new(
                 root.path().to_owned(),
                 crate::app::extensions::storage::test_executor(),
             ));

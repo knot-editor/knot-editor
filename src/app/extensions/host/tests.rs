@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::product::driver::install_host;
 use crate::test_support::settle;
 use gpui::TestAppContext;
 
@@ -17,7 +18,7 @@ fn application_context_failures_have_distinct_results(cx: &mut TestAppContext) {
     cx.update(|cx| {
         let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
         cx.set_global(ApplicationProductCommands(commands));
-        let host = install(cx);
+        let host = install_host(cx);
         let key = ExtensionKey::new(ExtensionId::new(701), ExtensionLifecycleId::new(1));
         host.update(cx, |host, cx| {
             host.load(key).unwrap();
@@ -71,7 +72,7 @@ fn nested_view_result_rejects_a_detached_captured_target(cx: &mut TestAppContext
     cx.update(|cx| {
         let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
         cx.set_global(ApplicationProductCommands(commands));
-        let host = install(cx);
+        let host = install_host(cx);
         let root = CommandInvocationId::new(1);
         let child = CommandInvocationId::new(2);
         host.update(cx, |host, cx| {
@@ -98,7 +99,7 @@ fn removing_the_host_releases_its_pool(cx: &mut TestAppContext) {
     let pool = cx.update(|cx| {
         let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
         cx.set_global(ApplicationProductCommands(commands));
-        install(cx);
+        install_host(cx);
 
         let host = cx.global::<ApplicationExtensionHost>()._host.clone();
         assert!(!host.read(cx).pool.activity().busy);
@@ -119,7 +120,7 @@ fn product_host_owns_reload_identity_and_foreground_teardown(cx: &mut TestAppCon
     let host = cx.update(|cx| {
         let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
         cx.set_global(ApplicationProductCommands(commands));
-        install(cx)
+        install_host(cx)
     });
     let first = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1));
     let replacement = ExtensionKey::new(first.extension, ExtensionLifecycleId::new(2));
@@ -153,7 +154,7 @@ fn diagnostic_client_loads_multiple_extensions_through_product_transport(cx: &mu
     let host = cx.update(|cx| {
         let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
         cx.set_global(ApplicationProductCommands(commands));
-        let host = install(cx);
+        let host = install_host(cx);
         host.update(cx, |host, cx| host.start_test_fixture("integration", cx));
         host
     });

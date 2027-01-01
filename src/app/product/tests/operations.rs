@@ -257,7 +257,7 @@ fn public_open_captures_destinations_and_returns_shared_document_metadata(cx: &m
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -322,7 +322,7 @@ fn public_open_keeps_the_admitted_window_when_focus_changes_during_read(cx: &mut
     let mut filesystems = FileSystemProviderRegistry::default();
     filesystems.register("mem", provider.clone()).unwrap();
     cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let (first, first_window) = empty_headless_window(&documents, cx);
     let (second, _) = empty_headless_window(&documents, cx);
     let key = install_operation_fixture(
@@ -373,7 +373,7 @@ fn public_open_rejects_replaced_targets_and_unloaded_callers_after_io(cx: &mut T
         let mut filesystems = FileSystemProviderRegistry::default();
         filesystems.register("mem", provider.clone()).unwrap();
         cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
-        let host = cx.update(extensions::host::install);
+        let host = cx.update(install_host);
         let (window, native_window) = empty_headless_window(&documents, cx);
         let key = install_operation_fixture(
             &host,
@@ -447,7 +447,7 @@ fn activation_and_listeners_can_open_with_explicit_targets(cx: &mut TestAppConte
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let (window, native_window) = empty_headless_window(&documents, cx);
     let key = install_operation_fixture(
         &host,
@@ -513,7 +513,7 @@ fn installed_open_command_consumes_the_committed_result_in_its_originating_windo
         &[],
         &[("main.js", include_str!("fixtures/application_state.js"))],
     );
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
@@ -658,7 +658,7 @@ fn public_untitled_creation_and_present_share_native_tabs_and_dirty_state(cx: &m
     let documents = install_globals(cx);
     let (filesystems, _) = memory_filesystems_with_provider();
     cx.set_global(ApplicationFileSystems(filesystems));
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(
         &host,
         r#"
@@ -762,7 +762,7 @@ fn public_open_rejects_pane_or_window_loss_and_command_cancellation_without_leak
         let mut filesystems = FileSystemProviderRegistry::default();
         filesystems.register("mem", provider.clone()).unwrap();
         cx.set_global(ApplicationFileSystems(Arc::new(filesystems)));
-        let host = cx.update(extensions::host::install);
+        let host = cx.update(install_host);
         let (first, first_window) = empty_headless_window(&documents, cx);
         assert_eq!(
             wait_for_command(
@@ -898,7 +898,7 @@ fn pick_folder_returns_a_normalized_directory_and_reports_path_failures(cx: &mut
         &[],
         &[("main.js", FOLDER_PICKER_MAIN)],
     );
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_installed_extensions(root.path().to_path_buf(), cx)
     });
@@ -1022,7 +1022,7 @@ await commands.register("operations.terminal", async () => {{
         missing = directory(&root.path().join("missing")),
         file = url::Url::from_file_path(&file).unwrap(),
     );
-    let host = cx.update(extensions::host::install);
+    let host = cx.update(install_host);
     let key = install_operation_fixture(&host, &source, "operations.terminal", cx);
     let (window, native_window) = empty_headless_window(&documents, cx);
     window.update(cx, |window, cx| {

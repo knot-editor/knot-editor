@@ -304,7 +304,7 @@ await buffer.setText("start\n");
 await view.update({ layout: { type: "column", children: [{ type: "editor", buffer }] } });
 "#;
     let (window, native_window) = fixture(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     let key = knot_protocol::ExtensionKey::new(ExtensionId::new(974), ExtensionLifecycleId::new(1));
     host.update(cx, |host, cx| {
         let execution = host.load_test_source(key, SOURCE).unwrap();

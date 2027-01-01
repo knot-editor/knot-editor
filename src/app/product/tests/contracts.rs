@@ -401,7 +401,7 @@ fn personal_config_replaces_an_installed_provider_for_every_consumer(cx: &mut Te
     );
     install_globals(cx);
     install_launch_gate(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     cx.update(|cx| super::super::dispatch_launch_request(None, cx));
     host.update(cx, |host, cx| {
         host.start_product_startup(

@@ -56,7 +56,7 @@ struct Clicks {
 impl Clicks {
     fn new(cx: &mut TestAppContext) -> Self {
         let documents = install_globals(cx);
-        cx.update(crate::app::extensions::host::install);
+        cx.update(install_host);
         let document = cx.update(|cx| create_untitled_document(&documents, cx));
         let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
         model.update(cx, |model, _| model.replace(0..0, TEXT).unwrap());

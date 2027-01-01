@@ -71,7 +71,7 @@ fn background(cx: &TestAppContext) -> gpui::Hsla {
 #[gpui::test]
 fn registered_themes_apply_at_startup_and_follow_the_selection_settings(cx: &mut TestAppContext) {
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     let (window, native_window) = product_window(document, model, cx);
@@ -194,7 +194,7 @@ await commands.register("decorate", async ({ buffer }) => {
 await commands.register("green", async () => { await settings.set("theme.dark", "Green"); });
 "##;
     let documents = install_globals(cx);
-    let host = cx.update(super::super::super::extensions::host::install);
+    let host = cx.update(install_host);
     let document = cx.update(|cx| create_untitled_document(&documents, cx));
     let model = cx.read(|cx| documents.read(cx).get(document).unwrap().model().clone());
     model.update(cx, |model, _| model.replace(0..0, "abcdef").unwrap());

@@ -19,10 +19,6 @@ pub(crate) struct ExtensionStorage {
 }
 
 impl ExtensionStorage {
-    #[cfg_attr(
-        any(test, feature = "test-support"),
-        allow(dead_code, reason = "test hosts use isolated storage roots")
-    )]
     pub(crate) fn user_root() -> Result<PathBuf, String> {
         directories::ProjectDirs::from("", "", "Knot")
             .map(|dirs| dirs.data_local_dir().join("storage"))

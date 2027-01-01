@@ -34,11 +34,8 @@ fn load(main: &str, declared: &[&str], cx: &mut TestAppContext) -> Loaded {
         });
     }
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
     let storage = tempfile::tempdir().unwrap();
-    host.update(cx, |host, cx| {
-        host.set_test_storage_root(storage.path().to_owned(), cx)
-    });
+    let host = cx.update(|cx| install_host_with_storage(storage.path(), cx));
     let (window, native_window) = empty_product_window(&documents, cx);
     let root = extensions.path().to_owned();
     host.update(cx, |host, cx| host.start_installed_extensions(root, cx));
@@ -540,7 +537,7 @@ await workbench.writeClipboardText(result.stdout);
     .unwrap();
     install_globals(cx);
     install_launch_gate(cx);
-    let host = cx.update(crate::app::extensions::host::install);
+    let host = cx.update(install_host);
     host.update(cx, |host, cx| {
         host.start_product_startup(
             Ok(config.path().to_path_buf()),
@@ -575,10 +572,9 @@ fn a_bundled_package_that_declares_the_entitlement_may_run_programs(cx: &mut Tes
     let extensions = tempfile::tempdir().unwrap();
     let bundled = bundled_runner(&say("bundled"));
     install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
     let storage = tempfile::tempdir().unwrap();
+    let host = cx.update(|cx| install_host_with_storage(storage.path(), cx));
     host.update(cx, |host, cx| {
-        host.set_test_storage_root(storage.path().to_owned(), cx);
         host.set_bundled_packages(bundled);
         let root = extensions.path().to_owned();
         host.start_installed_extensions(root, cx);
@@ -703,11 +699,8 @@ await workbench.writeClipboardText(JSON.stringify({{ status, lines, exit }}));"#
     declare(extensions.path(), PACKAGE, &["process"]);
     cx.update(|cx| entitlements::decide(PACKAGE, &[Entitlement::Process], Decision::Granted, cx));
     let documents = install_globals(cx);
-    let host = cx.update(crate::app::extensions::host::install);
     let storage = tempfile::tempdir().unwrap();
-    host.update(cx, |host, cx| {
-        host.set_test_storage_root(storage.path().to_owned(), cx)
-    });
+    let host = cx.update(|cx| install_host_with_storage(storage.path(), cx));
     let _window = empty_product_window(&documents, cx);
     let root = extensions.path().to_owned();
     host.update(cx, |host, cx| host.start_installed_extensions(root, cx));
