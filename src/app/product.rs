@@ -1325,10 +1325,6 @@ impl KnotWindow {
     /// Report the window to extensions as it changes and show their
     /// contributed frames, which needs no native window.
     pub(crate) fn observe_application(&mut self, cx: &mut Context<Self>) {
-        #[cfg(test)]
-        if cx.has_global::<driver::test_tool::TestToolInEveryWindow>() {
-            self.ensure_test_tool(false, cx);
-        }
         self.application_observer = Some(cx.observe(&cx.entity(), |this, _, cx| {
             super::extensions::host::application_changed(cx);
             this.schedule_view_state(cx);

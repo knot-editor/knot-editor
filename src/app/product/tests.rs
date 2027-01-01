@@ -99,7 +99,7 @@ pub(super) use super::driver::setup::{
     headless_window, install_globals, install_host, install_host_with_storage, install_launch_gate,
     product_window, wait_for_product_startup,
 };
-pub(super) use super::driver::test_tool::{TEST_TOOL_ID, TestToolInEveryWindow};
+pub(super) use super::driver::test_tool::{TEST_TOOL_ID, install_test_tool_windows};
 use super::{
     ApplicationDocuments, ApplicationFileSystems, ApplicationOpenDialog,
     ApplicationProductCommands, ApplicationProtectedClosure, ApplicationSaveDialog,

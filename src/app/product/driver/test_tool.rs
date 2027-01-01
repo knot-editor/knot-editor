@@ -1,10 +1,15 @@
 //! A left dock tool for tests of the workbench, standing in for the
 //! contributed explorer, which the knot crate's tests do not load.
 
+#[cfg(test)]
+use std::rc::Rc;
+
 use gpui::{App, AppContext, Context};
 #[cfg(test)]
-use gpui::{Entity, Global};
+use gpui::{Entity, EntityId, TestAppContext, WindowOptions};
 
+#[cfg(test)]
+use crate::app::product::window_host::{ApplicationWindowHost, WindowHost, window_host};
 use crate::app::product::{KnotWindow, window_id};
 #[cfg(test)]
 use crate::app::product::{OpenRequest, OpenTarget, operations};
@@ -13,13 +18,40 @@ use crate::app::workbench::{ExtensionView, Slot, ToolContent, ToolFrameId};
 /// The stable ID of the tool `ensure_test_tool` registers.
 pub(in crate::app::product) const TEST_TOOL_ID: &str = "test.tool";
 
-/// While set, every window registers the test tool as it attaches, as a
-/// contributed view would.
+/// Register the test tool in every window shown from now on, as a contributed
+/// view would. It wraps the window host that is set, so a headless host goes in
+/// first: `HeadlessWindows` does not recognize itself once wrapped.
 #[cfg(test)]
-pub(in crate::app::product) struct TestToolInEveryWindow;
+pub(in crate::app::product) fn install_test_tool_windows(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        let host = TestToolWindows(window_host(cx));
+        cx.set_global(ApplicationWindowHost(Rc::new(host)));
+    });
+}
+
+/// A window host that gives each window it shows the test tool.
+#[cfg(test)]
+struct TestToolWindows(Rc<dyn WindowHost>);
 
 #[cfg(test)]
-impl Global for TestToolInEveryWindow {}
+impl WindowHost for TestToolWindows {
+    fn show(&self, window: Entity<KnotWindow>, options: WindowOptions, cx: &mut App) {
+        window.update(cx, |window, cx| window.ensure_test_tool(false, cx));
+        self.0.show(window, options, cx);
+    }
+
+    fn activate(&self, window: EntityId, cx: &mut App) {
+        self.0.activate(window, cx);
+    }
+
+    fn focus_changed(&self, window: &mut KnotWindow, cx: &mut Context<KnotWindow>) {
+        self.0.focus_changed(window, cx);
+    }
+
+    fn ended(&self, window: EntityId) {
+        self.0.ended(window);
+    }
+}
 
 impl KnotWindow {
     /// Register the test tool in this window, shown when `show` is set.

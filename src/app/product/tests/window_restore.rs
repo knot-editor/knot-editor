@@ -284,8 +284,8 @@ fn active(cx: &TestAppContext) -> Option<Entity<KnotWindow>> {
 fn several_windows_restore_with_splits_shared_views_docks_dirty_text_and_fresh_terminals(
     cx: &mut TestAppContext,
 ) {
-    cx.set_global(TestToolInEveryWindow);
     let launch = Launch::new(cx);
+    install_test_tool_windows(cx);
     let text = format!("first\n{}", "line\n".repeat(300));
     launch
         .provider

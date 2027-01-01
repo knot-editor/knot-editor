@@ -1029,8 +1029,8 @@ fn terminal_sessions(window: &Entity<KnotWindow>, cx: &TestAppContext) -> Vec<Ta
 #[gpui::test]
 fn layouts_restore_splits_shared_views_docks_and_fresh_terminals(cx: &mut TestAppContext) {
     use crate::app::editor::EditorViewState;
-    cx.set_global(TestToolInEveryWindow);
     let h = harness(cx);
+    install_test_tool_windows(cx);
     // Long enough that restored scroll positions are not clamped by paint.
     let text = format!("first\nsecond\nthird\nfourth\n{}", "line\n".repeat(400));
     h.provider
@@ -1059,6 +1059,7 @@ fn layouts_restore_splits_shared_views_docks_and_fresh_terminals(cx: &mut TestAp
         },
     ];
     window.update(cx, |window, cx| {
+        window.ensure_test_tool(false, cx);
         window.replace_workspace_roots(vec![uri("a")], cx);
         let pane = window.workbench.read(cx).center_pane().unwrap();
         let (terminal, view) = window.create_terminal(cx);
@@ -1251,9 +1252,10 @@ fn restored_terminals_start_in_their_recorded_directory(cx: &mut TestAppContext)
 fn layouts_prune_unknown_tabs_hide_unnamed_tools_and_ignore_unsupported_versions(
     cx: &mut TestAppContext,
 ) {
-    cx.set_global(TestToolInEveryWindow);
     let h = harness(cx);
-    let (one, _, window) = h.file_window("a/one.txt", cx);
+    install_test_tool_windows(cx);
+    let (one, source, window) = h.file_window("a/one.txt", cx);
+    source.update(cx, |window, cx| window.ensure_test_tool(false, cx));
     let untitled = h.untitled("loose", cx);
     let view = json!({ "anchor": 0, "caret": 2, "top": 0, "scrollX": 0 });
     // The second center pane holds only an unmatched document, the first

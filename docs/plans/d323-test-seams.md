@@ -79,17 +79,15 @@ running app.
 
 ### 4. Explicit test windows and tools 🚧
 
-Window IDs and the tool's move to the driver are done. `TestToolInEveryWindow`
-remains: `observe_new` runs at effect flush, after a restore has applied its
-layouts, so the restored tool entry is lost.
-
 **Implementation context**
 - `TEST_WINDOW_IDS` and `test_window_id` in `product.rs`: the driver and tests
   keep the window's ID from when they opened it. Some ask after the window
   closed, so a lookup in `ApplicationWindows` is not enough.
 - `TestToolInEveryWindow` in `product/tools.rs`, read in
-  `observe_application`: its users (`window_restore.rs`, `sessions.rs`)
-  register the tool from test setup, by observing new windows.
+  `observe_application`: replace it with a test `WindowHost` that wraps the
+  current one and registers the tool before showing a window. Windows that its
+  users (`window_restore.rs`, `sessions.rs`) open through `product_window`
+  register the tool themselves.
 - Move `ensure_test_tool` and its companions from `tools.rs` to the driver.
 
 **Validation:** the window restore, session, and observation tests.
