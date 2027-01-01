@@ -95,13 +95,13 @@ fn indent_size_follows_the_tab_size_of_the_same_scope_unless_set(cx: &mut TestAp
         let store = &mut cx.global_mut::<ApplicationSettings>().0;
         store
             .set(
-                settings::EDITOR_INSERT_SPACES,
+                settings::EDITOR_INSERT_SPACES.key(),
                 false.into(),
                 document_scope.clone(),
             )
             .unwrap();
         store
-            .set(settings::EDITOR_INDENT_SIZE, 4.into(), document_scope)
+            .set(settings::EDITOR_INDENT_SIZE.key(), 4.into(), document_scope)
             .unwrap();
     });
     assert_eq!(indent_size(&editor, cx), 4);

@@ -32,20 +32,32 @@ pub(crate) fn remove_lifecycle(owner: ExtensionKey, cx: &mut App) {
     }
 }
 
+/// The scope of a document's own values, which beat language and global ones.
+fn document_scope(document: uuid::Uuid) -> SettingsScope {
+    SettingsScope {
+        document: Some(document.to_string()),
+        ..Default::default()
+    }
+}
+
+/// Write a native setting's value at a document's own scope.
+fn set_for_document<T: SettingValue>(
+    setting: Setting<T>,
+    value: T,
+    document: uuid::Uuid,
+    cx: &mut App,
+) {
+    cx.default_global::<ApplicationSettings>().0.set_value(
+        setting,
+        value,
+        document_scope(document),
+    );
+}
+
 /// Write a document's own `editor.insertSpaces` value, which beats language
 /// and global values.
 pub(crate) fn set_document_insert_spaces(document: uuid::Uuid, spaces: bool, cx: &mut App) {
-    cx.default_global::<ApplicationSettings>()
-        .0
-        .set(
-            EDITOR_INSERT_SPACES,
-            Value::Bool(spaces),
-            SettingsScope {
-                document: Some(document.to_string()),
-                ..Default::default()
-            },
-        )
-        .expect("editor.insertSpaces is a native boolean setting");
+    set_for_document(EDITOR_INSERT_SPACES, spaces, document, cx);
 }
 
 /// The normalized path of a document's file, `None` for an untitled document:
@@ -79,14 +91,7 @@ pub(crate) fn restore_document_values(
     let settings = &mut cx.default_global::<ApplicationSettings>().0;
     for (key, value) in values {
         // A value that no longer fits its definition is dropped.
-        let _ = settings.set(
-            &key,
-            value,
-            SettingsScope {
-                document: Some(document.to_string()),
-                ..Default::default()
-            },
-        );
+        let _ = settings.set(&key, value, document_scope(document));
     }
 }
 
@@ -94,49 +99,24 @@ pub(crate) fn restore_document_values(
 /// global values.
 #[cfg(test)]
 pub(crate) fn set_document_tab_size(document: uuid::Uuid, size: usize, cx: &mut App) {
-    cx.default_global::<ApplicationSettings>()
-        .0
-        .set(
-            EDITOR_TAB_SIZE,
-            Value::from(size as i64),
-            SettingsScope {
-                document: Some(document.to_string()),
-                ..Default::default()
-            },
-        )
-        .expect("editor.tabSize is a native number setting");
+    set_for_document(EDITOR_TAB_SIZE, size as i64, document, cx);
 }
 
 /// Write a document's own `editor.indentSize` value, which beats language and
 /// global values.
 pub(crate) fn set_document_indent_size(document: uuid::Uuid, size: usize, cx: &mut App) {
-    cx.default_global::<ApplicationSettings>()
-        .0
-        .set(
-            EDITOR_INDENT_SIZE,
-            Value::from(size as i64),
-            SettingsScope {
-                document: Some(document.to_string()),
-                ..Default::default()
-            },
-        )
-        .expect("editor.indentSize is a native integer-or-text setting");
+    set_for_document(
+        EDITOR_INDENT_SIZE,
+        IntegerOrText::Integer(size as i64),
+        document,
+        cx,
+    );
 }
 
 /// Write a document's own `editor.softWrap` value, which beats language and
 /// global values.
 pub(crate) fn set_document_soft_wrap(document: uuid::Uuid, wrap: bool, cx: &mut App) {
-    cx.default_global::<ApplicationSettings>()
-        .0
-        .set(
-            EDITOR_SOFT_WRAP,
-            Value::Bool(wrap),
-            SettingsScope {
-                document: Some(document.to_string()),
-                ..Default::default()
-            },
-        )
-        .expect("editor.softWrap is a native boolean setting");
+    set_for_document(EDITOR_SOFT_WRAP, wrap, document, cx);
 }
 
 /// Write a document's own `editor.renderWhitespace` value, which beats
@@ -146,43 +126,32 @@ pub(crate) fn set_document_render_whitespace(
     mode: knot_model::editor::RenderWhitespace,
     cx: &mut App,
 ) {
-    cx.default_global::<ApplicationSettings>()
-        .0
-        .set(
-            EDITOR_RENDER_WHITESPACE,
-            Value::from(mode.name()),
-            SettingsScope {
-                document: Some(document.to_string()),
-                ..Default::default()
-            },
-        )
-        .expect("editor.renderWhitespace is a native text setting");
+    set_for_document(
+        EDITOR_RENDER_WHITESPACE,
+        mode.name().to_owned(),
+        document,
+        cx,
+    );
 }
 
 /// Drop a document's own indentation values, so its style and size follow the
 /// language and global settings again.
 pub(crate) fn reset_document_indentation(document: uuid::Uuid, cx: &mut App) {
-    let scope = SettingsScope {
-        document: Some(document.to_string()),
-        ..Default::default()
-    };
+    let scope = document_scope(document);
     let store = &mut cx.default_global::<ApplicationSettings>().0;
-    store.reset(EDITOR_INSERT_SPACES, &scope);
-    store.reset(EDITOR_TAB_SIZE, &scope);
-    store.reset(EDITOR_INDENT_SIZE, &scope);
+    store.reset(EDITOR_INSERT_SPACES.key(), &scope);
+    store.reset(EDITOR_TAB_SIZE.key(), &scope);
+    store.reset(EDITOR_INDENT_SIZE.key(), &scope);
 }
 
 /// Drop a document's own `editor.indentSize` and `editor.tabSize`, so its
 /// sizes follow the language and global settings again.
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) fn reset_document_sizes(document: uuid::Uuid, cx: &mut App) {
-    let scope = SettingsScope {
-        document: Some(document.to_string()),
-        ..Default::default()
-    };
+    let scope = document_scope(document);
     let store = &mut cx.default_global::<ApplicationSettings>().0;
-    store.reset(EDITOR_TAB_SIZE, &scope);
-    store.reset(EDITOR_INDENT_SIZE, &scope);
+    store.reset(EDITOR_TAB_SIZE.key(), &scope);
+    store.reset(EDITOR_INDENT_SIZE.key(), &scope);
 }
 
 /// Drop the settings values scoped to a document that was released.
@@ -196,9 +165,7 @@ pub(crate) fn release_document(document: uuid::Uuid, cx: &mut App) {
 
 /// The text size in pixels for a view in `context`, within a legible range.
 pub(crate) fn font_size(context: &SettingsScope, cx: &App) -> f32 {
-    resolve(FONT_SIZE, context, cx, Value::as_f64)
-        .expect("font.size is a native number setting")
-        .clamp(6., 72.) as f32
+    value_in(FONT_SIZE, context, cx).clamp(6., 72.) as f32
 }
 
 /// The font a view in `context` draws text with.
@@ -206,57 +173,47 @@ pub(crate) fn font_settings(
     context: &SettingsScope,
     cx: &App,
 ) -> knot_model::typography::FontSettings {
-    match cx.try_global::<ApplicationSettings>() {
-        Some(settings) => knot_model::typography::FontSettings::resolve(&settings.0, context),
-        None => knot_model::typography::FontSettings::resolve(&NATIVE_DEFAULTS, context),
-    }
+    knot_model::typography::FontSettings::resolve(store(cx), context)
 }
 
 /// Columns per tab stop for an editor in `context`, within a sane range.
 pub(crate) fn editor_tab_size(context: &SettingsScope, cx: &App) -> usize {
-    resolve(EDITOR_TAB_SIZE, context, cx, Value::as_i64)
-        .expect("editor.tabSize is a native integer setting")
-        .clamp(1, 32) as usize
+    value_in(EDITOR_TAB_SIZE, context, cx).clamp(1, 32) as usize
 }
 
 /// The columns per indentation level of an editor in `context`: its
 /// `editor.indentSize`, or its tab size when that is `"tabSize"` or any other
 /// text.
 pub(crate) fn editor_indent_size(context: &SettingsScope, cx: &App) -> usize {
-    resolve(EDITOR_INDENT_SIZE, context, cx, Value::as_i64).map_or_else(
-        || editor_tab_size(context, cx),
-        |size| size.clamp(1, 32) as usize,
-    )
+    match value_in(EDITOR_INDENT_SIZE, context, cx) {
+        IntegerOrText::Integer(size) => size.clamp(1, 32) as usize,
+        IntegerOrText::Text(_) => editor_tab_size(context, cx),
+    }
 }
 
 /// Whether an editor in `context` indents with spaces by default.
 pub(crate) fn editor_insert_spaces(context: &SettingsScope, cx: &App) -> bool {
-    resolve(EDITOR_INSERT_SPACES, context, cx, Value::as_bool)
-        .expect("editor.insertSpaces is a native boolean setting")
+    value_in(EDITOR_INSERT_SPACES, context, cx)
 }
 
 /// Whether a document in `context` has its indentation detected on load.
 pub(crate) fn editor_detect_indentation(context: &SettingsScope, cx: &App) -> bool {
-    resolve(EDITOR_DETECT_INDENTATION, context, cx, Value::as_bool)
-        .expect("editor.detectIndentation is a native boolean setting")
+    value_in(EDITOR_DETECT_INDENTATION, context, cx)
 }
 
 /// Whether an editor in `context` auto-closes brackets and quotes.
 pub(crate) fn editor_auto_closing_brackets(context: &SettingsScope, cx: &App) -> bool {
-    resolve(EDITOR_AUTO_CLOSING_BRACKETS, context, cx, Value::as_bool)
-        .expect("editor.autoClosingBrackets is a native boolean setting")
+    value_in(EDITOR_AUTO_CLOSING_BRACKETS, context, cx)
 }
 
 /// Whether an editor in `context` wraps a selection in a typed pair.
 pub(crate) fn editor_auto_surround(context: &SettingsScope, cx: &App) -> bool {
-    resolve(EDITOR_AUTO_SURROUND, context, cx, Value::as_bool)
-        .expect("editor.autoSurround is a native boolean setting")
+    value_in(EDITOR_AUTO_SURROUND, context, cx)
 }
 
 /// Whether an editor in `context` wraps long lines.
 pub(crate) fn editor_soft_wrap(context: &SettingsScope, cx: &App) -> bool {
-    resolve(EDITOR_SOFT_WRAP, context, cx, Value::as_bool)
-        .expect("editor.softWrap is a native boolean setting")
+    value_in(EDITOR_SOFT_WRAP, context, cx)
 }
 
 /// Which whitespace an editor in `context` marks.
@@ -264,49 +221,32 @@ pub(crate) fn editor_render_whitespace(
     context: &SettingsScope,
     cx: &App,
 ) -> knot_model::editor::RenderWhitespace {
-    resolve(EDITOR_RENDER_WHITESPACE, context, cx, |value| {
-        value
-            .as_str()
-            .map(knot_model::editor::RenderWhitespace::parse)
-    })
-    .unwrap_or_default()
+    knot_model::editor::RenderWhitespace::parse(&value_in(EDITOR_RENDER_WHITESPACE, context, cx))
 }
 
 /// The columns an editor in `context` draws a vertical guide at.
 pub(crate) fn editor_rulers(context: &SettingsScope, cx: &App) -> Vec<usize> {
-    resolve(EDITOR_RULERS, context, cx, |value| {
-        value.as_array().map(|items| {
-            items
-                .iter()
-                .filter_map(Value::as_u64)
-                .map(|c| c as usize)
-                .collect()
-        })
-    })
-    .expect("editor.rulers is a native integer-list setting")
+    value_in(EDITOR_RULERS, context, cx)
+        .into_iter()
+        .filter_map(|column| usize::try_from(column).ok())
+        .collect()
 }
 
 /// Whether an editor a package embeds in the view of `context` shows its gutter.
 pub(crate) fn editor_gutter(context: &SettingsScope, cx: &App) -> bool {
-    resolve(EDITOR_GUTTER, context, cx, Value::as_bool)
-        .expect("editor.gutter is a native boolean setting")
+    value_in(EDITOR_GUTTER, context, cx)
 }
 
 /// Whether an editor in `context` scrolls past its last line.
 pub(crate) fn editor_scroll_beyond_last_line(context: &SettingsScope, cx: &App) -> bool {
-    resolve(EDITOR_SCROLL_BEYOND_LAST_LINE, context, cx, Value::as_bool)
-        .expect("editor.scrollBeyondLastLine is a native boolean setting")
+    value_in(EDITOR_SCROLL_BEYOND_LAST_LINE, context, cx)
 }
 
 /// How an editor in `context` numbers its lines.
 pub(crate) fn editor_line_numbers(context: &SettingsScope, cx: &App) -> LineNumbers {
-    match resolve(EDITOR_LINE_NUMBERS, context, cx, |value| {
-        value.as_str().map(str::to_owned)
-    })
-    .as_deref()
-    {
-        Some("off") => LineNumbers::Off,
-        Some("relative") => LineNumbers::Relative,
+    match value_in(EDITOR_LINE_NUMBERS, context, cx).as_str() {
+        "off" => LineNumbers::Off,
+        "relative" => LineNumbers::Relative,
         _ => LineNumbers::On,
     }
 }
@@ -362,24 +302,16 @@ pub(crate) fn files_auto_save_after_delay(context: &SettingsScope, cx: &App) -> 
 /// How many lines revealing above or below a hidden fold shows in an editor
 /// in `context`.
 pub(crate) fn editor_fold_reveal_lines(context: &SettingsScope, cx: &App) -> usize {
-    resolve(EDITOR_FOLD_REVEAL_LINES, context, cx, Value::as_i64)
-        .expect("editor.foldRevealLines is a native integer setting")
-        .max(1) as usize
+    value_in(EDITOR_FOLD_REVEAL_LINES, context, cx).max(1) as usize
 }
 
 /// The fold lane of an editor in `context`.
 pub(crate) fn editor_folding(context: &SettingsScope, cx: &App) -> Folding {
-    if !resolve(EDITOR_FOLDING, context, cx, Value::as_bool)
-        .expect("editor.folding is a native boolean setting")
-    {
+    if !value_in(EDITOR_FOLDING, context, cx) {
         return Folding::Off;
     }
-    match resolve(EDITOR_SHOW_FOLDING_CONTROLS, context, cx, |value| {
-        value.as_str().map(str::to_owned)
-    })
-    .as_deref()
-    {
-        Some("always") => Folding::Always,
+    match value_in(EDITOR_SHOW_FOLDING_CONTROLS, context, cx).as_str() {
+        "always" => Folding::Always,
         _ => Folding::Mouseover,
     }
 }
@@ -410,16 +342,24 @@ pub(crate) enum LineNumbers {
     Relative,
 }
 
+/// The installed store, else the native defaults.
+fn store(cx: &App) -> &SettingsStore {
+    cx.try_global::<ApplicationSettings>()
+        .map_or(&NATIVE_DEFAULTS, |settings| &settings.0)
+}
+
+/// The value of a native setting for `context`.
+fn value_in<T: SettingValue>(setting: Setting<T>, context: &SettingsScope, cx: &App) -> T {
+    store(cx).value(setting, context)
+}
+
 fn resolve<T>(
     key: &str,
     context: &SettingsScope,
     cx: &App,
     read: impl Fn(&Value) -> Option<T>,
 ) -> Option<T> {
-    match cx.try_global::<ApplicationSettings>() {
-        Some(settings) => settings.0.get(key, context).and_then(read),
-        None => NATIVE_DEFAULTS.get(key, context).and_then(read),
-    }
+    store(cx).get(key, context).and_then(read)
 }
 
 /// The value of a native boolean setting, unscoped.

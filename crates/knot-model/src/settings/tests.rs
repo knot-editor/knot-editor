@@ -47,9 +47,12 @@ fn store_with_integer() -> SettingsStore {
 #[test]
 fn native_definitions_resolve_their_default() {
     let store = SettingsStore::default();
-    assert_eq!(store.get(EDITOR_TAB_SIZE, &rust_editor()), Some(&json!(4)));
     assert_eq!(
-        store.definition(EDITOR_TAB_SIZE).unwrap().value_type,
+        store.get(EDITOR_TAB_SIZE.key(), &rust_editor()),
+        Some(&json!(4))
+    );
+    assert_eq!(
+        store.definition(EDITOR_TAB_SIZE.key()).unwrap().value_type,
         SettingType::Integer
     );
 }
@@ -99,15 +102,19 @@ fn text_lists_accept_only_strings() {
 fn a_rulers_setting_accepts_only_a_list_of_integers() {
     let mut store = SettingsStore::default();
     assert_eq!(
-        store.get(EDITOR_RULERS, &SettingsScope::default()),
+        store.get(EDITOR_RULERS.key(), &SettingsScope::default()),
         Some(&json!([]))
     );
     store
-        .set(EDITOR_RULERS, json!([72, 100]), SettingsScope::default())
+        .set(
+            EDITOR_RULERS.key(),
+            json!([72, 100]),
+            SettingsScope::default(),
+        )
         .unwrap();
     for invalid in [json!(72), json!(["72"]), json!([72.5])] {
         assert_eq!(
-            store.set(EDITOR_RULERS, invalid, SettingsScope::default()),
+            store.set(EDITOR_RULERS.key(), invalid, SettingsScope::default()),
             Err(SettingsError::TypeMismatch {
                 expected: SettingType::Integers
             })
@@ -119,17 +126,17 @@ fn a_rulers_setting_accepts_only_a_list_of_integers() {
 fn an_indent_size_accepts_an_integer_or_text() {
     let mut store = SettingsStore::default();
     assert_eq!(
-        store.get(EDITOR_INDENT_SIZE, &SettingsScope::default()),
+        store.get(EDITOR_INDENT_SIZE.key(), &SettingsScope::default()),
         Some(&json!("tabSize"))
     );
     for valid in [json!(2), json!("tabSize")] {
         store
-            .set(EDITOR_INDENT_SIZE, valid, SettingsScope::default())
+            .set(EDITOR_INDENT_SIZE.key(), valid, SettingsScope::default())
             .unwrap();
     }
     for invalid in [json!(2.5), json!(true), json!([2])] {
         assert_eq!(
-            store.set(EDITOR_INDENT_SIZE, invalid, SettingsScope::default()),
+            store.set(EDITOR_INDENT_SIZE.key(), invalid, SettingsScope::default()),
             Err(SettingsError::TypeMismatch {
                 expected: SettingType::IntegerOrString
             })
@@ -312,7 +319,7 @@ fn duplicate_definitions_are_rejected() {
         Err(SettingsError::DuplicateSetting)
     );
     let native = SettingDefinition {
-        key: EDITOR_TAB_SIZE.into(),
+        key: EDITOR_TAB_SIZE.key().into(),
         ..definition(SettingType::Integer, json!(2))
     };
     assert_eq!(
@@ -335,7 +342,7 @@ fn teardown_removes_definitions_and_keeps_values() {
     )));
     assert!(store.definition(KEY).is_none());
     assert_eq!(store.get(KEY, &rust_editor()), None);
-    assert!(store.definition(EDITOR_TAB_SIZE).is_some());
+    assert!(store.definition(EDITOR_TAB_SIZE.key()).is_some());
 
     // The restarted lifecycle defines the key again and finds its value.
     store
@@ -442,15 +449,20 @@ fn document_values_list_only_entries_scoped_exactly_to_the_document() {
 fn terminals_resolve_their_own_font_size() {
     let mut store = SettingsStore::default();
     let terminal = scope(None, Some("terminal"));
-    assert_eq!(store.get(FONT_SIZE, &terminal), Some(&json!(14)));
+    assert_eq!(store.get(FONT_SIZE.key(), &terminal), Some(&json!(14.)));
     store
-        .set(FONT_SIZE, json!(16.5), SettingsScope::default())
+        .set(FONT_SIZE.key(), json!(16.5), SettingsScope::default())
         .unwrap();
-    store.set(FONT_SIZE, json!(12), terminal.clone()).unwrap();
-    assert_eq!(store.get(FONT_SIZE, &rust_editor()), Some(&json!(16.5)));
-    assert_eq!(store.get(FONT_SIZE, &terminal), Some(&json!(12)));
+    store
+        .set(FONT_SIZE.key(), json!(12), terminal.clone())
+        .unwrap();
     assert_eq!(
-        store.check(FONT_SIZE, &json!("large")),
+        store.get(FONT_SIZE.key(), &rust_editor()),
+        Some(&json!(16.5))
+    );
+    assert_eq!(store.get(FONT_SIZE.key(), &terminal), Some(&json!(12)));
+    assert_eq!(
+        store.check(FONT_SIZE.key(), &json!("large")),
         Err(SettingsError::TypeMismatch {
             expected: SettingType::Number
         })
@@ -795,4 +807,104 @@ fn an_invalid_path_glob_is_rejected() {
             .is_err()
     );
     assert_eq!(path_scope("/repo/**").describe(), "path /repo/**");
+}
+
+fn round_trips<T: SettingValue + Clone + PartialEq + std::fmt::Debug>(value: T) {
+    let json = value.clone().write();
+    assert!(T::TYPE.accepts(&json), "{json} is not {:?}", T::TYPE);
+    assert_eq!(T::read(&json), Some(value));
+}
+
+#[test]
+fn setting_values_round_trip_through_their_type() {
+    round_trips(true);
+    round_trips(-3_i64);
+    round_trips(1.5_f64);
+    round_trips("text".to_owned());
+    round_trips(strings(&["a", "b"]));
+    round_trips(vec![72_i64, 100]);
+    round_trips(IntegerOrText::Integer(4));
+    round_trips(IntegerOrText::Text("tabSize".into()));
+}
+
+#[test]
+fn setting_values_reject_what_their_type_rejects() {
+    fn agrees<T: SettingValue>(json: &Value) {
+        assert_eq!(
+            T::read(json).is_some(),
+            T::TYPE.accepts(json),
+            "{json} as {:?}",
+            T::TYPE
+        );
+    }
+    for json in [
+        json!(null),
+        json!(true),
+        json!(4),
+        json!(1.5),
+        json!("text"),
+        json!([]),
+        json!(["a"]),
+        json!([1]),
+        json!(["a", 1]),
+        json!([1.5]),
+        json!({}),
+    ] {
+        agrees::<bool>(&json);
+        agrees::<i64>(&json);
+        agrees::<f64>(&json);
+        agrees::<String>(&json);
+        agrees::<Vec<String>>(&json);
+        agrees::<Vec<i64>>(&json);
+        agrees::<IntegerOrText>(&json);
+    }
+}
+
+#[test]
+fn native_defaults_read_back_through_their_typed_keys() {
+    let store = SettingsStore::default();
+    let context = SettingsScope::default();
+    assert_eq!(store.value(FONT_SIZE, &context), 14.);
+    assert_eq!(
+        store.value(FONT_FAMILY, &context),
+        crate::typography::DEFAULT_FAMILY
+    );
+    assert_eq!(
+        store.value(FONT_FALLBACKS, &context),
+        crate::typography::DEFAULT_FALLBACKS
+    );
+    assert_eq!(store.value(FONT_WEIGHT, &context), 400.);
+    assert_eq!(store.value(FONT_LINE_HEIGHT, &context), 1.2);
+    assert!(store.value(FONT_LIGATURES, &context));
+    assert!(store.value(FONT_FEATURES, &context).is_empty());
+    assert_eq!(store.value(EDITOR_TAB_SIZE, &context), 4);
+    assert_eq!(
+        store.value(EDITOR_INDENT_SIZE, &context),
+        IntegerOrText::Text("tabSize".into())
+    );
+    assert!(store.value(EDITOR_INSERT_SPACES, &context));
+    assert!(store.value(EDITOR_DETECT_INDENTATION, &context));
+    assert!(store.value(EDITOR_AUTO_CLOSING_BRACKETS, &context));
+    assert!(store.value(EDITOR_AUTO_SURROUND, &context));
+    assert!(!store.value(EDITOR_SOFT_WRAP, &context));
+    assert!(store.value(EDITOR_RULERS, &context).is_empty());
+    assert!(store.value(EDITOR_SCROLL_BEYOND_LAST_LINE, &context));
+    assert_eq!(store.value(EDITOR_LINE_NUMBERS, &context), "on");
+    assert_eq!(store.value(EDITOR_RENDER_WHITESPACE, &context), "trailing");
+    assert!(store.value(EDITOR_GUTTER, &context));
+    assert!(store.value(EDITOR_FOLDING, &context));
+    assert_eq!(store.value(EDITOR_FOLD_REVEAL_LINES, &context), 20);
+    assert_eq!(
+        store.value(EDITOR_SHOW_FOLDING_CONTROLS, &context),
+        "mouseover"
+    );
+}
+
+#[test]
+fn typed_writes_replace_the_value_of_their_scope() {
+    let mut store = SettingsStore::default();
+    store.set_value(EDITOR_TAB_SIZE, 2, rust_editor());
+    store.set_value(EDITOR_TAB_SIZE, 8, rust_editor());
+    assert_eq!(store.value(EDITOR_TAB_SIZE, &rust_editor()), 8);
+    assert_eq!(store.value(EDITOR_TAB_SIZE, &SettingsScope::default()), 4);
 }

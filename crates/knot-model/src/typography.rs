@@ -1,10 +1,8 @@
 //! The font a surface draws text with, resolved from the `font.*` settings.
 
-use serde_json::Value;
-
 use crate::settings::{
     FONT_FALLBACKS, FONT_FAMILY, FONT_FEATURES, FONT_LIGATURES, FONT_LINE_HEIGHT, FONT_WEIGHT,
-    SettingsScope, SettingsStore,
+    SettingValue, SettingsScope, SettingsStore,
 };
 
 /// The default primary family: the platform's standard code font, as in
@@ -75,41 +73,18 @@ impl Default for FontSettings {
 impl FontSettings {
     /// The font settings that apply to `scope`.
     pub fn resolve(store: &SettingsStore, scope: &SettingsScope) -> Self {
-        let strings = |key: &str| -> Vec<String> {
-            store
-                .get(key, scope)
-                .and_then(Value::as_array)
-                .map(|items| {
-                    items
-                        .iter()
-                        .filter_map(|item| item.as_str().map(str::to_owned))
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
-        let ligatures = store
-            .get(FONT_LIGATURES, scope)
-            .and_then(Value::as_bool)
-            .unwrap_or(true);
+        let ligatures = store.value(FONT_LIGATURES, scope);
         Self {
-            family: store
-                .get(FONT_FAMILY, scope)
-                .and_then(Value::as_str)
-                .unwrap_or(DEFAULT_FAMILY)
-                .to_owned(),
-            fallbacks: strings(FONT_FALLBACKS),
-            weight: store
-                .get(FONT_WEIGHT, scope)
-                .and_then(Value::as_f64)
-                .unwrap_or(400.)
-                .clamp(100., 900.) as f32,
+            family: store.value(FONT_FAMILY, scope),
+            fallbacks: store.value(FONT_FALLBACKS, scope),
+            weight: store.value(FONT_WEIGHT, scope).clamp(100., 900.) as f32,
             line_height: store
-                .find(FONT_LINE_HEIGHT, scope)
-                .and_then(Value::as_f64)
+                .find(FONT_LINE_HEIGHT.key(), scope)
+                .and_then(f64::read)
                 .unwrap_or(default_line_height(scope))
                 .clamp(0.8, 3.) as f32,
             ligatures,
-            features: features(ligatures, &strings(FONT_FEATURES)),
+            features: features(ligatures, &store.value(FONT_FEATURES, scope)),
         }
     }
 }
@@ -189,12 +164,18 @@ mod tests {
     fn scopes_resolve_like_other_settings() {
         let mut store = SettingsStore::default();
         store
-            .set(FONT_FAMILY, json!("Fira Code"), SettingsScope::default())
+            .set(
+                FONT_FAMILY.key(),
+                json!("Fira Code"),
+                SettingsScope::default(),
+            )
             .unwrap();
-        store.set(FONT_FAMILY, json!("Monaco"), terminal()).unwrap();
+        store
+            .set(FONT_FAMILY.key(), json!("Monaco"), terminal())
+            .unwrap();
         store
             .set(
-                FONT_WEIGHT,
+                FONT_WEIGHT.key(),
                 json!(300),
                 SettingsScope {
                     language: Some("rust".into()),
@@ -220,7 +201,7 @@ mod tests {
         let mut store = SettingsStore::default();
         for (value, expected) in [(50, 100.), (1200, 900.)] {
             store
-                .set(FONT_WEIGHT, json!(value), SettingsScope::default())
+                .set(FONT_WEIGHT.key(), json!(value), SettingsScope::default())
                 .unwrap();
             assert_eq!(
                 FontSettings::resolve(&store, &SettingsScope::default()).weight,
@@ -257,10 +238,12 @@ mod tests {
     fn explicit_line_height_wins_in_the_terminal_scope() {
         let mut store = SettingsStore::default();
         store
-            .set(FONT_LINE_HEIGHT, json!(1.5), SettingsScope::default())
+            .set(FONT_LINE_HEIGHT.key(), json!(1.5), SettingsScope::default())
             .unwrap();
         assert_eq!(FontSettings::resolve(&store, &terminal()).line_height, 1.5);
-        store.set(FONT_LINE_HEIGHT, json!(1.4), terminal()).unwrap();
+        store
+            .set(FONT_LINE_HEIGHT.key(), json!(1.4), terminal())
+            .unwrap();
         assert_eq!(FontSettings::resolve(&store, &terminal()).line_height, 1.4);
         assert_eq!(
             FontSettings::resolve(&store, &SettingsScope::default()).line_height,
@@ -273,14 +256,18 @@ mod tests {
         let mut store = SettingsStore::default();
         for (value, expected) in [(0.5, 0.8), (1.5, 1.5), (4., 3.)] {
             store
-                .set(FONT_LINE_HEIGHT, json!(value), SettingsScope::default())
+                .set(
+                    FONT_LINE_HEIGHT.key(),
+                    json!(value),
+                    SettingsScope::default(),
+                )
                 .unwrap();
             assert_eq!(
                 FontSettings::resolve(&store, &SettingsScope::default()).line_height,
                 expected
             );
             store
-                .set(FONT_LINE_HEIGHT, json!(value), terminal())
+                .set(FONT_LINE_HEIGHT.key(), json!(value), terminal())
                 .unwrap();
             assert_eq!(
                 FontSettings::resolve(&store, &terminal()).line_height,

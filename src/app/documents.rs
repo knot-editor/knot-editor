@@ -359,7 +359,7 @@ mod tests {
             cx.global_mut::<crate::app::settings::ApplicationSettings>()
                 .0
                 .set(
-                    crate::app::settings::EDITOR_DETECT_INDENTATION,
+                    crate::app::settings::EDITOR_DETECT_INDENTATION.key(),
                     serde_json::Value::Bool(false),
                     scope,
                 )

@@ -123,7 +123,11 @@ fn wrapped_inline_text_shows_on_the_row_of_its_character(cx: &mut TestAppContext
         let mut settings = ApplicationSettings::default();
         settings
             .0
-            .set(EDITOR_SOFT_WRAP, true.into(), SettingsScope::default())
+            .set(
+                EDITOR_SOFT_WRAP.key(),
+                true.into(),
+                SettingsScope::default(),
+            )
             .unwrap();
         cx.set_global(settings);
     });

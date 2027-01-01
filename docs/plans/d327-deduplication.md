@@ -165,7 +165,7 @@ preserved databases.
 
 **Model:** Sonnet; same change as checkpoint 4.
 
-### 7. Typed keys for editor and font settings
+### ✅ 7. Typed keys for editor and font settings
 
 **Implementation context**
 - `crates/knot-model/src/settings.rs`: `Setting<T>` holds the key name; a

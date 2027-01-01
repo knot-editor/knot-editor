@@ -23,7 +23,7 @@ fn a_view_draws_the_rulers_of_its_own_view_scope(cx: &mut TestAppContext) {
         settings
             .0
             .set(
-                EDITOR_RULERS,
+                EDITOR_RULERS.key(),
                 serde_json::json!([50, 80]),
                 SettingsScope::default(),
             )
@@ -31,7 +31,7 @@ fn a_view_draws_the_rulers_of_its_own_view_scope(cx: &mut TestAppContext) {
         settings
             .0
             .set(
-                EDITOR_RULERS,
+                EDITOR_RULERS.key(),
                 serde_json::json!([72]),
                 SettingsScope {
                     view: Some("embedded".into()),
@@ -65,7 +65,7 @@ fn no_rulers_are_drawn_by_default(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_ruler_follows_the_character_width_under_zoom_scroll_and_wrapping(cx: &mut TestAppContext) {
     for wrap in [false, true] {
-        set_setting(EDITOR_SOFT_WRAP, wrap.into(), cx);
+        set_setting(EDITOR_SOFT_WRAP.key(), wrap.into(), cx);
         let model = cx.new(|_| Buffer::new(BufferModel::from_text("text ".repeat(60))));
         let (view, mut cx) = window_view(|_, cx| EditorView::new(model, cx), cx);
         let cx = &mut cx;

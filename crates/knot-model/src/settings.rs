@@ -14,7 +14,7 @@
 //! kept as raw JSON and validated when the definition arrives. An undefined key
 //! is inert: its values are kept but resolve to nothing.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, marker::PhantomData};
 
 use serde_json::Value;
 
@@ -30,49 +30,51 @@ use knot_protocol::{
 use crate::{folder_config::OwnerScope, resource::ResourceUri};
 
 /// Base text size in pixels of editors and terminals.
-pub const FONT_SIZE: &str = "font.size";
+pub const FONT_SIZE: Setting<f64> = Setting::new("font.size");
 /// Primary font family of editors, text inputs, and terminals.
-pub const FONT_FAMILY: &str = "font.family";
+pub const FONT_FAMILY: Setting<String> = Setting::new("font.family");
 /// Families tried for glyphs the primary family lacks.
-pub const FONT_FALLBACKS: &str = "font.fallbacks";
+pub const FONT_FALLBACKS: Setting<Vec<String>> = Setting::new("font.fallbacks");
 /// Base font weight, 100 to 900.
-pub const FONT_WEIGHT: &str = "font.weight";
+pub const FONT_WEIGHT: Setting<f64> = Setting::new("font.weight");
 /// Row height of editors and terminals as a multiple of the font's height.
-pub const FONT_LINE_HEIGHT: &str = "font.lineHeight";
+pub const FONT_LINE_HEIGHT: Setting<f64> = Setting::new("font.lineHeight");
 /// Whether the `calt` and `liga` OpenType features are on.
-pub const FONT_LIGATURES: &str = "font.ligatures";
+pub const FONT_LIGATURES: Setting<bool> = Setting::new("font.ligatures");
 /// OpenType features applied after `font.ligatures`.
-pub const FONT_FEATURES: &str = "font.features";
+pub const FONT_FEATURES: Setting<Vec<String>> = Setting::new("font.features");
 /// Columns per tab stop in editor views.
-pub const EDITOR_TAB_SIZE: &str = "editor.tabSize";
+pub const EDITOR_TAB_SIZE: Setting<i64> = Setting::new("editor.tabSize");
 /// Columns per indentation level, or `"tabSize"` to follow `editor.tabSize`.
-pub const EDITOR_INDENT_SIZE: &str = "editor.indentSize";
+pub const EDITOR_INDENT_SIZE: Setting<IntegerOrText> = Setting::new("editor.indentSize");
 /// Whether indenting inserts spaces rather than a tab, unless the document's
 /// own indentation shows otherwise.
-pub const EDITOR_INSERT_SPACES: &str = "editor.insertSpaces";
-pub const EDITOR_DETECT_INDENTATION: &str = "editor.detectIndentation";
+pub const EDITOR_INSERT_SPACES: Setting<bool> = Setting::new("editor.insertSpaces");
+pub const EDITOR_DETECT_INDENTATION: Setting<bool> = Setting::new("editor.detectIndentation");
 /// Whether typing an opening bracket or quote inserts its closer, and typing
 /// or deleting that closer steps over or deletes the pair.
-pub const EDITOR_AUTO_CLOSING_BRACKETS: &str = "editor.autoClosingBrackets";
+pub const EDITOR_AUTO_CLOSING_BRACKETS: Setting<bool> = Setting::new("editor.autoClosingBrackets");
 /// Whether typing an opening bracket or quote over a selection wraps it.
-pub const EDITOR_AUTO_SURROUND: &str = "editor.autoSurround";
+pub const EDITOR_AUTO_SURROUND: Setting<bool> = Setting::new("editor.autoSurround");
 /// Whether editor views wrap long lines at the viewport width.
-pub const EDITOR_SOFT_WRAP: &str = "editor.softWrap";
-pub const EDITOR_RULERS: &str = "editor.rulers";
+pub const EDITOR_SOFT_WRAP: Setting<bool> = Setting::new("editor.softWrap");
+pub const EDITOR_RULERS: Setting<Vec<i64>> = Setting::new("editor.rulers");
 /// Whether editor views scroll until the last row is the first visible one.
-pub const EDITOR_SCROLL_BEYOND_LAST_LINE: &str = "editor.scrollBeyondLastLine";
+pub const EDITOR_SCROLL_BEYOND_LAST_LINE: Setting<bool> =
+    Setting::new("editor.scrollBeyondLastLine");
 /// Line numbers in the editor gutter: `on`, `off`, or `relative`.
-pub const EDITOR_LINE_NUMBERS: &str = "editor.lineNumbers";
+pub const EDITOR_LINE_NUMBERS: Setting<String> = Setting::new("editor.lineNumbers");
 /// Which spaces and tabs editors mark: `none`, `selection`, `trailing`, or `all`.
-pub const EDITOR_RENDER_WHITESPACE: &str = "editor.renderWhitespace";
+pub const EDITOR_RENDER_WHITESPACE: Setting<String> = Setting::new("editor.renderWhitespace");
 /// Whether an editor a package embeds in its view shows a gutter.
-pub const EDITOR_GUTTER: &str = "editor.gutter";
+pub const EDITOR_GUTTER: Setting<bool> = Setting::new("editor.gutter");
 /// Whether the editor gutter has a fold lane.
-pub const EDITOR_FOLDING: &str = "editor.folding";
+pub const EDITOR_FOLDING: Setting<bool> = Setting::new("editor.folding");
 /// How many lines revealing above or below a hidden fold shows.
-pub const EDITOR_FOLD_REVEAL_LINES: &str = "editor.foldRevealLines";
+pub const EDITOR_FOLD_REVEAL_LINES: Setting<i64> = Setting::new("editor.foldRevealLines");
 /// When the fold lane shows chevrons on foldable lines: `mouseover` or `always`.
-pub const EDITOR_SHOW_FOLDING_CONTROLS: &str = "editor.showFoldingControls";
+pub const EDITOR_SHOW_FOLDING_CONTROLS: Setting<String> =
+    Setting::new("editor.showFoldingControls");
 /// Whether saving trims trailing whitespace: `off`, `modified`, or `all`.
 pub const FILES_TRIM_TRAILING_WHITESPACE: &str = "files.trimTrailingWhitespace";
 /// Whether saving ends a non-empty file with a line terminator.
@@ -200,6 +202,132 @@ impl SettingType {
                 .as_array()
                 .is_some_and(|items| items.iter().all(Value::is_i64)),
             Self::IntegerOrString => value.is_i64() || value.is_string(),
+        }
+    }
+}
+
+/// A native setting's key, typed by the values it holds.
+pub struct Setting<T> {
+    key: &'static str,
+    value: PhantomData<fn() -> T>,
+}
+
+impl<T> Setting<T> {
+    const fn new(key: &'static str) -> Self {
+        Self {
+            key,
+            value: PhantomData,
+        }
+    }
+
+    /// The key that configuration and extensions use.
+    pub const fn key(&self) -> &'static str {
+        self.key
+    }
+}
+
+/// A Rust type that a [`SettingType`] stands for.
+pub trait SettingValue: Sized {
+    const TYPE: SettingType;
+
+    /// The value `json` holds, or `None` when [`Self::TYPE`] rejects it.
+    fn read(json: &Value) -> Option<Self>;
+
+    fn write(self) -> Value;
+}
+
+impl SettingValue for bool {
+    const TYPE: SettingType = SettingType::Boolean;
+
+    fn read(json: &Value) -> Option<Self> {
+        json.as_bool()
+    }
+
+    fn write(self) -> Value {
+        self.into()
+    }
+}
+
+impl SettingValue for i64 {
+    const TYPE: SettingType = SettingType::Integer;
+
+    fn read(json: &Value) -> Option<Self> {
+        json.as_i64()
+    }
+
+    fn write(self) -> Value {
+        self.into()
+    }
+}
+
+impl SettingValue for f64 {
+    const TYPE: SettingType = SettingType::Number;
+
+    fn read(json: &Value) -> Option<Self> {
+        json.as_f64()
+    }
+
+    fn write(self) -> Value {
+        self.into()
+    }
+}
+
+impl SettingValue for String {
+    const TYPE: SettingType = SettingType::String;
+
+    fn read(json: &Value) -> Option<Self> {
+        json.as_str().map(str::to_owned)
+    }
+
+    fn write(self) -> Value {
+        self.into()
+    }
+}
+
+impl SettingValue for Vec<String> {
+    const TYPE: SettingType = SettingType::Strings;
+
+    fn read(json: &Value) -> Option<Self> {
+        json.as_array()?.iter().map(String::read).collect()
+    }
+
+    fn write(self) -> Value {
+        self.into()
+    }
+}
+
+impl SettingValue for Vec<i64> {
+    const TYPE: SettingType = SettingType::Integers;
+
+    fn read(json: &Value) -> Option<Self> {
+        json.as_array()?.iter().map(i64::read).collect()
+    }
+
+    fn write(self) -> Value {
+        self.into()
+    }
+}
+
+/// An integer, or a name standing for one.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum IntegerOrText {
+    Integer(i64),
+    Text(String),
+}
+
+impl SettingValue for IntegerOrText {
+    const TYPE: SettingType = SettingType::IntegerOrString;
+
+    fn read(json: &Value) -> Option<Self> {
+        i64::read(json)
+            .map(Self::Integer)
+            .or_else(|| String::read(json).map(Self::Text))
+    }
+
+    fn write(self) -> Value {
+        match self {
+            Self::Integer(value) => value.write(),
+            Self::Text(value) => value.write(),
         }
     }
 }
@@ -381,6 +509,23 @@ impl Default for SettingsStore {
     }
 }
 
+fn native<T: SettingValue>(
+    setting: Setting<T>,
+    default: T,
+    description: &str,
+) -> SettingDefinition {
+    SettingDefinition {
+        key: setting.key.into(),
+        value_type: T::TYPE,
+        default: default.write(),
+        description: description.into(),
+    }
+}
+
+fn strings(items: &[&str]) -> Vec<String> {
+    items.iter().map(|item| (*item).to_owned()).collect()
+}
+
 fn native_definitions() -> Vec<SettingDefinition> {
     let text = |key: &str, default: &str, description: &str| SettingDefinition {
         key: key.into(),
@@ -389,134 +534,28 @@ fn native_definitions() -> Vec<SettingDefinition> {
         description: description.into(),
     };
     vec![
-        SettingDefinition {
-            key: FONT_SIZE.into(),
-            value_type: SettingType::Number,
-            default: 14.into(),
-            description: "Text size in pixels; scope it to { view: \"terminal\" } to size terminals separately".into(),
-        },
-        text(
-            FONT_FAMILY,
-            crate::typography::DEFAULT_FAMILY,
-            "Primary font family of editors, text inputs, and terminals; scope it to { view: \"terminal\" } or a language to vary it",
-        ),
-        SettingDefinition {
-            key: FONT_FALLBACKS.into(),
-            value_type: SettingType::Strings,
-            default: serde_json::json!(crate::typography::DEFAULT_FALLBACKS),
-            description: "Font families tried for glyphs the primary family lacks".into(),
-        },
-        SettingDefinition {
-            key: FONT_WEIGHT.into(),
-            value_type: SettingType::Number,
-            default: 400.into(),
-            description: "Base font weight from 100 to 900; bold text stays at 700".into(),
-        },
-        SettingDefinition {
-            key: FONT_LINE_HEIGHT.into(),
-            value_type: SettingType::Number,
-            default: 1.2.into(),
-            description: "Row height of editors and terminals as a multiple of the font's ascent plus descent, from 0.8 to 3".into(),
-        },
-        SettingDefinition {
-            key: FONT_LIGATURES.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Form ligatures; false turns off the calt and liga OpenType features".into(),
-        },
-        SettingDefinition {
-            key: FONT_FEATURES.into(),
-            value_type: SettingType::Strings,
-            default: Value::Array(Vec::new()),
-            description: "OpenType features applied after font.ligatures: \"ss01\" turns one on, \"-calt\" off, \"cv05=2\" sets a value".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_TAB_SIZE.into(),
-            value_type: SettingType::Integer,
-            default: 4.into(),
-            description: "Columns per tab stop in editor views; a document whose text shows a clear width gets its own value".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_INDENT_SIZE.into(),
-            value_type: SettingType::IntegerOrString,
-            default: "tabSize".into(),
-            description: "Columns per indentation level, or \"tabSize\" to follow editor.tabSize; with tabs, a level narrower than a tab stop indents with spaces".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_INSERT_SPACES.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Indent with spaces rather than tabs; a document whose text shows a clear style gets its own value".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_DETECT_INDENTATION.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Detect a document's indentation style and width from its text when it opens".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_AUTO_CLOSING_BRACKETS.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Insert the closer of a typed bracket or quote where the language allows, and step over or delete it with the opener".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_AUTO_SURROUND.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Wrap the selection when typing an opening bracket or quote over it".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_SOFT_WRAP.into(),
-            value_type: SettingType::Boolean,
-            default: false.into(),
-            description: "Wrap long lines at the viewport width; Toggle Soft Wrap sets it for one document".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_RULERS.into(),
-            value_type: SettingType::Integers,
-            default: serde_json::json!([]),
-            description: "Columns where editors draw a vertical guide behind the text".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_SCROLL_BEYOND_LAST_LINE.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Let editors scroll until the last line is the first one visible".into(),
-        },
-        text(
-            EDITOR_LINE_NUMBERS,
-            "on",
-            "Line numbers in the editor gutter: \"on\", \"off\", or \"relative\" to number lines by their distance from the cursor",
-        ),
-        text(
-            EDITOR_RENDER_WHITESPACE,
-            "trailing",
-            "Which spaces and tabs editors mark with dots and arrows: \"none\", \"selection\", \"trailing\" (plus the selection), or \"all\"",
-        ),
-        SettingDefinition {
-            key: EDITOR_GUTTER.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Show the gutter in editors that packages embed in their views; documents always show theirs".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_FOLDING.into(),
-            value_type: SettingType::Boolean,
-            default: true.into(),
-            description: "Show the fold lane in the editor gutter".into(),
-        },
-        SettingDefinition {
-            key: EDITOR_FOLD_REVEAL_LINES.into(),
-            value_type: SettingType::Integer,
-            default: 20.into(),
-            description: "Lines that revealing above or below a hidden fold shows".into(),
-        },
-        text(
-            EDITOR_SHOW_FOLDING_CONTROLS,
-            "mouseover",
-            "When the fold lane shows chevrons on foldable lines: \"mouseover\" while the pointer is over the gutter, or \"always\"; collapsed folds always show one",
-        ),
+        native(FONT_SIZE, 14., "Text size in pixels; scope it to { view: \"terminal\" } to size terminals separately"),
+        native(FONT_FAMILY, crate::typography::DEFAULT_FAMILY.into(), "Primary font family of editors, text inputs, and terminals; scope it to { view: \"terminal\" } or a language to vary it"),
+        native(FONT_FALLBACKS, strings(crate::typography::DEFAULT_FALLBACKS), "Font families tried for glyphs the primary family lacks"),
+        native(FONT_WEIGHT, 400., "Base font weight from 100 to 900; bold text stays at 700"),
+        native(FONT_LINE_HEIGHT, 1.2, "Row height of editors and terminals as a multiple of the font's ascent plus descent, from 0.8 to 3"),
+        native(FONT_LIGATURES, true, "Form ligatures; false turns off the calt and liga OpenType features"),
+        native(FONT_FEATURES, Vec::new(), "OpenType features applied after font.ligatures: \"ss01\" turns one on, \"-calt\" off, \"cv05=2\" sets a value"),
+        native(EDITOR_TAB_SIZE, 4, "Columns per tab stop in editor views; a document whose text shows a clear width gets its own value"),
+        native(EDITOR_INDENT_SIZE, IntegerOrText::Text("tabSize".into()), "Columns per indentation level, or \"tabSize\" to follow editor.tabSize; with tabs, a level narrower than a tab stop indents with spaces"),
+        native(EDITOR_INSERT_SPACES, true, "Indent with spaces rather than tabs; a document whose text shows a clear style gets its own value"),
+        native(EDITOR_DETECT_INDENTATION, true, "Detect a document's indentation style and width from its text when it opens"),
+        native(EDITOR_AUTO_CLOSING_BRACKETS, true, "Insert the closer of a typed bracket or quote where the language allows, and step over or delete it with the opener"),
+        native(EDITOR_AUTO_SURROUND, true, "Wrap the selection when typing an opening bracket or quote over it"),
+        native(EDITOR_SOFT_WRAP, false, "Wrap long lines at the viewport width; Toggle Soft Wrap sets it for one document"),
+        native(EDITOR_RULERS, Vec::new(), "Columns where editors draw a vertical guide behind the text"),
+        native(EDITOR_SCROLL_BEYOND_LAST_LINE, true, "Let editors scroll until the last line is the first one visible"),
+        native(EDITOR_LINE_NUMBERS, "on".into(), "Line numbers in the editor gutter: \"on\", \"off\", or \"relative\" to number lines by their distance from the cursor"),
+        native(EDITOR_RENDER_WHITESPACE, "trailing".into(), "Which spaces and tabs editors mark with dots and arrows: \"none\", \"selection\", \"trailing\" (plus the selection), or \"all\""),
+        native(EDITOR_GUTTER, true, "Show the gutter in editors that packages embed in their views; documents always show theirs"),
+        native(EDITOR_FOLDING, true, "Show the fold lane in the editor gutter"),
+        native(EDITOR_FOLD_REVEAL_LINES, 20, "Lines that revealing above or below a hidden fold shows"),
+        native(EDITOR_SHOW_FOLDING_CONTROLS, "mouseover".into(), "When the fold lane shows chevrons on foldable lines: \"mouseover\" while the pointer is over the gutter, or \"always\"; collapsed folds always show one"),
         text(
             FILES_TRIM_TRAILING_WHITESPACE,
             "modified",
@@ -979,6 +1018,25 @@ impl SettingsStore {
     pub fn get(&self, key: &str, context: &SettingsScope) -> Option<&Value> {
         let definition = &self.definitions.get(key)?.definition;
         Some(self.find(key, context).unwrap_or(&definition.default))
+    }
+
+    /// The value of a native setting for `context`.
+    pub fn value<T: SettingValue>(&self, setting: Setting<T>, context: &SettingsScope) -> T {
+        self.get(setting.key, context)
+            .and_then(T::read)
+            .unwrap_or_else(|| panic!("{} is a native setting of its type", setting.key))
+    }
+
+    /// Write a native setting's value for exactly `scope`, whose `path`, if
+    /// any, must be a valid glob.
+    pub fn set_value<T: SettingValue>(
+        &mut self,
+        setting: Setting<T>,
+        value: T,
+        scope: SettingsScope,
+    ) {
+        self.set(setting.key, value.write(), scope)
+            .unwrap_or_else(|error| panic!("{} rejects its own type: {error:?}", setting.key));
     }
 
     /// The matching entry's value for `context`, ignoring the definition's

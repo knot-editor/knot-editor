@@ -24,7 +24,7 @@ fn set_line_numbers(cx: &mut VisualTestContext, value: &str, view: Option<&str>)
         cx.global_mut::<ApplicationSettings>()
             .0
             .set(
-                EDITOR_LINE_NUMBERS,
+                EDITOR_LINE_NUMBERS.key(),
                 value.into(),
                 SettingsScope {
                     language: None,
@@ -438,10 +438,10 @@ fn folding_settings_shape_the_fold_lane(cx: &mut TestAppContext) {
     assert_eq!(gutter(cx, &view).folding, Folding::Mouseover);
     let with_lane = gutter(cx, &view).width;
 
-    set_setting(cx, EDITOR_SHOW_FOLDING_CONTROLS, "always".into());
+    set_setting(cx, EDITOR_SHOW_FOLDING_CONTROLS.key(), "always".into());
     assert_eq!(gutter(cx, &view).folding, Folding::Always);
 
-    set_setting(cx, EDITOR_FOLDING, false.into());
+    set_setting(cx, EDITOR_FOLDING.key(), false.into());
     let off = gutter(cx, &view);
     assert_eq!(off.folding, Folding::Off);
     assert!(off.width < with_lane);
@@ -521,7 +521,7 @@ fn bars_cover_wrapped_rows_and_wedges_land_on_boundaries(cx: &mut TestAppContext
         settings
             .0
             .set(
-                crate::app::settings::EDITOR_SOFT_WRAP,
+                crate::app::settings::EDITOR_SOFT_WRAP.key(),
                 true.into(),
                 SettingsScope::default(),
             )

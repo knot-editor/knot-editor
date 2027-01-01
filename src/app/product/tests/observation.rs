@@ -1440,7 +1440,7 @@ await commands.register("indentation.write", async () => {
             };
             cx.global::<ApplicationSettings>()
                 .0
-                .get(EDITOR_TAB_SIZE, &scope)
+                .get(EDITOR_TAB_SIZE.key(), &scope)
                 .cloned()
         })
     };
@@ -1451,7 +1451,7 @@ await commands.register("indentation.write", async () => {
         };
         cx.global_mut::<ApplicationSettings>()
             .0
-            .set(EDITOR_TAB_SIZE, 2.into(), scope)
+            .set(EDITOR_TAB_SIZE.key(), 2.into(), scope)
             .unwrap();
     });
     assert_eq!(tab_size(&model, cx), Some(8.into()));

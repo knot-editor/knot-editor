@@ -171,7 +171,7 @@ fn terminal_font_size_resizes_the_grid(cx: &mut TestAppContext) {
         let store = &mut cx.global_mut::<ApplicationSettings>().0;
         store
             .set(
-                FONT_SIZE,
+                FONT_SIZE.key(),
                 28.into(),
                 SettingsScope {
                     view: Some("terminal".into()),
@@ -180,7 +180,7 @@ fn terminal_font_size_resizes_the_grid(cx: &mut TestAppContext) {
             )
             .unwrap();
         store
-            .set(FONT_SIZE, 10.into(), SettingsScope::default())
+            .set(FONT_SIZE.key(), 10.into(), SettingsScope::default())
             .unwrap();
     });
     settle(cx);
@@ -222,7 +222,7 @@ fn terminal_line_height_resizes_the_rows(cx: &mut TestAppContext) {
         cx.global_mut::<ApplicationSettings>()
             .0
             .set(
-                FONT_LINE_HEIGHT,
+                FONT_LINE_HEIGHT.key(),
                 2.into(),
                 SettingsScope {
                     view: Some("terminal".into()),
@@ -262,7 +262,7 @@ fn terminal_font_family_follows_the_terminal_scope(cx: &mut TestAppContext) {
             cx.global_mut::<ApplicationSettings>()
                 .0
                 .set(
-                    FONT_FAMILY,
+                    FONT_FAMILY.key(),
                     family.into(),
                     SettingsScope {
                         view,

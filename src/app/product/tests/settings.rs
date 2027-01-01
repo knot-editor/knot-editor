@@ -297,7 +297,7 @@ await settings.set("editor.tabSize", 2, { path: "/inside/**" });"#,
     let outside = product.serve_files("mem://product/outside", &[("b.txt", "b")], cx);
     let inside = product.open_file(&inside, "mem://product/inside/a.txt", cx);
     let outside = product.open_file(&outside, "mem://product/outside/b.txt", cx);
-    let key = crate::app::settings::EDITOR_TAB_SIZE;
+    let key = crate::app::settings::EDITOR_TAB_SIZE.key();
     assert_eq!(inside.setting(key, cx), Some(2.into()));
     assert_eq!(outside.setting(key, cx), Some(4.into()));
 }

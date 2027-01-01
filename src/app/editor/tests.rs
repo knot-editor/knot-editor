@@ -67,7 +67,7 @@ fn font_size_sets_line_height_visible_lines_hit_testing_and_gutter(cx: &mut Test
             cx.global_mut::<ApplicationSettings>()
                 .0
                 .set(
-                    FONT_SIZE,
+                    FONT_SIZE.key(),
                     28.into(),
                     SettingsScope {
                         view: view.map(Into::into),
@@ -83,7 +83,7 @@ fn font_size_sets_line_height_visible_lines_hit_testing_and_gutter(cx: &mut Test
         cx.global_mut::<ApplicationSettings>()
             .0
             .set(
-                FONT_LINE_HEIGHT,
+                FONT_LINE_HEIGHT.key(),
                 1.into(),
                 SettingsScope {
                     view: Some("terminal".into()),
@@ -119,9 +119,9 @@ fn size_and_line_height_changes_keep_the_top_line(cx: &mut TestAppContext) {
     });
     // The test font is 1.3 em tall, so 21px text is 27.3px before the factor.
     for (key, value, line_height) in [
-        (FONT_SIZE, serde_json::json!(21), 33.),
-        (FONT_LINE_HEIGHT, serde_json::json!(1), 28.),
-        (FONT_LINE_HEIGHT, serde_json::json!(2.5), 69.),
+        (FONT_SIZE.key(), serde_json::json!(21), 33.),
+        (FONT_LINE_HEIGHT.key(), serde_json::json!(1), 28.),
+        (FONT_LINE_HEIGHT.key(), serde_json::json!(2.5), 69.),
     ] {
         cx.update(|cx| {
             cx.global_mut::<ApplicationSettings>()
@@ -151,11 +151,11 @@ fn font_settings_reach_the_editor_font(cx: &mut TestAppContext) {
     cx.update(|cx| {
         let store = &mut cx.global_mut::<ApplicationSettings>().0;
         store
-            .set(FONT_FAMILY, "Monaco".into(), SettingsScope::default())
+            .set(FONT_FAMILY.key(), "Monaco".into(), SettingsScope::default())
             .unwrap();
         store
             .set(
-                FONT_FEATURES,
+                FONT_FEATURES.key(),
                 serde_json::json!(["ss01"]),
                 SettingsScope {
                     view: Some("editor".into()),
@@ -286,7 +286,7 @@ fn tab_stops_follow_the_settings_for_each_open_view(cx: &mut TestAppContext) {
             cx.global_mut::<ApplicationSettings>()
                 .0
                 .set(
-                    EDITOR_TAB_SIZE,
+                    EDITOR_TAB_SIZE.key(),
                     value.into(),
                     SettingsScope {
                         language: language.map(Into::into),
@@ -747,7 +747,7 @@ fn hide_gutter_in(view: &str, cx: &mut TestAppContext) {
         settings
             .0
             .set(
-                crate::app::settings::EDITOR_GUTTER,
+                crate::app::settings::EDITOR_GUTTER.key(),
                 false.into(),
                 SettingsScope {
                     view: Some(view.to_owned()),

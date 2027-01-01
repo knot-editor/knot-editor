@@ -21,12 +21,16 @@ fn wrap_everything_scrolling(cx: &mut TestAppContext, beyond: bool) {
         let mut settings = ApplicationSettings::default();
         settings
             .0
-            .set(EDITOR_SOFT_WRAP, true.into(), SettingsScope::default())
+            .set(
+                EDITOR_SOFT_WRAP.key(),
+                true.into(),
+                SettingsScope::default(),
+            )
             .unwrap();
         settings
             .0
             .set(
-                EDITOR_SCROLL_BEYOND_LAST_LINE,
+                EDITOR_SCROLL_BEYOND_LAST_LINE.key(),
                 beyond.into(),
                 SettingsScope::default(),
             )

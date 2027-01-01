@@ -110,7 +110,11 @@ fn the_reveal_setting_sets_how_many_lines_a_button_shows(cx: &mut TestAppContext
     cx.update(|_, cx| {
         cx.global_mut::<ApplicationSettings>()
             .0
-            .set(EDITOR_FOLD_REVEAL_LINES, 5.into(), SettingsScope::default())
+            .set(
+                EDITOR_FOLD_REVEAL_LINES.key(),
+                5.into(),
+                SettingsScope::default(),
+            )
             .unwrap();
     });
     let x = button_x(&view, FoldReveal::Below, cx);
