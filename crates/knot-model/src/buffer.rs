@@ -162,12 +162,6 @@ pub struct BufferModel {
     document_symbols: RefCell<Option<symbols::CachedSymbols>>,
     /// The text objects of the current text and syntax.
     text_objects: RefCell<Option<textobjects::CachedTextObjects>>,
-    /// Whole-document reads, so tests can assert that views never make them.
-    #[cfg(any(test, feature = "test-support"))]
-    whole_text_reads: std::cell::Cell<usize>,
-    /// Syntax highlight queries, so tests can assert that views share them.
-    #[cfg(any(test, feature = "test-support"))]
-    syntax_queries: std::cell::Cell<usize>,
 }
 
 /// A line's 0-based number, byte start, and text without its terminator.
@@ -358,10 +352,6 @@ impl BufferModel {
             fold_regions: RefCell::new(None),
             document_symbols: RefCell::new(None),
             text_objects: RefCell::new(None),
-            #[cfg(any(test, feature = "test-support"))]
-            whole_text_reads: Default::default(),
-            #[cfg(any(test, feature = "test-support"))]
-            syntax_queries: Default::default(),
         }
     }
 
@@ -371,21 +361,15 @@ impl BufferModel {
 
     /// Text in a byte range on character boundaries.
     pub fn read(&self, range: Range<usize>) -> String {
-        #[cfg(any(test, feature = "test-support"))]
         if range.start == 0 && range.end == self.buffer.len() && !range.is_empty() {
-            self.whole_text_reads.set(self.whole_text_reads.get() + 1);
+            crate::perf::trace_whole_text_read(self.instance_id());
         }
         self.buffer.read_range(range)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn whole_text_reads(&self) -> usize {
-        self.whole_text_reads.get()
-    }
-
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn syntax_queries(&self) -> usize {
-        self.syntax_queries.get()
+    /// Identifies this buffer's text among all buffers, in `knot::perf` events.
+    pub fn instance_id(&self) -> u64 {
+        self.buffer.instance_id()
     }
 
     /// The syntax state, for a test.
@@ -979,8 +963,7 @@ impl BufferModel {
 
     /// Sorted, non-overlapping syntax highlights within `range`.
     pub fn syntax_highlights(&self, range: Range<usize>) -> Vec<(Range<usize>, Highlight)> {
-        #[cfg(any(test, feature = "test-support"))]
-        self.syntax_queries.set(self.syntax_queries.get() + 1);
+        crate::perf::trace_syntax_query(self.instance_id());
         self.syntax.as_ref().map_or_else(Vec::new, |syntax| {
             syntax.highlights(&self.buffer.snapshot(), range)
         })

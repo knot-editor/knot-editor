@@ -1,4 +1,5 @@
 use crate::indentation::IndentStyle;
+use crate::perf::testing::TraceCounts;
 use knot_protocol::{DecorationStyle, ExtensionId, ExtensionLifecycleId, TextEdit};
 
 use super::*;
@@ -68,6 +69,7 @@ fn replacement_is_one_public_commit() {
 
 #[test]
 fn history_replay_reports_one_edit_covering_its_primitives() {
+    let counts = TraceCounts::start();
     let mut model = BufferModel::from_text("<one two three>");
     let edit = |start, end, text: &str| TextEdit {
         range: ByteRange {
@@ -94,7 +96,11 @@ fn history_replay_reports_one_edit_covering_its_primitives() {
         model.take_pending_change().unwrap().edits,
         vec![edit(1, 14, "1 two 3")]
     );
-    assert_eq!(model.whole_text_reads(), 1, "only the assertion above");
+    assert_eq!(
+        counts.count_with("whole text read", "buffer", model.instance_id()),
+        1,
+        "only the assertion above"
+    );
 }
 
 #[test]

@@ -6,11 +6,18 @@
 //! (`KNOT_LOG=knot::perf=debug`): each carries `mach_ms`, the system's
 //! monotonic uptime clock in milliseconds, the clock `scripts/perf-latency.swift`
 //! prints its press and frame times in.
+//!
+//! Work whose amount tests bound is `trace` events under the same target,
+//! each naming the work and carrying what it was done for. [`testing`] counts
+//! them.
 
 use std::{
     sync::OnceLock,
     time::{Duration, Instant},
 };
+
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
 
 static START: OnceLock<Instant> = OnceLock::new();
 
@@ -84,6 +91,16 @@ pub fn trace_frame_end() {
     tracing::debug!(target: "knot::perf", mach_ms = mach_ms(), "frame end");
 }
 
+/// Trace a read of the whole text of `buffer`, a text buffer's instance ID.
+pub fn trace_whole_text_read(buffer: u64) {
+    tracing::trace!(target: "knot::perf", mach_ms = mach_ms(), buffer, "whole text read");
+}
+
+/// Trace a syntax highlight query of `buffer`, a text buffer's instance ID.
+pub fn trace_syntax_query(buffer: u64) {
+    tracing::trace!(target: "knot::perf", mach_ms = mach_ms(), buffer, "syntax query");
+}
+
 fn since_start() -> Duration {
     START.get_or_init(Instant::now).elapsed()
 }
@@ -129,6 +146,7 @@ mod tests {
                 Ok(())
             }
         }
+        testing::keep_callsites_visible_to_scoped_subscribers();
         let captured = Captured::default();
         let subscriber = tracing_subscriber::fmt()
             .with_writer({
@@ -160,6 +178,28 @@ mod tests {
                 .iter()
                 .all(|line| line.contains("knot::perf") && line.contains("mach_ms="))
         );
+    }
+
+    #[test]
+    fn counts_cover_this_thread_from_start_to_drop() {
+        trace_syntax_query(1);
+        let counts = testing::TraceCounts::start();
+        trace_syntax_query(1);
+        trace_syntax_query(2);
+        trace_syntax_query(1);
+        trace_whole_text_read(1);
+        trace_key("keystroke");
+        std::thread::spawn(|| trace_syntax_query(1)).join().unwrap();
+        assert_eq!(counts.count("syntax query"), 3);
+        assert_eq!(counts.count_with("syntax query", "buffer", 1), 2);
+        assert_eq!(counts.values("syntax query", "buffer"), ["1", "2", "1"]);
+        assert_eq!(counts.count("whole text read"), 1);
+        assert_eq!(counts.values("key", "source"), ["keystroke"]);
+
+        drop(counts);
+        trace_syntax_query(1);
+        let counts = testing::TraceCounts::start();
+        assert_eq!(counts.count("syntax query"), 0);
     }
 
     #[test]

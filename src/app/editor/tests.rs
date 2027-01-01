@@ -5,6 +5,7 @@ use gpui::{
     ScrollDelta, ScrollEvent, TestAppContext, point, px,
 };
 use knot_model::buffer::fixture_owner;
+use knot_model::perf::testing::TraceCounts;
 
 use super::{
     Buffer, BufferModel, Editor, EditorView, EditorViewState, Reveal,
@@ -392,6 +393,7 @@ fn mouse_selection_keeps_press_anchor_across_reversal_and_ignores_foreign_drags(
 
 #[gpui::test]
 fn editing_a_large_buffer_never_reads_the_whole_text(cx: &mut TestAppContext) {
+    let counts = TraceCounts::start();
     let text = (0..100_000)
         .map(|line| format!("line {line} with some words"))
         .collect::<Vec<_>>()
@@ -454,7 +456,11 @@ fn editing_a_large_buffer_never_reads_the_whole_text(cx: &mut TestAppContext) {
 
     cx.read(|cx| {
         assert!(other.read(cx).paint_count > 0);
-        assert_eq!(model.read(cx).whole_text_reads(), 0);
+        let model = model.read(cx);
+        let reads = || counts.count_with("whole text read", "buffer", model.instance_id());
+        assert_eq!(reads(), 0);
+        model.text();
+        assert_eq!(reads(), 1, "the count sees this buffer's reads");
     });
 }
 
@@ -1314,6 +1320,7 @@ fn syntax_highlights_paint_beneath_decorations(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn caret_geometry_and_painting_share_one_syntax_query(cx: &mut TestAppContext) {
+    let counts = TraceCounts::start();
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("fn f() {}\n".repeat(200))));
     let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);
     let cx = &mut cx;
@@ -1328,11 +1335,12 @@ fn caret_geometry_and_painting_share_one_syntax_query(cx: &mut TestAppContext) {
         );
     });
     settle(cx);
-    let queries = |cx: &mut gpui::VisualTestContext| cx.read(|cx| model.read(cx).syntax_queries());
+    let buffer = cx.read(|cx| model.read(cx).instance_id());
+    let queries = || counts.count_with("syntax query", "buffer", buffer);
 
     // An edit invalidates the cache; caret geometry before the next paint
     // queries the visible lines, and painting reuses that query.
-    let before = queries(cx);
+    let before = queries();
     cx.update(|window, cx| {
         model.update(cx, |model, cx| {
             model.replace(0..0, "// ").unwrap();
@@ -1343,7 +1351,7 @@ fn caret_geometry_and_painting_share_one_syntax_query(cx: &mut TestAppContext) {
     });
     cx.refresh().unwrap();
     settle(cx);
-    assert_eq!(queries(cx), before + 1);
+    assert_eq!(queries(), before + 1);
 
     // Scrolling by a line stays within the overscan.
     let state = cx.read(|cx| editor.read(cx).editor().clone());
@@ -1353,7 +1361,7 @@ fn caret_geometry_and_painting_share_one_syntax_query(cx: &mut TestAppContext) {
         cx.notify();
     });
     settle(cx);
-    assert_eq!(queries(cx), before + 1);
+    assert_eq!(queries(), before + 1);
 }
 
 #[gpui::test]
@@ -2051,7 +2059,7 @@ fn typing_traces_the_key_then_a_paint_of_the_new_revision(cx: &mut TestAppContex
             Ok(())
         }
     }
-    crate::app::logging::keep_callsites_visible_to_scoped_subscribers();
+    knot_model::perf::testing::keep_callsites_visible_to_scoped_subscribers();
     cx.update(|cx| cx.set_global(ApplicationSettings::default()));
     let model = cx.new(|_| Buffer::new(BufferModel::from_text("abc")));
     let (editor, mut cx) = window_view(|_, cx| EditorView::new(model.clone(), cx), cx);

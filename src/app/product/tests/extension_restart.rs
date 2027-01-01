@@ -524,7 +524,7 @@ fn a_package_that_runs_out_of_memory_is_logged_and_reported(cx: &mut TestAppCont
             Ok(())
         }
     }
-    crate::app::logging::keep_callsites_visible_to_scoped_subscribers();
+    knot_model::perf::testing::keep_callsites_visible_to_scoped_subscribers();
     let fixture = start(&[("@example/loop", &[], LOOP_V1)], cx);
     let captured = Captured::default();
     let subscriber = tracing_subscriber::fmt()

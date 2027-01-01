@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn a_replaced_family_is_logged_once_per_scope() {
-        crate::app::logging::keep_callsites_visible_to_scoped_subscribers();
+        knot_model::perf::testing::keep_callsites_visible_to_scoped_subscribers();
         let captured = Captured::default();
         let subscriber = tracing_subscriber::fmt()
             .with_writer({

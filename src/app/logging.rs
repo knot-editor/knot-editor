@@ -30,21 +30,6 @@ const FILE_COUNT: usize = 10;
 /// Keeps the file writer's thread alive until it is flushed.
 static GUARD: Mutex<Option<WorkerGuard>> = Mutex::new(None);
 
-/// Keeps a second dispatcher alive for the whole test process.
-#[cfg(test)]
-static SECOND_DISPATCHER: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
-
-/// Call before a test installs a thread-local subscriber. While a single
-/// dispatcher is live, `tracing` caches a callsite's interest from whichever
-/// thread reaches it first, so a parallel test without a subscriber disables
-/// the callsite for the test that captures it. A second live dispatcher makes
-/// `tracing` consult every dispatcher instead.
-#[cfg(test)]
-pub(crate) fn keep_callsites_visible_to_scoped_subscribers() {
-    SECOND_DISPATCHER
-        .get_or_init(|| tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default()));
-}
-
 /// The directory that holds the log files.
 pub(crate) fn log_directory() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
@@ -175,6 +160,7 @@ pub(crate) fn flush() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use knot_model::perf::testing::keep_callsites_visible_to_scoped_subscribers;
 
     fn names(directory: &Path) -> Vec<String> {
         let mut names = fs::read_dir(directory)
