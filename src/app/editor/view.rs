@@ -111,8 +111,6 @@ pub struct EditorView {
     /// The symbols the strip shows around the caret, and the version of the
     /// text they describe. They stay until newer ones are read.
     pub(super) breadcrumb_symbols: BreadcrumbSymbols,
-    #[cfg(test)]
-    pub(super) paint_count: u64,
     _editor_subscription: Subscription,
     _settings_subscription: Subscription,
     _zoom_subscription: Subscription,
@@ -203,8 +201,6 @@ impl EditorView {
             workspace_roots: None,
             breadcrumb_bounds: Default::default(),
             breadcrumb_symbols: BreadcrumbSymbols::default(),
-            #[cfg(test)]
-            paint_count: 0,
             _editor_subscription: editor_subscription,
             _settings_subscription: settings_subscription,
             _zoom_subscription: zoom_subscription,

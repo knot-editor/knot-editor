@@ -71,13 +71,15 @@ pub fn trace_render() {
     tracing::debug!(target: "knot::perf", mach_ms = mach_ms(), "render");
 }
 
-/// Trace an editor paint of buffer `revision`, with the `selection` (anchor
-/// and head byte offsets) and `syntax` generation it painted.
-pub fn trace_paint(revision: u64, selection: (usize, usize), syntax: Option<u64>) {
+/// Trace a paint of the editor `view`, an entity ID, with the buffer
+/// `revision`, `selection` (anchor and head byte offsets), and `syntax`
+/// generation it painted.
+pub fn trace_paint(view: u64, revision: u64, selection: (usize, usize), syntax: Option<u64>) {
     let (anchor, head) = selection;
     tracing::debug!(
         target: "knot::perf",
         mach_ms = mach_ms(),
+        view,
         revision,
         anchor,
         head,
@@ -159,7 +161,7 @@ mod tests {
         tracing::subscriber::with_default(subscriber, || {
             trace_key("insert_text");
             trace_render();
-            trace_paint(7, (3, 4), Some(2));
+            trace_paint(5, 7, (3, 4), Some(2));
             trace_frame_end();
         });
         let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
@@ -168,7 +170,7 @@ mod tests {
         assert!(lines[0].contains("key") && lines[0].contains("source=\"insert_text\""));
         assert!(lines[1].contains("render"));
         assert!(
-            lines[2].contains("revision=7 anchor=3 head=4 syntax=2"),
+            lines[2].contains("view=5 revision=7 anchor=3 head=4 syntax=2"),
             "{}",
             lines[2]
         );

@@ -421,6 +421,7 @@ impl Element for EditorElement {
             let view = self.entity.read(cx);
             let model = view.model.read(cx);
             knot_model::perf::trace_paint(
+                self.entity.entity_id().as_u64(),
                 model.revision(),
                 view.editor.read(cx).selection(cx),
                 model.syntax_generation(),
@@ -719,10 +720,6 @@ impl Element for EditorElement {
                     || !view.editor.read(cx).zones().zones().is_empty())
             {
                 window.request_animation_frame();
-            }
-            #[cfg(test)]
-            {
-                view.paint_count += 1;
             }
             view.text_bounds()
         });

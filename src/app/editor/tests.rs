@@ -301,10 +301,11 @@ fn tab_stops_follow_the_settings_for_each_open_view(cx: &mut TestAppContext) {
         });
         settle(cx);
     };
-    let painted = cx.read(|cx| rust.read(cx).paint_count);
+    let counts = TraceCounts::start();
     set(cx, 8, None);
     set(cx, 2, Some("rust"));
-    assert!(cx.read(|cx| rust.read(cx).paint_count) > painted);
+    let view = rust.entity_id().as_u64();
+    assert!(counts.count_with("paint", "view", view) > 0);
     assert_eq!(geometry(cx, &rust), (2, 7));
     assert_eq!(caret_columns(cx, &rust), 2);
     assert_eq!(geometry(cx, &plain), (8, 17));
@@ -455,7 +456,8 @@ fn editing_a_large_buffer_never_reads_the_whole_text(cx: &mut TestAppContext) {
     settle(cx);
 
     cx.read(|cx| {
-        assert!(other.read(cx).paint_count > 0);
+        let view = other.entity_id().as_u64();
+        assert!(counts.count_with("paint", "view", view) > 0);
         let model = model.read(cx);
         let reads = || counts.count_with("whole text read", "buffer", model.instance_id());
         assert_eq!(reads(), 0);

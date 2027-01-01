@@ -41,8 +41,9 @@ the terminal); `scripts/perf-open.swift <app> [file]` times any editor's launch 
 window and to settled content and reads its memory (`-f <dir>` saves the
 frames); `scripts/perf-profile.py` reads a samply profile of such a run.
 `KNOT_LOG=knot::perf=debug` traces each key through Knot's frames: `key` (the
-keystroke intercept and `insertText:`), `render`, `paint` (with the buffer
-`revision`, selection, and `syntax` generation it painted), and `frame end`.
+keystroke intercept and `insertText:`), `render`, `paint` (with the
+`view`'s entity ID and the buffer `revision`, selection, and `syntax`
+generation it painted), and `frame end`.
 Every event's `mach_ms` is the mach uptime in milliseconds, the clock
 `perf-latency -v` prints as `post` and `frame` for each press, so a press's
 events are those from its `post` to its `frame`, and the press is visible
