@@ -80,32 +80,16 @@ how many are selected, since each one costs a Git call.
 
 ## Checkpoints
 
-### 1. 🚧 Selection model
+### 1. ✅ Selection model
 
-- Lead, anchor, and selected set in `TreeState`, with single mode.
-- Transitions for replace, toggle, range, add range, move lead, select all, and
-  clear; keyboard handling for the keys above.
-- A refresh keeps missing rows and restores them when they return, as the single
-  selection does today. Collapsing a folder drops its hidden rows from the
-  selection and moves the lead to the folder, which is selected if nothing else
-  is. An unselectable folder takes neither.
-- `SelectionChanged` carries lead and IDs, reported once per change.
+`TreeState` selects several rows, in `crates/knot-model/src/tree/selection.rs`,
+with the keys in `tree/keyboard.rs`. Settled along the way:
+
+- Collapsing a folder selects it if nothing else is left selected; an
+  unselectable folder takes neither the lead nor the selection.
 - `reveal` of an unselectable row scrolls to it and leaves the selection.
-- `TreeView` keeps every tree in single mode until checkpoint 3 paints and
-  gestures several rows.
-
-**Implementation context:** `crates/knot-model/src/tree.rs` (`selected`,
-`reported_selection`, `report_selection`, `select`), `tree/keyboard.rs`
-(`key_down`, `activate`, `select_edge`, `clear_selection`), `tree/rows.rs`
-(`selectable`, `position`); tests in `tree/tests.rs`. Platform differences come
-in as a parameter, so both are tested on any host.
-
-**Validation:** model tests for each transition, ranges across unselectable
-rows, refresh, collapse, paging, and single mode.
-
-**Review gate:** code review; single-row behavior is unchanged in the app.
-
-**Model:** Opus; subtle state transitions everything else relies on.
+- Up or Down at the edge first reduces a multiple selection to one row.
+- `TreeView` keeps every tree in single mode until checkpoint 3.
 
 ### 2. Selection API
 
