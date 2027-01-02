@@ -309,7 +309,7 @@ test("a file row carries its resource, ID, activation, and the actions of the ba
 
 test("group and folder rows run the actions meant for them with the repository root or the folder as path", async () => {
   const window = host.openWindow({ roots: [ROOT] });
-  const unstaged = group("unstaged", "Unstaged", [`${ROOT}/src/a.rs`], [{ ...STAGE, on: ["file", "folder"] }, { label: "Stage All", command: "git.stage", on: ["group"] as const }]);
+  const unstaged = group("unstaged", "Unstaged", [`${ROOT}/src/a.rs`], [{ ...STAGE, on: ["file", "folder"], multiple: true }, { label: "Stage All", command: "git.stage", on: ["group"] as const }]);
   await backend("one", { groups: [unstaged] });
   await treeLayout();
   const [header] = await rootRows(window);
@@ -317,6 +317,7 @@ test("group and folder rows run the actions meant for them with the repository r
   assert.deepEqual(header!.actions![0]!.arguments, { repository: ROOT, group: "unstaged", path: ROOT });
   const [folder] = await host.treeItems(VIEW, window, header!.id);
   assert.deepEqual(folder!.actions![0]!.arguments, { repository: ROOT, group: "unstaged", path: `${ROOT}/src` });
+  assert.deepEqual([header!.actions![0]!.multiple, folder!.actions![0]!.multiple], [undefined, true]);
 });
 
 test("the layout setting switches the rows of a group, and the toggle command flips it", async () => {
@@ -497,7 +498,7 @@ test("an untracked file that is not text has no diff", async () => {
 test("the diff's toolbar actions are the backend's hover file actions, then open, and follow the file's group", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   host.addDocument({ uri: FILE, text: "new\n" });
-  const UNSTAGE: GroupAction = { label: "Unstage", icon: "git.unstage", command: "git.unstage", on: ["file", "folder"], showOnHover: true };
+  const UNSTAGE: GroupAction = { label: "Unstage", icon: "git.unstage", command: "git.unstage", on: ["file", "folder"], showOnHover: true, multiple: true };
   const answers: Answers = {
     groups: [group("unstaged", "Unstaged", [FILE], [STAGE, DISCARD, DISCARD_WITH_STAGED])],
     files: [{ file: FILE, status: "modified" }],
@@ -526,7 +527,7 @@ test("the diff's toolbar actions are the backend's hover file actions, then open
   await (await vcs.client()).changed({ backend: "one", repository: ROOT });
   await settle();
   assert.deepEqual(shown[0]!.actions, [
-    { label: "Unstage", icon: "git.unstage", command: "git.unstage", arguments: { repository: ROOT, group: "staged", path: FILE } },
+    { label: "Unstage", icon: "git.unstage", command: "git.unstage", arguments: [{ repository: ROOT, group: "staged", path: FILE }] },
     ...tail,
   ]);
 });
@@ -729,7 +730,7 @@ test("a layout change reorders the steps of the open diffs", async () => {
   assert.deepEqual(around(shown[0]!), ["a.txt", undefined]);
 });
 
-test("Stage File in the tree runs on the selected file, and is unavailable with several", async () => {
+test("the stage key runs an action without `multiple` on each selected file", async () => {
   const window = host.openWindow({ roots: [ROOT] });
   const files = [`${ROOT}/a.txt`, `${ROOT}/b.txt`];
   const staged: unknown[] = [];
@@ -738,9 +739,35 @@ test("Stage File in the tree runs on the selected file, and is unavailable with 
   await running();
   const ids = files.map((file) => idOf(["file", "one", ROOT, "unstaged", file]));
   await host.selectTreeItems(VIEW, window, ids);
-  assert.equal(await host.run("vcs.stageFile", { window, view: VIEW }), "unavailable");
-  assert.deepEqual(staged, []);
-  await host.selectTreeItems(VIEW, window, [ids[1]!]);
   assert.equal(await host.run("vcs.stageFile", { window, view: VIEW }), "completed");
-  assert.deepEqual(staged, [{ repository: ROOT, group: "unstaged", path: files[1] }]);
+  assert.deepEqual(staged, files.map((path) => ({ repository: ROOT, group: "unstaged", path })));
+});
+
+test("the stage key runs the backend's action once on the selected rows that have it", async () => {
+  const window = host.openWindow({ roots: [ROOT, "file:///other"] });
+  const stage: GroupAction = { ...STAGE, role: "stage", multiple: true };
+  const other = "file:///other";
+  await backend("one", {
+    groups: [group("staged", "Staged", [`${ROOT}/s.txt`]), group("unstaged", "Unstaged", [`${ROOT}/src/a.rs`], [stage]), group("untracked", "Untracked", [`${ROOT}/c.txt`], [stage])],
+  });
+  await backend("two", { groups: [group("unstaged", "Unstaged", [`${other}/x.txt`], [stage])] }, other);
+  const given: unknown[] = [];
+  await commands.register("git.stage", ({ arguments: args }) => void given.push(args));
+  const press = async (...rows: Parameters<typeof idOf>[0][]) => {
+    await host.selectTreeItems(VIEW, window, rows.map(idOf));
+    return await host.run("vcs.stageFile", { window, view: VIEW });
+  };
+  await press(
+    ["repository", "one", ROOT],
+    ["file", "one", ROOT, "staged", `${ROOT}/s.txt`],
+    ["folder", "one", ROOT, "unstaged", `${ROOT}/src`],
+    ["group", "one", ROOT, "untracked"],
+    ["file", "two", other, "unstaged", `${other}/x.txt`],
+  );
+  assert.deepEqual(given, [[
+    { repository: ROOT, group: "unstaged", path: `${ROOT}/src` },
+    { repository: ROOT, group: "untracked", path: ROOT },
+    { repository: other, group: "unstaged", path: `${other}/x.txt` },
+  ]]);
+  assert.equal(await press(["file", "one", ROOT, "staged", `${ROOT}/s.txt`]), "unavailable");
 });

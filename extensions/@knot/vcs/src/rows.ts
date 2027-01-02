@@ -102,6 +102,7 @@ function backendActions(
       group: action.group ?? "1_changes",
       ...(action.order === undefined ? {} : { order: action.order }),
       ...(action.showOnHover === undefined ? {} : { showOnHover: action.showOnHover }),
+      ...(action.multiple === undefined ? {} : { multiple: action.multiple }),
     }));
 }
 

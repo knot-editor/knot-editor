@@ -19,6 +19,7 @@ export type GroupAction = {
   readonly group?: string;
   readonly order?: number;
   readonly showOnHover?: boolean;
+  readonly multiple?: boolean;
   readonly role?: "stage" | "unstage";
 };
 

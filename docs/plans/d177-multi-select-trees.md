@@ -162,7 +162,7 @@ see the [UI guide](../extension-api/ui.md#dragging-rows). Settled along the way:
 - Only files land on the editor area; folders in the drag are skipped.
 - Other applications do not get files inside a dragged folder separately.
 
-### 8. Changes: stage and discard
+### 8. 🚧 Changes: stage and discard
 
 - Backend actions declare `multiple`; Stage, Unstage, and Discard take several
   files and folders, in one Git call per repository and one confirmation.

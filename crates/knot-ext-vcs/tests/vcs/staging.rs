@@ -169,6 +169,18 @@ fn stage_acts_on_a_file_a_folder_and_a_group(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_stage_key_acts_on_the_selected_rows_of_several_groups(cx: &mut TestAppContext) {
+    let (_product, _window, tree, directory) = show(|_| {}, &TREE, cx);
+    let rows = ["src", "new.txt"].map(|row| tree.row_id(row, cx).unwrap());
+    tree.press_on(&[&rows[0], &rows[1]], "secondary-alt-a", cx);
+    wait_until_eq(
+        cx,
+        |_| porcelain(directory.path()),
+        " M a.txt\nA  new.txt\nM  s.txt\nM  src/b.txt\n",
+    );
+}
+
+#[gpui::test]
 fn unstage_acts_on_a_file_and_a_group(cx: &mut TestAppContext) {
     let (_product, _window, tree, directory) = show(
         |root| drop(git(root, &["add", "a.txt", "src"])),

@@ -116,12 +116,10 @@ function actionsOf(repository: Repository, file: string, groups: readonly Group[
     .flatMap((group) =>
       group.actions
         .filter((action) => action.on.includes("file") && action.showOnHover === true && action.icon !== undefined)
-        .map(({ label, icon, command }) => ({
-          label,
-          icon: icon!,
-          command,
-          arguments: { repository: repository.root, group: group.id, path: file },
-        })),
+        .map(({ label, icon, command, multiple }) => {
+          const row = { repository: repository.root, group: group.id, path: file };
+          return { label, icon: icon!, command, arguments: multiple === true ? [row] : row };
+        }),
     );
   return [
     ...backend,

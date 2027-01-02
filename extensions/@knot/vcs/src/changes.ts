@@ -61,7 +61,7 @@ export type ChangesDeps = {
 export type Changes = Disposable & {
   /** The embedded tree, which the tool window lays out. */
   readonly tree: ViewRegistration;
-  /** The handler of the staging command on the Changes tree: it acts on the selected file row. */
+  /** The handler of the staging command on the Changes tree: it acts on the selected rows. */
   readonly stageSelected: (role: "stage" | "unstage") => CommandHandler;
   /** A repository's snapshot was replaced, or the shown repositories changed (null). */
   refresh(repository: Repository | null): Promise<void>;
@@ -208,15 +208,23 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
     await workbench.showMessage(direction === "next" ? "Last difference in the last file" : "First difference in the first file");
   }
 
-  /** Runs the backend's stage or unstage action on the file row selected in the tree. */
+  /** Runs the backends' stage or unstage actions on the rows selected in the tree, leaving out those that have none. */
   const stageSelected = (role: "stage" | "unstage") => async ({ target }: CommandContext) => {
-    const { ids } = await workbench.treeSelection(target);
-    const id = ids.length === 1 ? parseId(ids[0]!) : null;
-    if (id === null || id[0] !== "file") commands.unavailable();
-    const [, backend, root, group, uri] = id;
-    const action = find({ backend, root, group })?.actions.find((candidate) => candidate.role === role && candidate.on.includes("file"));
-    if (action === undefined) commands.unavailable();
-    await commands.invoke(action.command, { repository: root, group, path: uri });
+    /** The rows each command acts on. */
+    const runs = new Map<string, { multiple: boolean; rows: JsonValue[] }>();
+    for (const id of (await workbench.treeSelection(target)).ids.map(parseId)) {
+      if (id === null || id[0] === "repository") continue;
+      const [kind, backend, root, group, uri = root] = id;
+      const action = find({ backend, root, group })?.actions.find((candidate) => candidate.role === role && candidate.on.includes(kind));
+      if (action === undefined) continue;
+      const run = runs.get(action.command) ?? { multiple: action.multiple === true, rows: [] };
+      run.rows.push({ repository: root, group, path: uri });
+      runs.set(action.command, run);
+    }
+    if (runs.size === 0) commands.unavailable();
+    for (const [command, { multiple, rows }] of runs) {
+      for (const args of multiple ? [rows] : rows) await commands.invoke(command, args);
+    }
   };
 
   /** Switches the open diff the toolbar button belongs to, without writing the setting. */

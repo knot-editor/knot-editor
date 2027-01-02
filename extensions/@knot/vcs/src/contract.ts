@@ -6,7 +6,9 @@ import { defineContract, s, type Infer } from "knot/contract";
 /**
  * What a group offers on its rows. `command` is one of the backend's own
  * commands, run with `{ repository, group, path }` where `path` is the file,
- * the folder, or the repository root for a group header.
+ * the folder, or the repository root for a group header. A `multiple` action
+ * takes several rows, of any group and repository: its command always receives
+ * an array of those, which can hold both a folder and something inside it.
  */
 const action = s.object({
   label: s.string(),
@@ -17,7 +19,8 @@ const action = s.object({
   group: s.optional(s.string()),
   order: s.optional(s.number()),
   showOnHover: s.optional(s.boolean()),
-  /** Marks the action that stages or unstages, which the Changes tree runs from its keys. */
+  multiple: s.optional(s.boolean()),
+  /** Marks the action that stages or unstages, which the Changes tree runs from its keys on the selected rows. */
   role: s.optional(s.enum(["stage", "unstage"])),
 });
 

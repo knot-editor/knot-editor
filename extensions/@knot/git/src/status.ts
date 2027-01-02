@@ -146,6 +146,7 @@ const action = (label: string, icon: string, command: string, on: Action["on"], 
   icon,
   command,
   on,
+  multiple: true,
   ...extra,
 });
 
@@ -158,16 +159,17 @@ type Action = {
   readonly group?: string;
   readonly order?: number;
   readonly showOnHover?: boolean;
+  readonly multiple: true;
   readonly role?: "stage" | "unstage";
 };
 
 const STAGE = [
   action("Stage", "git.stage", "git.stage", ["folder", "file"], { showOnHover: true, role: "stage" }),
-  action("Stage All", "git.stage", "git.stage", ["group"], { showOnHover: true }),
+  action("Stage All", "git.stage", "git.stage", ["group"], { showOnHover: true, role: "stage" }),
 ];
 const UNSTAGE = [
   action("Unstage", "git.unstage", "git.unstage", ["folder", "file"], { showOnHover: true, role: "unstage" }),
-  action("Unstage All", "git.unstage", "git.unstage", ["group"], { showOnHover: true }),
+  action("Unstage All", "git.unstage", "git.unstage", ["group"], { showOnHover: true, role: "unstage" }),
 ];
 const DISCARD = [action("Discard All Changes", "git.discard", "git.discard", ["group", "folder", "file"], { showOnHover: true })];
 const DISCARD_WITH_STAGED = [action("Discard Including Staged", "git.discardWithStaged", "git.discardWithStaged", ["group", "folder", "file"], { menuOnly: true })];

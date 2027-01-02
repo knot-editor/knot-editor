@@ -372,8 +372,9 @@ A removal's line is the one that followed the removed lines. While the
 hunk. A document without a baseline or changes leaves the caret where it is.
 
 Staging has keys in editors: `vcs.stageFile` and `vcs.unstageFile` (Mod+Alt+A
-and Mod+Alt+Shift+A, also on the file selected in the Changes tree, where the
-backend's action marked with the `stage` or `unstage` role runs),
+and Mod+Alt+Shift+A, also on the rows selected in the Changes tree, where the
+backend's action marked with the `stage` or `unstage` role runs on those whose
+group has it),
 `vcs.discardHunk` (Mod+Alt+Z), and `vcs.stageHunk` and `vcs.unstageHunk`
 (Cmd+Y and Cmd+Shift+Y on macOS, Ctrl+Alt+Y and Ctrl+Alt+Shift+Y elsewhere).
 The hunk commands run the backend's hunk action for the hunk at the caret, then
@@ -573,20 +574,23 @@ not register.
   (`u` entries, listed only when there are any), and Untracked (`?` entries). A
   staged file edited again is in Staged and in Unstaged.
 - **Actions** are commands `@knot/git` registers outside the palette, each one
-  `git` call over literal pathspecs: Stage (`git add`) on Unstaged, Conflicts, and
-  Untracked; Unstage (`git restore --staged`) on Staged; Discard (`git restore`,
-  or deleting untracked files) on Unstaged and Untracked, after a confirmation;
-  and Discard Including Staged (`git restore --source=HEAD --staged --worktree`) on Staged and
-  Unstaged, menu only and after a confirmation. Each acts only on the files its
-  group lists at or below the row's path, so a folder or header never touches
-  another group's files. A file that is added but not in HEAD is unstaged and left
-  on disk as untracked.
+  `git` call per repository over literal pathspecs: Stage (`git add`) on
+  Unstaged, Conflicts, and Untracked; Unstage (`git restore --staged`) on
+  Staged; Discard (`git restore`, or deleting untracked files) on Unstaged and
+  Untracked, after a confirmation; and Discard Including Staged (`git restore
+  --source=HEAD --staged --worktree`) on Staged and Unstaged, menu only and
+  after a confirmation. Each takes several rows, of any group and repository,
+  under one confirmation, and acts only on the files a row's group lists at or
+  below its path, so a folder or header never touches another group's files.
+  Discarding changed and untracked files together takes one call for each kind.
+  A repository that fails does not stop the others. A file that is added but not
+  in HEAD is unstaged and left on disk as untracked.
 - **Busy** blocks overlap. Every operation that changes a repository (the
   actions above, the hunk actions, commit, branches, stash, fetch, pull, push)
   runs under one lock in `@knot/git`, and while it is held `git.busy` is set as
   an application key context and the operation's label ("Staging…",
   "Checking out…", "Pushing…") is reported through `vcs.busy` for its
-  repository. Those commands, and `@knot/vcs`'s stage, unstage,
+  repositories. Those commands, and `@knot/vcs`'s stage, unstage,
   discard-file, and commit commands, require `!git.busy`, so the palette and
   keys skip them and the Changes tree, toolbars, hunk popup, and Commit render
   disabled. The key does not name a repository, so an operation blocks Git in

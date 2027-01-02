@@ -23,23 +23,24 @@ async function report(repository: string, label: string | null) {
 }
 
 /**
- * Runs `run` on `repository` while holding the lock, showing `label`, such as
- * "Committing…", on the repository. When the lock is already held, raises a
+ * Runs `run` on one or several repositories while holding the lock, showing
+ * `label`, such as "Committing…", on each. When the lock is already held, raises a
  * "Git is busy" notice and resolves undefined without running it.
  */
-export async function exclusive<T>(repository: string, label: string, run: () => Promise<T>): Promise<T | undefined> {
+export async function exclusive<T>(repository: string | readonly string[], label: string, run: () => Promise<T>): Promise<T | undefined> {
   if (held) {
     await workbench.showNotice({ title: "Git", message: "Git is busy.", severity: "warning" });
     return undefined;
   }
   held = true;
+  const repositories = typeof repository === "string" ? [repository] : repository;
   try {
     await workbench.setKeyContext(BUSY, true);
-    await report(repository, label);
+    for (const each of repositories) await report(each, label);
     return await run();
   } finally {
     held = false;
-    await report(repository, null);
+    for (const each of repositories) await report(each, null);
     await workbench.setKeyContext(BUSY, false).catch(() => {});
   }
 }
