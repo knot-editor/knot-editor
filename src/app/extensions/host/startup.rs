@@ -267,7 +267,6 @@ impl ProductExtensionHost {
                 crate::app::extensions::bundled::report(bundled),
             )
         });
-        let pool = self.pool.clone();
         let next_extension_id = self.next_extension_id.clone();
         self._startup_task = Some(cx.spawn(async move |this, cx| {
             let discovered = discovery.await;
@@ -332,7 +331,6 @@ impl ProductExtensionHost {
                         assert_ne!(id, u64::MAX, "extension identity exhausted");
                         let key =
                             ExtensionKey::new(ExtensionId::new(id), ExtensionLifecycleId::new(1));
-                        let has_main = package.manifest.main.is_some();
                         let languages = compiled_languages
                             .remove(&package.manifest.name)
                             .unwrap_or_else(|| Ok(Vec::new()));
@@ -342,7 +340,6 @@ impl ProductExtensionHost {
                             })
                             .map_err(|error| error.to_string())
                             .and_then(|loaded| loaded);
-                        let rollback_pool = pool.clone();
                         let rollback_host = this.clone();
                         let mut rollback_cx = cx.clone();
                         StartupAttempt::new(
@@ -356,11 +353,8 @@ impl ProductExtensionHost {
                                 }
                             },
                             move || {
-                                if has_main {
-                                    let _ = rollback_pool.unload(key);
-                                }
                                 let _ = rollback_host.update(&mut rollback_cx, |host, cx| {
-                                    host.remove_lifecycle(key, cx);
+                                    host.unload_lifecycle(key, cx);
                                 });
                             },
                         )
@@ -520,7 +514,6 @@ impl ProductExtensionHost {
                 crate::app::extensions::bundled::report(bundled),
             )
         });
-        let pool = self.pool.clone();
         let next_extension_id = self.next_extension_id.clone();
         cx.spawn(async move |this, cx| {
             let discovered = discovery.await;
@@ -554,7 +547,6 @@ impl ProductExtensionHost {
                     let id = next_extension_id.fetch_add(1, Ordering::Relaxed);
                     assert_ne!(id, u64::MAX, "extension identity exhausted");
                     let key = ExtensionKey::new(ExtensionId::new(id), ExtensionLifecycleId::new(1));
-                    let has_main = package.manifest.main.is_some();
                     let activation = this
                         .update(cx, |host, cx| {
                             if let Some(missing) = package
@@ -585,10 +577,7 @@ impl ProductExtensionHost {
                             });
                         }
                         Err(_) => {
-                            if has_main {
-                                let _ = pool.unload(key);
-                            }
-                            let _ = this.update(cx, |host, cx| host.remove_lifecycle(key, cx));
+                            let _ = this.update(cx, |host, cx| host.unload_lifecycle(key, cx));
                         }
                     }
                     LoadEntry {

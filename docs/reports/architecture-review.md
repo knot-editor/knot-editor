@@ -13,17 +13,6 @@ What already works well: direct V8→Rust inbound decoding (`DeclarationReader` 
 code and argument-type drift guards, and ack-based coalescing for high-frequency
 native events.
 
-### State-machine bugs and foreground blocking
-
-- **`ExtensionPool::unload` blocks the gpui foreground thread on V8 teardown.**
-  `ProductExtensionHost::unload_lifecycle` (`src/app/extensions/host.rs:384-389`)
-  and `on_release` (`host.rs:317-331`) call `pool.unload(key)` on the UI thread.
-  `RuntimePool::unload` (`crates/knot-host/src/engine/pool.rs:815-835`) calls
-  `finalizer.finalize(..., true)` → `capsule.dispose_with_error`
-  (`capsule.rs:1592-1635`) synchronously on the caller's thread, blocking on
-  `capsule.data.lock()` until an active worker exits V8, then running a
-  microtask checkpoint and dropping the isolate on the UI thread.
-
 ### Multi-pass JSON encoding
 
 - **Every JSON `HostSuccess` response is encoded and validated twice.**

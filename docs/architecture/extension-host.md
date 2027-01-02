@@ -422,8 +422,11 @@ the startup report instead, and unload and shutdown stay silent.
 Foreground cleanup is shared by lifecycle events, startup rollback, explicit
 unload, and host release. It removes command/keymap registrations, subscriptions,
 contributions, and semantic providers even when buffer models or views are still
-retained. No final author callback or disposer retry is required. Cancellation
-listener failure cannot prevent other listeners from receiving cancellation.
+retained. Outside host release, the application unloads the isolate on the
+background executor, so cleanup never waits for a running turn to leave V8; late
+requests from the removed lifecycle are rejected. No final author callback or
+disposer retry is required. Cancellation listener failure cannot prevent other
+listeners from receiving cancellation.
 
 ## Providers
 

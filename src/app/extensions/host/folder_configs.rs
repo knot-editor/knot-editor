@@ -95,8 +95,7 @@ impl ProductExtensionHost {
 
     fn end_folder_config(&mut self, key: Option<ExtensionKey>, cx: &mut Context<Self>) {
         if let Some(key) = key {
-            let _ = self.pool.unload(key);
-            self.remove_lifecycle(key, cx);
+            self.unload_lifecycle(key, cx);
         }
     }
 

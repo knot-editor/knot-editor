@@ -156,8 +156,7 @@ impl ProductExtensionHost {
             )));
         }
         if let Some(key) = self.personal_config_key {
-            let _ = self.pool.unload(key);
-            self.remove_lifecycle(key, cx);
+            self.unload_lifecycle(key, cx);
         }
         let next_extension_id = self.next_extension_id.clone();
         let root = cx.global::<ApplicationDirectories>().config.clone();
@@ -212,10 +211,7 @@ impl ProductExtensionHost {
             }
             .await;
             if result.is_err() {
-                let _ = this.update(cx, |host, cx| {
-                    let _ = host.pool.unload(key);
-                    host.remove_lifecycle(key, cx);
-                });
+                let _ = this.update(cx, |host, cx| host.unload_lifecycle(key, cx));
             }
             result
         })

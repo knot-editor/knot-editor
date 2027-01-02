@@ -387,9 +387,16 @@ impl ProductExtensionHost {
 }
 
 impl ProductExtensionHost {
+    /// Releases the lifecycle's foreground resources now and disposes its
+    /// isolate in the background, as that waits for a running turn to stop.
     fn unload_lifecycle(&mut self, key: ExtensionKey, cx: &mut Context<Self>) {
         if self.lifecycles.contains(&key) {
-            let _ = self.pool.unload(key);
+            let pool = self.pool.clone();
+            cx.background_executor()
+                .spawn(async move {
+                    let _ = pool.unload(key);
+                })
+                .detach();
         }
         self.remove_lifecycle(key, cx);
     }

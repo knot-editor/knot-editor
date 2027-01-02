@@ -151,6 +151,28 @@ fn product_host_owns_reload_identity_and_foreground_teardown(cx: &mut TestAppCon
 }
 
 #[gpui::test]
+fn unloading_cleans_up_at_once_and_disposes_the_isolate_in_the_background(cx: &mut TestAppContext) {
+    let host = cx.update(|cx| {
+        let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);
+        cx.set_global(ApplicationProductCommands(commands));
+        install_host(cx)
+    });
+    let key = ExtensionKey::new(ExtensionId::new(7), ExtensionLifecycleId::new(1));
+    let pool = host.update(cx, |host, cx| {
+        host.load(key).unwrap();
+        host.unload_lifecycle(key, cx);
+        assert!(!host.lifecycles.contains(&key));
+        assert!(!host.pool.is_released(key));
+        host.pool.clone()
+    });
+    crate::test_support::wait_until(cx, |_| pool.is_released(key));
+    drop(pool);
+
+    drop(host);
+    cx.update(|cx| drop(cx.remove_global::<ApplicationExtensionHost>()));
+}
+
+#[gpui::test]
 fn diagnostic_client_loads_multiple_extensions_through_product_transport(cx: &mut TestAppContext) {
     let host = cx.update(|cx| {
         let commands = cx.new(crate::app::commands::dispatch::ProductCommandDispatcher::new);

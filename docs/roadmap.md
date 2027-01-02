@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- B009 — Extension unload blocks the UI thread on V8 teardown.
 - B010 — Unbounded JS handle maps in extension bootstrap leak memory.
 - D324 — Rebalance tests down the pyramid and expand platform coverage.
 - D318 — Eliminate redundant JSON encoding across the extension ↔ native bridge.
@@ -74,17 +73,6 @@ decisions, and remove its plan with it. Reports under [reports/](reports/)
 hold the analyses that support some items.
 
 ## Bugs
-
-- **B009 — Extension unload blocks the UI thread on V8 teardown**
-  - Depends on: none
-  - Description: `ProductExtensionHost::unload_lifecycle` and `on_release` call
-    `RuntimePool::unload` on the gpui foreground thread, which runs
-    `capsule.dispose_with_error` synchronously—blocking on `capsule.data.lock()`
-    until any active worker exits V8, then running a microtask checkpoint and
-    dropping the isolate on the UI thread. Mark the lifecycle stopping and call
-    `terminate_execution()` synchronously on the foreground thread, then move
-    isolate disposal and drop onto a background or worker thread
-    ([report](reports/architecture-review.md#state-machine-bugs-and-foreground-blocking)).
 
 - **B010 — Unbounded JS handle maps in extension bootstrap leak memory**
   - Depends on: none
