@@ -398,8 +398,10 @@ surface effects belong to [semantic UI](semantic-ui.md).
 
 Command cancellation wakes suspended execution, aborts its signal, and rejects
 pending JS requests. Admission/publication races retain cancellation until the
-execution is recorded. An already queued native response keeps its pending entry
-until its admitted turn consumes it without settling the rejected resolver again.
+execution is recorded. Here, and when a provider call is dropped or an invocation
+fails, an already queued native response keeps its pending entry
+until its admitted turn consumes it without settling the rejected resolver again,
+and an in-flight keybinding batch keeps its entry until its reply.
 This preserves invocation ownership while cancellation callbacks run. Accepted commits
 are not rolled back.
 

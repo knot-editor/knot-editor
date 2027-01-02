@@ -595,8 +595,9 @@ impl RuntimeCapsule {
         self.reject_pending_for_root(scope, root);
         let active = self.local_state.active.lock().remove(&root);
         let Some(active) = active else {
-            return TurnOutcome::idle();
+            return self.settle_turn(scope, None);
         };
+        self.forget_rejection(&active.promise);
         let error = RuntimeError::fatal(
             RuntimeErrorKind::Cancelled,
             "semantic provider request was dropped",
@@ -625,9 +626,7 @@ impl RuntimeCapsule {
                 ));
             }
         }
-        TurnOutcome::Completed {
-            settled: vec![root],
-        }
+        with_settled(self.settle_turn(scope, None), Some(root))
     }
 
     fn cancel_command_turn(&self, invocation: CommandInvocationId) -> TurnOutcome {
@@ -820,6 +819,7 @@ impl RuntimeCapsule {
         let Some(pending) = pending else {
             return TurnOutcome::Fatal(Failure::new("host response lost its pending request"));
         };
+        let mut failed = None;
         if batch_id == Some(response.id) {
             *self.local_state.keybinding_batch_pending.lock() = None;
             let error = match response.result {
@@ -847,22 +847,20 @@ impl RuntimeCapsule {
                     column: None,
                     stack: None,
                 };
-                self.local_state.deferred_responses.lock().clear();
                 self.local_state.keybinding_mutations.lock().clear();
                 // The invocation whose turn queued the batch fails with it.
-                let failed = pending.root.filter(|root| {
-                    let execution = self.local_state.active.lock().remove(root);
-                    execution.is_some_and(|execution| {
-                        self.fail_execution(execution, error.clone(), true);
-                        true
-                    })
+                let execution = pending.root.and_then(|root| {
+                    let execution = self.local_state.active.lock().remove(&root)?;
+                    Some((root, execution))
                 });
-                if failed.is_none() {
+                if let Some((root, execution)) = execution {
+                    self.reject_pending_for_root(scope, root);
+                    self.forget_rejection(&execution.promise);
+                    self.fail_execution(execution, error, true);
+                    failed = Some(root);
+                } else {
                     self.report_failure("keybinding batch", &error);
                 }
-                return TurnOutcome::Completed {
-                    settled: failed.into_iter().collect(),
-                };
             }
             let deferred = std::mem::take(&mut *self.local_state.deferred_responses.lock());
             for response in deferred {
@@ -880,7 +878,7 @@ impl RuntimeCapsule {
             self.settle_host_response(scope, pending, response);
         }
         scope.perform_microtask_checkpoint();
-        self.settle_turn(scope, root)
+        with_settled(self.settle_turn(scope, root), failed)
     }
 
     fn settle_host_response(
@@ -1179,25 +1177,7 @@ impl RuntimeCapsule {
     }
 
     fn reject_pending_for_root(&self, scope: &mut v8::PinScope<'_, '_>, root: RootId) {
-        let pending = {
-            let mut requests = self.local_state.pending.lock();
-            let ids: Vec<_> = requests
-                .iter()
-                .filter_map(|(id, pending)| (pending.root == Some(root)).then_some(*id))
-                .collect();
-            ids.into_iter()
-                .filter_map(|id| requests.remove(&id))
-                .collect::<Vec<_>>()
-        };
-        for pending in pending {
-            if let Some(resolver) = pending.resolver {
-                let resolver = v8::Local::new(scope, &resolver);
-                let cancelled =
-                    boundary_exception(scope, BoundaryError::Host(TransportError::Cancelled));
-                resolver.reject(scope, cancelled);
-            }
-        }
-        scope.perform_microtask_checkpoint();
+        self.reject_pending(scope, |pending| pending.root == Some(root));
     }
 
     fn reject_pending_for_command(
@@ -1205,35 +1185,42 @@ impl RuntimeCapsule {
         scope: &mut v8::PinScope<'_, '_>,
         invocation: CommandInvocationId,
     ) {
-        let pending = {
-            let mut requests = self.local_state.pending.lock();
-            let ids: Vec<_> = requests
-                .iter()
-                .filter_map(|(id, pending)| (pending.invocation == Some(invocation)).then_some(*id))
-                .collect();
-            ids.into_iter()
-                .filter_map(|id| {
-                    if requests
-                        .get(&id)
-                        .is_some_and(|pending| pending.response_queued)
-                    {
-                        // Keep an admitted response attached until its queued turn consumes it.
-                        requests
-                            .get_mut(&id)
-                            .and_then(|pending| pending.resolver.take())
-                    } else {
-                        requests.remove(&id).and_then(|pending| pending.resolver)
-                    }
-                })
-                .collect::<Vec<_>>()
-        };
-        for resolver in pending {
+        self.reject_pending(scope, |pending| pending.invocation == Some(invocation));
+    }
+
+    /// Rejects the matching requests as cancelled.
+    fn reject_pending(
+        &self,
+        scope: &mut v8::PinScope<'_, '_>,
+        matches: impl Fn(&PendingRequest) -> bool,
+    ) {
+        let mut resolvers = Vec::new();
+        self.local_state.pending.lock().retain(|_, pending| {
+            if !matches(pending) {
+                return true;
+            }
+            // A queued response's turn still consumes its entry, and so does
+            // the reply to a keybinding batch, which has no resolver.
+            let keep = pending.response_queued || pending.resolver.is_none();
+            resolvers.extend(pending.resolver.take());
+            keep
+        });
+        for resolver in resolvers {
             let resolver = v8::Local::new(scope, &resolver);
             let cancelled =
                 boundary_exception(scope, BoundaryError::Host(TransportError::Cancelled));
             resolver.reject(scope, cancelled);
         }
         scope.perform_microtask_checkpoint();
+    }
+
+    /// Drops the unhandled-rejection report of an invocation's own promise,
+    /// once the invocation has ended another way.
+    fn forget_rejection(&self, promise: &v8::Global<v8::Promise>) {
+        self.local_state
+            .rejections
+            .lock()
+            .retain(|report| report.promise != *promise);
     }
 
     fn take_unhandled_rejection(&self, fallback_source: &str) -> Option<RuntimeError> {
@@ -1429,6 +1416,14 @@ fn tree_failure(request: &TreeChildrenRequest, error: &RuntimeError) -> TreeChil
             message: error.to_string(),
         }),
     }
+}
+
+/// `outcome` with `root` among the invocations it settled.
+fn with_settled(mut outcome: TurnOutcome, root: Option<RootId>) -> TurnOutcome {
+    if let TurnOutcome::Completed { settled } = &mut outcome {
+        settled.extend(root);
+    }
+    outcome
 }
 
 pub(super) fn fatal_or_completed(error: &RuntimeError) -> TurnOutcome {

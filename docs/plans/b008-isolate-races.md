@@ -43,7 +43,7 @@ settle.
 Bindings that other invocations queue while a failing batch is in flight are
 still dropped: it takes an invalid binding and a few milliseconds' overlap.
 
-## Checkpoint 1: fix and test
+## Checkpoint 1: fix and test 🚧
 
 **Deliverables:** the design above, one commit per bug where they separate
 cleanly, and the sentence on queued responses in `extension-host.md` widened

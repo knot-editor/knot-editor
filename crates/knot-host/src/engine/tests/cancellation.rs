@@ -420,3 +420,163 @@ await commands.register("wait", async () => {{ await workbench.writeClipboardTex
     );
     pool.shutdown();
 }
+
+const DROPPED_PROVIDER: ProviderRegistrationId = ProviderRegistrationId::new(908);
+
+/// Loads a package that serves completions with `provider`, the body of
+/// `provideCompletions(request, context)`, beside [`SCRIPT_COMMAND`].
+fn load_completion_provider(pool: &RuntimePool, runtime: ExtensionKey, provider: &str) {
+    let source = format!(
+        r#"
+import {{ completionContract, documents, keymaps, workbench }} from "knot";
+globalThis.workbench = workbench;
+await completionContract.serve({{
+  async provideCompletions(request, context) {{ {provider} }},
+}});
+"#
+    );
+    let setup = load_with_script_command(
+        pool,
+        runtime,
+        IsolateConfig::default(),
+        "file:///fixtures/dropped-provider.js",
+        &source,
+    );
+    let request = pool.receive_request().unwrap();
+    respond(
+        pool,
+        &request,
+        success::<operations::serve_contract>(DROPPED_PROVIDER),
+    );
+    setup.wait().unwrap();
+}
+
+fn respond(
+    pool: &RuntimePool,
+    request: &HostRequest,
+    response: knot_protocol::declarations::DeclaredResponse,
+) {
+    pool.respond(HostResponse {
+        key: request.key,
+        id: request.id,
+        result: Ok(response),
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_dropped_provider_call_consumes_its_already_queued_response() {
+    let pool = runtime_pool(PoolConfig::single_worker());
+    let runtime = key(216);
+    load_completion_provider(
+        &pool,
+        runtime,
+        r#"
+try { await workbench.writeClipboardText("pending"); }
+catch (error) { globalThis.cancelledCode = error.code; }
+return new Promise(() => {});
+"#,
+    );
+    let call = pool
+        .call_provider(runtime, completion_call(DROPPED_PROVIDER, ""))
+        .unwrap();
+    let pending = pool.receive_request().unwrap();
+    wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
+    let (gate, blocked) = block_the_worker(&pool, key(217));
+    drop(call);
+    respond(&pool, &pending, clipboard_written());
+    gate.wait();
+    blocked.wait().unwrap();
+    assert_eq!(inspect(&pool, runtime, "cancelledCode"), "Cancelled");
+    pool.shutdown();
+}
+
+#[test]
+fn a_provider_call_dropped_during_its_keybinding_batch_releases_later_responses() {
+    let pool = runtime_pool(PoolConfig::single_worker());
+    let runtime = key(218);
+    load_completion_provider(
+        &pool,
+        runtime,
+        r#"keymaps.bind("cmd-a", "file.new"); return new Promise(() => {});"#,
+    );
+    let call = pool
+        .call_provider(runtime, completion_call(DROPPED_PROVIDER, ""))
+        .unwrap();
+    let batch = pool.receive_request().unwrap();
+    wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
+    drop(call);
+    let other = start(&pool, runtime, "workbench.writeClipboardText('other')");
+    let request = pool.receive_request().unwrap();
+    respond(&pool, &request, clipboard_written());
+    respond(&pool, &batch, keybindings_applied(None));
+    assert_eq!(other.wait().unwrap(), CommandOutcome::Completed);
+    pool.shutdown();
+}
+
+#[test]
+fn a_dropped_provider_call_logs_only_its_abort_listeners_rejections() {
+    let captured = CapturedLog::default();
+    captured.install();
+    let pool = runtime_pool(PoolConfig::single_worker());
+    let runtime = key(219);
+    let setup = pool
+        .execute_fixture_module(
+            runtime,
+            "file:///fixtures/dropped-tree.js",
+            r#"
+import { completionContract, workbench } from "knot";
+await workbench.registerView({ id: "example.tree", title: "Tree", content: { kind: "tree", provider: {
+  async getChildren() { await workbench.writeClipboardText("tree"); return []; },
+} } });
+await completionContract.serve({
+  provideCompletions(request, context) {
+    context.signal.addEventListener("abort", async () => { throw new Error("listener boom"); });
+    return new Promise(() => {});
+  },
+});
+"#,
+        )
+        .unwrap();
+    let tree_registration = TreeProviderRegistrationId::new(911);
+    for value in [
+        success::<operations::register_tree_provider>(tree_registration),
+        success::<operations::serve_contract>(DROPPED_PROVIDER),
+    ] {
+        let request = pool.receive_request().unwrap();
+        respond(&pool, &request, value);
+    }
+    setup.wait().unwrap();
+    let tree = pool
+        .request_tree_children(
+            runtime,
+            TreeChildrenRequest {
+                registration: tree_registration,
+                window: "1".into(),
+                view: knot_protocol::ViewId::new(1),
+                key: None,
+                parent_id: None,
+                after: None,
+                count: 0,
+                generation: 1,
+            },
+        )
+        .unwrap();
+    pool.receive_request().unwrap();
+    wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
+    drop(tree);
+    wait_for_state(&pool, runtime, ExtensionState::Idle);
+    assert!(!captured.text().contains("ERROR"), "{}", captured.text());
+
+    let call = pool
+        .call_provider(runtime, completion_call(DROPPED_PROVIDER, ""))
+        .unwrap();
+    wait_for_state(&pool, runtime, ExtensionState::AwaitingHostWork);
+    drop(call);
+    wait_for_state(&pool, runtime, ExtensionState::Idle);
+    let text = captured.text();
+    let errors: Vec<_> = text.lines().filter(|line| line.contains("ERROR")).collect();
+    assert_eq!(errors.len(), 1, "{text}");
+    assert!(errors[0].contains("listener boom"), "{text}");
+    pool.shutdown();
+}

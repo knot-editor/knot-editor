@@ -195,3 +195,49 @@ fn invalid_keybinding_input_is_queued_for_batch_diagnostics() {
     );
     pool.shutdown();
 }
+
+#[test]
+fn a_failed_keybinding_batch_cancels_only_its_own_invocations_requests() {
+    let pool = runtime_pool(PoolConfig::single_worker());
+    let runtime = key(183);
+    load_phases(
+        &pool,
+        runtime,
+        &[
+            r#"
+                import { workbench } from "knot";
+                await workbench.writeClipboardText("other");
+            "#,
+            r#"
+                import { keymaps, workbench } from "knot";
+                keymaps.bind("cmd-a", "file.new");
+                try { await workbench.writeClipboardText("own"); }
+                catch (error) { globalThis.ownCode = error.code; }
+            "#,
+        ],
+    );
+    let other = evaluate(&pool, runtime, ConfigPhase::PreInit);
+    let other_request = pool.receive_request().unwrap();
+    let failing = evaluate(&pool, runtime, ConfigPhase::PostInit);
+    let own_request = pool.receive_request().unwrap();
+    let batch = pool.receive_request().unwrap();
+    for request in [&other_request, &own_request] {
+        pool.respond(HostResponse {
+            key: runtime,
+            id: request.id,
+            result: Ok(clipboard_written()),
+        })
+        .unwrap();
+    }
+    pool.respond(HostResponse {
+        key: runtime,
+        id: batch.id,
+        result: Ok(keybindings_applied(Some("invalid view kind".into()))),
+    })
+    .unwrap();
+    let error = failing.wait().unwrap_err();
+    assert!(error.message().contains("invalid view kind"));
+    other.wait().unwrap();
+    assert_eq!(inspect(&pool, runtime, "ownCode"), "Cancelled");
+    pool.shutdown();
+}
