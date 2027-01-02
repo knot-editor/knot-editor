@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use knot_protocol::{CommandArgumentValue, TreeAction, TreeCollapsibleState, TreeItemKind};
 
-use super::{TreeEffect, TreeState, VisibleRow};
+use super::{SelectionMode, TreeEffect, TreeState, VisibleRow, selectable_position};
 use crate::keys::Keystroke;
 use crate::matching::{MatchStyle, Matcher, Query};
 
@@ -206,12 +206,17 @@ impl TreeState {
                     });
                 }
             }
-            _ if !gesture.toggles() => {}
-            _ if self.collapse(id) => {}
-            _ => effects.extend(self.expand(id)),
+            _ if gesture.toggles() => effects.extend(self.toggle_expanded(id)),
+            _ => {}
         }
         self.refresh_search(true);
         effects
+    }
+
+    /// Collapse row `id` if it is expanded, otherwise expand it.
+    fn toggle_expanded(&mut self, id: &str) -> Vec<TreeEffect> {
+        self.collapse(id)
+            .unwrap_or_else(|| Vec::from_iter(self.expand(id)))
     }
 
     /// Match the query against the visible rows and move to the best match,
@@ -334,12 +339,12 @@ impl TreeState {
     /// Enter keyboard action mode for the current row, falling back to the
     /// frame's toolbar when that row exposes no actions.
     pub fn enter_action_focus(&mut self) {
-        if let Some(selected) = self.selected.clone()
-            && !self.running.contains_key(&selected)
-            && !self.inline_actions_for_row(&selected).is_empty()
+        if let Some(lead) = self.lead().map(str::to_owned)
+            && !self.running.contains_key(&lead)
+            && !self.inline_actions_for_row(&lead).is_empty()
         {
             self.action_focus = Some(ActionFocus {
-                row: Some(selected),
+                row: Some(lead),
                 index: 0,
             });
         } else if !self.frame_bar_actions().is_empty() {
@@ -394,8 +399,9 @@ impl TreeState {
     }
 
     /// Handle a key: action mode, then speed search, then navigation among
-    /// the rows. None when the tree ignores it.
-    pub fn key_down(&mut self, keystroke: &Keystroke) -> Option<Vec<TreeEffect>> {
+    /// the rows, with the modifiers of macOS lists when `mac`. None when the
+    /// tree ignores it.
+    pub fn key_down(&mut self, keystroke: &Keystroke, mac: bool) -> Option<Vec<TreeEffect>> {
         let key = keystroke.key.to_lowercase();
         match self.action_key(&key) {
             Some(ActionKey::Claimed(effects)) => return Some(effects),
@@ -408,9 +414,19 @@ impl TreeState {
         let rows = self.rows();
         let first = rows.selectable(0..rows.len()).next()?;
         let current = self
-            .selected()
-            .and_then(|selected| rows.position(selected))
-            .filter(|flat| rows.selectable(*flat..*flat + 1).next().is_some());
+            .lead()
+            .and_then(|lead| selectable_position(&rows, lead));
+        let multiple = self.selection.mode == SelectionMode::Multiple;
+        let modifiers = &keystroke.modifiers;
+        // Ctrl alone acts on the lead where Cmd is not the command key.
+        let lead_only = multiple && !mac && modifiers.control && !modifiers.shift;
+        let step = if lead_only {
+            Step::Lead
+        } else if multiple && modifiers.shift {
+            Step::Extend
+        } else {
+            Step::Replace
+        };
         let row = |flat: usize| match &rows[flat] {
             VisibleRow::Item {
                 item, parent_id, ..
@@ -420,15 +436,20 @@ impl TreeState {
         let flat = match key.as_str() {
             "up" => match current {
                 None => first,
-                // Past the first or last row the key belongs to the tree's
-                // parent.
-                Some(flat) => rows.selectable(0..flat).next_back()?,
+                Some(flat) => match rows.selectable(0..flat).next_back() {
+                    Some(previous) => previous,
+                    None => return self.step_past_edge(step),
+                },
             },
             "down" => match current {
                 None => first,
                 Some(flat) => match rows.selectable(flat + 1..rows.len()).next() {
                     Some(next) => next,
-                    None => return self.wait_for_more(flat),
+                    None => {
+                        return self
+                            .wait_for_more(flat)
+                            .or_else(|| self.step_past_edge(step));
+                    }
                 },
             },
             "home" => first,
@@ -439,7 +460,8 @@ impl TreeState {
             "left" => {
                 let (item, parent) = row(current?);
                 let mut effects = Vec::new();
-                if self.collapse(&item.id) {
+                if let Some(collapsed) = self.collapse(&item.id) {
+                    effects.extend(collapsed);
                     self.refresh_search(true);
                 } else if let Some(parent) = parent.as_deref()
                     && self.item(parent).is_some_and(|item| item.selectable)
@@ -453,22 +475,57 @@ impl TreeState {
                 if let Some((item, _)) = current.map(row)
                     && item.collapsible_state != TreeCollapsibleState::None
                 {
-                    return Some(self.activate(&item.id, TreeGesture::Enter));
+                    return Some(self.toggle_expanded(&item.id));
                 }
                 self.enter_action_focus();
                 return Some(Vec::new());
             }
             "enter" => {
-                let id = &row(current.unwrap_or(first)).0.id;
-                return Some(self.activate(id, TreeGesture::Enter));
+                let id = match self.selection().ids.as_slice() {
+                    [] => row(current.unwrap_or(first)).0.id.clone(),
+                    [id] => id.clone(),
+                    _ => return Some(Vec::new()),
+                };
+                return Some(self.activate(&id, TreeGesture::Enter));
+            }
+            "a" if multiple
+                && !modifiers.shift
+                && !modifiers.alt
+                && modifiers.platform == mac
+                && modifiers.control != mac =>
+            {
+                self.action_focus = None;
+                self.search = None;
+                return Some(Vec::from_iter(self.select_all()));
+            }
+            "space" if lead_only => {
+                let id = &row(current?).0.id;
+                return Some(Vec::from_iter(self.toggle_selected(id)));
             }
             _ => return None,
         };
-        let id = row(flat).0.id.clone();
-        let mut effects = Vec::from_iter(self.select(Some(id)));
+        let id = &row(flat).0.id;
+        let mut effects = Vec::from_iter(match step {
+            Step::Replace => self.select(Some(id.clone())),
+            Step::Extend => self.select_range(id),
+            Step::Lead => self.move_lead(id),
+        });
         self.action_focus = None;
         effects.push(TreeEffect::Scroll(flat));
         Some(effects)
+    }
+
+    /// What an arrow does at the first or last row: it belongs to the tree's
+    /// parent, unless it acts on the selected rows.
+    fn step_past_edge(&mut self, step: Step) -> Option<Vec<TreeEffect>> {
+        match step {
+            Step::Replace if self.selection().ids.len() > 1 => {
+                let lead = self.lead().map(str::to_owned);
+                Some(Vec::from_iter(self.select(lead)))
+            }
+            Step::Replace => None,
+            Step::Extend | Step::Lead => Some(Vec::new()),
+        }
     }
 
     /// What Down does on the last selectable row, `flat`: it stays in the
@@ -514,6 +571,17 @@ impl TreeState {
         self.search = None;
         effect
     }
+}
+
+/// What a navigation key does with the row it moves to.
+#[derive(Clone, Copy)]
+enum Step {
+    /// Select it alone.
+    Replace,
+    /// Select the range from the anchor to it.
+    Extend,
+    /// Only move the keyboard there.
+    Lead,
 }
 
 /// What action mode did with a key.

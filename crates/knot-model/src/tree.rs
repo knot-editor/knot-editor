@@ -1,7 +1,8 @@
 //! The state of an extension tree: the provider it asks, the children loaded
 //! under each parent, what is expanded and selected, and a reveal waiting for
-//! rows to load. [`Rows`] are the flat rows it shows, and `keyboard` is what
-//! keys and clicks do: speed search, navigation, actions, and activation.
+//! rows to load. [`Rows`] are the flat rows it shows, `selection` is how the
+//! selected rows change, and `keyboard` is what keys and clicks do: speed
+//! search, navigation, actions, and activation.
 //!
 //! Each request for children carries a generation, and only the answer to a
 //! parent's latest request applies. Methods return the effects for the view
@@ -24,6 +25,9 @@ mod keyboard;
 pub use keyboard::{ActionFocus, SpeedSearch, TreeGesture, typed_character};
 mod rows;
 pub use rows::{Rows, VisibleRow};
+mod selection;
+use selection::{Selection, selectable_position};
+pub use selection::{SelectionMode, TreeSelection};
 
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 
@@ -48,10 +52,10 @@ pub enum TreeEffect {
         provider: TreeProviderIdentity,
         request: TreeChildrenRequest,
     },
-    /// Tell the provider that another row is selected, or none.
+    /// Tell the provider what is selected now.
     SelectionChanged {
         provider: TreeProviderIdentity,
-        selected: Option<String>,
+        selection: TreeSelection,
     },
     /// A reveal selected the row at this index, which may be new: bring it
     /// into view.
@@ -94,11 +98,7 @@ pub struct TreeState {
     provider: Option<TreeProviderIdentity>,
     children: HashMap<Option<String>, ChildrenState>,
     expanded: HashSet<String>,
-    /// The selected row, kept while a refresh leaves it out so that it is
-    /// selected again when it comes back.
-    selected: Option<String>,
-    /// The selection last reported: none while its row is missing.
-    reported_selection: Option<String>,
+    selection: Selection,
     /// The ID path of a reveal waiting for rows to load.
     pending_reveal: Option<Vec<String>>,
     edit: Option<RowEdit>,
@@ -123,8 +123,7 @@ impl TreeState {
             provider: None,
             children: HashMap::new(),
             expanded: HashSet::new(),
-            selected: None,
-            reported_selection: None,
+            selection: Selection::default(),
             pending_reveal: None,
             edit: None,
             frame_actions: Vec::new(),
@@ -203,8 +202,7 @@ impl TreeState {
         self.provider = None;
         self.children.clear();
         self.expanded.clear();
-        self.selected = None;
-        self.reported_selection = None;
+        self.selection.reset();
         self.pending_reveal = None;
         self.edit = None;
         self.frame_actions.clear();
@@ -366,8 +364,7 @@ impl TreeState {
             .map(|id| self.request_children(provider, Some(id), false))
             .collect::<Vec<_>>();
         effects.extend(self.advance_reveal());
-        let present = self.selected.clone().filter(|id| self.is_loaded(id));
-        effects.extend(self.report_selection(present));
+        effects.extend(self.deselect_hidden(None));
         self.refresh_search(true);
         Some(effects)
     }
@@ -404,25 +401,6 @@ impl TreeState {
         self.children.get(parent_id).is_some_and(|state| state.more)
     }
 
-    /// Whether row `id` is loaded and so are all its ancestors, expanded or
-    /// not.
-    fn is_loaded(&self, id: &str) -> bool {
-        let mut parents = vec![None];
-        while let Some(parent) = parents.pop() {
-            for item in self.children(&parent) {
-                if item.id == id {
-                    return true;
-                }
-                if item.kind == TreeItemKind::Group
-                    || item.collapsible_state != TreeCollapsibleState::None
-                {
-                    parents.push(Some(item.id.clone()));
-                }
-            }
-        }
-        false
-    }
-
     pub fn is_expanded(&self, id: &str) -> bool {
         self.expanded.contains(id)
     }
@@ -439,41 +417,19 @@ impl TreeState {
         Some(self.request_children(provider, parent, false))
     }
 
-    /// Collapse row `id`; false when it was not expanded.
-    pub fn collapse(&mut self, id: &str) -> bool {
-        let collapsed = self.expanded.remove(id);
-        if collapsed {
-            self.rows_changed();
-        }
-        collapsed
-    }
-
-    pub fn selected(&self) -> Option<&str> {
-        self.selected.as_deref()
-    }
-
-    /// Select row `id`, which is loaded, or none.
-    pub fn select(&mut self, id: Option<String>) -> Option<TreeEffect> {
-        self.selected = id.clone();
-        self.report_selection(id)
-    }
-
-    /// Tell the provider that `selected` is the selected row, unless it was
-    /// told already.
-    fn report_selection(&mut self, selected: Option<String>) -> Option<TreeEffect> {
-        if self.reported_selection == selected {
+    /// Collapse row `id`, deselecting the rows it hides; none when it was not
+    /// expanded.
+    pub fn collapse(&mut self, id: &str) -> Option<Vec<TreeEffect>> {
+        if !self.expanded.remove(id) {
             return None;
         }
-        self.reported_selection = selected.clone();
-        Some(TreeEffect::SelectionChanged {
-            provider: self.provider?,
-            selected,
-        })
+        self.rows_changed();
+        Some(Vec::from_iter(self.deselect_hidden(Some(id))))
     }
 
     /// Expand each ancestor named by `path`, wait for its children, then
-    /// select the last ID. A path that names a missing row stops where it
-    /// breaks.
+    /// select the last ID, if that row is selectable. A path that names a
+    /// missing row stops where it breaks.
     pub fn reveal(&mut self, path: Vec<String>) -> Vec<TreeEffect> {
         self.pending_reveal = (!path.is_empty()).then_some(path);
         self.advance_reveal()
@@ -509,7 +465,10 @@ impl TreeState {
                 return Vec::new();
             }
             if index + 1 == path.len() {
-                let mut effects = Vec::from_iter(self.select(Some(id.clone())));
+                let mut effects = Vec::new();
+                if selectable_position(&self.rows(), id).is_some() {
+                    effects.extend(self.select(Some(id.clone())));
+                }
                 if let Some(flat) = self.rows().position(id) {
                     self.action_focus = None;
                     effects.push(TreeEffect::Revealed(flat));

@@ -41,7 +41,8 @@ use super::view_layout::toolbar_button_face;
 use knot_model::icons::IconDefinition;
 pub(crate) use knot_model::tree::TreeGesture;
 use knot_model::tree::{
-    Rows, TreeEffect, TreeProviderIdentity, TreeRegistrationError, TreeState, VisibleRow,
+    Rows, SelectionMode, TreeEffect, TreeProviderIdentity, TreeRegistrationError, TreeState,
+    VisibleRow,
 };
 
 /// `item`'s label in the style of its pieces, with typeahead `matches`
@@ -292,12 +293,14 @@ impl TreeView {
         window: impl Into<String>,
         cx: &mut Context<Self>,
     ) -> Self {
+        let mut state = TreeState::new(
+            view_id.into(),
+            window.into(),
+            ViewId::new(NEXT_VIEW_ID.fetch_add(1, Ordering::Relaxed)),
+        );
+        state.set_selection_mode(SelectionMode::Single);
         Self {
-            state: TreeState::new(
-                view_id.into(),
-                window.into(),
-                ViewId::new(NEXT_VIEW_ID.fetch_add(1, Ordering::Relaxed)),
-            ),
+            state,
             edit: None,
             hovered: None,
             context_menu: None,
@@ -353,7 +356,7 @@ impl TreeView {
 
     /// The selected row and its bounds when it was last painted.
     pub(crate) fn selected_row_bounds(&self) -> Option<(String, Bounds<Pixels>)> {
-        let selected = self.state.selected()?;
+        let selected = self.state.lead()?;
         self.selected_bounds
             .borrow()
             .clone()
@@ -361,12 +364,12 @@ impl TreeView {
     }
 
     pub(crate) fn selected_item_id(&self) -> Option<String> {
-        self.state.selected().map(str::to_owned)
+        self.state.lead().map(str::to_owned)
     }
 
     /// The `resource` of the selected row, if it has one.
     pub(crate) fn selected_resource(&self) -> Option<knot_protocol::TreeResource> {
-        self.state.item(self.state.selected()?)?.resource.clone()
+        self.state.item(self.state.lead()?)?.resource.clone()
     }
 
     /// Select row `id`, which is loaded, or none.
@@ -382,13 +385,16 @@ impl TreeView {
                 TreeEffect::RequestChildren { provider, request } => {
                     cx.emit(TreeViewEvent::RequestChildren { provider, request });
                 }
-                TreeEffect::SelectionChanged { provider, selected } => {
+                TreeEffect::SelectionChanged {
+                    provider,
+                    selection,
+                } => {
                     cx.emit(TreeViewEvent::SelectionChanged {
                         provider,
                         window: self.state.window().to_owned(),
                         view: self.state.view(),
                         key: self.state.member().map(str::to_owned),
-                        selected,
+                        selected: selection.lead,
                     });
                 }
                 // The revealed row may be new, so the list scrolls once it
@@ -425,7 +431,7 @@ impl TreeView {
     ) -> super::commands::dispatch::CommandClaim {
         use super::commands::dispatch::{ApplicationProductCommands, COPY_COMMAND, CommandClaim};
 
-        if command.name.as_ref() == COPY_COMMAND && self.state.selected().is_none() {
+        if command.name.as_ref() == COPY_COMMAND && self.state.lead().is_none() {
             return CommandClaim::Declined;
         }
         let catalog = cx
@@ -891,7 +897,7 @@ impl TreeView {
         if self.edit_key(keystroke, cx) {
             return true;
         }
-        let Some(effects) = self.state.key_down(keystroke) else {
+        let Some(effects) = self.state.key_down(keystroke, cfg!(target_os = "macos")) else {
             return false;
         };
         self.apply(effects, cx);
@@ -1125,7 +1131,7 @@ impl Render for TreeView {
                         }
                     };
                     let id = item.id.clone();
-                    let is_selected = tree.state.selected() == Some(&item.id);
+                    let is_selected = tree.state.lead() == Some(&item.id);
                     let decoration = row_decoration(item, cx);
                     let is_group = item.kind == TreeItemKind::Group;
                     let look = style::row(

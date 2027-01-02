@@ -145,7 +145,10 @@ fn requests<'a>(
 fn selection(id: Option<&str>) -> TreeEffect {
     TreeEffect::SelectionChanged {
         provider: OWNER,
-        selected: id.map(str::to_owned),
+        selection: TreeSelection {
+            lead: id.map(str::to_owned),
+            ids: id.map(str::to_owned).into_iter().collect(),
+        },
     }
 }
 
@@ -229,7 +232,7 @@ fn a_provider_takes_what_it_loaded_with_it() {
     let late = response(None, generation, Ok(Default::default()));
     assert_eq!(tree.apply_response(late), None);
     assert_eq!(tree.parent_counts(), (0, 0));
-    assert_eq!(tree.selected(), None);
+    assert_eq!(tree.lead(), None);
     assert!(!tree.is_expanded("a"));
     assert!(tree.rows().is_empty());
 
@@ -279,8 +282,8 @@ fn a_collapsed_group_stays_collapsed_across_a_refresh() {
     answer(&mut tree, None, vec![staged.clone(), item("notes")]);
     answer(&mut tree, Some("staged"), vec![item("file")]);
     assert_eq!(labels(&tree), ["staged", "file", "notes"]);
-    assert!(tree.collapse("staged"));
-    assert!(!tree.collapse("staged"));
+    assert_eq!(tree.collapse("staged"), Some(Vec::new()));
+    assert_eq!(tree.collapse("staged"), None);
     refresh(&mut tree);
     answer(&mut tree, None, vec![staged, item("notes")]);
     answer(&mut tree, Some("staged"), vec![item("file")]);
@@ -308,7 +311,7 @@ fn the_selection_is_reported_once_and_only_while_its_row_is_loaded() {
     refresh(&mut tree);
     let effects = answer(&mut tree, None, items(0..1));
     assert_eq!(effects, [selection(None)]);
-    assert_eq!(tree.selected(), Some("r1"), "kept for when it comes back");
+    assert_eq!(tree.lead(), Some("r1"), "kept for when it comes back");
     refresh(&mut tree);
     let effects = answer(&mut tree, None, items(0..2));
     assert_eq!(effects, [selection(Some("r1"))]);
@@ -322,7 +325,7 @@ fn reveal_expands_unloaded_ancestors_in_turn_then_selects() {
     assert_eq!(requests(&effects), [(some("a"), None, 0)]);
     let effects = answer(&mut tree, Some("a"), vec![folder("b")]);
     assert_eq!(requests(&effects), [(some("b"), None, 0)]);
-    assert_eq!(tree.selected(), None, "b is still loading");
+    assert_eq!(tree.lead(), None, "b is still loading");
     let effects = answer(&mut tree, Some("b"), vec![item("c")]);
     assert_eq!(effects, [selection(Some("c")), TreeEffect::Revealed(2)]);
     assert_eq!(labels(&tree), ["a", "b", "c", "z"]);
@@ -338,7 +341,7 @@ fn reveal_waits_for_a_refresh() {
     assert_eq!(tree.apply_response(late), None);
     answer(&mut tree, None, vec![folder("a")]);
     answer(&mut tree, Some("a"), vec![item("c")]);
-    assert_eq!(tree.selected(), Some("c"));
+    assert_eq!(tree.lead(), Some("c"));
 }
 
 #[test]
@@ -349,7 +352,7 @@ fn reveal_stops_at_a_missing_row_and_never_resumes() {
     answer(&mut tree, Some("a"), vec![folder("b")]);
     tree.invalidate(OWNER.registration, some("a")).unwrap();
     answer(&mut tree, Some("a"), vec![item("missing")]);
-    assert_eq!(tree.selected(), None);
+    assert_eq!(tree.lead(), None);
 }
 
 #[test]
@@ -564,7 +567,7 @@ fn rows_flatten_again_only_when_they_change() {
 }
 
 fn press(tree: &mut TreeState, key: &str) -> Option<Vec<TreeEffect>> {
-    tree.key_down(&Keystroke::parse(key).unwrap())
+    tree.key_down(&Keystroke::parse(key).unwrap(), true)
 }
 
 /// A tree whose root has loaded `rows`.
@@ -700,7 +703,7 @@ fn right_left_and_enter_toggle_a_collapsible_group() {
     ]);
     answer(&mut tree, Some("staged"), vec![item("file")]);
     press(&mut tree, "down").unwrap();
-    assert_eq!(tree.selected(), Some("staged"));
+    assert_eq!(tree.lead(), Some("staged"));
     press(&mut tree, "right").unwrap();
     assert_eq!(labels(&tree), ["staged", "file", "notes"]);
     press(&mut tree, "left").unwrap();
@@ -711,10 +714,6 @@ fn right_left_and_enter_toggle_a_collapsible_group() {
 
 #[test]
 fn arrows_skip_unselectable_rows_and_hand_back_the_edges() {
-    let unselectable = |id: &str| TreeItem {
-        selectable: false,
-        ..item(id)
-    };
     let mut tree = loaded(vec![
         unselectable("title"),
         item("a"),
@@ -722,13 +721,13 @@ fn arrows_skip_unselectable_rows_and_hand_back_the_edges() {
         item("b"),
     ]);
     press(&mut tree, "down").unwrap();
-    assert_eq!(tree.selected(), Some("a"));
+    assert_eq!(tree.lead(), Some("a"));
     assert!(
         press(&mut tree, "down")
             .unwrap()
             .contains(&TreeEffect::Scroll(3))
     );
-    assert_eq!(tree.selected(), Some("b"));
+    assert_eq!(tree.lead(), Some("b"));
     assert!(
         press(&mut tree, "down").is_none(),
         "the last row hands Down back"
@@ -738,19 +737,19 @@ fn arrows_skip_unselectable_rows_and_hand_back_the_edges() {
         press(&mut tree, "up").is_none(),
         "the first row hands Up back"
     );
-    assert_eq!(tree.selected(), Some("a"));
+    assert_eq!(tree.lead(), Some("a"));
 
     // Clicking an unselectable row selects nothing.
     tree.activate("title", TreeGesture::Click);
-    assert_eq!(tree.selected(), Some("a"));
+    assert_eq!(tree.lead(), Some("a"));
 
     // Entering from a neighbor selects the last or first selectable row.
     tree.select_edge(true).unwrap();
-    assert_eq!(tree.selected(), Some("b"));
+    assert_eq!(tree.lead(), Some("b"));
     tree.select_edge(false).unwrap();
-    assert_eq!(tree.selected(), Some("a"));
+    assert_eq!(tree.lead(), Some("a"));
     tree.clear_selection();
-    assert_eq!(tree.selected(), None);
+    assert_eq!(tree.lead(), None);
     assert!(loaded(Vec::new()).select_edge(false).is_none());
 }
 
@@ -760,7 +759,7 @@ fn stale_rows_stay_navigable_during_a_refresh() {
     press(&mut tree, "end").unwrap();
     refresh(&mut tree);
     press(&mut tree, "up").unwrap();
-    assert_eq!(tree.selected(), Some("a"));
+    assert_eq!(tree.lead(), Some("a"));
 }
 
 #[test]
@@ -842,11 +841,11 @@ fn speed_search_jumps_to_the_best_match_and_moves_between_matches() {
             .into(),
     );
     press(&mut tree, "b").unwrap();
-    assert_eq!(tree.selected(), Some("f-banana"));
+    assert_eq!(tree.lead(), Some("f-banana"));
     for key in ["a", "n", "d"] {
         press(&mut tree, key).unwrap();
     }
-    assert_eq!(tree.selected(), Some("f-bandana"));
+    assert_eq!(tree.lead(), Some("f-bandana"));
     assert_eq!(matches(&tree), ("band", vec!["f-bandana"]));
     // The matched text is what the row highlights.
     let ranges = &tree.search().unwrap().ranges["f-bandana"];
@@ -861,7 +860,7 @@ fn speed_search_jumps_to_the_best_match_and_moves_between_matches() {
         ("up", "f-bandana"),
     ] {
         press(&mut tree, key).unwrap();
-        assert_eq!(tree.selected(), Some(selected));
+        assert_eq!(tree.lead(), Some(selected));
     }
     // Rows are highlighted, not filtered out.
     assert_eq!(labels(&tree).len(), 4);
@@ -881,12 +880,12 @@ fn speed_search_ends_on_escape_enter_and_an_empty_query() {
         tree.search().is_some(),
         "a query without matches stays open"
     );
-    assert_eq!(tree.selected(), None);
+    assert_eq!(tree.lead(), None);
     press(&mut tree, "escape").unwrap();
     assert!(tree.search().is_none());
 
     press(&mut tree, "B").unwrap();
-    assert_eq!(tree.selected(), Some("f-beta"));
+    assert_eq!(tree.lead(), Some("f-beta"));
     press(&mut tree, "backspace").unwrap();
     assert!(tree.search().is_none());
 
@@ -930,4 +929,262 @@ fn the_space_below_the_rows_stands_for_the_only_root_that_takes_drops() {
         let space = tree.space_drop_target().map(|item| item.id.as_str());
         assert_eq!(space, expected);
     }
+}
+
+fn unselectable(id: &str) -> TreeItem {
+    TreeItem {
+        selectable: false,
+        ..item(id)
+    }
+}
+
+/// The lead and the selected rows.
+fn selected(tree: &TreeState) -> (Option<&str>, Vec<&str>) {
+    let TreeSelection { lead, ids } = tree.selection();
+    (lead.as_deref(), ids.iter().map(String::as_str).collect())
+}
+
+/// Press `key` as on Windows and Linux.
+fn press_elsewhere(tree: &mut TreeState, key: &str) -> Option<Vec<TreeEffect>> {
+    tree.key_down(&Keystroke::parse(key).unwrap(), false)
+}
+
+#[test]
+fn toggling_adds_and_removes_rows_in_display_order() {
+    let mut tree = loaded(items(0..4));
+    tree.select(some("r2"));
+    assert_eq!(
+        tree.toggle_selected("r0"),
+        Some(TreeEffect::SelectionChanged {
+            provider: OWNER,
+            selection: TreeSelection {
+                lead: some("r0"),
+                ids: vec!["r0".into(), "r2".into()],
+            },
+        })
+    );
+    tree.toggle_selected("r2");
+    assert_eq!(selected(&tree), (Some("r2"), vec!["r0"]));
+    // The next range starts at the toggled row, selected or not.
+    tree.select_range("r3");
+    assert_eq!(selected(&tree), (Some("r3"), vec!["r2", "r3"]));
+}
+
+#[test]
+fn a_range_runs_from_the_anchor_and_skips_unselectable_rows() {
+    let mut tree = loaded(vec![
+        item("a"),
+        unselectable("title"),
+        item("b"),
+        item("c"),
+        item("d"),
+    ]);
+    tree.select_range("b");
+    assert_eq!(selected(&tree), (Some("b"), vec!["b"]), "no anchor yet");
+    tree.select_range("d");
+    assert_eq!(selected(&tree), (Some("d"), vec!["b", "c", "d"]));
+    tree.select_range("a");
+    assert_eq!(selected(&tree), (Some("a"), vec!["a", "b"]));
+
+    tree.toggle_selected("d");
+    tree.add_range("c");
+    assert_eq!(selected(&tree), (Some("c"), vec!["a", "b", "c", "d"]));
+
+    assert_eq!(tree.select_range("title"), None);
+    assert_eq!(tree.toggle_selected("title"), None);
+    assert_eq!(tree.move_lead("title"), None);
+    assert_eq!(selected(&tree), (Some("c"), vec!["a", "b", "c", "d"]));
+}
+
+#[test]
+fn shift_extends_with_the_keyboard_and_an_arrow_selects_one_row_again() {
+    let mut tree = loaded(items(0..4));
+    tree.select(some("r1"));
+    press(&mut tree, "shift-down").unwrap();
+    press(&mut tree, "shift-down").unwrap();
+    assert_eq!(selected(&tree), (Some("r3"), vec!["r1", "r2", "r3"]));
+    assert_eq!(press(&mut tree, "shift-down"), Some(Vec::new()));
+    press(&mut tree, "shift-up").unwrap();
+    assert_eq!(selected(&tree), (Some("r2"), vec!["r1", "r2"]));
+    press(&mut tree, "shift-home").unwrap();
+    assert_eq!(selected(&tree), (Some("r0"), vec!["r0", "r1"]));
+    press(&mut tree, "shift-end").unwrap();
+    assert_eq!(selected(&tree), (Some("r3"), vec!["r1", "r2", "r3"]));
+
+    // At the edge an arrow first reduces the selection, then leaves the tree.
+    press(&mut tree, "down").unwrap();
+    assert_eq!(selected(&tree), (Some("r3"), vec!["r3"]));
+    assert_eq!(press(&mut tree, "down"), None);
+    press(&mut tree, "shift-up").unwrap();
+    press(&mut tree, "up").unwrap();
+    assert_eq!(selected(&tree), (Some("r1"), vec!["r1"]));
+}
+
+#[test]
+fn select_all_takes_the_visible_rows_and_the_platform_modifier() {
+    let mut tree = loaded(vec![unselectable("title"), folder("a"), item("b")]);
+    tree.expand("a");
+    answer(&mut tree, Some("a"), vec![item("c")]);
+    press(&mut tree, "cmd-a").unwrap();
+    assert_eq!(selected(&tree), (Some("a"), vec!["a", "c", "b"]));
+
+    press(&mut tree, "end").unwrap();
+    tree.collapse("a");
+    assert_eq!(press(&mut tree, "ctrl-a"), None);
+    assert_eq!(press_elsewhere(&mut tree, "cmd-a"), None);
+    press_elsewhere(&mut tree, "ctrl-a").unwrap();
+    assert_eq!(selected(&tree), (Some("b"), vec!["a", "b"]));
+}
+
+#[test]
+fn ctrl_moves_and_toggles_the_lead_except_on_macos() {
+    let mut tree = loaded(items(0..4));
+    tree.select(some("r0"));
+    press_elsewhere(&mut tree, "ctrl-down").unwrap();
+    press_elsewhere(&mut tree, "ctrl-down").unwrap();
+    assert_eq!(selected(&tree), (Some("r2"), vec!["r0"]));
+    press_elsewhere(&mut tree, "ctrl-space").unwrap();
+    assert_eq!(selected(&tree), (Some("r2"), vec!["r0", "r2"]));
+    press_elsewhere(&mut tree, "ctrl-end").unwrap();
+    assert_eq!(selected(&tree), (Some("r3"), vec!["r0", "r2"]));
+    assert_eq!(press_elsewhere(&mut tree, "ctrl-down"), Some(Vec::new()));
+
+    assert_eq!(press(&mut tree, "ctrl-space"), None);
+    press(&mut tree, "ctrl-up").unwrap();
+    assert_eq!(selected(&tree), (Some("r2"), vec!["r2"]));
+}
+
+#[test]
+fn enter_activates_a_lone_row_and_leaves_several_alone() {
+    let mut tree = loaded(
+        items(0..3)
+            .into_iter()
+            .map(|row| TreeItem {
+                command: Some("example.activate".into()),
+                ..row
+            })
+            .collect(),
+    );
+    tree.select(some("r0"));
+    tree.toggle_selected("r1");
+    assert_eq!(press(&mut tree, "enter"), Some(Vec::new()));
+    assert_eq!(selected(&tree), (Some("r1"), vec!["r0", "r1"]));
+    tree.toggle_selected("r1");
+    assert_eq!(invoked(&press(&mut tree, "enter").unwrap()).len(), 1);
+    assert_eq!(selected(&tree), (Some("r0"), vec!["r0"]));
+}
+
+#[test]
+fn speed_search_and_reveal_select_one_row() {
+    let mut tree = loaded(vec![item("a"), item("b"), unselectable("title")]);
+    tree.select_all();
+    press(&mut tree, "b").unwrap();
+    assert_eq!(selected(&tree), (Some("b"), vec!["b"]));
+    press(&mut tree, "cmd-a").unwrap();
+    assert!(tree.search().is_none());
+    reveal(&mut tree, &["a"]);
+    assert_eq!(selected(&tree), (Some("a"), vec!["a"]));
+    let effects = reveal(&mut tree, &["title"]);
+    assert_eq!(effects, [TreeEffect::Revealed(2)]);
+    assert_eq!(selected(&tree), (Some("a"), vec!["a"]));
+}
+
+#[test]
+fn a_refresh_restores_missing_rows_unless_the_selection_changed() {
+    let mut tree = loaded(items(0..4));
+    tree.select(some("r0"));
+    tree.select_range("r2");
+    refresh(&mut tree);
+    let effects = answer(&mut tree, None, items(0..1));
+    assert_eq!(effects.len(), 1, "one change, one report");
+    assert_eq!(selected(&tree), (None, vec!["r0"]));
+    refresh(&mut tree);
+    answer(&mut tree, None, items(0..4));
+    assert_eq!(selected(&tree), (Some("r2"), vec!["r0", "r1", "r2"]));
+
+    refresh(&mut tree);
+    answer(&mut tree, None, vec![item("r0"), item("r3")]);
+    tree.toggle_selected("r3");
+    refresh(&mut tree);
+    answer(&mut tree, None, items(0..4));
+    assert_eq!(selected(&tree), (Some("r3"), vec!["r0", "r3"]));
+}
+
+#[test]
+fn a_page_leaves_the_selection_and_extends_the_range_past_it() {
+    let mut tree = tree();
+    answer_page(&mut tree, None, items(0..2), true);
+    tree.select_all();
+    tree.load_more(&None);
+    assert_eq!(answer(&mut tree, None, items(2..4)), []);
+    assert_eq!(selected(&tree), (Some("r0"), vec!["r0", "r1"]));
+    tree.select_range("r3");
+    assert_eq!(selected(&tree).1, ["r0", "r1", "r2", "r3"]);
+}
+
+/// A tree of an open folder `a` with the rows `b` and `c`, then `z`.
+fn with_open_folder(folder: TreeItem) -> TreeState {
+    let mut tree = loaded(vec![folder, item("z")]);
+    tree.expand("a");
+    answer(&mut tree, Some("a"), vec![item("b"), item("c")]);
+    tree
+}
+
+#[test]
+fn collapsing_deselects_the_hidden_rows_and_moves_the_lead_to_the_folder() {
+    let mut tree = with_open_folder(folder("a"));
+    tree.select(some("z"));
+    tree.toggle_selected("c");
+    assert_eq!(tree.collapse("a").unwrap().len(), 1);
+    assert_eq!(selected(&tree), (Some("a"), vec!["z"]));
+    tree.expand("a");
+    assert_eq!(selected(&tree), (Some("a"), vec!["z"]));
+
+    // With nothing else selected, the folder is.
+    tree.select(some("b"));
+    tree.select_range("c");
+    tree.collapse("a");
+    assert_eq!(selected(&tree), (Some("a"), vec!["a"]));
+
+    let mut tree = with_open_folder(TreeItem {
+        selectable: false,
+        ..folder("a")
+    });
+    tree.select(some("b"));
+    tree.collapse("a");
+    assert_eq!(selected(&tree), (None, vec![]));
+}
+
+#[test]
+fn left_and_right_on_the_lead_keep_the_other_rows_selected() {
+    let mut tree = with_open_folder(folder("a"));
+    tree.select(some("z"));
+    tree.toggle_selected("a");
+    press(&mut tree, "left").unwrap();
+    assert_eq!(labels(&tree), ["a", "z"]);
+    press(&mut tree, "right").unwrap();
+    assert_eq!(labels(&tree), ["a", "b", "c", "z"]);
+    assert_eq!(selected(&tree), (Some("a"), vec!["a", "z"]));
+}
+
+#[test]
+fn single_mode_selects_one_row_whatever_the_gesture() {
+    let mut tree = loaded(items(0..4));
+    tree.set_selection_mode(SelectionMode::Single);
+    tree.select(some("r0"));
+    for (row, transition) in [
+        ("r1", TreeState::toggle_selected as fn(&mut _, &_) -> _),
+        ("r2", TreeState::select_range),
+        ("r0", TreeState::add_range),
+        ("r1", TreeState::move_lead),
+    ] {
+        assert_eq!(transition(&mut tree, row), Some(selection(Some(row))));
+    }
+    press(&mut tree, "shift-down").unwrap();
+    assert_eq!(selected(&tree), (Some("r2"), vec!["r2"]));
+    press_elsewhere(&mut tree, "ctrl-down").unwrap();
+    assert_eq!(selected(&tree), (Some("r3"), vec!["r3"]));
+    assert_eq!(press(&mut tree, "shift-down"), None);
+    assert_eq!(press(&mut tree, "cmd-a"), None);
+    assert_eq!(tree.select_all(), None);
 }

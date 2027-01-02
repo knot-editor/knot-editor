@@ -80,15 +80,19 @@ how many are selected, since each one costs a Git call.
 
 ## Checkpoints
 
-### 1. Selection model
+### 1. 🚧 Selection model
 
 - Lead, anchor, and selected set in `TreeState`, with single mode.
 - Transitions for replace, toggle, range, add range, move lead, select all, and
   clear; keyboard handling for the keys above.
 - A refresh keeps missing rows and restores them when they return, as the single
   selection does today. Collapsing a folder drops its hidden rows from the
-  selection and moves the lead to the folder.
+  selection and moves the lead to the folder, which is selected if nothing else
+  is. An unselectable folder takes neither.
 - `SelectionChanged` carries lead and IDs, reported once per change.
+- `reveal` of an unselectable row scrolls to it and leaves the selection.
+- `TreeView` keeps every tree in single mode until checkpoint 3 paints and
+  gestures several rows.
 
 **Implementation context:** `crates/knot-model/src/tree.rs` (`selected`,
 `reported_selection`, `report_selection`, `select`), `tree/keyboard.rs`
@@ -106,7 +110,8 @@ rows, refresh, collapse, paging, and single mode.
 ### 2. Selection API
 
 - `treeSelection()`, the new `onDidChangeSelection` payload, and
-  `selection: "single"`, set by Outline and Welcome.
+  `selection: "single"`, set by Outline and Welcome; it takes effect in
+  checkpoint 3.
 - Remove `selectedTreeItem()` and move its callers. Until their checkpoints,
   explorer and Changes commands are unavailable with several rows.
 
@@ -126,6 +131,7 @@ facade in `crates/knot-host/src/js/knot/{windows,views}.d.ts`, `knot.ts`, and
 
 ### 3. Gestures and painting
 
+- Trees select several rows unless registered with `selection: "single"`.
 - Mouse gestures, selection on release, and the click on empty space.
 - Every selected row paints selected; the lead is marked when several are.
 - Cmd/Ctrl-A reaches a focused tree, past the editor's Select All binding.

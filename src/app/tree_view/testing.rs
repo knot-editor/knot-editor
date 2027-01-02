@@ -4,7 +4,7 @@ use super::*;
 
 impl TreeView {
     pub(crate) fn selected_label(&self) -> Option<String> {
-        Some(self.state.item(self.state.selected()?)?.label.text.clone())
+        Some(self.state.item(self.state.lead()?)?.label.text.clone())
     }
 
     pub(crate) fn activate_row_for_test(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -46,7 +46,7 @@ impl TreeView {
 
     /// The ID of the selected row.
     pub(crate) fn selected_id_for_test(&self) -> Option<String> {
-        self.state.selected().map(str::to_owned)
+        self.state.lead().map(str::to_owned)
     }
 
     pub(crate) fn root_generation(&self) -> u64 {
