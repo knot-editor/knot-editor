@@ -443,8 +443,8 @@ disabled. Action clicks stop propagation so they cannot also activate the row. T
 keyboard by entering
 an action-focus mode on the current row; keyboard navigation indexes the
 rendered rows directly so scrolling stays aligned when a transient loading or
-error row is present. A root invalidation keeps stale rows visible while the
-refetch is pending and reloads group children when the refreshed result arrives,
+error row is present. Only a parent's first load shows a loading row. A root
+invalidation keeps stale rows visible while the refetch is pending and reloads group children when the refreshed result arrives,
 so selection and navigation stay usable during a refresh. Arrows and speed
 search skip rows that are not `selectable`. Up on the first selectable row and
 Down on the last are left unclaimed; in a layout column with continuous

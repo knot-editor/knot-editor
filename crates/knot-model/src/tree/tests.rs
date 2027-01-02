@@ -275,6 +275,24 @@ fn a_root_refresh_keeps_the_rows_and_reloads_groups_but_not_items() {
 }
 
 #[test]
+fn only_a_first_load_shows_a_loading_row() {
+    let mut tree = tree();
+    assert_eq!(tree.rows().len(), 1, "the root loads");
+    let root = vec![group("staged"), group("empty")];
+    answer(&mut tree, None, root.clone());
+    assert_eq!(tree.rows().len(), 4, "each group loads");
+    answer(&mut tree, Some("staged"), vec![item("file")]);
+    answer(&mut tree, Some("empty"), vec![]);
+    assert_eq!(tree.rows().len(), 3);
+
+    refresh(&mut tree);
+    assert_eq!(tree.rows().len(), 3, "the root loads again");
+    answer(&mut tree, None, root);
+    assert!(tree.is_loading());
+    assert_eq!(tree.rows().len(), 3, "the groups load again");
+}
+
+#[test]
 fn a_collapsed_group_stays_collapsed_across_a_refresh() {
     let mut staged = group("staged");
     staged.collapsible_state = TreeCollapsibleState::Expanded;

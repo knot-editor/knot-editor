@@ -81,6 +81,8 @@ struct ChildrenState {
     items: Vec<Rc<TreeItem>>,
     generation: u64,
     loading: bool,
+    /// Whether the provider has answered, even with no rows.
+    loaded: bool,
     /// Whether the last request, still running or failed, was for the rows
     /// after the loaded ones rather than for all of them.
     paging: bool,
@@ -341,6 +343,7 @@ impl TreeState {
         state.loading = false;
         match loaded {
             Ok((items, more)) => {
+                state.loaded = true;
                 for item in &items {
                     if item.collapsible_state != TreeCollapsibleState::Expanded {
                         continue;

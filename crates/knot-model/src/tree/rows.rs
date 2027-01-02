@@ -22,8 +22,8 @@ pub enum VisibleRow {
     Draft { icon: Option<IconRef>, depth: usize },
     /// What is wrong with the text of an edit, under its row.
     EditMessage { message: String, depth: usize },
-    /// The end of a parent's children that are loading, failed to load, or
-    /// have more to load.
+    /// The end of a parent's children that are loading for the first time,
+    /// failed to load, or have more to load.
     End {
         parent_id: Option<String>,
         depth: usize,
@@ -152,7 +152,9 @@ impl Rows {
         if state.more && !state.loading && state.error.is_none() {
             self.pages.push((self.rows.len(), key.clone()));
         }
-        if state.loading || state.more || state.error.is_some() {
+        // Loading again what is already shown adds no row, which would shift
+        // the ones below for a moment.
+        if (state.loading && !state.loaded) || state.more || state.error.is_some() {
             self.rows.push(VisibleRow::End {
                 parent_id: key,
                 depth,
