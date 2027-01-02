@@ -76,7 +76,7 @@ hold the analyses that support some items.
 
 ## Bugs
 
-- **B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure**
+- **B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure** 🚧
   - Depends on: none
   - Description: Three turn-lifecycle bugs live in
     `crates/knot-host/src/engine/capsule.rs`: `reject_pending_for_root` removes
@@ -88,6 +88,7 @@ hold the analyses that support some items.
     abort-listener rejections in `local_state.rejections`. Fix all three and
     cover them with targeted `knot-host` tests
     ([report](reports/architecture-review.md#state-machine-bugs-and-foreground-blocking)).
+    [Plan](plans/b008-isolate-races.md).
 
 - **B009 — Extension unload blocks the UI thread on V8 teardown**
   - Depends on: none
