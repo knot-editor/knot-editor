@@ -1,11 +1,13 @@
-import { commands, documents, keymaps, settings, windows, workspaces } from "knot";
+import { commands, documents, keymaps, settings, uris, windows, workspaces } from "knot";
 import type { CommandContext, DocumentId, JsonValue, ViewNodeInfo, WindowTarget } from "knot";
+import { describe, report } from "./actions.js";
 import { activeFile, revealFile } from "./reveal.js";
 import { splitIn } from "./chains.js";
 import {
   ACTIVATE,
   JOIN_CHAIN,
   OPEN_FOLDER,
+  OPEN_SELECTION,
   folderOf,
   parseRowId,
   REVEAL_ACTIVE,
@@ -52,6 +54,21 @@ async function openRow({ target, arguments: args }: CommandContext) {
     case "middleClick":
       await documents.open(uri, { target: window, focus: false });
       break;
+  }
+}
+
+/** Opens the files among the selected rows, whose arguments it receives; a
+ * folder has none. One that fails is reported and the rest continue. */
+async function openSelection({ target, arguments: args }: CommandContext) {
+  if (!Array.isArray(args)) return commands.unavailable();
+  for (const row of args) {
+    const uri = object(row)?.uri;
+    if (typeof uri !== "string") continue;
+    try {
+      await documents.open(uri, { target: target.windowTarget });
+    } catch (error) {
+      await report(`Cannot open ${uris.name(uri)}: ${describe(error)}`);
+    }
   }
 }
 
@@ -131,6 +148,7 @@ export async function registerCommands(state: ExplorerState) {
     if (typeof uri === "string") await documents.open(uri);
   }, { palette: false });
   await commands.registerForView(VIEW_ID, ACTIVATE, openRow);
+  await commands.register(OPEN_SELECTION, openSelection, { palette: false });
   await commands.register(SPLIT_CHAIN, (ctx) => changeChain(ctx, state, true), { icon: "explorer.compact-folders", palette: false });
   await commands.register(JOIN_CHAIN, (ctx) => changeChain(ctx, state, false), { icon: "explorer.compact-folders", palette: false });
   await commands.register(OPEN_FOLDER, openFolder, {

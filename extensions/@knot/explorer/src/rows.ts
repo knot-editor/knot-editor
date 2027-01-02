@@ -6,6 +6,7 @@ import { followChain, type Chain, type ChainEntry } from "../../../lib/tree/src/
 
 export const VIEW_ID = "builtin.explorer";
 export const ACTIVATE = "explorer.activate";
+export const OPEN_SELECTION = "explorer.open-selection";
 export const REVEAL_ACTIVE = "explorer.reveal-active-file";
 export const OPEN_FOLDER = "explorer.open-folder";
 export const OPEN_FOLDER_ROW = "explorer.open-folder-row";
@@ -25,7 +26,7 @@ export const JOIN_CHAIN = "explorer.join-chain";
 /** What a row's context menu offers before the resource items: new items in
  * a folder, clipboard and rename and delete for anything but a root, and, on
  * a joined row, splitting its chain (or, on the top of a split chain, joining
- * it). */
+ * it). Only cut, copy, and delete take several rows. */
 function menuActions(id: string, folder: boolean, root: boolean, chain: ChainChange | null = null): TreeAction[] {
   const action = (
     group: string,
@@ -39,6 +40,10 @@ function menuActions(id: string, folder: boolean, root: boolean, chain: ChainCha
     menuOnly: true,
     group,
   });
+  const multiple = (group: string, label: string, command: string): TreeAction => ({
+    ...action(group, label, command),
+    multiple: true,
+  });
   return [
     ...(folder ? [action("1_new", "New File…", NEW_FILE), action("1_new", "New Folder…", NEW_FOLDER)] : []),
     ...(chain === null
@@ -49,9 +54,9 @@ function menuActions(id: string, folder: boolean, root: boolean, chain: ChainCha
             folders: chain.folders.join("\n"),
           }),
         ]),
-    ...(root ? [] : [action("3_clipboard", "Cut", CUT), action("3_clipboard", "Copy", COPY)]),
+    ...(root ? [] : [multiple("3_clipboard", "Cut", CUT), multiple("3_clipboard", "Copy", COPY)]),
     action("3_clipboard", "Paste", PASTE),
-    ...(root ? [] : [action("5_modify", "Rename…", RENAME), action("5_modify", "Delete…", DELETE)]),
+    ...(root ? [] : [action("5_modify", "Rename…", RENAME), multiple("5_modify", "Delete…", DELETE)]),
   ];
 }
 

@@ -1,7 +1,8 @@
 // New File, New Folder, Rename, and Delete: inline editing on the row they
 // act on, then the file operation, then the tree follows.
 import { commands, documents, errorCode, files, keymaps, platform, uris, workbench, workspaces } from "knot";
-import type { CommandContext, JsonValue, WindowTarget } from "knot";
+import type { CommandContext, JsonValue, WindowTarget, WorkspaceRoot } from "knot";
+import { withoutNested } from "../../../lib/tree/src/nested.js";
 import { pathSegments, renameSelection } from "./names.js";
 import { chainLister } from "./chains.js";
 import { activeFile, revealFile } from "./reveal.js";
@@ -68,10 +69,26 @@ export async function rowFor(state: ExplorerState, ctx: CommandContext, selected
   return path === null ? null : path[path.length - 1]!;
 }
 
-/** Whether the row is a root of the window. */
-async function isRoot(window: WindowTarget, id: string): Promise<boolean> {
-  const { root, uri } = parseRowId(id);
-  return (await rootsOf(window)).some((candidate) => candidate.id === root && uris.trim(candidate.uri) === uris.trim(uri));
+/** The root a row is shown under, and its URI. */
+export type Row = ReturnType<typeof parseRowId>;
+
+/** The rows a command that takes several acts on: the ones its array of
+ * arguments names, else the selected ones, else the one of `rowFor`. */
+export async function rowsFor(state: ExplorerState, ctx: CommandContext, selected: boolean): Promise<Row[]> {
+  if (Array.isArray(ctx.arguments)) {
+    return ctx.arguments.map(idArgument).filter((id) => id !== null).map(parseRowId);
+  }
+  if (selected && ctx.arguments === null) {
+    const { ids } = await workbench.treeSelection(ctx.target);
+    if (ids.length > 0) return ids.map(parseRowId);
+  }
+  const id = await rowFor(state, ctx, selected);
+  return id === null ? [] : [parseRowId(id)];
+}
+
+/** Whether the row is one of `roots`. */
+function isRoot(roots: readonly WorkspaceRoot[], { root, uri }: Row): boolean {
+  return roots.some((candidate) => candidate.id === root && uris.trim(candidate.uri) === uris.trim(uri));
 }
 
 /** Run an edit once the row it needs is loaded, showing the explorer first. */
@@ -140,7 +157,7 @@ async function create(state: ExplorerState, ctx: CommandContext, directory: bool
 async function rename(state: ExplorerState, ctx: CommandContext, selected: boolean) {
   const window = ctx.target.windowTarget;
   const id = await rowFor(state, ctx, selected);
-  if (id === null || (await isRoot(window, id))) return commands.unavailable();
+  if (id === null || isRoot(await rootsOf(window), parseRowId(id))) return commands.unavailable();
   const { root, uri } = parseRowId(id);
   const stat = await files.stat(uri);
   if (stat === null) return report(`${uris.name(uri)} no longer exists`);
@@ -174,29 +191,49 @@ async function rename(state: ExplorerState, ctx: CommandContext, selected: boole
 
 async function remove(state: ExplorerState, ctx: CommandContext, selected: boolean, confirm: boolean) {
   const window = ctx.target.windowTarget;
-  const id = await rowFor(state, ctx, selected);
-  if (id === null || (await isRoot(window, id))) return commands.unavailable();
-  const { root, uri } = parseRowId(id);
-  const name = uris.name(uri);
-  const stat = await files.stat(uri);
-  if (stat === null) return report(`${name} no longer exists`);
+  const rows = await rowsFor(state, ctx, selected);
+  const roots = await rootsOf(window);
+  if (rows.length === 0 || rows.some((row) => isRoot(roots, row))) return commands.unavailable();
+  const found: { readonly row: Row; readonly folder: boolean }[] = [];
+  for (const row of withoutNested(rows, ({ uri }) => uri)) {
+    const stat = await files.stat(row.uri);
+    if (stat === null) await report(`${uris.name(row.uri)} no longer exists`);
+    else found.push({ row, folder: stat.kind === "directory" });
+  }
+  if (found.length === 0) return;
   if (confirm) {
-    const answer = await workbench.showConfirmation({
-      title: `Delete ${name}?`,
-      message:
-        stat.kind === "directory"
-          ? `${name} and everything in it will move to the Trash.`
-          : `${name} will move to the Trash.`,
-      confirmLabel: "Move to Trash",
-    });
+    const folder = found.some((entry) => entry.folder);
+    const name = uris.name(found[0]!.row.uri);
+    const answer = await workbench.showConfirmation(
+      found.length === 1
+        ? {
+            title: `Delete ${name}?`,
+            message: folder ? `${name} and everything in it will move to the Trash.` : `${name} will move to the Trash.`,
+            confirmLabel: "Move to Trash",
+          }
+        : {
+            title: `Delete ${found.length} items?`,
+            message: folder
+              ? "The selected items and everything in them will move to the Trash."
+              : "The selected files will move to the Trash.",
+            confirmLabel: "Move to Trash",
+          },
+    );
     if (answer.kind !== "confirmed") return;
   }
-  try {
-    await files.delete(uri);
-  } catch (error) {
-    return report(`Cannot delete ${name}: ${describe(error)}`);
+  // By row ID, each folder that lost an entry.
+  const changed = new Map<string, Row>();
+  for (const { row } of found) {
+    try {
+      await files.delete(row.uri);
+    } catch (error) {
+      await report(`Cannot delete ${uris.name(row.uri)}: ${describe(error)}`);
+      continue;
+    }
+    const folder = folderOf(row.uri);
+    changed.set(rowId(row.root, folder), { root: row.root, uri: folder });
   }
-  await refreshFolder(state, window, root, folderOf(uri));
+  for (const { root, uri } of changed.values()) await refreshFolder(state, window, root, uri);
 }
 
 export async function registerActions(state: ExplorerState) {
@@ -205,8 +242,8 @@ export async function registerActions(state: ExplorerState) {
     [NEW_FILE, "New File…", "Create a file in the selected folder of the explorer.", (ctx, selected) => create(state, ctx, false, selected)],
     [NEW_FOLDER, "New Folder…", "Create a folder in the selected folder of the explorer.", (ctx, selected) => create(state, ctx, true, selected)],
     [RENAME, "Rename…", "Rename the selected file or folder of the explorer.", (ctx, selected) => rename(state, ctx, selected)],
-    [DELETE, "Delete…", "Move the selected file or folder of the explorer to the Trash.", (ctx, selected) => remove(state, ctx, selected, true)],
-    [DELETE_NOW, "Delete Without Confirmation", "Move the selected file or folder of the explorer to the Trash without asking first.", (ctx, selected) => remove(state, ctx, selected, false)],
+    [DELETE, "Delete…", "Move the selected files and folders of the explorer to the Trash.", (ctx, selected) => remove(state, ctx, selected, true)],
+    [DELETE_NOW, "Delete Without Confirmation", "Move the selected files and folders of the explorer to the Trash without asking first.", (ctx, selected) => remove(state, ctx, selected, false)],
   ];
   for (const [name, title, description, run] of definitions) {
     // The global handler serves the palette, acting on the active file; the

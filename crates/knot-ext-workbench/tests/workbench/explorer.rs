@@ -809,6 +809,50 @@ fn a_document_saved_under_a_new_name_is_selected_in_the_explorer(cx: &mut TestAp
 }
 
 #[gpui::test]
+fn several_selected_rows_are_opened_moved_and_deleted_together(cx: &mut TestAppContext) {
+    let directory = fixture();
+    let explorer = Explorer::start_windowed(&[&directory.path().join("app")], cx);
+    explorer.wait_for_labels(&["app", "docs", "src", "README.md"], cx);
+    let (window, tree) = (&explorer.window, &explorer.tree);
+    let exists = |path: &str| directory.path().join("app").join(path).exists();
+    let row = |label: &str, cx: &mut TestAppContext| tree.row_id(label, cx).unwrap();
+    tree.gesture("src", "click", cx);
+    explorer.wait_for_labels(
+        &[
+            "app",
+            "docs",
+            "src",
+            "a9.rs",
+            "a10.rs",
+            "main.rs",
+            "README.md",
+        ],
+        cx,
+    );
+
+    let (docs, a9, main) = (row("docs", cx), row("a9.rs", cx), row("main.rs", cx));
+    tree.press_on(&[&docs, &a9, &main], "enter", cx);
+    wait_until(cx, |cx| {
+        window.document_tabs(cx) == [("a9.rs".to_owned(), false), ("main.rs".to_owned(), false)]
+    });
+
+    let readme = row("README.md", cx);
+    tree.press_on(&[&a9, &readme], "secondary-x", cx);
+    tree.press_on(&[&docs], "secondary-v", cx);
+    wait_until(cx, |_| exists("docs/a9.rs") && exists("docs/README.md"));
+    assert!(!exists("src/a9.rs") && !exists("README.md"));
+    wait_until_eq(cx, |cx| tree.selected(cx), Some("README.md".to_owned()));
+
+    // The file goes with its folder, so there is one item to confirm besides.
+    let (src, guide) = (row("src", cx), row("guide.md", cx));
+    tree.press_on(&[&guide, &src, &main], "delete", cx);
+    wait_until(cx, |cx| cx.has_pending_prompt());
+    cx.simulate_prompt_answer("Move to Trash");
+    explorer.wait_for_labels(&["app", "docs", "a9.rs", "README.md"], cx);
+    assert!(!exists("src") && !exists("docs/guide.md"));
+}
+
+#[gpui::test]
 fn a_copy_made_while_a_cut_is_pasted_stays_to_paste_next(cx: &mut TestAppContext) {
     let directory = fixture();
     write(directory.path(), "app/assets/logo.svg", "logo");

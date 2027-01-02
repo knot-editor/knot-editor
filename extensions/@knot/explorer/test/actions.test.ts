@@ -4,7 +4,7 @@ import type { WindowTarget } from "knot";
 import * as host from "knot/testing";
 import { start } from "../src/extension.js";
 import {
-  COPY, CUT, DELETE, DROP, DROP_FILES, NEW_FILE, NEW_FOLDER, OPEN_FOLDER, PASTE, RENAME, REVEAL_ACTIVE, VIEW_ID, parseRowId, rowId,
+  COPY, CUT, DELETE, DELETE_NOW, DROP, DROP_FILES, NEW_FILE, NEW_FOLDER, OPEN_FOLDER, PASTE, RENAME, REVEAL_ACTIVE, VIEW_ID, parseRowId, rowId,
 } from "../src/rows.js";
 import { copyName, pathSegments, renameSelection } from "../src/names.js";
 
@@ -87,26 +87,110 @@ test("Delete asks first and moves the entry away only when confirmed", async () 
   const readme = (await rows(rootRow)).find((item) => item.label === "README.md")!;
   const api = await import("knot");
   host.answer("showConfirmation", { kind: "dismissed" });
-  await host.run(DELETE, { arguments: { id: readme.id } });
+  await host.run(DELETE, { arguments: [{ id: readme.id }] });
   assert.equal((await api.files.stat(`${ROOT}/README.md`))?.kind, "file");
   host.answer("showConfirmation", { kind: "confirmed" });
-  await host.run(DELETE, { arguments: { id: readme.id } });
+  await host.run(DELETE, { arguments: [{ id: readme.id }] });
   assert.equal(await api.files.stat(`${ROOT}/README.md`), null);
   assert.ok(host.view(VIEW_ID).invalidated.some((call) => call.parent === rootRow));
 });
 
-test("a command in the view takes the selected row, and is unavailable with several", async () => {
+test("a command in the view takes the selected row, and those for one row are unavailable with several", async () => {
   const [src, readme] = await rows(rootRow);
   const api = await import("knot");
   host.answer("showConfirmation", { kind: "confirmed" });
+  await host.run(COPY, { arguments: [{ id: readme!.id }] });
   await host.selectTreeItems(VIEW_ID, window, [src!.id, readme!.id]);
-  for (const command of [DELETE, RENAME, CUT, COPY, PASTE, NEW_FILE]) {
+  for (const command of [RENAME, PASTE, NEW_FILE, NEW_FOLDER]) {
     assert.equal(await host.run(command, { view: VIEW_ID }), "unavailable", command);
   }
   await host.selectTreeItems(VIEW_ID, window, [readme!.id]);
   assert.equal(await host.run(DELETE, { view: VIEW_ID }), "completed");
   assert.equal(await api.files.stat(`${ROOT}/README.md`), null);
   assert.equal((await api.files.stat(`${ROOT}/src`))?.kind, "directory");
+});
+
+/** The ID of the row of `path`, relative to the root. */
+const at = (path: string) => rowId(rootId, `${ROOT}/${path}`);
+
+const exists = async (path: string) => (await (await import("knot")).files.stat(`${ROOT}/${path}`)) !== null;
+
+const messages = () => host.notices().map((notice) => notice.message);
+
+test("only cut, copy, and delete are offered for several rows", async () => {
+  const [src] = await rows(rootRow);
+  const multiple = src?.actions?.filter((action) => action.multiple).map((action) => action.command);
+  assert.deepEqual(multiple, [CUT, COPY, DELETE]);
+});
+
+test("Delete asks once for several rows, counting a folder and what is in it as one", async () => {
+  host.seedFile(`${ROOT}/a.txt`, "a");
+  host.answer("showConfirmation", { kind: "confirmed" });
+  await host.selectTreeItems(VIEW_ID, window, [at("src"), at("src/main.ts"), at("README.md")]);
+  assert.equal(await host.run(DELETE, { view: VIEW_ID }), "completed");
+  const asked = host.prompts().filter((entry) => entry.kind === "showConfirmation");
+  assert.deepEqual(asked.map((entry) => (entry.options as { title: string }).title), ["Delete 2 items?"]);
+  assert.deepEqual([await exists("src"), await exists("README.md"), await exists("a.txt")], [false, false, true]);
+  assert.deepEqual(messages(), []);
+});
+
+test("Delete reports an entry that fails or is gone and deletes the rest", async () => {
+  host.seedFile(`${ROOT}/a.txt`, "a");
+  host.failNext("files.delete", "ProviderFailure");
+  await host.run(DELETE_NOW, { arguments: ["gone.txt", "README.md", "a.txt"].map((path) => ({ id: at(path) })) });
+  assert.deepEqual(messages(), ["gone.txt no longer exists", "Cannot delete README.md: ProviderFailure"]);
+  assert.deepEqual([await exists("README.md"), await exists("a.txt")], [true, false]);
+});
+
+test("a selection with a root is neither deleted, cut, nor copied", async () => {
+  await host.selectTreeItems(VIEW_ID, window, [rootRow, at("README.md")]);
+  for (const command of [DELETE, DELETE_NOW, CUT, COPY]) {
+    assert.equal(await host.run(command, { view: VIEW_ID }), "unavailable", command);
+  }
+  assert.equal(await exists("README.md"), true);
+});
+
+test("Copy and Paste duplicate several rows in one folder, without nested ones", async () => {
+  host.seedFile(`${ROOT}/docs/guide.md`, "guide");
+  await host.selectTreeItems(VIEW_ID, window, [at("src"), at("src/main.ts"), at("README.md")]);
+  await host.run(COPY, { view: VIEW_ID });
+  await host.run(PASTE, { arguments: { id: at("docs") } });
+  assert.deepEqual(
+    [await exists("docs/src/main.ts"), await exists("docs/README.md"), await exists("docs/main.ts"), await exists("src/main.ts")],
+    [true, true, false, true],
+  );
+  assert.equal(host.view(VIEW_ID).reveals.length, 1);
+  assert.equal(host.view(VIEW_ID).reveals.at(-1)?.at(-1), at("docs/README.md"));
+  // What was copied can be pasted again.
+  await host.run(PASTE, { arguments: { id: at("docs") } });
+  assert.equal(await exists("docs/README%20copy.md"), true);
+});
+
+test("a cut entry that cannot move is reported and stays cut, and the rest move", async () => {
+  host.seedFile(`${ROOT}/a.txt`, "a");
+  host.seedFile(`${ROOT}/b.txt`, "b");
+  host.seedFile(`${ROOT}/src/README.md`, "other");
+  await host.selectTreeItems(VIEW_ID, window, ["README.md", "a.txt", "b.txt"].map(at));
+  await host.run(CUT, { view: VIEW_ID });
+  await host.run(DELETE_NOW, { arguments: [{ id: at("b.txt") }] });
+  await host.run(PASTE, { arguments: { id: at("src") } });
+  assert.deepEqual(messages(), ["README.md already exists in the destination", "b.txt no longer exists"]);
+  assert.deepEqual([await exists("README.md"), await exists("src/a.txt")], [true, true]);
+
+  host.seedFile(`${ROOT}/docs/guide.md`, "guide");
+  await host.run(PASTE, { arguments: { id: at("docs") } });
+  assert.deepEqual([await exists("README.md"), await exists("docs/README.md")], [false, true]);
+  assert.equal(messages().length, 2);
+  assert.equal(await host.run(PASTE, { arguments: { id: at("docs") } }), "unavailable");
+});
+
+test("Enter on several rows opens the files among them", async () => {
+  const command = host.view(VIEW_ID).contribution.openSelection!;
+  host.failNext("documents.open", "ResourceNotFound");
+  const row = (path: string) => ({ uri: `${ROOT}/${path}` });
+  await host.run(command, { view: VIEW_ID, arguments: [null, row("gone.txt"), row("src/main.ts"), row("README.md")] });
+  assert.deepEqual(host.opens().map((open) => open.uri), [`${ROOT}/src/main.ts`, `${ROOT}/README.md`]);
+  assert.deepEqual(messages(), ["Cannot open gone.txt: ResourceNotFound"]);
 });
 
 test("a command on several rows of another tree does not fall back to the active file", async () => {
@@ -121,7 +205,7 @@ test("a command on several rows of another tree does not fall back to the active
 
 test("a root is neither renamed nor deleted, and F2 and Delete are bound in the view", async () => {
   assert.equal(await host.run(RENAME, { arguments: { id: rootRow } }), "unavailable");
-  assert.equal(await host.run(DELETE, { arguments: { id: rootRow } }), "unavailable");
+  assert.equal(await host.run(DELETE, { arguments: [{ id: rootRow }] }), "unavailable");
   const bound = host.bindings().filter((binding) => binding.view === VIEW_ID).map((binding) => [binding.key, binding.command]);
   assert.ok(bound.some(([key, command]) => key === "f2" && command === RENAME));
   assert.ok(bound.some(([key, command]) => key === "delete" && command === DELETE));
@@ -134,7 +218,7 @@ test("Copy then Paste duplicates a file, picking name copy when the name is take
   const src = (await rows(rootRow)).find((item) => item.label === "src")!;
   assert.equal(await host.run(PASTE, { arguments: { id: rootRow } }), "unavailable");
 
-  await host.run(COPY, { arguments: { id: readme.id } });
+  await host.run(COPY, { arguments: [{ id: readme.id }] });
   await host.run(PASTE, { arguments: { id: src.id } });
   assert.equal(await api.files.readText(`${ROOT}/src/README.md`), "readme");
   await host.run(PASTE, { arguments: { id: rootRow } });
@@ -148,12 +232,12 @@ test("Copy then Paste duplicates a file, picking name copy when the name is take
 test("Copy duplicates a folder, and Cut moves an entry once", async () => {
   const api = await import("knot");
   const src = (await rows(rootRow)).find((item) => item.label === "src")!;
-  await host.run(COPY, { arguments: { id: src.id } });
+  await host.run(COPY, { arguments: [{ id: src.id }] });
   await host.run(PASTE, { arguments: { id: rootRow } });
   assert.equal(await api.files.readText(`${ROOT}/src%20copy/main.ts`), "main");
 
   const readme = (await rows(rootRow)).find((item) => item.label === "README.md")!;
-  await host.run(CUT, { arguments: { id: readme.id } });
+  await host.run(CUT, { arguments: [{ id: readme.id }] });
   await host.run(PASTE, { arguments: { id: src.id } });
   assert.equal(await api.files.stat(`${ROOT}/README.md`), null);
   assert.equal(await api.files.readText(`${ROOT}/src/README.md`), "readme");
@@ -165,12 +249,12 @@ test("Cut refuses a taken name, and a root can be neither cut nor copied", async
   host.seedFile(`${ROOT}/src/README.md`, "other");
   const readme = (await rows(rootRow)).find((item) => item.label === "README.md")!;
   const src = (await rows(rootRow)).find((item) => item.label === "src")!;
-  await host.run(CUT, { arguments: { id: readme.id } });
+  await host.run(CUT, { arguments: [{ id: readme.id }] });
   await host.run(PASTE, { arguments: { id: src.id } });
   assert.equal(await api.files.readText(`${ROOT}/README.md`), "readme");
   assert.equal(await api.files.readText(`${ROOT}/src/README.md`), "other");
-  assert.equal(await host.run(CUT, { arguments: { id: rootRow } }), "unavailable");
-  assert.equal(await host.run(COPY, { arguments: { id: rootRow } }), "unavailable");
+  assert.equal(await host.run(CUT, { arguments: [{ id: rootRow }] }), "unavailable");
+  assert.equal(await host.run(COPY, { arguments: [{ id: rootRow }] }), "unavailable");
 });
 
 test("the resource menu reveals a file in the explorer anywhere but the explorer", () => {

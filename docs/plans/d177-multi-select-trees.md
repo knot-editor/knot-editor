@@ -144,7 +144,7 @@ way:
 - Explorer commands run from another tree with several rows selected are
   unavailable, rather than acting on the active file.
 
-### 6. Explorer commands
+### 6. 🚧 Explorer commands
 
 - Delete (one confirmation naming the count), Cut, and Copy on the selection,
   without nested rows and refusing roots; Enter opens every selected file.

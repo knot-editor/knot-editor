@@ -17,7 +17,7 @@ export interface ExplorerState {
    * its rows gives way to it. */
   readonly reveals: Map<WindowTarget, number>;
   /** What Copy or Cut last took, which Paste duplicates or moves. */
-  taken: { readonly uri: string; readonly cut: boolean } | null;
+  taken: { readonly uris: readonly string[]; readonly cut: boolean } | null;
 }
 
 export interface ChainLink {

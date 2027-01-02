@@ -2,7 +2,7 @@ import { icons, settings, uris, workbench, workspaces } from "knot";
 import type { TreeAction } from "knot";
 import { followChain } from "../../../lib/tree/src/compact.js";
 import { chainEntry, chainLister, listChains, recordChain, visibleEntries } from "./chains.js";
-import { DROP, DROP_FILES, NEW_FILE, NEW_FOLDER, REVEAL_ACTIVE } from "./rows.js";
+import { DROP, DROP_FILES, NEW_FILE, NEW_FOLDER, OPEN_SELECTION, REVEAL_ACTIVE } from "./rows.js";
 import { AUTO_REVEAL, COMPACT_FOLDERS } from "./settings.js";
 import { entryItem, compareEntries, openFolderItem, parseRowId, rootItem, VIEW_ID } from "./rows.js";
 import { loadedIn, type ExplorerState } from "./state.js";
@@ -75,6 +75,7 @@ export async function registerTree(state: ExplorerState) {
     },
     drop: DROP,
     dropFiles: DROP_FILES,
+    openSelection: OPEN_SELECTION,
     placement: { location: "leftTop", order: 0 },
     actions: await toolbar(),
   });

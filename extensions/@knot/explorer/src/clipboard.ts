@@ -1,23 +1,19 @@
-// Copy, Cut, and Paste of a file or folder, and drops onto rows.
+// Copy, Cut, and Paste of files and folders, and drops onto rows.
 import { commands, files, keymaps, platform, uris } from "knot";
-import type { CommandContext, WindowTarget } from "knot";
-import { describe, object, report, rootsOf, rowFor, showCreated } from "./actions.js";
+import type { CommandContext, JsonValue, WindowTarget } from "knot";
+import { withoutNested } from "../../../lib/tree/src/nested.js";
+import { describe, object, report, rootsOf, rowFor, rowsFor, showCreated, type Row } from "./actions.js";
 import { copyName } from "./names.js";
-import { COPY, CUT, DROP, DROP_FILES, folderOf, parseRowId, PASTE, rowId, VIEW_ID } from "./rows.js";
+import { COPY, CUT, DROP, DROP_FILES, folderOf, parseRowId, PASTE, VIEW_ID } from "./rows.js";
 import type { ExplorerState } from "./state.js";
 import { refreshFolder } from "./watch.js";
 
-/** The row a command acts on and its URI, or null when nothing is selected. */
-async function rowOf(state: ExplorerState, ctx: CommandContext, selected: boolean) {
-  const id = await rowFor(state, ctx, selected);
-  return id === null ? null : { id, ...parseRowId(id) };
-}
-
 async function take(state: ExplorerState, ctx: CommandContext, selected: boolean, cut: boolean) {
-  const row = await rowOf(state, ctx, selected);
+  const rows = await rowsFor(state, ctx, selected);
   const roots = await rootsOf(ctx.target.windowTarget);
-  if (row === null || roots.some((root) => uris.trim(root.uri) === uris.trim(row.uri))) return commands.unavailable();
-  state.taken = { uri: row.uri, cut };
+  const isRoot = ({ uri }: Row) => roots.some((root) => uris.trim(root.uri) === uris.trim(uri));
+  if (rows.length === 0 || rows.some(isRoot)) return commands.unavailable();
+  state.taken = { uris: withoutNested(rows, ({ uri }) => uri).map(({ uri }) => uri), cut };
 }
 
 /** The first free name for `name` in `directory`: itself, else its copies. */
@@ -32,67 +28,90 @@ async function paste(state: ExplorerState, ctx: CommandContext, selected: boolea
   const taken = state.taken;
   if (taken === null) return commands.unavailable();
   const window = ctx.target.windowTarget;
-  const roots = await rootsOf(window);
-  let row = await rowOf(state, ctx, selected);
+  const id = await rowFor(state, ctx, selected);
+  let row = id === null ? null : parseRowId(id);
   if (row === null) {
-    const [first] = roots;
+    const [first] = await rootsOf(window);
     if (first === undefined) return report("Open a folder first");
-    row = { id: rowId(first.id, first.uri), root: first.id, uri: first.uri };
+    row = { root: first.id, uri: first.uri };
   }
   // A file's pasted sibling goes beside it.
   const directory = (await files.stat(row.uri))?.kind === "file" ? folderOf(row.uri) : row.uri;
-  const source = await files.stat(taken.uri);
-  const name = uris.name(taken.uri);
+  const results = await transfer(state, window, row.root, taken.uris, directory, taken.cut);
   // A copy or cut made meanwhile replaces what this paste took.
-  if (source === null) {
-    if (state.taken === taken) state.taken = null;
-    return report(`${name} no longer exists`);
-  }
-  if (await transfer(state, window, row.root, taken.uri, source.kind === "directory", directory, taken.cut)) {
-    if (taken.cut && state.taken === taken) state.taken = null;
-  }
+  if (state.taken !== taken) return;
+  // What is gone cannot be pasted again, nor what a cut already moved.
+  const left = taken.uris.filter((_, index) => {
+    const result = results[index];
+    return result !== "missing" && !(taken.cut && result === "done");
+  });
+  state.taken = left.length === 0 ? null : { uris: left, cut: taken.cut };
 }
 
+/** What became of an entry to move or copy; `kept` left it where it was. */
+type Result = "done" | "kept" | "missing";
+
 /**
- * Moves or copies `sourceUri` into `directory`, then shows the result under
- * `root`. A copy takes the first free name; a move refuses a taken one.
- * Returns whether something was moved or copied.
+ * Moves or copies `sources` into `directory`, then selects the last result
+ * under `root`. One that fails is reported and the rest continue. Returns the
+ * result of each source.
  */
 async function transfer(
   state: ExplorerState,
   window: WindowTarget,
   root: string,
-  sourceUri: string,
-  isDirectory: boolean,
+  sources: readonly string[],
   directory: string,
   move: boolean,
-): Promise<boolean> {
-  const name = uris.name(sourceUri);
-  if (isDirectory && uris.contains(sourceUri, directory)) {
-    await report(`Cannot put ${name} into itself`);
-    return false;
-  }
-  try {
-    if (move) {
-      if (folderOf(sourceUri) === uris.trim(directory)) return false;
-      const target = uris.join(directory, name);
-      if ((await files.stat(target)) !== null) {
-        await report(`${name} already exists in the destination`);
-        return false;
+): Promise<Result[]> {
+  const results: Result[] = [];
+  const changed = new Set<string>();
+  let last: string | null = null;
+  for (const source of sources) {
+    const name = uris.name(source);
+    try {
+      const stat = await files.stat(source);
+      if (stat === null) {
+        await report(`${name} no longer exists`);
+        results.push("missing");
+        continue;
       }
-      await files.rename(sourceUri, target);
-      await refreshFolder(state, window, root, folderOf(sourceUri));
-      await showCreated(state, window, root, directory, target);
-      return true;
+      const target = await place(source, stat.kind === "directory", directory, move);
+      results.push(target === null ? "kept" : "done");
+      if (target === null) continue;
+      last = target;
+      if (move) changed.add(folderOf(source));
+    } catch (error) {
+      await report(`Cannot ${move ? "move" : "copy"} ${name}: ${describe(error)}`);
+      results.push("kept");
     }
-    const target = uris.join(directory, await freeName(directory, name, isDirectory));
-    await files.copy(sourceUri, target);
-    await showCreated(state, window, root, directory, target);
-    return true;
-  } catch (error) {
-    await report(`Cannot ${move ? "move" : "copy"} ${name}: ${describe(error)}`);
-    return false;
   }
+  for (const folder of changed) await refreshFolder(state, window, root, folder);
+  if (last !== null) await showCreated(state, window, root, directory, last);
+  return results;
+}
+
+/** Moves or copies `source` into `directory` and returns its new URI, or null
+ * when it stays. A copy takes the first free name; a move refuses a taken one. */
+async function place(source: string, isDirectory: boolean, directory: string, move: boolean): Promise<string | null> {
+  const name = uris.name(source);
+  if (isDirectory && uris.contains(source, directory)) {
+    await report(`Cannot put ${name} into itself`);
+    return null;
+  }
+  if (!move) {
+    const target = uris.join(directory, await freeName(directory, name, isDirectory));
+    await files.copy(source, target);
+    return target;
+  }
+  if (folderOf(source) === uris.trim(directory)) return null;
+  const target = uris.join(directory, name);
+  if ((await files.stat(target)) !== null) {
+    await report(`${name} already exists in the destination`);
+    return null;
+  }
+  await files.rename(source, target);
+  return target;
 }
 
 /** The tree's `drop`: moves the dragged row into the folder it was dropped
@@ -100,47 +119,35 @@ async function transfer(
 async function drop(state: ExplorerState, { arguments: args, target }: CommandContext) {
   const value = object(args);
   const sourceId = object(value?.source ?? null)?.id;
-  const targetId = object(value?.target ?? null)?.id;
-  if (typeof sourceId !== "string" || typeof targetId !== "string") return;
-  const source = parseRowId(sourceId);
-  const destination = parseRowId(targetId);
-  const kind = await files.stat(source.uri);
-  const destinationKind = await files.stat(destination.uri);
-  if (kind === null || destinationKind === null) return report("The file no longer exists");
-  const directory = destinationKind.kind === "file" ? folderOf(destination.uri) : destination.uri;
-  await transfer(state, target.windowTarget, destination.root, source.uri, kind.kind === "directory", directory, value?.copy !== true);
+  if (typeof sourceId !== "string") return;
+  await dropOn(state, target.windowTarget, value?.target ?? null, [parseRowId(sourceId).uri], value?.copy !== true);
 }
 
 /** The tree's `dropFiles`: copies files dragged from another application into
- * the folder they were dropped on, or beside a file. One that fails is
- * reported and the rest continue. */
+ * the folder they were dropped on, or beside a file. */
 async function dropFiles(state: ExplorerState, { arguments: args, target }: CommandContext) {
   const value = object(args);
-  const targetId = object(value?.target ?? null)?.id;
-  const sources = value?.files;
-  if (typeof targetId !== "string" || !Array.isArray(sources)) return;
-  const destination = parseRowId(targetId);
-  const destinationKind = await files.stat(destination.uri);
-  if (destinationKind === null) return report(`${uris.name(destination.uri)} no longer exists`);
-  const directory = destinationKind.kind === "file" ? folderOf(destination.uri) : destination.uri;
-  for (const uri of sources) {
-    if (typeof uri !== "string") continue;
-    try {
-      const source = await files.stat(uri);
-      if (source === null) await report(`${uris.name(uri)} no longer exists`);
-      else await transfer(state, target.windowTarget, destination.root, uri, source.kind === "directory", directory, false);
-    } catch (error) {
-      await report(`Cannot copy ${uris.name(uri)}: ${describe(error)}`);
-    }
-  }
+  if (!Array.isArray(value?.files)) return;
+  const sources = value.files.filter((uri) => typeof uri === "string");
+  await dropOn(state, target.windowTarget, value.target ?? null, sources, false);
+}
+
+/** Moves or copies `sources` into the folder of the row `target`, a drop's. */
+async function dropOn(state: ExplorerState, window: WindowTarget, target: JsonValue, sources: readonly string[], move: boolean) {
+  const id = object(target)?.id;
+  if (typeof id !== "string") return;
+  const { root, uri } = parseRowId(id);
+  const stat = await files.stat(uri);
+  if (stat === null) return report(`${uris.name(uri)} no longer exists`);
+  await transfer(state, window, root, sources, stat.kind === "file" ? folderOf(uri) : uri, move);
 }
 
 export async function registerClipboard(state: ExplorerState) {
   const ICONS: Record<string, string> = { [CUT]: "edit.cut", [COPY]: "edit.copy", [PASTE]: "edit.paste" };
   const definitions: [string, string, string, (ctx: CommandContext, selected: boolean) => Promise<void>][] = [
-    [CUT, "Cut", "Cut the selected file or folder of the explorer, to move it with Paste.", (ctx, s) => take(state, ctx, s, true)],
-    [COPY, "Copy", "Copy the selected file or folder of the explorer, to duplicate it with Paste.", (ctx, s) => take(state, ctx, s, false)],
-    [PASTE, "Paste", "Paste the cut or copied file or folder into the selected folder of the explorer.", (ctx, s) => paste(state, ctx, s)],
+    [CUT, "Cut", "Cut the selected files and folders of the explorer, to move them with Paste.", (ctx, s) => take(state, ctx, s, true)],
+    [COPY, "Copy", "Copy the selected files and folders of the explorer, to duplicate them with Paste.", (ctx, s) => take(state, ctx, s, false)],
+    [PASTE, "Paste", "Paste the cut or copied files and folders into the selected folder of the explorer.", (ctx, s) => paste(state, ctx, s)],
   ];
   for (const [name, title, description, run] of definitions) {
     await commands.register(name, (ctx) => run(ctx, false), { title, description, icon: ICONS[name]! });
