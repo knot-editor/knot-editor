@@ -250,6 +250,7 @@ pub(super) struct ViewArguments {
     pub new_tab: Option<String>,
     pub drop: Option<String>,
     pub drop_files: Option<String>,
+    pub open_selection: Option<String>,
     #[argument(default)]
     pub embedded: bool,
 }

@@ -4,7 +4,9 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use knot_protocol::{CommandArgumentValue, TreeAction, TreeCollapsibleState, TreeItemKind};
+use knot_protocol::{
+    CommandArgumentValue, TreeAction, TreeCollapsibleState, TreeItem, TreeItemKind,
+};
 
 use super::{SelectionMode, TreeEffect, TreeState, VisibleRow, selectable_position};
 use crate::keys::{Keystroke, Modifiers};
@@ -118,11 +120,32 @@ impl TreeState {
         actions
     }
 
-    /// Every action of a row, for its context menu.
+    /// Every action of a row.
     pub fn actions_for_row(&self, id: &str) -> Vec<TreeAction> {
         self.item(id)
             .map(|item| item.actions.clone())
             .unwrap_or_default()
+    }
+
+    /// The actions the context menu of `rows` offers: every one of a lone
+    /// row, and of several the first row's `multiple` ones whose command all
+    /// the others have too.
+    pub fn actions_for_rows(&self, rows: &[String]) -> Vec<TreeAction> {
+        if let [row] = rows {
+            return self.actions_for_row(row);
+        }
+        let items = self.items_of(rows);
+        let Some((first, rest)) = items.split_first() else {
+            return Vec::new();
+        };
+        let mut actions = first.actions.clone();
+        actions.retain(|action| {
+            action.multiple
+                && rest
+                    .iter()
+                    .all(|item| multiple_action(item, &action.command).is_some())
+        });
+        actions
     }
 
     /// The actions a row shows as buttons.
@@ -146,25 +169,68 @@ impl TreeState {
         self.running.remove(row);
     }
 
-    /// Run `action`, which belongs to the row `row`, or to the frame when
-    /// none; nothing while the row runs a command.
-    pub fn invoke_action(&mut self, row: Option<String>, action: TreeAction) -> Option<TreeEffect> {
+    /// Run `action`, which the context menu or a button offered for `rows`,
+    /// or the frame when there are none; nothing while one of the rows runs a
+    /// command. Of several, the rows that lost the action since are left out.
+    pub fn invoke_action(&self, rows: Vec<String>, action: TreeAction) -> Option<TreeEffect> {
         let provider = self.provider?;
-        if row
-            .as_ref()
-            .is_some_and(|row| self.running.contains_key(row))
-        {
+        if rows.iter().any(|row| self.running.contains_key(row)) {
             return None;
         }
-        let resource = row
-            .as_deref()
-            .and_then(|row| self.item(row)?.resource.clone());
+        let (rows, arguments, resource) = match rows.as_slice() {
+            [] => (rows, action.arguments, None),
+            [row] => {
+                let resource = self.item(row).and_then(|item| item.resource.clone());
+                let arguments = if action.multiple {
+                    CommandArgumentValue::Array(vec![action.arguments])
+                } else {
+                    action.arguments
+                };
+                (rows, arguments, resource)
+            }
+            _ => {
+                let (rows, arguments): (Vec<_>, Vec<_>) = self
+                    .items_of(&rows)
+                    .into_iter()
+                    .filter_map(|item| {
+                        let action = multiple_action(item, &action.command)?;
+                        Some((item.id.clone(), action.arguments.clone()))
+                    })
+                    .unzip();
+                if rows.is_empty() {
+                    return None;
+                }
+                (rows, CommandArgumentValue::Array(arguments), None)
+            }
+        };
         Some(TreeEffect::Invoke {
             provider,
             command: action.command,
-            arguments: action.arguments,
+            arguments,
             resource,
-            row,
+            rows,
+        })
+    }
+
+    /// Set the command that Enter runs on several selected rows.
+    pub fn set_open_selection(&mut self, command: Option<String>) {
+        self.open_selection = command;
+    }
+
+    /// Run the command for opening the selected rows, with an array of their
+    /// `arguments`.
+    fn open_selected(&self) -> Option<TreeEffect> {
+        let arguments = self
+            .items_of(&self.selection().ids)
+            .into_iter()
+            .map(|item| item.arguments.clone())
+            .collect();
+        Some(TreeEffect::Invoke {
+            provider: self.provider?,
+            command: self.open_selection.clone()?,
+            arguments: CommandArgumentValue::Array(arguments),
+            resource: None,
+            rows: Vec::new(),
         })
     }
 
@@ -235,7 +301,7 @@ impl TreeState {
                         command,
                         arguments,
                         resource: item.resource,
-                        row: None,
+                        rows: Vec::new(),
                     });
                 }
             }
@@ -423,7 +489,7 @@ impl TreeState {
             }
             "enter" | "space" => {
                 let action = actions[focus.index.min(actions.len() - 1)].clone();
-                effects.extend(self.invoke_action(focus.row, action));
+                effects.extend(self.invoke_action(Vec::from_iter(focus.row), action));
             }
             "escape" | "left" => self.action_focus = None,
             _ => return Some(ActionKey::Unclaimed),
@@ -517,7 +583,7 @@ impl TreeState {
                 let id = match self.selection().ids.as_slice() {
                     [] => row(current.unwrap_or(first)).0.id.clone(),
                     [id] => id.clone(),
-                    _ => return Some(Vec::new()),
+                    _ => return Some(Vec::from_iter(self.open_selected())),
                 };
                 return Some(self.activate(&id, TreeGesture::Enter));
             }
@@ -604,6 +670,13 @@ impl TreeState {
         self.search = None;
         effect
     }
+}
+
+/// The action of `item` that runs `command` and takes several rows.
+fn multiple_action<'a>(item: &'a TreeItem, command: &str) -> Option<&'a TreeAction> {
+    item.actions
+        .iter()
+        .find(|action| action.multiple && action.command == command)
 }
 
 /// What a navigation key does with the row it moves to.

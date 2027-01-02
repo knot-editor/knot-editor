@@ -481,6 +481,7 @@ type TreeAction = {
   order?: number | null | undefined;
   showOnHover?: boolean | null | undefined;
   toggled?: boolean | null | undefined;
+  multiple?: boolean | null | undefined;
 };
 
 type TreeColumn = {
@@ -1130,6 +1131,7 @@ interface HostOperations {
     newTab?: string | null | undefined;
     drop?: string | null | undefined;
     dropFiles?: string | null | undefined;
+    openSelection?: string | null | undefined;
     embedded?: boolean | null | undefined;
   };
   registerViewCommand: {

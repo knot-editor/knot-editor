@@ -105,7 +105,7 @@ const tree = await workbench.registerView({
             id: "id", label: "item", collapsibleState: "collapsed", icon: "folder",
             statusText: "M", badge: "warning", detail: "src/item",
             command: "check.open", draggable: true, dropTarget: true,
-            actions: [{ label: "Discard", command: "check.discard", arguments: { path: "a" } }],
+            actions: [{ label: "Discard", command: "check.discard", arguments: { path: "a" }, multiple: true }],
           },
         ];
       },
@@ -114,6 +114,7 @@ const tree = await workbench.registerView({
   actions: [{ label: "Refresh", command: "check.refresh", arguments: {} }],
   drop: "check.drop",
   dropFiles: "check.dropFiles",
+  openSelection: "check.openSelection",
   placement: { location: "leftTop", order: 1, visible: true },
 });
 // @ts-expect-error views are tools and live only in docks

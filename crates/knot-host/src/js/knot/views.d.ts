@@ -74,6 +74,14 @@ declare module "knot" {
     readonly showOnHover?: boolean;
     /** Draw the button pressed, or the menu entry checked. */
     readonly toggled?: boolean;
+    /**
+     * Whether a row's action takes several rows. Its command always receives
+     * an array of the rows' `arguments`, in display order, even for one row.
+     * The context menu of several selected rows shows only such actions, and
+     * only those whose `command` every selected row has; a button acts on its
+     * own row. Ignored for a frame action.
+     */
+    readonly multiple?: boolean;
   }
   /**
    * Native tree semantics. Optional description, icon and command are nullable.
@@ -359,6 +367,10 @@ declare module "knot" {
      * application are dropped onto a `dropTarget` row; it receives a
      * {@link TreeFileDrop} and rejects a drop it cannot do. */
     readonly dropFiles?: string;
+    /** A tree's command that Enter runs when several rows are selected; it
+     * receives an array of the `arguments` of those rows, in display order.
+     * Without it Enter does nothing then. */
+    readonly openSelection?: string;
     /** Actions shown in the frame toolbar; only meaningful for tree frames. */
     readonly actions?: readonly TreeAction[];
     readonly placement?: ViewPlacement;

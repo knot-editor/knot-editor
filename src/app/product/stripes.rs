@@ -413,7 +413,7 @@ impl KnotWindow {
             groups = TreeView::action_menu(
                 tree.downgrade(),
                 &kind,
-                None,
+                Vec::new(),
                 actions,
                 &unavailable,
                 None,

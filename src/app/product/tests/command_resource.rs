@@ -235,7 +235,7 @@ fn a_row_action_acts_on_its_row_rather_than_the_selection(cx: &mut TestAppContex
     cx.write_to_clipboard(gpui::ClipboardItem::new_string("cleared".into()));
     fixture.tree.update(cx, |tree, cx| {
         tree.invoke_action(
-            Some("folder".into()),
+            vec!["folder".into()],
             TreeAction {
                 label: "Resource".into(),
                 command: "test.resource".into(),
@@ -246,6 +246,7 @@ fn a_row_action_acts_on_its_row_rather_than_the_selection(cx: &mut TestAppContex
                 order: 0.0,
                 show_on_hover: false,
                 toggled: false,
+                multiple: false,
             },
             cx,
         )

@@ -1958,6 +1958,17 @@ impl TestTree {
         cx.read(|cx| self.tree.read(cx).context_menu_rows_for_test(cx))
     }
 
+    /// Select the rows `rows`, the last one as the lead, and press `keys`.
+    pub fn press_on(&self, rows: &[&str], keys: &str, cx: &mut TestAppContext) {
+        self.focus(cx);
+        in_window(self.native_window, cx, |cx| {
+            self.tree.update(cx, |tree, cx| tree.select_items(rows, cx));
+        });
+        settle(cx);
+        cx.simulate_keystrokes(self.native_window.expect("a native window"), keys);
+        settle(cx);
+    }
+
     /// Run the item titled `title` of the open context menu.
     pub fn choose_in_context_menu(&self, title: &str, cx: &mut TestAppContext) {
         in_window(self.native_window, cx, |cx| {
@@ -2044,7 +2055,7 @@ impl TestTree {
         self.focus(cx);
         in_window(self.native_window, cx, |cx| {
             self.tree.update(cx, |tree, cx| {
-                tree.invoke_action(Some(row.to_owned()), action, cx)
+                tree.invoke_action(vec![row.to_owned()], action, cx)
             });
         });
     }

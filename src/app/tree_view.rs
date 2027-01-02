@@ -336,6 +336,11 @@ impl TreeView {
         self.state.set_selection_mode(mode);
     }
 
+    /// Set the command that Enter runs on several selected rows.
+    pub(crate) fn set_open_selection(&mut self, command: Option<String>) {
+        self.state.set_open_selection(command);
+    }
+
     /// Set how much room the tree's rows take.
     pub(crate) fn set_density(&mut self, density: TreeDensity, cx: &mut Context<Self>) {
         if self.density != density {
@@ -414,9 +419,10 @@ impl TreeView {
                     command,
                     arguments,
                     resource,
-                    row,
+                    rows,
                 } => {
-                    let started = row.map(|row| Self::track_row(row, command.clone(), cx));
+                    let started =
+                        (!rows.is_empty()).then(|| Self::track_rows(rows, command.clone(), cx));
                     cx.emit(TreeViewEvent::InvokeCommand {
                         provider,
                         command,
@@ -700,7 +706,7 @@ impl TreeView {
                         // only while the tree has focus.
                         let _ = owner.update(cx, |owner, cx| owner.focus_view(&handle, cx));
                         entity.update(cx, |tree, cx| {
-                            tree.invoke_action(None, target.clone(), cx);
+                            tree.invoke_action(Vec::new(), target.clone(), cx);
                         });
                         cx.stop_propagation();
                     })
@@ -710,37 +716,41 @@ impl TreeView {
         Some(bar)
     }
 
-    /// Run `action`, which belongs to the row `row`, or to the frame when
-    /// none.
+    /// Run `action` on `rows`, or on the frame, which it belongs to, when
+    /// there are none.
     pub(crate) fn invoke_action(
         &mut self,
-        row: Option<String>,
+        rows: Vec<String>,
         action: TreeAction,
         cx: &mut Context<Self>,
     ) {
-        let effect = self.state.invoke_action(row, action);
+        let effect = self.state.invoke_action(rows, action);
         self.apply(effect, cx);
     }
 
-    /// Shows row `row` running `command` from when it starts until it
-    /// completes.
-    fn track_row(
-        row: String,
+    /// Shows `rows` running `command` from when it starts until it completes.
+    fn track_rows(
+        rows: Vec<String>,
         command: String,
         cx: &mut Context<Self>,
     ) -> crate::app::running::Started {
         let tree = cx.weak_entity();
         Rc::new(move |completion, cx: &mut App| {
-            let (begin, end) = ((row.clone(), command.clone()), row.clone());
+            let (begin, end) = ((rows.clone(), command.clone()), rows.clone());
             crate::app::running::track(
                 tree.clone(),
                 Some(completion),
                 move |this: &mut Self, cx| {
-                    this.state.start_running(begin.0, begin.1);
+                    let (rows, command) = begin;
+                    for row in rows {
+                        this.state.start_running(row, command.clone());
+                    }
                     cx.notify();
                 },
                 move |this, cx| {
-                    this.state.finish_running(&end);
+                    for row in &end {
+                        this.state.finish_running(row);
+                    }
                     cx.notify();
                 },
                 cx,
@@ -748,11 +758,11 @@ impl TreeView {
         })
     }
 
-    /// Select row `id` and open its context menu. A row with neither actions
-    /// nor a resource has no menu, so the click activates it as
+    /// Open the context menu of the selected rows if row `id` is one of
+    /// several, otherwise select it and open its own. A row with neither
+    /// actions nor a resource has no menu, so the click activates it as
     /// `rightClick`; with a menu the focus moves to the menu, away from the
-    /// tree the command needs. One of several selected rows keeps them
-    /// selected and opens no menu, since a row's actions are for it alone.
+    /// tree the command needs.
     fn right_click(
         &mut self,
         id: &str,
@@ -766,9 +776,8 @@ impl TreeView {
                 .item(id)
                 .is_some_and(|item| self.state.is_selected(item))
         {
-            return;
-        }
-        if !self.open_context_menu(id, position, window, cx) {
+            self.open_selection_menu(position, window, cx);
+        } else if !self.open_context_menu(id, position, window, cx) {
             self.activate(id, TreeGesture::RightClick, cx);
         }
     }
@@ -809,18 +818,7 @@ impl TreeView {
         if actions.is_empty() && resource_groups.is_empty() {
             return false;
         }
-        let running = self.state.running(id).map(str::to_owned);
         self.select(Some(id.to_owned()), cx);
-        self.state.clear_action_focus();
-        let mut groups = Self::action_menu(
-            cx.entity().downgrade(),
-            self.state.kind(),
-            Some(id.to_owned()),
-            actions,
-            &unavailable,
-            running.as_deref(),
-            cx,
-        );
         // Each group keeps its place after the row's own.
         let resource_actions = resource_groups
             .into_iter()
@@ -839,18 +837,67 @@ impl TreeView {
                         order: order as f64,
                         show_on_hover: false,
                         toggled: false,
+                        multiple: false,
                     })
             })
-            .collect::<Vec<_>>();
-        groups.extend(Self::action_menu(
-            cx.entity().downgrade(),
-            self.state.kind(),
-            Some(id.to_owned()),
-            resource_actions,
+            .collect();
+        self.show_menu(
+            vec![id.to_owned()],
+            [actions, resource_actions],
             &unavailable,
-            running.as_deref(),
+            position,
+            window,
             cx,
-        ));
+        );
+        true
+    }
+
+    /// Open a menu of the actions that take all the selected rows, as
+    /// [`Self::open_context_menu`] does for one; false when there are none.
+    fn open_selection_menu(
+        &mut self,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let rows = self.state.selection().ids.clone();
+        let actions = self.state.actions_for_rows(&rows);
+        if actions.is_empty() {
+            return false;
+        }
+        let unavailable =
+            crate::app::product::unavailable_for_view(self.state.window(), self.state.kind(), cx);
+        self.show_menu(rows, [actions], &unavailable, position, window, cx);
+        true
+    }
+
+    /// Show a menu that runs `sections` of actions on `rows`. While one of
+    /// the rows runs a command, every entry is disabled.
+    fn show_menu<const N: usize>(
+        &mut self,
+        rows: Vec<String>,
+        sections: [Vec<TreeAction>; N],
+        unavailable: &std::collections::BTreeSet<String>,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.state.clear_action_focus();
+        let running = rows.iter().find_map(|row| self.state.running(row));
+        let groups = sections
+            .into_iter()
+            .flat_map(|actions| {
+                Self::action_menu(
+                    cx.entity().downgrade(),
+                    self.state.kind(),
+                    rows.clone(),
+                    actions,
+                    unavailable,
+                    running,
+                    cx,
+                )
+            })
+            .collect();
         let menu = crate::app::popup_menu::PopupMenu::open(
             window,
             cx,
@@ -862,18 +909,17 @@ impl TreeView {
         self.context_menu = Some(menu);
         cx.emit(TreeViewEvent::ContextMenuOpened);
         cx.notify();
-        true
     }
 
     /// Menu rows for `actions`, grouped and ordered as a context menu shows
     /// them, each checked when `toggled`, with a checkmark gutter when any
-    /// is. Choosing one runs it on `row` of `tree`, a tree of kind
-    /// `view_id`, or on the frame when none. While `running` names a command,
-    /// every row is disabled and its row spins.
+    /// is. Choosing one runs it on `rows` of `tree`, a tree of kind
+    /// `view_id`, or on the frame when there are none. While `running` names a
+    /// command, every entry is disabled and that command's spins.
     pub(crate) fn action_menu(
         tree: WeakEntity<Self>,
         view_id: &str,
-        row: Option<String>,
+        rows: Vec<String>,
         actions: Vec<TreeAction>,
         unavailable: &std::collections::BTreeSet<String>,
         running: Option<&str>,
@@ -887,7 +933,7 @@ impl TreeView {
                 group
                     .into_iter()
                     .map(|action| {
-                        let (tree, row) = (tree.clone(), row.clone());
+                        let (tree, rows) = (tree.clone(), rows.clone());
                         let item = crate::app::popup_menu::MenuRow {
                             icons: false,
                             checks,
@@ -900,7 +946,7 @@ impl TreeView {
                         };
                         crate::app::popup_menu::MenuEntry::new(item, move |cx| {
                             let _ = tree.update(cx, |tree, cx| {
-                                tree.invoke_action(row.clone(), action.clone(), cx)
+                                tree.invoke_action(rows.clone(), action.clone(), cx)
                             });
                         })
                     })
@@ -909,22 +955,22 @@ impl TreeView {
             .collect()
     }
 
-    /// Open the selected row's context menu below it; false when none or
-    /// several are selected, or its menu would be empty.
+    /// Open the context menu of the selected rows below the lead; false when
+    /// none is selected or the menu would be empty.
     pub(crate) fn open_selected_context_menu(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        let position = self
+            .selected_row_bounds()
+            .map_or_else(Point::default, |(_, bounds)| bounds.bottom_left());
         if self.state.several_selected() {
-            return false;
+            return self.open_selection_menu(position, window, cx);
         }
         let Some(selected) = self.selected_item_id() else {
             return false;
         };
-        let position = self
-            .selected_row_bounds()
-            .map_or_else(Point::default, |(_, bounds)| bounds.bottom_left());
         self.open_context_menu(&selected, position, window, cx)
     }
 
@@ -1287,7 +1333,7 @@ impl Render for TreeView {
                                     entity.update(cx, |tree, cx| {
                                         tree.focus_handle(cx).focus(window, cx);
                                         tree.invoke_action(
-                                            Some(row_id.clone()),
+                                            vec![row_id.clone()],
                                             target.clone(),
                                             cx,
                                         );

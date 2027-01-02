@@ -103,6 +103,17 @@ impl TreeView {
     pub(crate) fn detail_for_test(&self, id: &str) -> Option<String> {
         self.state.item(id).and_then(|item| item.detail.clone())
     }
+
+    /// Select rows `ids`, the last one as the lead.
+    pub(crate) fn select_items(&mut self, ids: &[&str], cx: &mut Context<Self>) {
+        let (first, rest) = ids.split_first().expect("a row to select");
+        self.select(Some((*first).to_owned()), cx);
+        for id in rest {
+            let effect = self.state.toggle_selected(id);
+            self.apply(effect, cx);
+        }
+        cx.notify();
+    }
 }
 
 #[cfg(test)]
@@ -114,17 +125,6 @@ impl TreeView {
         self.select(Some(id.to_owned()), cx);
         cx.notify();
         true
-    }
-
-    /// Select rows `ids`, the last one as the lead.
-    pub(crate) fn select_items(&mut self, ids: &[&str], cx: &mut Context<Self>) {
-        let (first, rest) = ids.split_first().expect("a row to select");
-        self.select(Some((*first).to_owned()), cx);
-        for id in rest {
-            let effect = self.state.toggle_selected(id);
-            self.apply(effect, cx);
-        }
-        cx.notify();
     }
 
     pub(crate) fn owns_provider(

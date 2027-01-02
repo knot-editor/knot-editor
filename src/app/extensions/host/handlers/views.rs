@@ -22,6 +22,8 @@ pub(crate) struct ViewArguments {
     /// A tree's command that runs when files of another application are
     /// dropped onto a row.
     pub drop_files: Option<String>,
+    /// A tree's command that Enter runs on several selected rows.
+    pub open_selection: Option<String>,
     /// Whether composites host the view instead of a tool window.
     #[argument(default)]
     pub embedded: bool,
@@ -138,6 +140,9 @@ impl ViewArguments {
         }
         if self.drop_files.is_some() && !is_tree {
             return wrong("dropFiles", "is only for a tree");
+        }
+        if self.open_selection.is_some() && !is_tree {
+            return wrong("openSelection", "is only for a tree");
         }
         if self.embedded && !is_tree {
             return wrong("embedded", "is only for a tree");
@@ -684,7 +689,7 @@ mod tests {
         for (fields, expected) in [
             (json!({ "newTab": "a.open" }), ""),
             (
-                json!({ "content": tree, "drop": "a.drop", "dropFiles": "a.files", "embedded": true }),
+                json!({ "content": tree, "drop": "a.drop", "dropFiles": "a.files", "openSelection": "a.open", "embedded": true }),
                 "",
             ),
             (json!({ "content": layout, "placement": center }), ""),
@@ -711,6 +716,10 @@ mod tests {
             (
                 json!({ "content": layout, "dropFiles": "a.files" }),
                 "dropFiles is only for a tree",
+            ),
+            (
+                json!({ "content": layout, "openSelection": "a.open" }),
+                "openSelection is only for a tree",
             ),
             (
                 json!({ "content": layout, "embedded": true }),

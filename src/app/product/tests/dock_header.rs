@@ -81,6 +81,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
                 order: 0.0,
                 show_on_hover: false,
                 toggled: false,
+                multiple: false,
             }],
             cx,
         )
@@ -183,6 +184,7 @@ fn the_header_hides_its_tool_and_shows_the_tree_frame_actions(cx: &mut TestAppCo
             order: 0.0,
             show_on_hover: false,
             toggled: true,
+            multiple: false,
         });
         tree.set_frame_actions(actions, cx);
     });
@@ -278,6 +280,7 @@ fn a_tree_frame_action_ignores_clicks_while_its_commands_condition_is_false(
                 order: 0.0,
                 show_on_hover: false,
                 toggled: false,
+                multiple: false,
             }],
             cx,
         )
@@ -533,6 +536,7 @@ fn frame_action(label: &str, command: &str, menu_only: bool, toggled: bool) -> T
         order: 0.0,
         show_on_hover: false,
         toggled,
+        multiple: false,
     }
 }
 

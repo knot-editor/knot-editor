@@ -385,11 +385,11 @@ async function exerciseViewsAndDocuments() {
       icon: { folder: "src" }, collapsibleState: "collapsed", command: "coverage.command",
       arguments: { row: 1 }, kind: "item", muted: true, bold: true, statusText: "s",
       badge: "warning", actions: [{ label: "A", icon: "action.refresh", command: "coverage.command",
-        arguments: null, menuOnly: false, showOnHover: true }],
+        arguments: null, menuOnly: false, showOnHover: true, multiple: true }],
       draggable: true, dropTarget: true, resource: { uri: `${homeUri ?? "file:///tmp"}/x`, kind: "file" },
     }, { id: "group", label: "Group", collapsibleState: "expanded", kind: "group",
       description: null, detail: null, detailMaxLines: null, icon: null, command: null }] : [] } },
-    drop: "coverage.command", dropFiles: "coverage.command",
+    drop: "coverage.command", dropFiles: "coverage.command", openSelection: "coverage.command",
     actions: [{ label: "Refresh", icon: "action.refresh", command: "coverage.command" }],
     placement: { location: "rightBottom", order: 5, visible: true },
   });

@@ -13,13 +13,18 @@ let rows = ["a", "b"];
 const actions = [
   { label: "Slow", command: "test.slow" },
   { label: "Fail", command: "test.slow-fail" },
+  { label: "Both", command: "test.both", multiple: true, menuOnly: true },
 ];
 const view = await workbench.registerView({
   id: "example.running",
   title: "Running",
+  openSelection: "test.open-all",
   content: { kind: "tree", provider: {
     getChildren: (parentId) => parentId === null
-      ? rows.map((id) => ({ id, label: id, collapsibleState: "none", actions }))
+      ? rows.map((id) => ({
+          id, label: id, collapsibleState: "none", arguments: id,
+          actions: actions.map((action) => ({ ...action, arguments: id })),
+        }))
       : [],
   } },
 });
@@ -30,6 +35,12 @@ const slow = (fail) => async () => {
 };
 await commands.register("test.slow", slow(false));
 await commands.register("test.slow-fail", slow(true));
+const write = (name, args) => workbench.writeClipboardText(`${name} ${JSON.stringify(args)}`);
+await commands.register("test.both", async ({ arguments: args }) => {
+  await write("both", args);
+  await new Promise((resolve) => { gate = resolve; });
+});
+await commands.register("test.open-all", ({ arguments: args }) => write("open", args));
 await commands.register("test.release", async () => { gate(); });
 await commands.register("test.drop-a", async () => { rows = ["b"]; await view.invalidate(null); });
 await commands.register("test.expect-slow-calls", async ({ arguments: [count] }) => {
@@ -89,7 +100,7 @@ impl Fixture {
             .unwrap();
         cx.update_window(self.native_window, |_, _, cx| {
             self.tree.update(cx, |tree, cx| {
-                tree.invoke_action(Some(row.to_owned()), action, cx)
+                tree.invoke_action(vec![row.to_owned()], action, cx)
             });
         })
         .unwrap();
@@ -209,4 +220,58 @@ fn the_context_menu_follows_the_row_both_ways(cx: &mut TestAppContext) {
 
     fixture.run("test.release", cx);
     fixture.wait_until_idle("a", cx);
+}
+
+#[gpui::test]
+fn an_action_on_several_rows_runs_on_all_of_them(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    let clipboard = |text: &'static str, cx: &mut TestAppContext| {
+        wait_for_api_condition(cx, |cx| {
+            cx.read_from_clipboard()
+                .is_some_and(|item| item.text().as_deref() == Some(text))
+        });
+    };
+    let menu =
+        |cx: &TestAppContext| cx.read(|cx| fixture.tree.read(cx).context_menu_rows_for_test(cx));
+    let select_both = |cx: &mut TestAppContext| {
+        fixture
+            .tree
+            .update(cx, |tree, cx| tree.select_items(&["a", "b"], cx));
+    };
+    select_both(cx);
+    fixture.press("enter", cx);
+    clipboard(r#"open ["a","b"]"#, cx);
+
+    // The menu of the selection offers only what takes several rows, and
+    // keeps them selected.
+    fixture.right_click(0, cx);
+    assert_eq!(menu(cx), ["Both"]);
+    let selected = cx.read(|cx| fixture.tree.read(cx).selection().ids.clone());
+    assert_eq!(selected, ["a", "b"]);
+    fixture.press("down enter", cx);
+    clipboard(r#"both ["a","b"]"#, cx);
+    fixture.wait_until_running("a", "test.both", cx);
+    fixture.wait_until_running("b", "test.both", cx);
+
+    // The keyboard opens the same menu, which waits for the command.
+    fixture.press("shift-f10", cx);
+    assert_eq!(menu(cx), ["(Both)"]);
+    fixture.press("escape", cx);
+    fixture.run("test.release", cx);
+    fixture.wait_until_idle("a", cx);
+    fixture.wait_until_idle("b", cx);
+
+    // A row outside the selection has its own menu, whose command still
+    // receives an array.
+    fixture
+        .tree
+        .update(cx, |tree, cx| assert!(tree.select_item("a", cx)));
+    fixture.right_click(1, cx);
+    assert_eq!(menu(cx), ["Slow", "Fail", "Both"]);
+    fixture.press("down down down enter", cx);
+    clipboard(r#"both ["b"]"#, cx);
+    fixture.wait_until_running("b", "test.both", cx);
+    assert_eq!(fixture.running("a", cx), None);
+    fixture.run("test.release", cx);
+    fixture.wait_until_idle("b", cx);
 }

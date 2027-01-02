@@ -92,6 +92,8 @@ struct TreeRegistration {
     identity: TreeProviderIdentity,
     /// A tree's commands for drops on its rows.
     drops: DropCommands,
+    /// The command Enter runs on several selected rows of a tree.
+    open_selection: Option<String>,
     /// How a tree shows its rows; absent for another content.
     look: Option<TreeLook>,
     /// What the last update to every window set on a layout, which windows
@@ -223,10 +225,12 @@ impl ExtensionSemanticBridge {
         {
             let actions = registration.definition.actions.clone();
             let drops = registration.drops.clone();
+            let open_selection = registration.open_selection.clone();
             let look = registration.look.clone();
             view.update(cx, |tree, cx| {
                 tree.register_provider(&kind, registration.identity, actions, cx)?;
                 tree.set_drop_commands(drops);
+                tree.set_open_selection(open_selection);
                 if let Some(look) = &look {
                     apply_look(tree, look, cx);
                 }
@@ -299,6 +303,7 @@ impl ExtensionSemanticBridge {
             new_tab,
             drop,
             drop_files,
+            open_selection,
             embedded,
         } = arguments;
         let drops = DropCommands {
@@ -354,6 +359,7 @@ impl ExtensionSemanticBridge {
                 view.update(cx, |tree, cx| {
                     tree.register_provider(&id, identity, actions.clone(), cx)?;
                     tree.set_drop_commands(drops.clone());
+                    tree.set_open_selection(open_selection.clone());
                     apply_look(tree, look, cx);
                     Ok(())
                 })
@@ -370,6 +376,7 @@ impl ExtensionSemanticBridge {
                 definition,
                 identity,
                 drops,
+                open_selection,
                 look,
                 layout: RetainedLayout::default(),
                 selection: None,
@@ -931,6 +938,7 @@ mod tests {
             new_tab: None,
             drop: None,
             drop_files: None,
+            open_selection: None,
             embedded: false,
         }
     }

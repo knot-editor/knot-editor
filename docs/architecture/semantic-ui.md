@@ -458,7 +458,9 @@ menu](commands.md#context-menus) that the tree owns, followed, for a row with a
 resource's kind, unless the tree was registered with `resourceMenu: false`. Right-clicking a row selects it and opens the menu there;
 `workbench.show-context-menu` (Shift+F10) opens it below the selected row, needs a
 window, and is unavailable outside a focused extension tree or for a row
-whose menu would be empty. Items emit the same captured-window command event as the
+whose menu would be empty. When several rows are selected, both open one menu for
+all of them, of the `multiple` actions whose command every row has, and its
+command receives an array of their `arguments`. Items emit the same captured-window command event as the
 row's controls. The menu takes focus, tells the window, which gives it the `Popup` focus layer,
 receives the keys the keymap leaves, closes when dismissed or when it loses
 focus, and focus returns to the tree on dismissal. The menu and an edit field
@@ -477,7 +479,8 @@ layout and paint. On a row with detail text the other buttons sit under the text
 A row's command receives how it was activated (`click`, `doubleClick`,
 `middleClick`, `rightClick`, or `enter`) and the row's `arguments`. A double
 click delivers `click` then `doubleClick`; an expandable row toggles on click
-and Enter and runs no command; `rightClick` reaches only rows without actions,
+and Enter and runs no command; Enter on several selected rows runs the
+contribution's `openSelection` command instead; `rightClick` reaches only rows without actions,
 because actions move focus to the menu. Bundled trees that open tabs (the
 explorer, the changes tree) preview on `click` and leave the focus in the tree,
 so speed search keeps working, and open a regular tab that takes the focus on

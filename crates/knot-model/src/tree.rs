@@ -67,10 +67,10 @@ pub enum TreeEffect {
         provider: TreeProviderIdentity,
         command: String,
         arguments: CommandArgumentValue,
-        /// The resource of the row the command was invoked on.
+        /// The resource of the only row the command was invoked on.
         resource: Option<TreeResource>,
-        /// The row to show running the command until it completes.
-        row: Option<String>,
+        /// The rows to show running the command until it completes.
+        rows: Vec<String>,
     },
 }
 
@@ -99,6 +99,8 @@ pub struct TreeState {
     children: HashMap<Option<String>, ChildrenState>,
     expanded: HashSet<String>,
     selection: Selection,
+    /// The command Enter runs on several selected rows.
+    open_selection: Option<String>,
     /// The ID path of a reveal waiting for rows to load.
     pending_reveal: Option<Vec<String>>,
     edit: Option<RowEdit>,
@@ -124,6 +126,7 @@ impl TreeState {
             children: HashMap::new(),
             expanded: HashSet::new(),
             selection: Selection::default(),
+            open_selection: None,
             pending_reveal: None,
             edit: None,
             frame_actions: Vec::new(),
@@ -203,6 +206,7 @@ impl TreeState {
         self.children.clear();
         self.expanded.clear();
         self.selection.reset();
+        self.open_selection = None;
         self.pending_reveal = None;
         self.edit = None;
         self.frame_actions.clear();
@@ -376,6 +380,21 @@ impl TreeState {
             .flat_map(|state| &state.items)
             .find(|item| item.id == id)
             .map(|item| &**item)
+    }
+
+    /// The loaded rows among `ids`, in their order.
+    fn items_of(&self, ids: &[String]) -> Vec<&TreeItem> {
+        let wanted = ids.iter().map(String::as_str).collect::<HashSet<_>>();
+        let found = self
+            .children
+            .values()
+            .flat_map(|state| &state.items)
+            .filter(|item| wanted.contains(item.id.as_str()))
+            .map(|item| (item.id.as_str(), &**item))
+            .collect::<HashMap<_, _>>();
+        ids.iter()
+            .filter_map(|id| found.get(id.as_str()).copied())
+            .collect()
     }
 
     /// The loaded children of `parent_id`.

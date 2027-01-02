@@ -588,20 +588,21 @@ fn action(command: &str) -> TreeAction {
         order: 0.0,
         show_on_hover: false,
         toggled: false,
+        multiple: false,
     }
 }
 
-/// The commands among `effects`, as `(command, arguments, row)`.
-fn invoked(effects: &[TreeEffect]) -> Vec<(String, CommandArgumentValue, Option<String>)> {
+/// The commands among `effects`, as `(command, arguments, rows)`.
+fn invoked(effects: &[TreeEffect]) -> Vec<(String, CommandArgumentValue, Vec<String>)> {
     effects
         .iter()
         .filter_map(|effect| match effect {
             TreeEffect::Invoke {
                 command,
                 arguments,
-                row,
+                rows,
                 ..
-            } => Some((command.clone(), arguments.clone(), row.clone())),
+            } => Some((command.clone(), arguments.clone(), rows.clone())),
             _ => None,
         })
         .collect()
@@ -650,7 +651,7 @@ fn a_row_command_receives_the_gesture_and_the_row_arguments() {
             [(
                 "example.activate".to_owned(),
                 gesture_arguments(name, CommandArgumentValue::String("payload".into())),
-                None
+                Vec::new()
             )]
         );
     }
@@ -796,7 +797,7 @@ fn action_focus_moves_between_actions_and_runs_one() {
         [(
             "discard".to_owned(),
             CommandArgumentValue::String("discard".into()),
-            some("notes")
+            ids(&["notes"])
         )]
     );
 
@@ -804,7 +805,10 @@ fn action_focus_moves_between_actions_and_runs_one() {
     tree.start_running("notes".into(), "discard".into());
     assert_eq!(tree.running("notes"), Some("discard"));
     assert_eq!(press(&mut tree, "enter"), Some(Vec::new()));
-    assert!(tree.invoke_action(some("notes"), action("stage")).is_none());
+    assert!(
+        tree.invoke_action(ids(&["notes"]), action("stage"))
+            .is_none()
+    );
     press(&mut tree, "escape").unwrap();
     assert_eq!(focused(&tree), None);
     press(&mut tree, "right").unwrap();
@@ -1072,6 +1076,107 @@ fn enter_activates_a_lone_row_and_leaves_several_alone() {
     tree.toggle_selected("r1");
     assert_eq!(invoked(&press(&mut tree, "enter").unwrap()).len(), 1);
     assert_eq!(selected(&tree), (Some("r0"), vec!["r0"]));
+}
+
+/// `command`, taking several rows, with the arguments `argument`.
+fn multiple(command: &str, argument: &str) -> TreeAction {
+    TreeAction {
+        arguments: CommandArgumentValue::String(argument.into()),
+        multiple: true,
+        ..action(command)
+    }
+}
+
+fn strings(values: &[&str]) -> CommandArgumentValue {
+    CommandArgumentValue::Array(
+        values
+            .iter()
+            .map(|value| CommandArgumentValue::String((*value).into()))
+            .collect(),
+    )
+}
+
+fn ids(values: &[&str]) -> Vec<String> {
+    values.iter().map(|id| (*id).to_owned()).collect()
+}
+
+#[test]
+fn several_rows_share_the_multiple_actions_they_all_have() {
+    let row = |id: &str, actions| TreeItem {
+        actions,
+        ..item(id)
+    };
+    let mut tree = loaded(vec![
+        row(
+            "a",
+            vec![
+                action("open"),
+                multiple("stage", "a"),
+                multiple("drop", "a!"),
+            ],
+        ),
+        row("b", vec![multiple("drop", "b!"), action("open")]),
+        // The same command without `multiple` does not count.
+        row("c", vec![action("drop")]),
+    ]);
+    let commands = |tree: &TreeState, rows: &[&str]| {
+        tree.actions_for_rows(&ids(rows))
+            .into_iter()
+            .map(|action| action.command)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(commands(&tree, &["a"]), ["open", "stage", "drop"]);
+    assert_eq!(commands(&tree, &["a", "b"]), ["drop"]);
+    assert!(commands(&tree, &["a", "b", "c"]).is_empty());
+    assert!(commands(&tree, &[]).is_empty());
+
+    // The command receives an array, of one for a lone row.
+    let drop = tree.actions_for_rows(&ids(&["a", "b"])).remove(0);
+    let run = |tree: &TreeState, rows: &[&str]| {
+        invoked(&Vec::from_iter(tree.invoke_action(ids(rows), drop.clone())))
+    };
+    let several = ("drop".to_owned(), strings(&["a!", "b!"]), ids(&["a", "b"]));
+    assert_eq!(run(&tree, &["a", "b"]), [several]);
+    let alone = ("drop".to_owned(), strings(&["a!"]), ids(&["a"]));
+    assert_eq!(run(&tree, &["a"]), [alone]);
+
+    // One running row holds them all.
+    tree.start_running("b".into(), "drop".into());
+    assert!(run(&tree, &["a", "b"]).is_empty());
+    tree.finish_running("b");
+
+    // A row that is gone by the time the action runs is left out.
+    refresh(&mut tree);
+    answer(
+        &mut tree,
+        None,
+        vec![row("b", vec![multiple("drop", "b!")])],
+    );
+    let rest = ("drop".to_owned(), strings(&["b!"]), ids(&["b"]));
+    assert_eq!(run(&tree, &["a", "b"]), [rest]);
+}
+
+#[test]
+fn enter_on_several_rows_runs_the_command_for_opening_them() {
+    let row = |id: &str| TreeItem {
+        command: Some("example.activate".into()),
+        arguments: CommandArgumentValue::String(id.into()),
+        ..item(id)
+    };
+    let mut tree = loaded(vec![row("a"), row("b"), row("c")]);
+    tree.set_open_selection(some("example.open-all"));
+    tree.select(some("c"));
+    tree.toggle_selected("a");
+    let all = (
+        "example.open-all".to_owned(),
+        strings(&["a", "c"]),
+        Vec::new(),
+    );
+    assert_eq!(invoked(&press(&mut tree, "enter").unwrap()), [all]);
+    assert_eq!(selected(&tree), (Some("a"), vec!["a", "c"]));
+    tree.select(some("b"));
+    let invoked = invoked(&press(&mut tree, "enter").unwrap());
+    assert_eq!(invoked[0].0, "example.activate");
 }
 
 #[test]

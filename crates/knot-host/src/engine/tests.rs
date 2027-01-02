@@ -401,6 +401,7 @@ fn answer_semantic_providers(
             new_tab: None,
             drop: None,
             drop_files: None,
+            open_selection: None,
             embedded: false,
         })
     );

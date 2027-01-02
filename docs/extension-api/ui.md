@@ -141,6 +141,10 @@ row, and the captured window is the one where the click happened. Rows remain
 usable without a pointer: move the selection, press Right to enter its actions,
 cycle with Up/Down, press Enter to invoke, and Escape to return.
 
+A row action marked `multiple` takes several rows: its command always receives
+an array of their `arguments`, even for one row. The context menu of several
+selected rows shows only the `multiple` actions whose command all of them have.
+
 ### Load a long tree in pages
 
 A provider with too many children to load at once answers with a `TreePage`,
@@ -170,6 +174,8 @@ rows toggle on click and Enter instead. A command bound to a key with
 `keymaps.bind(key, command, { view })` learns the selected rows from
 `workbench.treeSelection()`, which returns `{ lead, ids }`: `ids` in display
 order, and the `lead`, the row the keyboard is on, which may not be selected.
+With several rows selected, Enter runs the view's `openSelection` command, if it
+has one, with an array of their `arguments`.
 `ViewRegistration.reveal(idPath)` expands each ancestor, waiting for its
 children, then selects and scrolls to the last ID.
 

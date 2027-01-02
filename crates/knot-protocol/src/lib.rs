@@ -593,6 +593,11 @@ pub struct TreeAction {
     #[serde(default)]
     #[argument(default)]
     pub toggled: bool,
+    /// The row action takes several rows: its command receives an array of
+    /// their `arguments`, even for one row.
+    #[serde(default)]
+    #[argument(default)]
+    pub multiple: bool,
 }
 
 impl TreeAction {

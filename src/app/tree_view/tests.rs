@@ -590,6 +590,7 @@ fn bold_with_action() -> TreeItem {
             order: 0.0,
             show_on_hover: false,
             toggled: false,
+            multiple: false,
         }],
     );
     group.group_style = knot_protocol::TreeGroupStyle::Bold;
@@ -611,6 +612,7 @@ fn a_hover_only_action_stays_an_inline_action(cx: &mut TestAppContext) {
         order: 0.0,
         show_on_hover: true,
         toggled: false,
+        multiple: false,
     }];
     row.badge = Some("warning".into());
     let mut title = bold_with_action();
@@ -728,6 +730,7 @@ fn inline_actions_of_a_row_with_detail_sit_under_its_text(cx: &mut TestAppContex
         order: 0.0,
         show_on_hover,
         toggled: false,
+        multiple: false,
     };
     let mut with_button = detailed("with", "text", None);
     with_button.actions = vec![action(false)];
@@ -1527,6 +1530,7 @@ fn menu_actions_group_alphabetically_then_by_order_with_ungrouped_last() {
         order,
         show_on_hover: false,
         toggled: false,
+        multiple: false,
     };
     let groups = super::menu_groups(vec![
         action("Loose", None, 0.0),
