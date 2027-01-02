@@ -13,7 +13,7 @@ Every item has the same shape:
 - **Description** says what is missing today and when it becomes worth doing,
   then what to build.
 
-The next unused ID is **D332**, and for bugs **B011**; take it for a new item and bump this line.
+The next unused ID is **D332**, and for bugs **B012**; take it for a new item and bump this line.
 
 Each section is ordered so that an item comes after the items it depends on,
 wherever the sections allow it. Items with no dependencies are ordered by
@@ -83,6 +83,16 @@ hold the analyses that support some items.
     `../gpui-dialog-parent.md`, outside this repository); once released,
     pass the modal's window and drop the main-window check in
     `src/app/product/modal.rs`.
+
+- **B011 — Explorer Copy and Cut skip the system clipboard**
+  - Depends on: none
+  - Description: Explorer Copy and Cut keep the files inside the extension, so
+    the clipboard still holds its previous content, and files cannot be copied
+    to or from other applications. Put the files on the system clipboard, and
+    paste files that other applications put there. The extension API reads and
+    writes only clipboard text, so it needs files too. This revisits the
+    [bundled explorer](decisions/bundled-packages.md#bundled-explorer)
+    decision.
 
 ## Architecture and technical debt
 
