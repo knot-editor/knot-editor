@@ -172,22 +172,16 @@ impl TreeState {
     /// Run `action`, which the context menu or a button offered for `rows`,
     /// or the frame when there are none; nothing while one of the rows runs a
     /// command. Of several, the rows that lost the action since are left out.
+    /// An action that is not `multiple` but runs on several rows is a
+    /// `resource` menu item, which acts on their resources.
     pub fn invoke_action(&self, rows: Vec<String>, action: TreeAction) -> Option<TreeEffect> {
         let provider = self.provider?;
         if rows.iter().any(|row| self.running.contains_key(row)) {
             return None;
         }
-        let (rows, arguments, resource) = match rows.as_slice() {
-            [] => (rows, action.arguments, None),
-            [row] => {
-                let resource = self.item(row).and_then(|item| item.resource.clone());
-                let arguments = if action.multiple {
-                    CommandArgumentValue::Array(vec![action.arguments])
-                } else {
-                    action.arguments
-                };
-                (rows, arguments, resource)
-            }
+        let (rows, arguments) = match rows.as_slice() {
+            [_] if action.multiple => (rows, CommandArgumentValue::Array(vec![action.arguments])),
+            _ if !action.multiple || rows.is_empty() => (rows, action.arguments),
             _ => {
                 let (rows, arguments): (Vec<_>, Vec<_>) = self
                     .items_of(&rows)
@@ -200,14 +194,18 @@ impl TreeState {
                 if rows.is_empty() {
                     return None;
                 }
-                (rows, CommandArgumentValue::Array(arguments), None)
+                (rows, CommandArgumentValue::Array(arguments))
             }
         };
+        let resources = rows
+            .iter()
+            .map(|row| self.item(row).and_then(|item| item.resource.clone()))
+            .collect();
         Some(TreeEffect::Invoke {
             provider,
             command: action.command,
             arguments,
-            resource,
+            resources,
             rows,
         })
     }
@@ -229,7 +227,7 @@ impl TreeState {
             provider: self.provider?,
             command: self.open_selection.clone()?,
             arguments: CommandArgumentValue::Array(arguments),
-            resource: None,
+            resources: Vec::new(),
             rows: Vec::new(),
         })
     }
@@ -300,7 +298,7 @@ impl TreeState {
                         provider,
                         command,
                         arguments,
-                        resource: item.resource,
+                        resources: vec![item.resource],
                         rows: Vec::new(),
                     });
                 }

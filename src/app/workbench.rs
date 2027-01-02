@@ -71,11 +71,14 @@ impl ExtensionView {
         }
     }
 
-    /// The resource of the selected row of a tree.
-    pub(crate) fn selected_tree_resource(&self, cx: &App) -> Option<knot_protocol::TreeResource> {
+    /// What each selected row of a tree stands for.
+    pub(crate) fn selected_tree_resources(
+        &self,
+        cx: &App,
+    ) -> Vec<Option<knot_protocol::TreeResource>> {
         match self {
-            Self::Tree(view) => view.read(cx).selected_resource(),
-            Self::Layout(..) => None,
+            Self::Tree(view) => view.read(cx).selected_resources(),
+            Self::Layout(..) => Vec::new(),
         }
     }
 

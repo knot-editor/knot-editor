@@ -132,11 +132,13 @@ the way:
   `treeSelection()`; it skips selected rows it cannot act on, such as groups.
 - The menu of several rows has no `resource` items until checkpoint 5.
 
-### 5. Resources of several rows
+### 5. 🚧 Resources of several rows
 
 - `CommandContext.resources`, null `resource` for several, `resource:`
   conditions, and `multiple` on menu items.
 - Copy Path, Copy Relative Path, and Copy Name write one line per resource.
+- Settled: a selected row without a resource is skipped by commands, but leaves
+  the `resource` items out of the menu.
 
 **Implementation context:** `target_resource`, `with_resource`, and
 `capture_row_target` in `src/app/product.rs`; `selected_resource` in

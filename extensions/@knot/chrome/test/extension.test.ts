@@ -106,13 +106,13 @@ test("the tab menu closes and splits, and the resource menu reveals and copies p
     ],
   );
   assert.deepEqual(
-    host.menuItems("resource").map((item) => [item.command, item.when ?? []]),
+    host.menuItems("resource").map((item) => [item.command, item.when ?? [], item.multiple ?? false]),
     [
-      ["file.reveal", []],
-      ["terminal.new-here", ["!resource:file"]],
-      ["file.copy-path", []],
-      ["file.copy-relative-path", []],
-      ["file.copy-name", []],
+      ["file.reveal", [], false],
+      ["terminal.new-here", ["!resource:file"], false],
+      ["file.copy-path", [], true],
+      ["file.copy-relative-path", [], true],
+      ["file.copy-name", [], true],
     ],
   );
 });

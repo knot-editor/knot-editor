@@ -26,6 +26,7 @@ fn add(command: &str, group: &str, view: Option<&str>, cx: &mut TestAppContext) 
                     view: view.map(Into::into),
                     context: None,
                     when: Default::default(),
+                    multiple: false,
                 },
             )
             .unwrap();
@@ -242,6 +243,7 @@ fn add_content(command: &str, view: &str, cx: &mut TestAppContext) {
                     view: Some(view.into()),
                     context: None,
                     when: Default::default(),
+                    multiple: false,
                 },
             )
             .unwrap();

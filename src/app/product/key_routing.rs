@@ -628,7 +628,7 @@ impl KnotWindow {
     }
 
     /// Which commands' conditions hold for a view of kind `view` holding
-    /// `view_contexts`, targeting an editor of `language` and a resource of
+    /// `view_contexts`, targeting an editor of `language` and resources of
     /// kind `resource`.
     pub(super) fn availability_in(
         &self,
@@ -653,7 +653,7 @@ impl KnotWindow {
     }
 
     /// The keymap view kind of the focused view, its live key contexts, the
-    /// language of the editor it targets, and the kind of the resource it
+    /// language of the editor it targets, and the kind of the resources it
     /// targets. The contexts are the view's
     /// own rather than gpui's, which reflect the last rendered frame, since
     /// the previous key may have changed them.
@@ -679,7 +679,7 @@ impl KnotWindow {
             view,
             contexts,
             Self::target_language(&target, cx),
-            target.resource.as_ref().map(|resource| resource.kind),
+            target.resources.kind(),
         )
     }
 
@@ -743,7 +743,7 @@ impl KnotWindow {
             view,
             view_contexts,
             language: Self::target_language(target, cx),
-            resource: target.resource.as_ref().map(|resource| resource.kind),
+            resource: target.resources.kind(),
             window: self.key_contexts().clone(),
             roots: self.workspace_roots(),
             ..Self::application_scope(cx)

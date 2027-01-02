@@ -231,8 +231,9 @@ pub(crate) enum TreeViewEvent {
         window: String,
         /// The tree, which must still have focus there.
         view: ViewId,
-        /// The resource of the row the command was invoked on.
-        resource: Option<knot_protocol::TreeResource>,
+        /// What each row the command was invoked on stands for; empty when it
+        /// acts on the selection.
+        resources: Vec<Option<knot_protocol::TreeResource>>,
         /// Told the command's completion once it started.
         started: Option<crate::app::running::Started>,
     },
@@ -380,9 +381,15 @@ impl TreeView {
         self.state.selection()
     }
 
-    /// The `resource` of the selected row, if it has one.
-    pub(crate) fn selected_resource(&self) -> Option<knot_protocol::TreeResource> {
-        self.state.item(self.state.lead()?)?.resource.clone()
+    /// What each selected row stands for, in display order.
+    pub(crate) fn selected_resources(&self) -> Vec<Option<knot_protocol::TreeResource>> {
+        self.resources_of(&self.state.selection().ids)
+    }
+
+    fn resources_of(&self, rows: &[String]) -> Vec<Option<knot_protocol::TreeResource>> {
+        rows.iter()
+            .map(|row| self.state.item(row)?.resource.clone())
+            .collect()
     }
 
     /// Select row `id`, which is loaded, or none.
@@ -418,7 +425,7 @@ impl TreeView {
                     provider,
                     command,
                     arguments,
-                    resource,
+                    resources,
                     rows,
                 } => {
                     let started =
@@ -429,7 +436,7 @@ impl TreeView {
                         arguments,
                         window: self.state.window().to_owned(),
                         view: self.state.view(),
-                        resource,
+                        resources,
                         started,
                     });
                 }
@@ -782,10 +789,9 @@ impl TreeView {
         }
     }
 
-    /// Select row `id` and open a menu of its actions, then, unless the tree
-    /// leaves them out, the `resource` menu items for its resource, at
-    /// `position`, which takes focus and returns it to the tree when
-    /// dismissed. False when the menu would be empty.
+    /// Select row `id` and open its menu at `position`, which takes focus and
+    /// returns it to the tree when dismissed. False when the menu would be
+    /// empty.
     pub(crate) fn open_context_menu(
         &mut self,
         id: &str,
@@ -793,34 +799,52 @@ impl TreeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let actions = self.state.actions_for_row(id);
-        let (resource_groups, unavailable) = match self
-            .state
-            .item(id)
-            .and_then(|item| item.resource.clone())
-            .filter(|_| self.resource_menu)
-        {
-            Some(resource) => crate::app::product::row_menu_groups(
-                self.state.window(),
-                self.state.kind(),
-                resource,
-                cx,
-            ),
-            None => (
-                Vec::new(),
-                crate::app::product::unavailable_for_view(
-                    self.state.window(),
-                    self.state.kind(),
-                    cx,
-                ),
-            ),
-        };
-        if actions.is_empty() && resource_groups.is_empty() {
+        let rows = vec![id.to_owned()];
+        let (sections, unavailable) = self.menu_sections(&rows, cx);
+        if sections.iter().all(Vec::is_empty) {
             return false;
         }
         self.select(Some(id.to_owned()), cx);
-        // Each group keeps its place after the row's own.
-        let resource_actions = resource_groups
+        self.show_menu(rows, sections, &unavailable, position, window, cx);
+        true
+    }
+
+    /// Open one menu for all the selected rows, as
+    /// [`Self::open_context_menu`] does for one.
+    fn open_selection_menu(
+        &mut self,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let rows = self.state.selection().ids.clone();
+        let (sections, unavailable) = self.menu_sections(&rows, cx);
+        if sections.iter().all(Vec::is_empty) {
+            return false;
+        }
+        self.show_menu(rows, sections, &unavailable, position, window, cx);
+        true
+    }
+
+    /// The menu of `rows`: the actions they offer, then, when each stands for
+    /// a resource and the tree does not leave them out, the `resource` menu
+    /// items; and the commands unavailable on them.
+    fn menu_sections(
+        &self,
+        rows: &[String],
+        cx: &mut App,
+    ) -> ([Vec<TreeAction>; 2], std::collections::BTreeSet<String>) {
+        let (window, kind) = (self.state.window(), self.state.kind());
+        let actions = self.state.actions_for_rows(rows);
+        let resources = self.resources_of(rows);
+        if !self.resource_menu || resources.iter().any(Option::is_none) {
+            let unavailable = crate::app::product::unavailable_for_view(window, kind, cx);
+            return ([actions, Vec::new()], unavailable);
+        }
+        let (groups, unavailable) =
+            crate::app::product::row_menu_groups(window, kind, &resources, cx);
+        // Each group keeps its place after the rows' own.
+        let resource_actions = groups
             .into_iter()
             .enumerate()
             .flat_map(|(index, group)| {
@@ -841,34 +865,7 @@ impl TreeView {
                     })
             })
             .collect();
-        self.show_menu(
-            vec![id.to_owned()],
-            [actions, resource_actions],
-            &unavailable,
-            position,
-            window,
-            cx,
-        );
-        true
-    }
-
-    /// Open a menu of the actions that take all the selected rows, as
-    /// [`Self::open_context_menu`] does for one; false when there are none.
-    fn open_selection_menu(
-        &mut self,
-        position: Point<Pixels>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let rows = self.state.selection().ids.clone();
-        let actions = self.state.actions_for_rows(&rows);
-        if actions.is_empty() {
-            return false;
-        }
-        let unavailable =
-            crate::app::product::unavailable_for_view(self.state.window(), self.state.kind(), cx);
-        self.show_menu(rows, [actions], &unavailable, position, window, cx);
-        true
+        ([actions, resource_actions], unavailable)
     }
 
     /// Show a menu that runs `sections` of actions on `rows`. While one of

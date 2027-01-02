@@ -661,19 +661,19 @@ pub(crate) fn unavailable_for_view(
         .unwrap_or_default()
 }
 
-/// The `resource` menu items of a row of a tree of kind `kind` in `window`
-/// that stands for `row`, and the commands among them unavailable on it.
+/// The `resource` menu items of the rows of a tree of kind `kind` in `window`
+/// that stand for `rows`, and the commands unavailable on them.
 pub(crate) fn row_menu_groups(
     window: &str,
     kind: &str,
-    row: knot_protocol::TreeResource,
+    rows: &[Option<knot_protocol::TreeResource>],
     cx: &mut App,
 ) -> (
     Vec<Vec<crate::app::menus::MenuEntry>>,
     std::collections::BTreeSet<String>,
 ) {
     find_window(window, cx)
-        .map(|window| window.read(cx).row_menu_groups(kind, row, cx))
+        .map(|window| window.read(cx).row_menu_groups(kind, rows, cx))
         .unwrap_or_default()
 }
 
@@ -2244,62 +2244,66 @@ impl KnotWindow {
             .collect()
     }
 
-    /// The resource a command captured on `target` acts on: `row`, the tree
-    /// row it was invoked on, else the selected row of the focused tree,
-    /// else the document of the target's editor.
-    pub(crate) fn target_resource(
+    /// The resources a command captured on `target` acts on: those of the
+    /// selected rows of the focused tree, else the document of the target's
+    /// editor.
+    fn target_resources(
         &self,
         target: &ProductCommandTarget,
-        row: Option<knot_protocol::TreeResource>,
         cx: &App,
-    ) -> Option<knot_protocol::CommandResource> {
+    ) -> knot_model::commands::resource::CommandResources {
         use super::workbench::CommandView;
-        let resource = match row {
-            Some(row) => row,
-            None => match target.command_view(cx)? {
-                CommandView::Extension(view) if target.view.is_some() => {
-                    view.selected_tree_resource(cx)?
-                }
-                CommandView::Editor(_) => knot_protocol::TreeResource {
-                    uri: cx
-                        .global::<ApplicationDocuments>()
-                        .0
-                        .read(cx)
-                        .get(target.document_id(cx).ok()?)?
-                        .resource_uri()?
-                        .to_string(),
-                    kind: knot_protocol::TreeResourceKind::File,
-                },
-                _ => return None,
-            },
+        let rows = match target.command_view(cx) {
+            Some(CommandView::Extension(view)) if target.view.is_some() => {
+                view.selected_tree_resources(cx)
+            }
+            Some(CommandView::Editor(_)) => vec![Self::document_resource(target, cx)],
+            _ => Vec::new(),
         };
-        knot_model::commands::resource::command_resource(
-            &resource.uri,
-            resource.kind,
-            &self.workspace_roots(),
-        )
+        self.row_resources(&rows)
     }
 
-    /// `target` with the resource it acts on.
-    pub(crate) fn with_resource(
+    /// The file the document of the target's editor is stored in.
+    fn document_resource(
+        target: &ProductCommandTarget,
+        cx: &App,
+    ) -> Option<knot_protocol::TreeResource> {
+        let documents = cx.global::<ApplicationDocuments>().0.read(cx);
+        let document = documents.get(target.document_id(cx).ok()?)?;
+        Some(knot_protocol::TreeResource {
+            uri: document.resource_uri()?.to_string(),
+            kind: knot_protocol::TreeResourceKind::File,
+        })
+    }
+
+    /// The resources a command acts on for tree rows that stand for `rows`.
+    fn row_resources(
+        &self,
+        rows: &[Option<knot_protocol::TreeResource>],
+    ) -> knot_model::commands::resource::CommandResources {
+        knot_model::commands::resource::CommandResources::of_rows(rows, &self.workspace_roots())
+    }
+
+    /// `target` with the resources it acts on.
+    pub(crate) fn with_resources(
         &self,
         mut target: ProductCommandTarget,
         cx: &App,
     ) -> ProductCommandTarget {
-        target.resource = self.target_resource(&target, None, cx);
+        target.resources = self.target_resources(&target, cx);
         target
     }
 
-    /// The target of a command invoked on a tree row that stands for `row`,
-    /// in the focused tree.
+    /// The focused target of a command invoked on tree rows that stand for
+    /// `rows`, or on the selection when there are none.
     pub(crate) fn capture_row_target(
         &mut self,
-        row: Option<knot_protocol::TreeResource>,
+        rows: &[Option<knot_protocol::TreeResource>],
         cx: &mut Context<Self>,
     ) -> ProductCommandTarget {
         let mut target = self.capture_command_target(cx);
-        if row.is_some() {
-            target.resource = self.target_resource(&target, row, cx);
+        if !rows.is_empty() {
+            target.resources = self.row_resources(rows);
         }
         target
     }
@@ -2350,9 +2354,9 @@ impl KnotWindow {
             leaf: pane.and_then(|pane| workbench.focused_leaf(pane.active_tab(), cx)),
             layout: None,
             active_editor: self.active_center_editor(cx),
-            resource: None,
+            resources: Default::default(),
         };
-        self.with_resource(target, cx)
+        self.with_resources(target, cx)
     }
 
     /// The editor of the center's active tab, at the view that has or last
@@ -2418,7 +2422,7 @@ impl KnotWindow {
         use super::view_tree::ViewTree as _;
         let layout = self.shown_empty_center(cx)?;
         let view = self.empty_center_command_view(cx)?;
-        Some(self.with_resource(
+        Some(self.with_resources(
             ProductCommandTarget {
                 window: cx.entity().downgrade(),
                 workbench: self.workbench.downgrade(),
@@ -2433,7 +2437,7 @@ impl KnotWindow {
                 leaf: Some(layout.view_node(cx).focused_leaf().id),
                 layout: Some(WindowLayout::Center(layout.downgrade())),
                 active_editor: None,
-                resource: None,
+                resources: Default::default(),
             },
             cx,
         ))
@@ -2499,7 +2503,7 @@ impl KnotWindow {
                 .then(|| self.empty_center_target(cx))
                 .flatten();
         };
-        Some(self.with_resource(
+        Some(self.with_resources(
             ProductCommandTarget {
                 window: cx.entity().downgrade(),
                 workbench: self.workbench.downgrade(),
@@ -2519,7 +2523,7 @@ impl KnotWindow {
                 leaf: workbench.focused_leaf(tab, cx),
                 layout: None,
                 active_editor: None,
-                resource: None,
+                resources: Default::default(),
             },
             cx,
         ))
@@ -2642,7 +2646,7 @@ impl KnotWindow {
     }
 
     /// What conditions are evaluated against for a view of `kind` that is not
-    /// necessarily focused, acting on a resource of kind `resource`.
+    /// necessarily focused, acting on resources of kind `resource`.
     pub(crate) fn view_scope(
         &self,
         kind: &str,
@@ -2675,7 +2679,7 @@ impl KnotWindow {
         cx: &Context<Self>,
     ) -> ProductCommandTarget {
         let workbench = self.workbench.read(cx);
-        self.with_resource(
+        self.with_resources(
             ProductCommandTarget {
                 window: cx.entity().downgrade(),
                 workbench: self.workbench.downgrade(),
@@ -2695,7 +2699,7 @@ impl KnotWindow {
                 leaf,
                 layout: None,
                 active_editor: None,
-                resource: None,
+                resources: Default::default(),
             },
             cx,
         )

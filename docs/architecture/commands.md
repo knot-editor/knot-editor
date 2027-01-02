@@ -34,7 +34,7 @@ term looks its name up in the application's key contexts, the target's window,
 and the target's focused view; `view:<kind>` holds for the focused view's kind,
 and `language:<id>` for the language of the editor the command targets, else,
 while focus is on no editor (as in the file tree), of the center's active
-editor; `resource:<kind>` holds when the command's resource is a `file`,
+editor; `resource:<kind>` holds when every resource of the command is a `file`,
 `folder`, or `root`.
 Window and application contexts, like the view's, belong to the lifecycle that
 set them, and Knot sets its own, such as `workspace.multiRoot` while a window
@@ -405,19 +405,22 @@ asynchronously, which the popup menu does not.
 
 ### File commands
 
-A captured target carries the resource the command acts on, resolved when it
-is captured (`KnotWindow::target_resource`): the resource of the tree row the
-command was invoked on, else the clicked tab's document, else the selected row
+A captured target carries the resources the command acts on, resolved when it
+is captured (`KnotWindow::target_resources`): those of the tree rows the
+command was invoked on, else the clicked tab's document, else the selected rows
 of the focused tree, else the focused editor's document. A row declares its
 resource and whether it is a file or a folder; a folder that is a root of the
-window's workspace is a root. JavaScript handlers read it as
-`context.resource`, and `resource:` conditions test its kind, so neither a
+window's workspace is a root. JavaScript handlers read them as
+`context.resources`, and `resource:` conditions test their kind, so neither a
 native nor a JavaScript command needs to know where it was invoked.
+`context.resource` is the lone one, null for several rows, so a command that
+knows one file is unavailable rather than acting on part of a selection.
 
 `file.copy-path`, `file.copy-relative-path`, `file.copy-name`, and `file.reveal`
 are native commands in `src/app/product/commands.rs`. Each takes an optional
-`{ uri }` argument; without one it acts on the target's resource, and is
-unavailable when there is none. The relative path is below
+`{ uri }` argument; without one it acts on the target's resources, and is
+unavailable when there are none. The copy commands write one line per resource;
+Reveal needs a lone one. The relative path is below
 the window root that contains the file, falling back to the full path, and Reveal
 has the platform's label (Reveal in Finder on macOS). `@knot/chrome` lists them,
 with Open in Terminal for folders, in the `resource` menu, so every tab and

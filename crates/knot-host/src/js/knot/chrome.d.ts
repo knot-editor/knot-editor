@@ -79,7 +79,8 @@ declare module "knot" {
   /** Where `menus.add` places an item. `tab` is the right-click menu of a tab
    * header and `content` the one inside an editor or terminal. `resource`
    * items follow a tab's or a tree row's own items when it stands for a
-   * resource, which their commands act on as `CommandContext.resource`. The
+   * resource, which their commands act on as `CommandContext.resource`; the menu of
+   * several selected rows shows only the `multiple` ones. The
    * `menubar` locations are the application menu bar's menus. */
   export type MenuLocation =
     | "tab" | "content" | "resource"
@@ -106,6 +107,10 @@ declare module "knot" {
      * `CommandOptions.when`, such as `["resource:file"]`. Not for menu bar
      * locations. */
     readonly when?: readonly string[];
+    /** The command takes several resources (`CommandContext.resources`), so
+     * the item also shows in the menu of several selected rows. Only for the
+     * `resource` location. */
+    readonly multiple?: boolean;
   }
   /** What one source paints on a resource. */
   export interface ResourceDecoration {

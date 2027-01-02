@@ -471,7 +471,7 @@ impl TreeView {
             arguments,
             window: self.state.window().to_owned(),
             view: self.state.view(),
-            resource: None,
+            resources: Vec::new(),
             started: None,
         });
     }

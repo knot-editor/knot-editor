@@ -1,5 +1,5 @@
-//! The resource a command acts on, which native and JavaScript commands see
-//! alike from a tree row, a tab, and a focused editor, which `resource:`
+//! The resources a command acts on, which native and JavaScript commands see
+//! alike from tree rows, a tab, and a focused editor, which `resource:`
 //! conditions gate, and the `resource` menu of rows and tabs.
 use super::*;
 use crate::app::tree_view::TreeView;
@@ -21,6 +21,8 @@ await workbench.registerView({
         { id: "folder", label: "Folder", collapsibleState: "none",
           resource: { uri: "mem://product/src", kind: "folder" } },
         { id: "bare", label: "Bare", collapsibleState: "none" },
+        { id: "other", label: "Other", collapsibleState: "none",
+          resource: { uri: "mem://product/other.txt", kind: "file" } },
       ] : [];
     },
   } },
@@ -43,17 +45,26 @@ await workbench.registerView({
 await commands.register("test.resource", async ({ resource }) => {
   await workbench.writeClipboardText(resource === null ? "none" : `${resource.kind} ${resource.uri}`);
 });
+await commands.register("test.resources", async ({ resource, resources }) => {
+  const uris = resources.map(({ uri }) => uri.slice("mem://product/".length));
+  await workbench.writeClipboardText(`${resource === null} ${uris.join(" ")}`);
+}, { title: "Resources" });
+await commands.register("test.files-only", async ({ resources }) => {
+  await workbench.writeClipboardText(`files ${resources.length}`);
+}, { title: "Files Only", when: ["resource:file"] });
 await commands.register("test.folder-only", async ({ resource }) => {
   await workbench.writeClipboardText(`only ${resource.uri}`);
 }, { title: "Folder Only", when: ["resource:folder"] });
 await commands.register("test.in-folder", async () => {}, { title: "In Folder" });
 await menus.add("resource", { command: "test.in-folder", when: ["!resource:file"], group: "1" });
-await menus.add("resource", { command: "file.copy-path", group: "2", order: 0 });
-await menus.add("resource", { command: "file.copy-name", group: "2", order: 1 });
+await menus.add("resource", { command: "file.copy-path", multiple: true, group: "2", order: 0 });
+await menus.add("resource", { command: "file.copy-name", multiple: true, group: "2", order: 1 });
 await menus.add("resource", { command: "test.folder-only", group: "2", order: 2 });
+await menus.add("resource", { command: "test.files-only", multiple: true, group: "3" });
 keymaps.bind("f5", "test.resource");
 keymaps.bind("f6", "file.copy-name");
 keymaps.bind("f7", "test.folder-only");
+keymaps.bind("f8", "test.resources");
 "#;
 
 struct Fixture {
@@ -91,7 +102,7 @@ impl Fixture {
         wait_for_api_condition(cx, |_| loaded.lock().unwrap().is_some());
         loaded.lock().unwrap().take().unwrap().unwrap();
         let tree = wait_for_contributed_view(&window, "example.resources", cx);
-        wait_for_api_condition(cx, |cx| tree.read(cx).root_labels().len() == 3);
+        wait_for_api_condition(cx, |cx| tree.read(cx).root_labels().len() == 4);
         let editor = cx.read(|cx| {
             window
                 .read(cx)
@@ -141,12 +152,18 @@ impl Fixture {
                     "extension-tree-row-0",
                     "extension-tree-row-1",
                     "extension-tree-row-2",
+                    "extension-tree-row-3",
                 ][index],
             )
             .expect("the row is laid out")
             .center();
         window_cx.simulate_mouse_down(row, MouseButton::Right, Modifiers::default());
         window_cx.simulate_mouse_up(row, MouseButton::Right, Modifiers::default());
+        settle(cx);
+    }
+
+    fn select(&self, rows: &[&str], cx: &mut TestAppContext) {
+        self.tree.update(cx, |tree, cx| tree.select_items(rows, cx));
         settle(cx);
     }
 
@@ -303,7 +320,13 @@ fn a_row_menu_ends_with_the_resource_items_for_its_kind(cx: &mut TestAppContext)
     fixture.right_click(0, cx);
     assert_eq!(
         fixture.menu(cx),
-        ["Copy Path", "Copy File Name", "(Folder Only)"]
+        [
+            "Copy Path",
+            "Copy File Name",
+            "(Folder Only)",
+            "-",
+            "Files Only"
+        ]
     );
     fixture.press("down down enter", cx);
     wait_for_api_condition(cx, |cx| {
@@ -318,6 +341,8 @@ fn a_row_menu_ends_with_the_resource_items_for_its_kind(cx: &mut TestAppContext)
         "Copy Path",
         "Copy File Name",
         "Folder Only",
+        "-",
+        "(Files Only)",
     ];
     assert_eq!(fixture.menu(cx), folder);
     fixture.press("escape", cx);
@@ -370,5 +395,77 @@ fn a_file_tab_menu_shows_the_items_of_a_file_row(cx: &mut TestAppContext) {
             })
         })
         .unwrap();
-    assert_eq!(titles, [["Copy Path", "Copy File Name", "Folder Only"]]);
+    assert_eq!(
+        titles,
+        [
+            vec!["Copy Path", "Copy File Name", "Folder Only"],
+            vec!["Files Only"]
+        ]
+    );
+}
+
+#[gpui::test]
+fn commands_act_on_the_resources_of_several_rows(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.press("down", cx);
+    fixture.expect("f8", "false notes.txt", cx);
+
+    fixture.select(&["file", "folder", "other"], cx);
+    fixture.expect("f5", "none", cx);
+    fixture.expect("f8", "true notes.txt src other.txt", cx);
+    fixture.expect("f6", "notes.txt\nsrc\nother.txt", cx);
+    for command in ["file.copy-path", "file.copy-relative-path"] {
+        assert_eq!(fixture.run(command, cx), CommandOutcome::Completed);
+        assert_eq!(
+            fixture.clipboard(cx).as_deref(),
+            Some("/notes.txt\n/src\n/other.txt"),
+            "{command}"
+        );
+    }
+
+    // A command that knows one file, or needs files alone, does not run.
+    for command in ["file.reveal", "test.files-only", "test.folder-only"] {
+        assert_eq!(
+            fixture.run(command, cx),
+            CommandOutcome::Unavailable,
+            "{command}"
+        );
+    }
+    fixture.select(&["file", "other"], cx);
+    assert_eq!(
+        fixture.run("test.files-only", cx),
+        CommandOutcome::Completed
+    );
+
+    // A row without a resource is skipped, but the others are still several.
+    fixture.select(&["file", "bare"], cx);
+    fixture.expect("f5", "none", cx);
+    fixture.expect("f8", "true notes.txt", cx);
+}
+
+#[gpui::test]
+fn the_menu_of_several_rows_shows_only_multiple_resource_items(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.select(&["file", "other"], cx);
+    fixture.right_click(0, cx);
+    let files = ["Copy Path", "Copy File Name", "-", "Files Only"];
+    assert_eq!(fixture.menu(cx), files);
+    fixture.press("down down enter", cx);
+    wait_for_api_condition(cx, |cx| {
+        cx.read_from_clipboard()
+            .is_some_and(|item| item.text().as_deref() == Some("notes.txt\nother.txt"))
+    });
+
+    fixture.select(&["file", "folder"], cx);
+    fixture.press("shift-f10", cx);
+    assert_eq!(
+        fixture.menu(cx),
+        ["Copy Path", "Copy File Name", "-", "(Files Only)"]
+    );
+    fixture.press("escape", cx);
+
+    // One row without a resource leaves the items out, and so the menu.
+    fixture.select(&["file", "bare"], cx);
+    fixture.press("shift-f10", cx);
+    assert!(fixture.menu(cx).is_empty());
 }

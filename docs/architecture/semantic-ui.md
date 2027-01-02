@@ -459,8 +459,9 @@ resource's kind, unless the tree was registered with `resourceMenu: false`. Righ
 `workbench.show-context-menu` (Shift+F10) opens it below the selected row, needs a
 window, and is unavailable outside a focused extension tree or for a row
 whose menu would be empty. When several rows are selected, both open one menu for
-all of them, of the `multiple` actions whose command every row has, and its
-command receives an array of their `arguments`. Items emit the same captured-window command event as the
+all of them, of the `multiple` actions whose command every row has, whose
+command receives an array of their `arguments`, and, when every row has a
+`resource`, of the `multiple` items of the `resource` menu. Items emit the same captured-window command event as the
 row's controls. The menu takes focus, tells the window, which gives it the `Popup` focus layer,
 receives the keys the keymap leaves, closes when dismissed or when it loses
 focus, and focus returns to the tree on dismissal. The menu and an edit field

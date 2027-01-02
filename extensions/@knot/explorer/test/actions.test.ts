@@ -109,6 +109,16 @@ test("a command in the view takes the selected row, and is unavailable with seve
   assert.equal((await api.files.stat(`${ROOT}/src`))?.kind, "directory");
 });
 
+test("a command on several rows of another tree does not fall back to the active file", async () => {
+  const api = await import("knot");
+  host.present(window, host.addDocument({ uri: `${ROOT}/README.md` }));
+  host.answer("showConfirmation", { kind: "confirmed" });
+  const resources = ["src/main.ts", "README.md"].map((path) => ({ uri: `${ROOT}/${path}`, kind: "file" as const }));
+  await host.selectTreeItems(VIEW_ID, window, ["a", "b"], null, resources);
+  assert.equal(await host.run(DELETE, { view: "other.tree" }), "unavailable");
+  assert.equal((await api.files.stat(`${ROOT}/README.md`))?.kind, "file");
+});
+
 test("a root is neither renamed nor deleted, and F2 and Delete are bound in the view", async () => {
   assert.equal(await host.run(RENAME, { arguments: { id: rootRow } }), "unavailable");
   assert.equal(await host.run(DELETE, { arguments: { id: rootRow } }), "unavailable");

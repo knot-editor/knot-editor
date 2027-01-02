@@ -652,8 +652,8 @@ pub enum TreeResourceKind {
     Folder,
 }
 
-/// The resource a command acts on: the clicked tab's or row's, else the
-/// focused tree's selected row's, else the focused editor's document.
+/// A resource a command acts on: the clicked tab's or row's, else a selected
+/// row's of the focused tree, else the focused editor's document.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct CommandResource {
     pub uri: String,
@@ -1757,8 +1757,10 @@ pub struct CommandCapture {
     pub view_target: Option<Box<PresentationTarget>>,
     /// Stable contribution ID for a captured contributed tool, when any.
     pub tool: Option<String>,
-    /// The resource the command acts on, when any.
+    /// The resource the command acts on, when it is a lone one.
     pub resource: Option<CommandResource>,
+    /// Every resource the command acts on.
+    pub resources: Vec<CommandResource>,
     /// Whether the captured presentation is a document editor.
     pub editor: bool,
     /// The leaf view that had focus in the tab, whose editor the command acts

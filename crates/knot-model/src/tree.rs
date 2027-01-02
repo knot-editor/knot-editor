@@ -67,8 +67,9 @@ pub enum TreeEffect {
         provider: TreeProviderIdentity,
         command: String,
         arguments: CommandArgumentValue,
-        /// The resource of the only row the command was invoked on.
-        resource: Option<TreeResource>,
+        /// What each row the command was invoked on stands for; empty when it
+        /// acts on the selection.
+        resources: Vec<Option<TreeResource>>,
         /// The rows to show running the command until it completes.
         rows: Vec<String>,
     },

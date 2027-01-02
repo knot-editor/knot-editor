@@ -51,7 +51,7 @@ export async function rootsOf(window: WindowTarget) {
 
 /** The row a command acts on: the one it names, else the selected one, else
  * the row of the command's resource, else the row of the active file.
- * Unavailable when several are selected. */
+ * Unavailable when several are selected, in any tree. */
 export async function rowFor(state: ExplorerState, ctx: CommandContext, selected: boolean): Promise<string | null> {
   const named = idArgument(ctx.arguments);
   if (named !== null) return named;
@@ -60,6 +60,7 @@ export async function rowFor(state: ExplorerState, ctx: CommandContext, selected
     if (ids.length > 1) return commands.unavailable();
     if (ids.length === 1) return ids[0]!;
   }
+  if (ctx.resource === null && ctx.resources.length > 0) return commands.unavailable();
   const window = ctx.target.windowTarget;
   const uri = ctx.resource?.uri ?? (await activeFile(window));
   const root = uri === null ? null : rootOf(await rootsOf(window), uri);

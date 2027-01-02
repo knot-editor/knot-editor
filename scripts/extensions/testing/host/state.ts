@@ -154,8 +154,8 @@ function emptyState() {
     compositeKinds: new Set<string>(),
     composites: [] as FakeComposite[],
     treeSelection: { lead: null, ids: [] } as Knot.TreeSelection,
-    /** The resource of the selected row, which a command run in a tool acts on. */
-    selectedTreeResource: null as Knot.CommandResource | null,
+    /** The resources of the selected rows, which a command run in a tool acts on. */
+    selectedTreeResources: [] as Knot.CommandResource[],
     failures: new Map<string, HostErrorCode[]>(),
     languages: [] as Knot.LanguageDefinition[],
     associations: [] as { id: string; patterns: Knot.LanguagePatterns }[],

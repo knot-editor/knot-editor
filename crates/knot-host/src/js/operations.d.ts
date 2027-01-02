@@ -294,6 +294,7 @@ type MenuItem = {
   view?: string | null | undefined;
   context?: string | null | undefined;
   when?: ReadonlyArray<string> | null | undefined;
+  multiple?: boolean | null | undefined;
 };
 
 type ModalSize = {

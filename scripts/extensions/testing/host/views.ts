@@ -130,10 +130,17 @@ const instanceOf = (id: string, key: string | null) => `${id}@${key ?? "window"}
 
 /** Selects the rows `ids` of the tree view `viewId` in `window`, given in
  * display order, as the user would, and runs the selection listeners. The last
- * one is the lead. `key` is of the layout member that shows the tree. */
-export async function selectTreeItems(viewId: string, window: Knot.WindowTarget, ids: readonly string[], key: string | null = null) {
+ * one is the lead. `key` is of the layout member that shows the tree, and
+ * `resources` are the rows' ones, which a command run in a tool acts on. */
+export async function selectTreeItems(
+  viewId: string,
+  window: Knot.WindowTarget,
+  ids: readonly string[],
+  key: string | null = null,
+  resources: readonly Knot.CommandResource[] = [],
+) {
   state.treeSelection = { lead: ids.at(-1) ?? null, ids: [...ids] };
-  state.selectedTreeResource = null;
+  state.selectedTreeResources = [...resources];
   const selection = { window, instance: instanceOf(viewId, key), key, ...state.treeSelection };
   for (const listener of [...view(viewId).selectionListeners]) await listener(selection);
 }

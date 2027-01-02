@@ -16,6 +16,7 @@ fn item(command: &str) -> MenuItem {
         view: None,
         context: None,
         when: Condition::default(),
+        multiple: false,
     }
 }
 
@@ -31,6 +32,7 @@ fn show(registry: &MenuRegistry, view: Option<&str>, contexts: &[&str]) -> Vec<V
         view,
         contexts,
         condition: None,
+        several: false,
     };
     registry.groups(MenuLocation::Tab, scope, |command| CommandLabel {
         title: command.to_uppercase(),
@@ -273,6 +275,39 @@ fn an_item_shows_only_where_its_condition_holds() {
     assert_eq!(show(Some(&context)), ["any"]);
     // Without a scope to evaluate them against, conditions do not hold.
     assert_eq!(show(None), ["any"]);
+}
+
+#[test]
+fn the_menu_of_several_rows_shows_only_multiple_items() {
+    let mut registry = MenuRegistry::default();
+    let multiple = |command: &str| MenuItem {
+        multiple: true,
+        ..item(command)
+    };
+    for item in [item("one"), multiple("many")] {
+        registry
+            .add(owner(1), MenuLocation::Resource, item)
+            .unwrap();
+    }
+    for (several, expected) in [(false, &["many", "one"][..]), (true, &["many"])] {
+        let scope = MenuScope {
+            several,
+            ..MenuScope::default()
+        };
+        let groups = registry.groups(MenuLocation::Resource, scope, |command| CommandLabel {
+            title: command.to_owned(),
+            icon: None,
+        });
+        assert_eq!(titles(&groups), [expected]);
+    }
+    let Err(DecodeError::Field(error)) = registry.add(owner(1), MenuLocation::Tab, multiple("tab"))
+    else {
+        panic!("a tab item takes no multiple");
+    };
+    assert_eq!(
+        error.to_string(),
+        "multiple can be given only in the resource menu"
+    );
 }
 
 #[test]

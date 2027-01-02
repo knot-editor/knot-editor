@@ -155,10 +155,10 @@ pub(crate) struct ProductCommandTarget {
     /// that has or last had focus in it: the editor a command acts on while
     /// focus is outside the center, such as in the file tree.
     pub(crate) active_editor: Option<WeakEntity<crate::app::editor::EditorView>>,
-    /// The resource the command acts on, resolved when captured: the tab or
-    /// tree row it was invoked on, else the selected row of the focused tree,
-    /// else the document of the target's editor.
-    pub(crate) resource: Option<knot_protocol::CommandResource>,
+    /// The resources the command acts on, resolved when captured: the tab or
+    /// tree rows it was invoked on, else the selected rows of the focused
+    /// tree, else the document of the target's editor.
+    pub(crate) resources: knot_model::commands::resource::CommandResources,
 }
 
 impl ProductCommandTarget {

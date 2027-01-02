@@ -49,7 +49,7 @@ impl KnotWindow {
             presentation: clicked.presentation(),
         };
         Some(
-            self.with_resource(
+            self.with_resources(
                 ProductCommandTarget {
                     window: cx.entity().downgrade(),
                     workbench: self.workbench.downgrade(),
@@ -61,7 +61,7 @@ impl KnotWindow {
                         .flatten(),
                     layout: None,
                     active_editor: None,
-                    resource: None,
+                    resources: Default::default(),
                 },
                 cx,
             ),
@@ -154,9 +154,10 @@ impl KnotWindow {
             view: view.as_deref(),
             contexts: &contexts,
             condition: Some(&condition),
+            several: false,
         };
         let mut groups = Self::location_groups(location, scope, cx);
-        if location == MenuLocation::Tab && target.resource.is_some() {
+        if location == MenuLocation::Tab && !target.resources.all.is_empty() {
             groups.extend(Self::location_groups(MenuLocation::Resource, scope, cx));
         }
         groups
@@ -177,26 +178,22 @@ impl KnotWindow {
             .groups(location, scope, |command| command_label(&labels, command))
     }
 
-    /// The `resource` items of a tree row of a view of kind `view` that
-    /// stands for `row`, and the commands among them unavailable on it.
+    /// The `resource` items of the tree rows of a view of kind `view` that
+    /// stand for `rows`, and the commands unavailable on them.
     pub(crate) fn row_menu_groups(
         &self,
         view: &str,
-        row: knot_protocol::TreeResource,
+        rows: &[Option<knot_protocol::TreeResource>],
         cx: &App,
     ) -> (Vec<Vec<MenuEntry>>, std::collections::BTreeSet<String>) {
-        let resource = knot_model::commands::resource::command_resource(
-            &row.uri,
-            row.kind,
-            &self.workspace_roots(),
-        );
-        let condition = self.view_scope(view, resource.map(|resource| resource.kind), cx);
+        let condition = self.view_scope(view, self.row_resources(rows).kind(), cx);
         let groups = Self::location_groups(
             MenuLocation::Resource,
             MenuScope {
                 view: Some(view),
                 contexts: &[],
                 condition: Some(&condition),
+                several: rows.len() > 1,
             },
             cx,
         );

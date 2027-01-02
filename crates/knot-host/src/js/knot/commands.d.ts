@@ -70,11 +70,17 @@ declare module "knot" {
     /**
      * The resource the command acts on: the tab or tree row it was invoked
      * on, else the selected row of the focused tree, else the focused
-     * editor's document; null when none has one. A row's resource is its
+     * editor's document; null when none has one, and when the command acts
+     * on several rows. A row's resource is its
      * `TreeItem.resource`, and a folder that is a root of the window's
      * workspace is a `root`.
      */
     readonly resource: CommandResource | null;
+    /**
+     * Every resource the command acts on: that of `resource`, or of several
+     * rows each one's, in display order, without the rows that have none.
+     */
+    readonly resources: readonly CommandResource[];
     /** Caller-supplied JSON value, defaulting to null when omitted. */
     readonly arguments: JsonValue;
     /** Cancellation of this admitted command. */
@@ -115,9 +121,9 @@ declare module "knot" {
      * the target's window, or its focused view (`Editor.setKeyContext`);
      * `view:<kind>` holds for the focused view's kind, `language:<id>` while
      * the focused editor's language ID is `<id>`, or, with focus on no
-     * editor, `activeEditor`'s, and `resource:<kind>` while the command's
-     * `CommandContext.resource` is a `file`, `folder`, or `root`. While one is false the
-     * command is unavailable and the palette and `commands.list` omit it.
+     * editor, `activeEditor`'s, and `resource:<kind>` while the command
+     * has `CommandContext.resources` and each is a `file`, `folder`, or
+     * `root`. While one is false the command is unavailable and the palette and `commands.list` omit it.
      * @throws TypeError for a term that is not a name, in `register`.
      */
     readonly when?: readonly string[];

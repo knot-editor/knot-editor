@@ -2,6 +2,7 @@
 use super::reports::Report;
 use super::*;
 use crate::app::commands::declarations::{CommandContext, command};
+use crate::app::resource::ResourceUri;
 use crate::app::workbench::{PaneId, Slot, SplitDirection, SplitEdge, Workbench};
 use knot_protocol::{CommandArgumentValue, CommandOutcome};
 
@@ -778,8 +779,8 @@ pub(crate) async fn reveal_log_folder(
         .await
 }
 
-/// The file a `file.*` command acts on: the `uri` it is given, else the
-/// command's resource.
+/// What a `file.*` command acts on: the `uri` it is given, else the command's
+/// resources.
 pub(crate) struct FileArgument(Option<String>);
 
 impl crate::app::commands::declarations::CommandArguments for FileArgument {
@@ -800,68 +801,66 @@ impl crate::app::commands::declarations::CommandArguments for FileArgument {
     }
 }
 
-/// Run `act` on the file a command targets and the roots of its window.
-async fn on_file(
+fn parse_uri(uri: &str) -> Result<ResourceUri, CommandOutcome> {
+    ResourceUri::parse(uri).map_err(|error| CommandOutcome::InvalidArgument {
+        message: error.to_string(),
+    })
+}
+
+/// Copy what `text` gives for each file a command targets, one per line, from
+/// its URI and the roots of the window.
+async fn copy_lines(
     context: &CommandContext,
     argument: FileArgument,
-    act: impl FnOnce(&crate::app::resource::ResourceUri, &[crate::app::resource::ResourceUri], &mut App)
-    + 'static,
+    text: impl Fn(&ResourceUri, &[ResourceUri]) -> String + 'static,
 ) -> Result<(), CommandOutcome> {
     context
         .window(move |window, target, cx| {
-            let uri = match argument.0 {
-                Some(uri) => uri,
-                None => {
-                    target
-                        .resource
-                        .clone()
-                        .ok_or(CommandOutcome::Unavailable)?
-                        .uri
-                }
+            let uris = match argument.0 {
+                Some(uri) => vec![uri],
+                None => target
+                    .resources
+                    .all
+                    .iter()
+                    .map(|resource| resource.uri.clone())
+                    .collect(),
             };
-            let uri = crate::app::resource::ResourceUri::parse(&uri).map_err(|error| {
-                CommandOutcome::InvalidArgument {
-                    message: error.to_string(),
-                }
-            })?;
-            act(&uri, &window.workspace_roots(), cx);
+            if uris.is_empty() {
+                return Err(CommandOutcome::Unavailable);
+            }
+            let roots = window.workspace_roots();
+            let lines = uris
+                .iter()
+                .map(|uri| Ok(text(&parse_uri(uri)?, &roots)))
+                .collect::<Result<Vec<_>, CommandOutcome>>()?;
+            cx.write_to_clipboard(ClipboardItem::new_string(lines.join("\n")));
             Ok(())
         })
         .await
 }
 
-fn copy_text(text: String, cx: &mut App) {
-    cx.write_to_clipboard(ClipboardItem::new_string(text));
-}
-
-#[command("file.copy-path", title = "Copy Path", icon = "edit.copy", description = "Copy the path of a file or the selected row.", id = COPY_PATH_COMMAND, participant = Workbench)]
+#[command("file.copy-path", title = "Copy Path", icon = "edit.copy", description = "Copy the path of a file or the selected rows.", id = COPY_PATH_COMMAND, participant = Workbench)]
 pub(crate) async fn copy_path(
     context: CommandContext,
     file: FileArgument,
 ) -> Result<(), CommandOutcome> {
-    on_file(&context, file, |uri, _, cx| {
-        copy_text(uri.display_path(), cx)
-    })
-    .await
+    copy_lines(&context, file, |uri, _| uri.display_path()).await
 }
 
-#[command("file.copy-relative-path", title = "Copy Relative Path", icon = "edit.copy", description = "Copy the path of a file below its workspace root.", id = COPY_RELATIVE_PATH_COMMAND, participant = Workbench)]
+#[command("file.copy-relative-path", title = "Copy Relative Path", icon = "edit.copy", description = "Copy the path of a file or the selected rows below their workspace root.", id = COPY_RELATIVE_PATH_COMMAND, participant = Workbench)]
 pub(crate) async fn copy_relative_path(
     context: CommandContext,
     file: FileArgument,
 ) -> Result<(), CommandOutcome> {
-    on_file(&context, file, |uri, roots, cx| {
-        copy_text(uri.relative_path(roots), cx)
-    })
-    .await
+    copy_lines(&context, file, |uri, roots| uri.relative_path(roots)).await
 }
 
-#[command("file.copy-name", title = "Copy File Name", icon = "edit.copy", description = "Copy the name of a file or the selected row.", id = COPY_NAME_COMMAND, participant = Workbench)]
+#[command("file.copy-name", title = "Copy File Name", icon = "edit.copy", description = "Copy the name of a file or the selected rows.", id = COPY_NAME_COMMAND, participant = Workbench)]
 pub(crate) async fn copy_name(
     context: CommandContext,
     file: FileArgument,
 ) -> Result<(), CommandOutcome> {
-    on_file(&context, file, |uri, _, cx| copy_text(uri.file_name(), cx)).await
+    copy_lines(&context, file, |uri, _| uri.file_name()).await
 }
 
 /// Declares `file.reveal` with the platform's name for its file manager.
@@ -886,12 +885,25 @@ reveal_command!(
 );
 
 async fn reveal_file(context: &CommandContext, file: FileArgument) -> Result<(), CommandOutcome> {
-    on_file(context, file, |uri, _, cx| {
-        if let Ok(path) = uri.as_url().to_file_path() {
-            cx.reveal_path(&path);
-        }
-    })
-    .await
+    context
+        .window(move |_, target, cx| {
+            let uri = match file.0 {
+                Some(uri) => uri,
+                None => {
+                    target
+                        .resources
+                        .lone
+                        .clone()
+                        .ok_or(CommandOutcome::Unavailable)?
+                        .uri
+                }
+            };
+            if let Ok(path) = parse_uri(&uri)?.as_url().to_file_path() {
+                cx.reveal_path(&path);
+            }
+            Ok(())
+        })
+        .await
 }
 
 #[command("shell.install-command", title = "Shell Command: Install 'knot' command in PATH", description = "Put the knot command on the shell PATH.", id = INSTALL_SHELL_COMMAND, participant = Workbench)]

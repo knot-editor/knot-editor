@@ -127,6 +127,10 @@ export function unavailableCommand(): never {
   throw error;
 }
 
+function commandResource({ uri, kind }: Native) {
+  return Object.freeze({ uri, kind });
+}
+
 async function invokeRegisteredCommand(
   invocation: Native,
   registration: number,
@@ -169,7 +173,8 @@ async function invokeRegisteredCommand(
         target,
         buffer: activeHandle === null ? null : bufferFor(activeHandle),
         editor: capture?.editor ? editorFor(capture.authority) : null,
-        resource: capture?.resource == null ? null : Object.freeze({ uri: capture.resource.uri, kind: capture.resource.kind }),
+        resource: capture?.resource == null ? null : commandResource(capture.resource),
+        resources: Object.freeze((capture?.resources ?? []).map(commandResource)),
         arguments: validateJsonValue(commandArguments),
         signal: controller.signal,
       })));

@@ -275,7 +275,7 @@ impl ProductExtensionHost {
                 arguments,
                 window,
                 view,
-                resource,
+                resources,
                 started,
             } => {
                 if !self.lifecycles.contains(&provider.owner) {
@@ -283,9 +283,7 @@ impl ProductExtensionHost {
                 }
                 // The tree must still have focus in its session.
                 let Some(target) = product::find_window(window, cx).map(|window| {
-                    window.update(cx, |window, cx| {
-                        window.capture_row_target(resource.clone(), cx)
-                    })
+                    window.update(cx, |window, cx| window.capture_row_target(resources, cx))
                 }) else {
                     return;
                 };

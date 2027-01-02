@@ -86,6 +86,10 @@ pub struct MenuItem {
     /// surface.
     #[argument(default)]
     pub when: Condition,
+    /// The command takes several resources, so the item also shows in the
+    /// menu of several rows; only for `resource` items.
+    #[argument(default)]
+    pub multiple: bool,
 }
 
 impl MenuItem {
@@ -101,6 +105,11 @@ impl MenuItem {
             if let Some((field, _)) = given.into_iter().find(|(_, given)| *given) {
                 return Err(DecodeError::invalid("must not be given in the menu bar").within(field));
             }
+        }
+        if self.multiple && location != MenuLocation::Resource {
+            return Err(
+                DecodeError::invalid("can be given only in the resource menu").within("multiple"),
+            );
         }
         if let Some(context) = &self.context {
             check_not_empty("context", context)?;
@@ -120,6 +129,8 @@ pub struct MenuScope<'a> {
     pub view: Option<&'a str>,
     pub contexts: &'a [&'a str],
     pub condition: Option<&'a ContextScope>,
+    /// The menu is for several rows, so it shows only `multiple` items.
+    pub several: bool,
 }
 
 struct Registration {
@@ -249,12 +260,14 @@ impl MenuRegistry {
 }
 
 /// The keymap's scope rule: an item names the view kind it needs, and a key
-/// context that the surface must hold; and its condition holds.
+/// context that the surface must hold; its condition holds; and it takes
+/// several rows when the menu is for several.
 fn applies(item: &MenuItem, scope: MenuScope<'_>) -> bool {
-    (item.when.is_empty()
-        || scope
-            .condition
-            .is_some_and(|context| item.when.holds(context)))
+    (item.multiple || !scope.several)
+        && (item.when.is_empty()
+            || scope
+                .condition
+                .is_some_and(|context| item.when.holds(context)))
         && item
             .view
             .as_deref()

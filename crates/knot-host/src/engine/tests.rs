@@ -285,6 +285,7 @@ fn execute_captured_fixture(
                 view_target: None,
                 tool: None,
                 resource: None,
+                resources: Vec::new(),
                 editor: false,
                 focused_view: None,
                 view_chain: Vec::new(),

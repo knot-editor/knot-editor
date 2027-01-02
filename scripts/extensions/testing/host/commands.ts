@@ -70,13 +70,15 @@ function context(
   } as unknown as Knot.CommandTarget;
   const presented =
     tab === undefined ? undefined : (state.documents.get(tab.document) ?? state.bufferDocuments.get(tab.document));
+  const resources: Knot.CommandResource[] = tool !== null
+    ? state.selectedTreeResources
+    : presented?.resourceUri == null ? [] : [{ uri: presented.resourceUri, kind: "file" }];
   return {
     target,
     buffer: presented === undefined ? null : buffer(presented),
     editor: presented === undefined ? null : faked<Knot.Editor>("editor", {}),
-    resource: tool !== null
-      ? state.selectedTreeResource
-      : presented?.resourceUri == null ? null : { uri: presented.resourceUri, kind: "file" },
+    resource: resources.length === 1 ? resources[0]! : null,
+    resources,
     arguments: args,
     signal,
   };

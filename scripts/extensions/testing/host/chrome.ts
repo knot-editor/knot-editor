@@ -132,6 +132,9 @@ export const menusApi: KnotApi["menus"] = {
     if (item.context !== undefined && item.view === undefined) {
       throw new TypeError("a menu item context needs a view");
     }
+    if (item.multiple === true && location !== "resource") {
+      throw new TypeError("only resource menu items take multiple");
+    }
     const entry: FakeMenuItem = { location, item: { ...item } };
     state.menuItems.push(entry);
     return {

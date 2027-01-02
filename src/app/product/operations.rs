@@ -503,7 +503,7 @@ pub(crate) fn close_presentation_unattended(presentation: PresentationTarget, cx
         leaf: None,
         layout: None,
         active_editor: None,
-        resource: None,
+        resources: Default::default(),
     };
     KnotWindow::begin_protected_operation(
         ProtectedCloseRequest {
@@ -660,9 +660,9 @@ pub(crate) fn command_scope(
         leaf: None,
         layout: None,
         active_editor: window.read(cx).active_center_editor(cx),
-        resource: None,
+        resources: Default::default(),
     };
-    let origin = window.read(cx).with_resource(origin, cx);
+    let origin = window.read(cx).with_resources(origin, cx);
     Ok(window.read(cx).context_scope(&origin, cx))
 }
 
@@ -941,7 +941,7 @@ pub(crate) fn close_presentation(
         leaf: None,
         layout: None,
         active_editor: None,
-        resource: None,
+        resources: Default::default(),
     };
     super::super::commands::dispatch::break_captured_history_group(&origin, cx);
     KnotWindow::begin_protected_operation(

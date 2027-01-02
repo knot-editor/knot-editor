@@ -17,9 +17,9 @@ const TAB_ITEMS: readonly MenuItemOptions[] = [
 const RESOURCE_ITEMS: readonly MenuItemOptions[] = [
   { command: "file.reveal", group: "1_reveal", order: 0 },
   { command: "terminal.new-here", when: ["!resource:file"], group: "1_reveal", order: 2 },
-  { command: "file.copy-path", group: "2_paths", order: 0 },
-  { command: "file.copy-relative-path", group: "2_paths", order: 1 },
-  { command: "file.copy-name", group: "2_paths", order: 2 },
+  { command: "file.copy-path", multiple: true, group: "2_paths", order: 0 },
+  { command: "file.copy-relative-path", multiple: true, group: "2_paths", order: 1 },
+  { command: "file.copy-name", multiple: true, group: "2_paths", order: 2 },
 ];
 
 /** The editor's menu: the clipboard commands, then selection. */

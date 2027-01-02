@@ -269,7 +269,7 @@ impl KnotWindow {
         use crate::app::view_tree::ViewTree as _;
         let layout = self.modal_view()?;
         let view = layout.read(cx).target().command_view()?;
-        Some(self.with_resource(
+        Some(self.with_resources(
             ProductCommandTarget {
                 window: cx.entity().downgrade(),
                 workbench: self.workbench.downgrade(),
@@ -284,7 +284,7 @@ impl KnotWindow {
                 leaf: Some(layout.view_node(cx).focused_leaf().id),
                 layout: Some(WindowLayout::Modal(layout.downgrade())),
                 active_editor: None,
-                resource: None,
+                resources: Default::default(),
             },
             cx,
         ))

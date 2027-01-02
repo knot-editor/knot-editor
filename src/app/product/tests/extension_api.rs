@@ -2222,6 +2222,7 @@ await commands.register("extension.arguments", async () => {
     [() => menu({ command: "" }), "TypeError: item.command must not be empty"],
     [() => menu({ context: "selection" }), "TypeError: item.context needs a view"],
     [() => menu({ view: "editor" }, "menubar.edit"), "TypeError: item.view must not be given in the menu bar"],
+    [() => menu({ multiple: true }), "TypeError: item.multiple can be given only in the resource menu"],
     [() => menu({ when: ["resource:disk"] }), "RangeError: item.when[0] must be a valid condition term"],
     [() => notice({ severity: "fatal" }), `TypeError: severity must be "info", "warning" or "error"`],
     [() => notice({ actions: [{ title: "x", command: {} }] }), "TypeError: actions[0].command.name is required"],

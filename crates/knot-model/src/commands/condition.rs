@@ -49,8 +49,8 @@ impl KeyContexts {
 }
 
 /// What a condition is evaluated against: the focused view's kind and live
-/// contexts, the language of the editor it targets, the kind of the resource
-/// the command acts on, and the keys of its window and the application. The
+/// contexts, the language of the editor it targets, the kind that all the
+/// resources the command acts on share, and the keys of its window and the application. The
 /// window's roots and the owner scope decide which owners' commands show.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ContextScope {

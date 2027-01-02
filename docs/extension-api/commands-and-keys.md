@@ -76,9 +76,11 @@ it there.
 `context.resource` is the resource the command acts on, `{ uri, kind }` with a
 `kind` of `file`, `folder`, or `root`: the tree row or tab it was invoked on,
 else the focused tree's selected row, else the focused editor's document. It is
-null when none of those has one, as for an untitled document. A `resource:<kind>`
-condition, such as `when: ["resource:file"]`, makes a command available only on
-that kind.
+null when none of those has one, as for an untitled document, and when several
+rows are selected, so a command that knows one file never acts on part of them.
+`context.resources` lists the resources of all the rows, in display order. A
+`resource:<kind>` condition, such as `when: ["resource:file"]`, makes a command
+available only when every resource is of that kind.
 
 A click on an editor contribution's gutter mark or text runs the
 contribution's `command` in the clicked editor, so `context.editor` and
@@ -298,7 +300,9 @@ A `resource` item's command acts on `context.resource`, so one item serves
 every tab and tree. A tree whose rows reference files rather than stand for
 them, such as a list of changes, leaves these items out with
 `content: { kind: "tree", resourceMenu: false, ... }` and lists what it wants
-as row actions. `when` picks the kinds an item applies to:
+as row actions. The menu of several selected rows shows, when all of them have a
+resource, only the items marked `multiple: true`, whose command reads
+`context.resources`. `when` picks the kinds an item applies to:
 
 ```js
 await menus.add("resource", { command: "terminal.new-here", when: ["!resource:file"] });

@@ -379,7 +379,8 @@ impl ProductExtensionHost {
                                     })
                                 }),
                                 tool: target.extension_tool_id(cx),
-                                resource: target.resource.clone(),
+                                resource: target.resources.lone.clone(),
+                                resources: target.resources.all.clone(),
                                 editor: matches!(
                                     target.command_view(cx),
                                     Some(crate::app::workbench::CommandView::Editor(_))
