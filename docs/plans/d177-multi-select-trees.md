@@ -162,24 +162,17 @@ see the [UI guide](../extension-api/ui.md#dragging-rows). Settled along the way:
 - Only files land on the editor area; folders in the drag are skipped.
 - Other applications do not get files inside a dragged folder separately.
 
-### 8. 🚧 Changes: stage and discard
+### 8. ✅ Changes: stage and discard
 
-- Backend actions declare `multiple`; Stage, Unstage, and Discard take several
-  files and folders, in one Git call per repository and one confirmation.
-- The stage and unstage keys act on the selection.
+Stage, Unstage, and Discard take rows of any group and repository, under one
+confirmation; see
+[version control](../architecture/version-control.md). Settled along the way:
 
-**Implementation context:** the group action schema in `vcs/src/contract.ts`
-and its copy `git/src/vcs.d.ts`; `backendActions` in `vcs/src/rows.ts`;
-`stageSelected` in `vcs/src/changes.ts`; `registerActions` and `listed` in
-`git/src/actions.ts`; action lists in `git/src/status.ts`. Group headers call the
-same commands through "All" actions.
-
-**Validation:** package tests for mixed files and folders, several
-repositories, and a selection spanning groups.
-
-**Review gate:** stage, unstage, and discard several files.
-
-**Model:** Sonnet; follows checkpoint 4's contract.
+- The stage and unstage keys act on group headers too, and skip selected rows
+  whose group lacks the action.
+- Discarding edited and untracked files together makes two Git calls per
+  repository, and the confirmation says how many files it deletes.
+- A repository that fails does not stop the others.
 
 ### 9. Show Diff on several files
 
