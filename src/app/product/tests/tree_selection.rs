@@ -15,9 +15,9 @@ const instances = new Map();
 const seen = [];
 const log = [];
 let asked = [];
-const tree = (id, embedded) => workbench.registerView({
+const tree = (id, embedded, selection) => workbench.registerView({
   id, title: id, embedded,
-  content: { kind: "tree", provider: { getChildren: (parentId, { window, instance, key }) => {
+  content: { kind: "tree", selection, provider: { getChildren: (parentId, { window, instance, key }) => {
     instances.set(instance, window);
     asked.push(key);
     if (parentId === "dir") return [{ id: "leaf", label: "leaf", collapsibleState: "none" }];
@@ -37,6 +37,7 @@ const listener = async ({ window, instance, lead, ids }) => {
 };
 const view = await tree("selection.tree", false);
 const embedded = await tree("selection.embedded", true);
+await tree("selection.single", false, "single");
 const tool = await workbench.registerView({
   id: "selection.tool", title: "Tool", content: { kind: "layout" }, placement: { location: "rightTop" },
 });
@@ -241,6 +242,24 @@ fn several_rows_are_reported_and_queried_in_display_order_with_their_lead(cx: &m
     fixture.run("selection.without-b", cx);
     fixture.run("selection.query", cx);
     wait_for_log(r#"{"lead":null,"ids":["a"]}"#, cx);
+}
+
+#[gpui::test]
+fn select_all_reaches_the_focused_tree(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.press("secondary-a", cx);
+    wait_for_log("0:a+b+c+dir@a", cx);
+}
+
+#[gpui::test]
+fn a_tree_registered_for_single_selection_has_no_select_all(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    let single = wait_for_contributed_view(&fixture.window, "selection.single", cx);
+    wait_for_api_condition(cx, |cx| single.read(cx).root_labels().len() == 4);
+    focus(&single, fixture.native_window, cx);
+    fixture.press("down shift-down", cx);
+    fixture.press("secondary-a", cx);
+    cx.read(|cx| assert_eq!(single.read(cx).selection().ids, ["b"]));
 }
 
 #[gpui::test]

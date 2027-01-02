@@ -102,12 +102,15 @@ Left for later checkpoints:
 - With several rows, explorer and Changes commands are unavailable, and the log
   shows no details.
 
-### 3. Gestures and painting
+### 3. 🚧 Gestures and painting
 
 - Trees select several rows unless registered with `selection: "single"`.
 - Mouse gestures, selection on release, and the click on empty space.
 - Every selected row paints selected; the lead is marked when several are.
 - Cmd/Ctrl-A reaches a focused tree, past the editor's Select All binding.
+- Until checkpoint 4, the rows of a multiple selection have no context menu,
+  since a row's actions act on it alone. Until checkpoint 7, dragging one of
+  them drags only that row.
 
 **Implementation context:** the `on_click` and `on_mouse_down` handlers, `render`
 (`is_selected`), `selected_bounds`, and `handle_command` in

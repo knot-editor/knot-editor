@@ -2028,3 +2028,147 @@ fn a_row_that_grows_is_measured_again(cx: &mut TestAppContext) {
     assert!(measured(cx, 2).unwrap() > height);
     assert_eq!(measured(cx, 3), Some(height));
 }
+
+impl DragFixture {
+    fn click(&self, cx: &mut TestAppContext, row: usize, modifiers: gpui::Modifiers) {
+        let at = self.center(cx, row);
+        self.click_at(cx, at, modifiers);
+    }
+
+    fn click_at(
+        &self,
+        cx: &mut TestAppContext,
+        at: gpui::Point<gpui::Pixels>,
+        modifiers: gpui::Modifiers,
+    ) {
+        self.mouse(
+            cx,
+            |cx, at, modifiers| cx.simulate_click(at, modifiers),
+            at,
+            modifiers,
+        );
+        settle(cx);
+    }
+
+    fn right_click(&self, cx: &mut TestAppContext, row: usize) {
+        let at = self.center(cx, row);
+        self.mouse(
+            cx,
+            |cx, at, modifiers| cx.simulate_mouse_down(at, gpui::MouseButton::Right, modifiers),
+            at,
+            gpui::Modifiers::default(),
+        );
+        settle(cx);
+    }
+
+    /// The lead and the selected rows.
+    fn selected(&self, cx: &mut TestAppContext) -> (Option<String>, Vec<String>) {
+        self.fixture
+            .window
+            .update(cx, |tree, _, _| {
+                let selection = tree.selection().clone();
+                (selection.lead, selection.ids)
+            })
+            .unwrap()
+    }
+
+    /// The indices of the rows painted as the lead.
+    fn marked(&self, cx: &mut TestAppContext) -> Vec<usize> {
+        let mut visual = gpui::VisualTestContext::from_window(self.fixture.window.into(), cx);
+        (0..Self::ROWS.len())
+            .filter(|index| {
+                visual
+                    .debug_bounds(Box::leak(
+                        format!("extension-tree-lead-{index}").into_boxed_str(),
+                    ))
+                    .is_some()
+            })
+            .collect()
+    }
+}
+
+/// Cmd on macOS, Ctrl elsewhere.
+fn secondary() -> gpui::Modifiers {
+    gpui::Modifiers {
+        platform: cfg!(target_os = "macos"),
+        control: !cfg!(target_os = "macos"),
+        ..Default::default()
+    }
+}
+
+fn rows_selected(lead: &str, ids: &[&str]) -> (Option<String>, Vec<String>) {
+    (
+        Some(lead.to_owned()),
+        ids.iter().map(|id| (*id).to_owned()).collect(),
+    )
+}
+
+#[gpui::test]
+fn clicks_with_modifiers_select_rows_without_activating_them(cx: &mut TestAppContext) {
+    let tree = DragFixture::new(cx);
+    tree.click(cx, 1, gpui::Modifiers::default());
+    assert_eq!(tree.commands.take().len(), 1);
+    assert_eq!(tree.marked(cx), [0; 0]);
+
+    tree.click(cx, 3, secondary());
+    assert_eq!(tree.selected(cx), rows_selected("dir2", &["f-a", "dir2"]));
+    assert_eq!(tree.marked(cx), [3]);
+    tree.click(cx, 0, gpui::Modifiers::shift());
+    assert_eq!(
+        tree.selected(cx),
+        rows_selected("dir", &["dir", "f-a", "f-b", "dir2"])
+    );
+    tree.click(cx, 2, secondary());
+    assert_eq!(
+        tree.selected(cx),
+        rows_selected("f-b", &["dir", "f-a", "dir2"])
+    );
+    assert_eq!(tree.marked(cx), [2]);
+    assert!(!tree.expanded(cx, "dir") && !tree.expanded(cx, "dir2"));
+    assert!(tree.commands.borrow().is_empty());
+}
+
+#[gpui::test]
+fn a_press_keeps_several_rows_for_a_drag_and_its_release_selects_one(cx: &mut TestAppContext) {
+    let tree = DragFixture::new(cx);
+    tree.click(cx, 1, gpui::Modifiers::default());
+    tree.click(cx, 2, secondary());
+    tree.commands.take();
+    let both = rows_selected("f-b", &["f-a", "f-b"]);
+
+    tree.pick_up(cx, 1);
+    assert_eq!(tree.selected(cx), both);
+    let end = tree.center(cx, 2);
+    tree.release(cx, end, gpui::Modifiers::default());
+    settle(cx);
+    assert_eq!(tree.selected(cx), both);
+
+    let at = tree.press(cx, 1);
+    assert_eq!(tree.selected(cx), both);
+    assert!(tree.commands.borrow().is_empty());
+    tree.release(cx, at, gpui::Modifiers::default());
+    settle(cx);
+    assert_eq!(tree.selected(cx), rows_selected("f-a", &["f-a"]));
+    assert_eq!(tree.commands.borrow().len(), 1);
+}
+
+#[gpui::test]
+fn a_right_click_keeps_the_rows_it_is_on_and_selects_any_other(cx: &mut TestAppContext) {
+    let tree = DragFixture::new(cx);
+    tree.click(cx, 1, gpui::Modifiers::default());
+    tree.click(cx, 2, secondary());
+    tree.right_click(cx, 1);
+    assert_eq!(tree.selected(cx), rows_selected("f-b", &["f-a", "f-b"]));
+    tree.right_click(cx, 3);
+    assert_eq!(tree.selected(cx), rows_selected("dir2", &["dir2"]));
+}
+
+#[gpui::test]
+fn a_click_below_the_rows_selects_none(cx: &mut TestAppContext) {
+    let (tree, below) = space_below(cx, &["a", "b"]);
+    tree.click(cx, 0, gpui::Modifiers::default());
+    tree.click(cx, 1, secondary());
+    assert_eq!(tree.selected(cx), rows_selected("b", &["a", "b"]));
+    tree.click_at(cx, below, gpui::Modifiers::default());
+    assert_eq!(tree.selected(cx), (None, Vec::new()));
+}

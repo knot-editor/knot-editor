@@ -1188,3 +1188,37 @@ fn single_mode_selects_one_row_whatever_the_gesture() {
     assert_eq!(press(&mut tree, "cmd-a"), None);
     assert_eq!(tree.select_all(), None);
 }
+
+#[test]
+fn a_click_with_modifiers_selects_without_activating() {
+    let keys = |keys: &str| Keystroke::parse(&format!("{keys}-x")).unwrap().modifiers;
+    let mut tree = loaded(vec![
+        folder("a"),
+        item("b"),
+        item("c"),
+        unselectable("title"),
+        item("d"),
+    ]);
+    tree.click("b", 1, &Default::default(), true);
+    tree.click("a", 1, &keys("cmd"), true);
+    assert_eq!(selected(&tree), (Some("a"), vec!["a", "b"]));
+    assert!(!tree.is_expanded("a"));
+    assert_eq!(tree.click("title", 1, &keys("cmd"), true), []);
+    tree.click("d", 1, &keys("cmd-shift"), true);
+    assert_eq!(selected(&tree), (Some("d"), vec!["a", "b", "c", "d"]));
+
+    // Elsewhere Ctrl toggles, and with Shift adds a range.
+    tree.click("a", 1, &keys("ctrl"), false);
+    assert_eq!(selected(&tree), (Some("a"), vec!["b", "c", "d"]));
+    tree.click("d", 1, &Default::default(), false);
+    tree.click("a", 1, &keys("ctrl"), false);
+    tree.click("b", 1, &keys("ctrl-shift"), false);
+    assert_eq!(selected(&tree), (Some("b"), vec!["a", "b", "d"]));
+    tree.click("c", 1, &keys("shift"), false);
+    assert_eq!(selected(&tree), (Some("c"), vec!["a", "b", "c"]));
+
+    // A tree of single rows has nothing to add to: it activates the row.
+    tree.set_selection_mode(SelectionMode::Single);
+    tree.click("a", 1, &keys("cmd"), true);
+    assert!(tree.is_expanded("a"));
+}

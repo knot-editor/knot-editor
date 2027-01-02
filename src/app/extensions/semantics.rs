@@ -107,6 +107,7 @@ fn apply_look(tree: &mut TreeView, look: &TreeLook, cx: &mut gpui::Context<TreeV
     tree.set_density(look.density, cx);
     tree.set_columns(look.columns.iter().map(|column| column.width).collect(), cx);
     tree.set_resource_menu(look.resource_menu);
+    tree.set_selection_mode(look.selection);
 }
 
 /// What the owner of a tool window knows of the windows showing it.

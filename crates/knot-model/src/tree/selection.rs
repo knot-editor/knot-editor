@@ -8,7 +8,7 @@
 use std::collections::HashSet;
 
 use knot_protocol::{
-    TreeCollapsibleState, TreeItemKind,
+    TreeCollapsibleState, TreeItem, TreeItemKind,
     declarations::{HostArguments, HostSuccess},
 };
 
@@ -57,6 +57,10 @@ impl TreeState {
         self.selection.mode = mode;
     }
 
+    pub fn selection_mode(&self) -> SelectionMode {
+        self.selection.mode
+    }
+
     /// The row the keyboard is on, even while a refresh leaves it out.
     pub fn lead(&self) -> Option<&str> {
         self.selection.lead.as_deref()
@@ -65,6 +69,16 @@ impl TreeState {
     /// The selection among the rows the tree shows.
     pub fn selection(&self) -> &TreeSelection {
         &self.selection.reported
+    }
+
+    /// Whether the row of `item`, which the tree shows, is selected.
+    pub fn is_selected(&self, item: &TreeItem) -> bool {
+        item.selectable && self.selection.rows.contains(&item.id)
+    }
+
+    /// Whether several of the rows the tree shows are selected.
+    pub fn several_selected(&self) -> bool {
+        self.selection.reported.ids.len() > 1
     }
 
     /// Select row `id` alone, or none.

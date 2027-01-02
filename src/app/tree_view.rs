@@ -1,6 +1,6 @@
 //! Native presentation and interaction state for a semantic extension tree.
 
-use crate::app::convert::ThemePaint as _;
+use crate::app::convert::{ThemePaint as _, modifiers_from_gpui};
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -262,8 +262,8 @@ pub(crate) struct TreeView {
     /// The row under the pointer, whose hover-only actions show.
     hovered: Option<String>,
     context_menu: Option<crate::app::popup_menu::PopupMenu>,
-    /// The selected row and its bounds when last painted.
-    selected_bounds: Rc<RefCell<RowBounds>>,
+    /// The lead row and its bounds when last painted.
+    lead_bounds: Rc<RefCell<RowBounds>>,
     focus: FocusHandle,
     /// Row heights and scroll position; kept in step with the visible rows
     /// while rendering.
@@ -292,18 +292,17 @@ impl TreeView {
         window: impl Into<String>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let mut state = TreeState::new(
+        let state = TreeState::new(
             view_id.into(),
             window.into(),
             ViewId::new(NEXT_VIEW_ID.fetch_add(1, Ordering::Relaxed)),
         );
-        state.set_selection_mode(SelectionMode::Single);
         Self {
             state,
             edit: None,
             hovered: None,
             context_menu: None,
-            selected_bounds: Rc::default(),
+            lead_bounds: Rc::default(),
             focus: cx.focus_handle(),
             list: ListState::new(0, ListAlignment::Top, px(240.)),
             listed: Rc::default(),
@@ -332,6 +331,11 @@ impl TreeView {
         self.resource_menu = resource_menu;
     }
 
+    /// Set how many rows can be selected at once.
+    pub(crate) fn set_selection_mode(&mut self, mode: SelectionMode) {
+        self.state.set_selection_mode(mode);
+    }
+
     /// Set how much room the tree's rows take.
     pub(crate) fn set_density(&mut self, density: TreeDensity, cx: &mut Context<Self>) {
         if self.density != density {
@@ -353,13 +357,13 @@ impl TreeView {
         self.state.view()
     }
 
-    /// The selected row and its bounds when it was last painted.
+    /// The lead row and its bounds when it was last painted.
     pub(crate) fn selected_row_bounds(&self) -> Option<(String, Bounds<Pixels>)> {
-        let selected = self.state.lead()?;
-        self.selected_bounds
+        let lead = self.state.lead()?;
+        self.lead_bounds
             .borrow()
             .clone()
-            .filter(|(row, _)| row == selected)
+            .filter(|(row, _)| row == lead)
     }
 
     pub(crate) fn selected_item_id(&self) -> Option<String> {
@@ -429,11 +433,12 @@ impl TreeView {
     }
 
     pub(crate) fn handle_command(
-        &self,
+        &mut self,
         command: &Command,
         cx: &mut Context<Self>,
     ) -> super::commands::dispatch::CommandClaim {
         use super::commands::dispatch::{ApplicationProductCommands, COPY_COMMAND, CommandClaim};
+        use knot_model::editor::commands::SELECT_ALL_COMMAND;
 
         if command.name.as_ref() == COPY_COMMAND && self.state.lead().is_none() {
             return CommandClaim::Declined;
@@ -447,6 +452,9 @@ impl TreeView {
             .borrow()
             .resolve_view(self.state.view(), command.name.as_ref())
         else {
+            if command.name.as_ref() == SELECT_ALL_COMMAND && self.select_all(cx) {
+                return CommandClaim::Finished(knot_protocol::CommandOutcome::Completed);
+            }
             return CommandClaim::Declined;
         };
         CommandClaim::Extension {
@@ -557,6 +565,37 @@ impl TreeView {
     fn expand(&mut self, id: &str, cx: &mut Context<Self>) {
         let effect = self.state.expand(id);
         self.apply(effect, cx);
+        cx.notify();
+    }
+
+    /// Select the text of the edit in progress, or else every row the tree
+    /// shows; false in a tree that selects one row at most.
+    fn select_all(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.edit_select_all(cx) {
+            return true;
+        }
+        if self.state.selection_mode() == SelectionMode::Single {
+            return false;
+        }
+        let effect = self.state.select_all();
+        self.apply(effect, cx);
+        cx.notify();
+        true
+    }
+
+    fn click(&mut self, id: &str, event: &ClickEvent, cx: &mut Context<Self>) {
+        // The modifiers held at the press decide, even if released since.
+        let modifiers = match event {
+            ClickEvent::Mouse(click) => click.down.modifiers,
+            _ => event.modifiers(),
+        };
+        let effects = self.state.click(
+            id,
+            event.click_count(),
+            &modifiers_from_gpui(modifiers),
+            cfg!(target_os = "macos"),
+        );
+        self.apply(effects, cx);
         cx.notify();
     }
 
@@ -712,7 +751,8 @@ impl TreeView {
     /// Select row `id` and open its context menu. A row with neither actions
     /// nor a resource has no menu, so the click activates it as
     /// `rightClick`; with a menu the focus moves to the menu, away from the
-    /// tree the command needs.
+    /// tree the command needs. One of several selected rows keeps them
+    /// selected and opens no menu, since a row's actions are for it alone.
     fn right_click(
         &mut self,
         id: &str,
@@ -720,6 +760,14 @@ impl TreeView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.state.several_selected()
+            && self
+                .state
+                .item(id)
+                .is_some_and(|item| self.state.is_selected(item))
+        {
+            return;
+        }
         if !self.open_context_menu(id, position, window, cx) {
             self.activate(id, TreeGesture::RightClick, cx);
         }
@@ -861,21 +909,21 @@ impl TreeView {
             .collect()
     }
 
-    /// Open the selected row's context menu below it; false when no row is
-    /// selected or its menu would be empty.
+    /// Open the selected row's context menu below it; false when none or
+    /// several are selected, or its menu would be empty.
     pub(crate) fn open_selected_context_menu(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if self.state.several_selected() {
+            return false;
+        }
         let Some(selected) = self.selected_item_id() else {
             return false;
         };
         let position = self
-            .selected_bounds
-            .borrow()
-            .as_ref()
-            .filter(|(row, _)| *row == selected)
+            .selected_row_bounds()
             .map_or_else(Point::default, |(_, bounds)| bounds.bottom_left());
         self.open_context_menu(&selected, position, window, cx)
     }
@@ -1110,6 +1158,7 @@ impl Render for TreeView {
                 cx.defer(move |cx| entity.update(cx, |tree, cx| tree.load_more(&parent_id, cx)));
             }
             let tree = entity.read(cx);
+            let several_selected = tree.state.several_selected();
             let theme = theme(cx);
             match &rows[index] {
                 VisibleRow::Item {
@@ -1135,7 +1184,12 @@ impl Render for TreeView {
                         }
                     };
                     let id = item.id.clone();
-                    let is_selected = tree.state.lead() == Some(&item.id);
+                    let is_selected = tree.state.is_selected(item);
+                    let is_lead = tree.state.lead() == Some(&item.id);
+                    // The row the keyboard is on shows by its selection,
+                    // unless it is one of several or not selected itself.
+                    let marks_lead =
+                        is_lead && focused && item.selectable && (several_selected || !is_selected);
                     let decoration = row_decoration(item, cx);
                     let is_group = item.kind == TreeItemKind::Group;
                     let look = style::row(
@@ -1175,8 +1229,12 @@ impl Render for TreeView {
                         let on_hover = action.show_on_hover || is_group;
                         let under = has_detail && !on_hover;
                         // A hover-only button takes no room until its row
-                        // is pointed at, selected, or the button focused.
-                        if on_hover && !focused && !is_selected && !row_hovered {
+                        // is pointed at, selected alone, or has the focused
+                        // button.
+                        let shown = row_hovered
+                            || row_action_focus.is_some()
+                            || (is_selected && !several_selected);
+                        if on_hover && !shown {
                             continue;
                         }
                         actions_show = true;
@@ -1467,11 +1525,11 @@ impl Render for TreeView {
                             description_cell.style().flex_shrink = Some(1000.);
                             row.child(first_line(description_cell.into_any_element()))
                         });
-                    if is_selected {
-                        let selected_bounds = tree.selected_bounds.clone();
+                    if is_lead {
+                        let lead_bounds = tree.lead_bounds.clone();
                         let id = item.id.clone();
                         row = row.on_prepaint(move |bounds, _, _| {
-                            *selected_bounds.borrow_mut() = Some((id, bounds));
+                            *lead_bounds.borrow_mut() = Some((id, bounds));
                         });
                     }
                     let mut count_pill = None;
@@ -1558,6 +1616,22 @@ impl Render for TreeView {
                         ));
                     }
                     row = row.child(content);
+                    if marks_lead {
+                        // Over the row, so that marking it moves nothing.
+                        row = row.relative().child(
+                            div()
+                                .debug_selector(move || format!("extension-tree-lead-{index}"))
+                                .absolute()
+                                .inset_0()
+                                .border_1()
+                                .rounded(zoom::rems(if item.header {
+                                    design_system::radius::MD
+                                } else {
+                                    design_system::radius::SM
+                                }))
+                                .border_color(theme.paint_color(color::TEXT_ACCENT)),
+                        );
+                    }
                     if !item.cells.is_empty() {
                         row = row.child(
                             cells_element(&item.cells, &tree.columns, index, theme)
@@ -1621,14 +1695,9 @@ impl Render for TreeView {
                                 let entity = entity.clone();
                                 let id = id.clone();
                                 move |event, window, cx| {
-                                    let gesture = if event.click_count() >= 2 {
-                                        TreeGesture::DoubleClick
-                                    } else {
-                                        TreeGesture::Click
-                                    };
                                     entity.update(cx, |tree, cx| {
                                         tree.focus_handle(cx).focus(window, cx);
-                                        tree.activate(&id, gesture, cx);
+                                        tree.click(&id, event, cx);
                                     });
                                 }
                             })
@@ -1761,6 +1830,14 @@ impl Render for TreeView {
                     cx.stop_propagation();
                 }
             }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|tree, event: &MouseDownEvent, _, cx| {
+                    if tree.over_space(event.position) {
+                        tree.clear_selection(cx);
+                    }
+                }),
+            )
             .on_drag_move::<TreeDrag>(cx.listener(
                 |tree, event: &DragMoveEvent<TreeDrag>, _, cx| {
                     let drag = event.drag(cx).clone();

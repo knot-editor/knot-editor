@@ -225,6 +225,18 @@ impl TreeView {
         true
     }
 
+    /// Select all the text of the edit in progress; false when none is.
+    pub(super) fn edit_select_all(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(edit) = &self.edit else {
+            return false;
+        };
+        edit.input.update(cx, |input, cx| {
+            input.select_all();
+            cx.notify();
+        });
+        true
+    }
+
     /// Type text into the field of the edit in progress.
     pub(crate) fn edit_insert_text(&mut self, text: &str, cx: &mut Context<Self>) {
         if let Some(edit) = &self.edit {

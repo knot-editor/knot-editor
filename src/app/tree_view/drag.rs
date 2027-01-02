@@ -302,7 +302,7 @@ impl TreeView {
     }
 
     /// Whether `position` is on the space below the rows.
-    fn over_space(&self, position: Point<Pixels>) -> bool {
+    pub(super) fn over_space(&self, position: Point<Pixels>) -> bool {
         let Some(last) = self.list.item_count().checked_sub(1) else {
             return false;
         };

@@ -7,7 +7,7 @@ use std::ops::Range;
 use knot_protocol::{CommandArgumentValue, TreeAction, TreeCollapsibleState, TreeItemKind};
 
 use super::{SelectionMode, TreeEffect, TreeState, VisibleRow, selectable_position};
-use crate::keys::Keystroke;
+use crate::keys::{Keystroke, Modifiers};
 use crate::matching::{MatchStyle, Matcher, Query};
 
 /// How a row was activated.
@@ -166,6 +166,39 @@ impl TreeState {
             resource,
             row,
         })
+    }
+
+    /// Click row `id`, the `count`th time in a row, with the modifiers of
+    /// macOS lists when `mac`. With modifiers the click only changes which
+    /// rows are selected, unless the tree selects one at most.
+    pub fn click(
+        &mut self,
+        id: &str,
+        count: usize,
+        modifiers: &Modifiers,
+        mac: bool,
+    ) -> Vec<TreeEffect> {
+        let multiple = self.selection.mode == SelectionMode::Multiple;
+        let toggle = if mac {
+            modifiers.platform
+        } else {
+            modifiers.control
+        };
+        let effect = match (multiple && modifiers.shift, multiple && toggle) {
+            (false, false) => {
+                let gesture = if count >= 2 {
+                    TreeGesture::DoubleClick
+                } else {
+                    TreeGesture::Click
+                };
+                return self.activate(id, gesture);
+            }
+            (true, true) if !mac => self.add_range(id),
+            (true, _) => self.select_range(id),
+            (false, true) => self.toggle_selected(id),
+        };
+        self.action_focus = None;
+        Vec::from_iter(effect)
     }
 
     /// Activate row `id` with `gesture`: select it, and toggle it or run its
