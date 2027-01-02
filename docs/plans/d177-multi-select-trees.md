@@ -144,25 +144,18 @@ way:
 - Explorer commands run from another tree with several rows selected are
   unavailable, rather than acting on the active file.
 
-### 6. 🚧 Explorer commands
+### 6. ✅ Explorer commands
 
-- Delete (one confirmation naming the count), Cut, and Copy on the selection,
-  without nested rows and refusing roots; Enter opens every selected file.
-- Paste puts all taken items in one folder. A failing item is reported and the
-  rest continue. The result ends up selected where possible, else its last item.
+Delete, Cut, Copy, and Enter act on every selected row of the explorer, and
+Paste puts all taken items in one folder. `withoutNested` in
+`extensions/lib/tree/src/nested.ts` leaves out nested rows, for Changes too.
+Settled along the way:
 
-**Implementation context:** `rowFor` and `remove` in `explorer/src/actions.ts`;
-`take`, `paste`, and `transfer` in `clipboard.ts`; `state.taken` in `state.ts`;
-`menuActions` in `rows.ts`; `openRow` in `commands.ts`. The nested-row helper
-goes in `extensions/lib/tree/src`, as Changes needs it too.
-
-**Validation:** package tests for each command, nesting, roots, and partial
-failure; the cross-crate cases in
-`crates/knot-ext-workbench/tests/workbench/explorer.rs`.
-
-**Review gate:** delete, and cut and paste, a mix of files and folders.
-
-**Model:** Sonnet; package code over settled APIs.
+- A root in the selection makes Delete, Cut, and Copy unavailable.
+- Paste selects only its last item, since `reveal` takes one row.
+- Items a cut could not move stay cut, to paste elsewhere.
+- Copy and Cut still leave the system clipboard alone:
+  [B011](../roadmap.md#bugs).
 
 ### 7. Dragging several rows
 
