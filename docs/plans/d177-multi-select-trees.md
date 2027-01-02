@@ -119,28 +119,18 @@ Left for later checkpoints:
 - The copy path commands use only the lead until checkpoint 5.
 - Dragging one of several selected rows drags only that row until checkpoint 7.
 
-### 4. 🚧 Actions on several rows
+### 4. ✅ Actions on several rows
 
-- `TreeAction.multiple`, the array argument, the common-action menu, and
-  `openSelection` on the view registration.
-- A multiple action shows its rows running until it completes.
-- Bookmarks: Remove takes several, with a Delete key binding. Notifications:
-  Dismiss likewise.
+`TreeAction.multiple` and the view's `openSelection` act on several rows; see the
+[UI guide](../extension-api/ui.md#activation-selection-and-editing-in-trees).
+Bookmarks and Notifications use the first, also on the Delete key. Settled along
+the way:
 
-**Implementation context:** `TreeAction` in `crates/knot-protocol/src/lib.rs`;
-`actions_for_row`, `invoke_action`, and `running` in `tree/keyboard.rs`;
-`open_context_menu` and `action_menu` in `src/app/tree_view.rs`; `views.d.ts`;
-`bookmarks/src/{rows,extension}.ts` (the picker and gutter also call
-`bookmarks.remove`), `notifications/src/{rows,extension}.ts`. Delete bindings
-mirror the explorer's in `explorer/src/actions.ts`.
-
-**Validation:** model tests for the common actions and arguments; menu tests in
-`tree_context_menu.rs` and `tree_running.rs`; package tests.
-
-**Review gate:** remove several bookmarks and dismiss several notifications, by
-menu and key.
-
-**Model:** Opus; defines the contract the packages use.
+- `openSelection` receives an array of the rows' `arguments`, as a `multiple`
+  action does. No package declares it until checkpoint 6.
+- A key passes no arguments, so a package's view command then reads
+  `treeSelection()`; it skips selected rows it cannot act on, such as groups.
+- The menu of several rows has no `resource` items until checkpoint 5.
 
 ### 5. Resources of several rows
 
