@@ -319,12 +319,13 @@ hold the analyses that support some items.
     that tells coding agents how to customize Knot, and present that folder as
     a special built-in project so it is one click away.
 
-- **D177 — Multi-select in trees**
+- **D177 — Multi-select in trees** 🚧
   - Depends on: none
   - Description: Contributed trees select one row, so explorer actions apply to
     one item. Do it when daily use wants bulk delete, copy, or move: let trees
     select several rows, return them from the selected-item API, and apply
     explorer actions to all of them.
+    [Plan](plans/d177-multi-select-trees.md).
 
 ### Extension platform and language tooling
 
@@ -520,7 +521,7 @@ These build on [version control](architecture/version-control.md).
   - Description: The log only shows history. Do it when acting on a commit
     from the log beats a terminal: check out, create a branch or tag at,
     cherry-pick, revert, and reset to the selected commit, as actions the
-    backend supplies.
+    backend supplies. Cherry-pick and revert take several selected commits.
 
 - **D293 — Push approval dialog**
   - Depends on: none
