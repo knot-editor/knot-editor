@@ -116,7 +116,6 @@ along the way:
 
 Left for later checkpoints:
 
-- The copy path commands use only the lead until checkpoint 5.
 - Dragging one of several selected rows drags only that row until checkpoint 7.
 
 ### 4. ✅ Actions on several rows
@@ -130,28 +129,20 @@ the way:
   action does. No package declares it until checkpoint 6.
 - A key passes no arguments, so a package's view command then reads
   `treeSelection()`; it skips selected rows it cannot act on, such as groups.
-- The menu of several rows has no `resource` items until checkpoint 5.
 
-### 5. 🚧 Resources of several rows
+### 5. ✅ Resources of several rows
 
-- `CommandContext.resources`, null `resource` for several, `resource:`
-  conditions, and `multiple` on menu items.
-- Copy Path, Copy Relative Path, and Copy Name write one line per resource.
-- Settled: a selected row without a resource is skipped by commands, but leaves
-  the `resource` items out of the menu.
+Commands read `context.resources`, and `multiple` items of the `resource` menu
+show for several rows; see
+[commands](../extension-api/commands-and-keys.md) and
+[file commands](../architecture/commands.md#file-commands). Settled along the
+way:
 
-**Implementation context:** `target_resource`, `with_resource`, and
-`capture_row_target` in `src/app/product.rs`; `selected_resource` in
-`tree_view.rs` and `workbench.rs`; `copy_path` and its siblings in
-`src/app/product/commands.rs`; `knot_model::commands::resource`;
-`MenuItemOptions` in `chrome.d.ts`; `RESOURCE_ITEMS` in `chrome/src/menus.ts`.
-
-**Validation:** model tests for conditions; product tests for the three commands
-and the filtered menu.
-
-**Review gate:** copy the paths of several explorer rows; Reveal is not offered.
-
-**Model:** Sonnet; contained once checkpoint 4 exists.
+- A selected row without a resource is skipped by commands, but leaves the
+  `resource` items out of the menu.
+- `resource` is null with several rows selected even if only one has a resource.
+- Explorer commands run from another tree with several rows selected are
+  unavailable, rather than acting on the active file.
 
 ### 6. Explorer commands
 
