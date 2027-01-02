@@ -15,28 +15,6 @@ native events.
 
 ### State-machine bugs and foreground blocking
 
-- **`reject_pending_for_root` races with queued responses.**
-  `RuntimePool::respond` (`crates/knot-host/src/engine/pool.rs:622-644`) marks
-  `pending.response_queued = true` and enqueues `EngineWork::HostResponse`.
-  `reject_pending_for_command` (`crates/knot-host/src/engine/capsule.rs:1445-1474`)
-  preserves `PendingRequest` when `response_queued` is true, but
-  `reject_pending_for_root` (`capsule.rs:1422-1443`) unconditionally removes it.
-  When `cancel_provider_turn` (`capsule.rs:728`) or a rejected invocation
-  (`capsule.rs:1252`) races with an already-queued response,
-  `resume_response_turn` (`capsule.rs:1058-1061`) hits `None` and returns
-  `TurnOutcome::Fatal("host response lost its pending request")`, killing the
-  entire extension lifecycle.
-- **Keybinding batch failure leaks deferred `PendingRequest`s.** While a
-  keybinding batch is pending, unrelated responses are parked in
-  `deferred_responses` (`capsule.rs:1042-1046`). On batch failure
-  (`capsule.rs:1089-1091`), `deferred_responses.clear()` drops those replies
-  without removing or rejecting their `pending` entries, hanging unrelated
-  invocations and leaking `v8::Global<v8::PromiseResolver>` handles.
-- **`cancel_provider_turn` does not drain unhandled rejections.** Unlike
-  `cancel_command_turn` (`capsule.rs:789`), `cancel_provider_turn`
-  (`capsule.rs:698-755`) skips `settle_turn`, leaving rejections thrown by
-  provider abort listeners in `local_state.rejections` to be misattributed to or
-  cleared by a later turn.
 - **`ExtensionPool::unload` blocks the gpui foreground thread on V8 teardown.**
   `ProductExtensionHost::unload_lifecycle` (`src/app/extensions/host.rs:384-389`)
   and `on_release` (`host.rs:317-331`) call `pool.unload(key)` on the UI thread.

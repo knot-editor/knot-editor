@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure.
 - B009 — Extension unload blocks the UI thread on V8 teardown.
 - B010 — Unbounded JS handle maps in extension bootstrap leak memory.
 - D324 — Rebalance tests down the pyramid and expand platform coverage.
@@ -75,20 +74,6 @@ decisions, and remove its plan with it. Reports under [reports/](reports/)
 hold the analyses that support some items.
 
 ## Bugs
-
-- **B008 — Extension isolate races and leaked promises on cancellation and keybinding batch failure** 🚧
-  - Depends on: none
-  - Description: Three turn-lifecycle bugs live in
-    `crates/knot-host/src/engine/capsule.rs`: `reject_pending_for_root` removes
-    `PendingRequest` entries without checking `response_queued`, so an
-    already-queued `HostResponse` triggers `TurnOutcome::Fatal` and kills the
-    isolate; keybinding batch failure calls `deferred_responses.clear()` without
-    cleaning up their `pending` entries, hanging unrelated promises and leaking
-    V8 resolvers; and `cancel_provider_turn` skips `settle_turn`, leaving
-    abort-listener rejections in `local_state.rejections`. Fix all three and
-    cover them with targeted `knot-host` tests
-    ([report](reports/architecture-review.md#state-machine-bugs-and-foreground-blocking)).
-    [Plan](plans/b008-isolate-races.md).
 
 - **B009 — Extension unload blocks the UI thread on V8 teardown**
   - Depends on: none
