@@ -215,13 +215,16 @@ copies, and moves files with only the public API.
 
 A `draggable` row can be dragged onto a `dropTarget` row of its tree, which
 runs the view's `drop` command with a `TreeDrop`:
-`{ source: { id, arguments }, target: { id, arguments }, copy }`, where `copy`
-is true when Option was held. The command decides what the drop means and
-throws to reject one it cannot do. A draggable row with a `resource` can
-also be dropped onto the editor area, which opens it as a tab in the pane or
-new split under the pointer. One with a `file:` resource can also be dropped
-onto another application, or another Knot window, which receives the file; this
-needs no command. It works on macOS and Wayland. The explorer moves files by
+`{ sources: [{ id, arguments }], target: { id, arguments }, copy }`, where
+`copy` is true when Option was held. The command decides what the drop means and
+throws to reject one it cannot do. Dragging a selected row drags the whole
+selection, unless a row of it is not `draggable`: then nothing drags. Dragging
+another row selects it first.
+
+Draggable rows whose `resource` is a file can also be dropped onto the editor
+area, which opens them as tabs in the pane or new split under the pointer. Those
+with a `file:` resource can also be dropped onto another application, or another
+Knot window, which receives the files and folders; this needs no command. It works on macOS and Wayland. The explorer moves files by
 dropping them on folders and copies them with Option.
 
 A drop on the space below the rows counts as one on the only top-level row, if

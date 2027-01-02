@@ -1,12 +1,16 @@
-//! Dragging a row, or files of another application, onto a row of a tree, and
-//! a row out of the window as a file.
+//! Dragging rows, or files of another application, onto a row of a tree, and
+//! rows out of the window as files.
 //!
-//! A `draggable` row starts a drag; a `dropTarget` row accepts it, along with
-//! files. Dropping runs the tree's `drop` or `dropFiles` command, which decides
-//! what the drop means. A dragged row that stands for a file on disk becomes a
-//! native file drag when the pointer leaves the window.
+//! A `draggable` row starts a drag, of the whole selection if it is selected; a
+//! `dropTarget` row accepts it, along with files. Dropping runs the tree's
+//! `drop` or `dropFiles` command, which decides what the drop means. Dragged
+//! rows that stand for files on disk become a native file drag when the pointer
+//! leaves the window.
 
-use std::path::Path;
+use std::cell::OnceCell;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{prelude::FluentBuilder, *};
@@ -30,40 +34,79 @@ const EDGE_ZONE: f32 = 28.;
 const EDGE_STEP: f32 = 14.;
 pub(super) const EDGE_TICK: Duration = Duration::from_millis(40);
 
-/// The row being dragged.
+/// A drag of rows of the tree `view`.
 #[derive(Clone)]
 pub(crate) struct TreeDrag {
     view: ViewId,
+    /// The dragged rows, known once the drag starts.
+    rows: OnceCell<Rc<[DraggedRow]>>,
+}
+
+struct DraggedRow {
     id: String,
     resource: Option<TreeResource>,
     arguments: CommandArgumentValue,
-    label: SharedString,
 }
 
 impl TreeDrag {
-    /// The resource URI the dragged row stands for.
-    pub(crate) fn resource(&self) -> Option<&str> {
-        self.resource.as_ref().map(|resource| resource.uri.as_str())
+    fn rows(&self) -> &[DraggedRow] {
+        self.rows.get().map_or(&[], |rows| rows)
+    }
+
+    /// Whether the drag can land on row `id` of the tree `view`: a row of the
+    /// same tree that is not dragged itself.
+    fn can_land(&self, view: ViewId, id: &str) -> bool {
+        self.view == view && self.rows().iter().all(|row| row.id != id)
+    }
+
+    fn resources(&self) -> impl Iterator<Item = &TreeResource> {
+        self.rows().iter().filter_map(|row| row.resource.as_ref())
+    }
+
+    /// The URIs of the files the dragged rows stand for, which an editor can
+    /// open.
+    pub(crate) fn files(&self) -> impl Iterator<Item = &str> {
+        self.resources()
+            .filter(|resource| resource.kind == TreeResourceKind::File)
+            .map(|resource| resource.uri.as_str())
     }
 }
 
-/// What other applications receive from the drag of a row for `resource`: its
-/// file or folder on disk, if it has one.
-pub(super) fn external_payload(resource: &TreeResource) -> Option<ExternalDragPayload> {
-    let uri = ResourceUri::parse(&resource.uri).ok()?;
-    // `to_file_path` takes any scheme.
-    if uri.scheme() != "file" {
-        return None;
-    }
-    let path = uri.as_url().to_file_path().ok()?;
-    let folder = resource.kind == TreeResourceKind::Folder;
-    Some(ExternalDragPayload::Files(FileDragPaths::new([(
-        path, folder,
-    )])))
+/// What other applications receive from a drag of rows for `resources`: their
+/// files and folders on disk, if any, without those inside one of the folders.
+pub(super) fn external_payload<'a>(
+    resources: impl Iterator<Item = &'a TreeResource>,
+) -> Option<ExternalDragPayload> {
+    let entries = resources
+        .filter_map(|resource| {
+            let uri = ResourceUri::parse(&resource.uri).ok()?;
+            // `to_file_path` takes any scheme.
+            if uri.scheme() != "file" {
+                return None;
+            }
+            let path = uri.as_url().to_file_path().ok()?;
+            Some((path, resource.kind == TreeResourceKind::Folder))
+        })
+        .collect::<Vec<_>>();
+    let folders = entries
+        .iter()
+        .filter(|(_, folder)| *folder)
+        .map(|(path, _)| path.clone())
+        .collect::<HashSet<PathBuf>>();
+    let nested = |path: &Path| {
+        path.ancestors()
+            .skip(1)
+            .any(|parent| folders.contains(parent))
+    };
+    let entries = entries
+        .into_iter()
+        .filter(|(path, _)| !nested(path))
+        .collect::<Vec<_>>();
+    (!entries.is_empty()).then(|| ExternalDragPayload::Files(FileDragPaths::new(entries)))
 }
 
 /// What follows the pointer during a drag.
-struct TreeDragLabel(TreeDrag);
+struct TreeDragLabel(SharedString);
 
 impl Render for TreeDragLabel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -75,7 +118,7 @@ impl Render for TreeDragLabel {
             .text_size(zoom::rems(design_system::list::TEXT_SIZE))
             .bg(theme.paint_color(color::LIST_SELECTED_BACKGROUND))
             .text_color(theme.paint_color(color::LIST_SELECTED_FOREGROUND))
-            .child(self.0.label.clone())
+            .child(self.0.clone())
     }
 }
 
@@ -110,46 +153,45 @@ pub(super) struct DragState {
     edge_task: Option<Task<()>>,
 }
 
-/// Add the drag source and drop target behavior of `item` to its `row`.
+/// Add the drag source, if it `drags`, and drop target behavior of `item` to
+/// its `row`.
 pub(super) fn row_hooks(
     row: Stateful<Div>,
     entity: &Entity<TreeView>,
     item: &TreeItem,
+    drags: bool,
     view: ViewId,
     takes: TakesDrops,
     highlight: Hsla,
 ) -> Stateful<Div> {
     let id = item.id.clone();
-    let row = row.when(item.draggable, |row| {
+    let row = row.when(drags, |row| {
         let drag = TreeDrag {
             view,
-            id: id.clone(),
-            resource: item.resource.clone(),
-            arguments: item.arguments.clone(),
-            label: item.label.text.clone().into(),
+            rows: OnceCell::new(),
         };
-        let tree = entity.downgrade();
+        let source = entity.clone();
+        let id = id.clone();
         row.on_drag(drag, move |drag, _, _, cx| {
-            let tree = tree.clone();
+            let label = source.update(cx, |tree, cx| tree.start_drag(&id, drag, cx));
+            let tree = source.downgrade();
             cx.new(|cx| {
                 // The drag ends with its label, however it ended.
                 cx.on_release(move |_, cx| {
                     tree.update(cx, |tree, cx| tree.end_drag(cx)).ok();
                 })
                 .detach();
-                TreeDragLabel(drag.clone())
+                TreeDragLabel(label)
             })
         })
-        .external_drag_payload(|drag: &TreeDrag, _, _| {
-            drag.resource.as_ref().and_then(external_payload)
-        })
+        .external_drag_payload(|drag: &TreeDrag, _, _| external_payload(drag.resources()))
     });
     if !item.drop_target {
         return row;
     }
     let target = &item.id;
     row.when(takes.rows, |row| {
-        let accepts = move |drag: &TreeDrag| drag.view == view && drag.id != id;
+        let accepts = move |drag: &TreeDrag| drag.can_land(view, &id);
         target_hooks(
             row,
             entity,
@@ -243,7 +285,7 @@ pub(super) fn space_hooks(
             let (tree, target) = (tree.clone(), target.to_owned());
             container.on_drop::<TreeDrag>(move |drag, window, cx| {
                 let over = tree.read(cx).over_space(window.mouse_position());
-                if over && drag.view == view && drag.id != target {
+                if over && drag.can_land(view, &target) {
                     focus_tree(&tree, window, cx);
                     let copy = window.modifiers().alt;
                     tree.update(cx, |tree, cx| tree.drop_on(drag, &target, copy, cx));
@@ -287,6 +329,30 @@ fn edge_direction(bounds: Bounds<Pixels>, y: Pixels) -> i8 {
 }
 
 impl TreeView {
+    /// Start `drag` from row `id`, and return the label that follows the
+    /// pointer.
+    fn start_drag(&mut self, id: &str, drag: &TreeDrag, cx: &mut Context<Self>) -> SharedString {
+        let (items, effect) = self.state.start_drag(id);
+        let label = match items.as_slice() {
+            [item] => item.label.text.clone().into(),
+            items => format!("{} items", items.len()).into(),
+        };
+        // A new drag starts from a value whose rows are not set.
+        let _ = drag.rows.set(
+            items
+                .into_iter()
+                .map(|item| DraggedRow {
+                    id: item.id.clone(),
+                    resource: item.resource.clone(),
+                    arguments: item.arguments.clone(),
+                })
+                .collect(),
+        );
+        self.apply(effect, cx);
+        cx.notify();
+        label
+    }
+
     /// Set the commands drops run.
     pub(crate) fn set_drop_commands(&mut self, commands: DropCommands) {
         self.drag.commands = commands;
@@ -320,7 +386,7 @@ impl TreeView {
         Some(&item.id)
     }
 
-    /// The pointer of a row's drag moved.
+    /// The pointer of a drag of rows moved.
     pub(super) fn row_drag_moved(
         &mut self,
         drag: &TreeDrag,
@@ -413,12 +479,16 @@ impl TreeView {
 
     /// Run the drop command for `drag` dropped onto row `target`.
     fn drop_on(&mut self, drag: &TreeDrag, target: &str, copy: bool, cx: &mut Context<Self>) {
-        let source = row_argument(&drag.id, &drag.arguments);
+        let sources = drag
+            .rows()
+            .iter()
+            .map(|row| row_argument(&row.id, &row.arguments))
+            .collect();
         self.run_drop(
             self.drag.commands.rows.clone(),
             target,
             [
-                ("source".to_owned(), source),
+                ("sources".to_owned(), CommandArgumentValue::Array(sources)),
                 ("copy".to_owned(), CommandArgumentValue::Boolean(copy)),
             ],
             cx,

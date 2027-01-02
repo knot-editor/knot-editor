@@ -508,23 +508,25 @@ that matches the loaded rows ignoring case, highlights the matched text, and
 jumps to the best match without filtering rows out. Up and Down move between
 matches, Enter activates, and Escape clears.
 
-A `draggable` row drags after the usual pointer threshold. Within its tree, a
-`dropTarget` row other than the source highlights, expands after a hover while
-collapsed, and the list scrolls near its top or bottom edge. A drop emits the
+A `draggable` row drags after the usual pointer threshold, along with the other
+selected rows if it is selected. Within its tree, a `dropTarget` row that is not
+dragged itself highlights, expands after a hover while collapsed, and the list
+scrolls near its top or bottom edge. A drop emits the
 captured-window command event for the contribution's `drop` command with the
-source and target row IDs and arguments and whether Option was held; Escape or a
+source and target rows' IDs and arguments and whether Option was held; Escape or a
 drop elsewhere cancels. The space below the rows stands for the only top-level
 row, which highlights; with several it takes no drops. Files dragged from
 another application target the same rows when the contribution has a `dropFiles`
-command, which gets their `file:` URIs and the target row. A draggable row with
-a `resource` also targets the editor area: the window previews the same pane,
-tab bar, and split-edge targets as [tab dragging](workbench-and-lifecycle.md)
-and opens the resource pinned through the ordinary open path, in that pane even
-when another one shows it. A split edge splits the pane and replaces the
-duplicated tab with the opened document.
+command, which gets their `file:` URIs and the target row. Draggable rows whose
+`resource` is a file also target the editor area: the window previews the same
+pane, tab bar, and split-edge targets as
+[tab dragging](workbench-and-lifecycle.md) and opens the files pinned through the
+ordinary open path, in that pane even when another one shows them. A split edge
+splits the pane once and replaces the duplicated tab with the first document.
 
-When the pointer of a row with a `file:` resource leaves the window, gpui turns
-the drag into a native file drag, on macOS and Wayland only. Another Knot window
+When the pointer of a drag with `file:` resources leaves the window, gpui turns
+it into a native file drag of them, on macOS and Wayland only. Files inside a
+dragged folder are left out, since the folder brings them. Another Knot window
 gets it as files of another application. gpui suspends the row's drag meanwhile
 and restores it when the pointer comes back to its window, where its position
 then arrives as `FileDropEvent`s. These carry no modifiers, so a drop after

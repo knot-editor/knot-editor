@@ -114,13 +114,17 @@ async function place(source: string, isDirectory: boolean, directory: string, mo
   return target;
 }
 
-/** The tree's `drop`: moves the dragged row into the folder it was dropped
- * on, or beside a file it was dropped on; a copy when Option was held. */
+/** The tree's `drop`: moves the dragged rows into the folder they were dropped
+ * on, or beside a file they were dropped on; a copy when Option was held. */
 async function drop(state: ExplorerState, { arguments: args, target }: CommandContext) {
   const value = object(args);
-  const sourceId = object(value?.source ?? null)?.id;
-  if (typeof sourceId !== "string") return;
-  await dropOn(state, target.windowTarget, value?.target ?? null, [parseRowId(sourceId).uri], value?.copy !== true);
+  if (!Array.isArray(value?.sources)) return;
+  const dragged = value.sources
+    .map((source) => object(source)?.id)
+    .filter((id) => typeof id === "string")
+    .map((id) => parseRowId(id).uri);
+  const sources = withoutNested(dragged, (uri) => uri);
+  await dropOn(state, target.windowTarget, value.target ?? null, sources, value.copy !== true);
 }
 
 /** The tree's `dropFiles`: copies files dragged from another application into

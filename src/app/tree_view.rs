@@ -1193,6 +1193,8 @@ impl Render for TreeView {
         let density = self.density;
         let focused = self.focus.contains_focused(window, cx);
         let highlight = theme(cx).paint_color(color::LIST_SELECTED_BACKGROUND);
+        // Shared by the rows of this render, since it looks at every one.
+        let selection_draggable = std::cell::OnceCell::new();
         let list = list(self.list.clone(), move |index, _, cx| {
             // Drawing a row close enough to the end of paged children loads
             // their next page.
@@ -1683,10 +1685,22 @@ impl Render for TreeView {
                                 }),
                         );
                     }
-                    row = drag::row_hooks(row, &entity, item, instance, takes_drops, highlight)
-                        .when(tree.space_hover() == Some(&item.id), |row| {
-                            row.bg(highlight)
-                        });
+                    let drags = item.draggable
+                        && (!is_selected
+                            || *selection_draggable
+                                .get_or_init(|| tree.state.selection_draggable()));
+                    row = drag::row_hooks(
+                        row,
+                        &entity,
+                        item,
+                        drags,
+                        instance,
+                        takes_drops,
+                        highlight,
+                    )
+                    .when(tree.space_hover() == Some(&item.id), |row| {
+                        row.bg(highlight)
+                    });
                     // Hover is state the next render reads, never a hover
                     // style that adds an element: one that changes between
                     // prepaint and paint would paint what was never laid out.

@@ -1357,7 +1357,7 @@ impl Render for KnotWindow {
                                     .relative()
                                     .on_drag_move::<TreeDrag>(cx.listener(
                                         |this, event: &DragMoveEvent<TreeDrag>, _, cx| {
-                                            if event.drag(cx).resource().is_some() {
+                                            if event.drag(cx).files().next().is_some() {
                                                 this.resource_drag_moved(
                                                     ResourceDragSource::TreeRow,
                                                     event.event.position,
@@ -1368,13 +1368,14 @@ impl Render for KnotWindow {
                                     ))
                                     .on_drop::<TreeDrag>(cx.listener(
                                         |this, drag: &TreeDrag, window, cx| {
-                                            let request = drag
-                                                .resource()
-                                                .and_then(|uri| ResourceUri::parse(uri).ok())
-                                                .map(OpenRequest::from_uri_for_product);
+                                            let requests = drag
+                                                .files()
+                                                .filter_map(|uri| ResourceUri::parse(uri).ok())
+                                                .map(OpenRequest::from_uri_for_product)
+                                                .collect();
                                             this.drop_resources(
                                                 ResourceDragSource::TreeRow,
-                                                request.into_iter().collect(),
+                                                requests,
                                                 window.mouse_position(),
                                                 cx,
                                             );

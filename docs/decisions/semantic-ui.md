@@ -221,7 +221,7 @@ opens it through the ordinary open path, so previews, splits, and failures need
 no extension involvement.
 
 Files from another application run a separate `dropFiles` command instead of
-`drop`, whose source is always a row, so a tree opts in to each and no handler
+`drop`, whose sources are always rows, so a tree opts in to each and no handler
 has to tell them apart. gpui reports no modifiers for these drags, so the
 command cannot offer a choice between copy and move, and the explorer copies
 because that leaves the source intact.

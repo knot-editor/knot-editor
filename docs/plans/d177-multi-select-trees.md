@@ -114,10 +114,6 @@ along the way:
   or it is not selected itself.
 - Hover-only buttons show on a selected row only when it is selected alone.
 
-Left for later checkpoints:
-
-- Dragging one of several selected rows drags only that row until checkpoint 7.
-
 ### 4. ✅ Actions on several rows
 
 `TreeAction.multiple` and the view's `openSelection` act on several rows; see the
@@ -157,7 +153,7 @@ Settled along the way:
 - Copy and Cut still leave the system clipboard alone:
   [B011](../roadmap.md#bugs).
 
-### 7. Dragging several rows
+### 7. 🚧 Dragging several rows
 
 - Dragging a selected row drags the whole selection if every row is
   `draggable`; dragging another row selects it first. The label shows the count.
@@ -165,6 +161,12 @@ Settled along the way:
 - The editor area opens every file, the split being made once; other apps
   receive every file.
 - The explorer moves or copies all of them.
+
+Settled along the way:
+
+- A selection with a row that is not `draggable`, such as a root, does not drag.
+- Only files land on the editor area; folders in the drag are skipped.
+- Other applications do not get files inside a dragged folder separately.
 
 **Implementation context:** `TreeDrag`, `external_payload`, `row_hooks`, and
 `drop_on` in `src/app/tree_view/drag.rs`; the `TreeDrag` targets of the editor

@@ -927,6 +927,10 @@ impl DragFixture {
 }
 
 fn drop_arguments(source: &str, target: &str, copy: bool) -> CommandArgumentValue {
+    drop_of_rows(&[source], target, copy)
+}
+
+fn drop_of_rows(sources: &[&str], target: &str, copy: bool) -> CommandArgumentValue {
     let row = |id: &str| {
         CommandArgumentValue::Object(
             [
@@ -941,7 +945,10 @@ fn drop_arguments(source: &str, target: &str, copy: bool) -> CommandArgumentValu
     };
     CommandArgumentValue::Object(
         [
-            ("source".to_owned(), row(source)),
+            (
+                "sources".to_owned(),
+                CommandArgumentValue::Array(sources.iter().map(|id| row(id)).collect()),
+            ),
             ("target".to_owned(), row(target)),
             ("copy".to_owned(), CommandArgumentValue::Boolean(copy)),
         ]
@@ -959,6 +966,70 @@ fn dropping_a_row_on_a_target_runs_the_drop_command(cx: &mut TestAppContext) {
             "example.drop".to_owned(),
             drop_arguments("f-a", "dir", false)
         )]
+    );
+    assert!(!drag.dragging(cx));
+}
+
+impl DragFixture {
+    /// Select the rows `ids`.
+    fn select(&self, cx: &mut TestAppContext, ids: &[&str]) {
+        self.fixture
+            .window
+            .update(cx, |tree, _, cx| {
+                tree.select(None, cx);
+                for id in ids {
+                    let effect = tree.state.toggle_selected(id);
+                    tree.apply(effect, cx);
+                }
+                cx.notify();
+            })
+            .unwrap();
+        draw(cx, self.fixture.window);
+    }
+}
+
+#[gpui::test]
+fn dragging_a_selected_row_drags_the_selection_in_display_order(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    drag.select(cx, &["f-a", "dir"]);
+    // A dragged row is no target, even one the drag did not start from.
+    drag.drag(cx, 1, 0, gpui::Modifiers::default());
+    assert!(drag.commands.borrow().is_empty());
+    drag.drag(cx, 1, 3, gpui::Modifiers::default());
+    assert_eq!(
+        *drag.commands.borrow(),
+        [(
+            "example.drop".to_owned(),
+            drop_of_rows(&["dir", "f-a"], "dir2", false)
+        )]
+    );
+    assert_eq!(drag.selected(cx).1, ["dir", "f-a"]);
+}
+
+#[gpui::test]
+fn dragging_a_row_outside_the_selection_selects_it_alone(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    drag.select(cx, &["dir", "f-b"]);
+    drag.drag(cx, 1, 3, gpui::Modifiers::default());
+    assert_eq!(
+        *drag.commands.borrow(),
+        [(
+            "example.drop".to_owned(),
+            drop_arguments("f-a", "dir2", false)
+        )]
+    );
+    assert_eq!(drag.selected(cx).1, ["f-a"]);
+}
+
+#[gpui::test]
+fn a_selection_with_a_row_that_is_not_draggable_does_not_drag(cx: &mut TestAppContext) {
+    let drag = DragFixture::new(cx);
+    drag.select(cx, &["f-a", "f-b"]);
+    let start = drag.press(cx, 1);
+    drag.move_to(
+        cx,
+        start + gpui::point(gpui::px(12.), gpui::px(0.)),
+        gpui::Modifiers::default(),
     );
     assert!(!drag.dragging(cx));
 }
@@ -1234,10 +1305,11 @@ fn files_near_the_bottom_edge_scroll_the_list_until_the_drag_ends(cx: &mut TestA
 #[test]
 fn a_row_offers_other_applications_its_file_on_disk() {
     let payload = |uri: &str, kind| {
-        super::drag::external_payload(&TreeResource {
+        let resource = TreeResource {
             uri: uri.into(),
             kind,
-        })
+        };
+        super::drag::external_payload([&resource].into_iter())
     };
     for (kind, folder) in [
         (TreeResourceKind::File, false),
@@ -1251,6 +1323,27 @@ fn a_row_offers_other_applications_its_file_on_disk() {
         );
     }
     assert_eq!(payload("memory:///a", TreeResourceKind::File), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn several_rows_offer_their_files_without_those_inside_a_dragged_folder() {
+    let resources = [
+        ("file:///tmp/dir/inside", TreeResourceKind::File),
+        ("file:///tmp/dir", TreeResourceKind::Folder),
+        ("file:///tmp/dir2", TreeResourceKind::File),
+        ("memory:///a", TreeResourceKind::File),
+    ]
+    .map(|(uri, kind)| TreeResource {
+        uri: uri.into(),
+        kind,
+    });
+    assert_eq!(
+        super::drag::external_payload(resources.iter()),
+        Some(gpui::ExternalDragPayload::Files(gpui::FileDragPaths::new(
+            [("/tmp/dir".into(), true), ("/tmp/dir2".into(), false)]
+        )))
+    );
 }
 
 /// gpui reports the pointer of a row's drag that came back into the window as
@@ -2136,9 +2229,9 @@ fn clicks_with_modifiers_select_rows_without_activating_them(cx: &mut TestAppCon
 fn a_press_keeps_several_rows_for_a_drag_and_its_release_selects_one(cx: &mut TestAppContext) {
     let tree = DragFixture::new(cx);
     tree.click(cx, 1, gpui::Modifiers::default());
-    tree.click(cx, 2, secondary());
+    tree.click(cx, 0, secondary());
     tree.commands.take();
-    let both = rows_selected("f-b", &["f-a", "f-b"]);
+    let both = rows_selected("dir", &["dir", "f-a"]);
 
     tree.pick_up(cx, 1);
     assert_eq!(tree.selected(cx), both);

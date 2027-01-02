@@ -948,6 +948,25 @@ fn selected(tree: &TreeState) -> (Option<&str>, Vec<&str>) {
     (lead.as_deref(), ids.iter().map(String::as_str).collect())
 }
 
+#[test]
+fn a_drag_takes_the_selection_or_selects_its_own_row() {
+    fn dragged(tree: &mut TreeState, id: &str) -> Vec<String> {
+        let (rows, _) = tree.start_drag(id);
+        rows.iter().map(|row| row.id.clone()).collect()
+    }
+    let mut tree = loaded(vec![item("a"), unselectable("title"), item("b"), item("c")]);
+    tree.select(some("c"));
+    tree.toggle_selected("a");
+    assert_eq!(dragged(&mut tree, "c"), ["a", "c"]);
+    assert_eq!(selected(&tree), (Some("a"), vec!["a", "c"]));
+
+    assert_eq!(dragged(&mut tree, "title"), ["title"]);
+    assert_eq!(selected(&tree), (Some("a"), vec!["a", "c"]));
+
+    assert_eq!(dragged(&mut tree, "b"), ["b"]);
+    assert_eq!(selected(&tree), (Some("b"), vec!["b"]));
+}
+
 /// Press `key` as on Windows and Linux.
 fn press_elsewhere(tree: &mut TreeState, key: &str) -> Option<Vec<TreeEffect>> {
     tree.key_down(&Keystroke::parse(key).unwrap(), false)

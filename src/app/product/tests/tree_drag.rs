@@ -104,7 +104,7 @@ fn wait_for_clipboard(expected: &str, cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_drop_reaches_the_view_command_with_both_rows_and_the_copy_flag(cx: &mut TestAppContext) {
+fn a_drop_reaches_the_view_command_with_the_rows_and_the_copy_flag(cx: &mut TestAppContext) {
     let native_window = tree_window(cx);
     let from = center(native_window, 1, cx);
     let to = center(native_window, 0, cx);
@@ -122,7 +122,7 @@ fn a_drop_reaches_the_view_command_with_both_rows_and_the_copy_flag(cx: &mut Tes
     drop(visual);
 
     wait_for_clipboard(
-        r#"{"copy":true,"source":{"arguments":{"path":"file"},"id":"file"},"target":{"arguments":{"path":"folder"},"id":"folder"}}"#,
+        r#"{"copy":true,"sources":[{"arguments":{"path":"file"},"id":"file"}],"target":{"arguments":{"path":"folder"},"id":"folder"}}"#,
         cx,
     );
 }

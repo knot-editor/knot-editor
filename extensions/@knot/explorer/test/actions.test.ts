@@ -272,8 +272,9 @@ test("copies are named before the extension, and the clipboard keys are bound in
   for (const key of ["cmd-c", "cmd-x", "cmd-v"]) assert.ok(bound.includes(key), key);
 });
 
-function dropArguments(source: string, target: string, copy = false) {
-  return { source: { id: source, arguments: null }, target: { id: target, arguments: null }, copy };
+function dropArguments(source: string | string[], target: string, copy = false) {
+  const sources = [source].flat().map((id) => ({ id, arguments: null }));
+  return { sources, target: { id: target, arguments: null }, copy };
 }
 
 test("rows declare drags: entries drag and take drops, roots only take drops", async () => {
@@ -302,6 +303,27 @@ test("dropping moves a file and a folder, and a file target means its folder", a
   await host.run(DROP, { arguments: dropArguments(id("lib"), main) });
   assert.equal(await api.files.readText(`${ROOT}/src/lib/util.ts`), "util");
   assert.equal(await api.files.stat(`${ROOT}/lib`), null);
+});
+
+test("dropping several rows moves or copies them all, a nested one with its folder", async () => {
+  const api = await import("knot");
+  host.seedFile(`${ROOT}/lib/util.ts`, "util");
+  host.seedFile(`${ROOT}/notes.txt`, "notes");
+  const row = (path: string) => rowId(rootId, `${ROOT}/${path}`);
+  const dragged = [row("lib"), row("lib/util.ts"), row("notes.txt")];
+  await host.run(DROP, { arguments: dropArguments(dragged, row("src"), true) });
+  assert.equal(await api.files.readText(`${ROOT}/src/lib/util.ts`), "util");
+  assert.equal(await api.files.readText(`${ROOT}/src/notes.txt`), "notes");
+  assert.equal(await api.files.stat(`${ROOT}/src/util.ts`), null);
+  assert.equal(await api.files.readText(`${ROOT}/notes.txt`), "notes");
+
+  await api.files.createDirectory(`${ROOT}/other`);
+  await host.run(DROP, { arguments: dropArguments(dragged, row("other")) });
+  assert.equal(await api.files.readText(`${ROOT}/other/lib/util.ts`), "util");
+  assert.equal(await api.files.readText(`${ROOT}/other/notes.txt`), "notes");
+  assert.equal(await api.files.stat(`${ROOT}/lib`), null);
+  assert.equal(await api.files.stat(`${ROOT}/notes.txt`), null);
+  assert.deepEqual(host.notices(), []);
 });
 
 test("Option-dropping copies with a free name, and a same-folder move does nothing", async () => {

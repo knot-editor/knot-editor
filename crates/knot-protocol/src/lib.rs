@@ -740,7 +740,7 @@ pub struct TreeItem {
     #[argument(default)]
     pub drop_target: bool,
     /// The resource the row stands for: commands invoked on the row act on
-    /// it, and a `draggable` row with one can be dropped onto the editor
+    /// it, and a `draggable` row with a file can be dropped onto the editor
     /// area, which opens it.
     pub resource: Option<TreeResource>,
     /// Painted in place of the decoration of the row's resource.

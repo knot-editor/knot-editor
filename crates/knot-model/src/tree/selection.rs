@@ -168,6 +168,29 @@ impl TreeState {
         self.report_selection()
     }
 
+    /// Whether every selected row can be dragged, so that one of them drags
+    /// them all.
+    pub fn selection_draggable(&self) -> bool {
+        self.items_of(&self.selection.reported.ids)
+            .iter()
+            .all(|item| item.draggable)
+    }
+
+    /// Start dragging row `id`: the rows that go along, in display order. They
+    /// are the selected ones if it is among them; otherwise it goes alone, and
+    /// becomes the selection.
+    pub fn start_drag(&mut self, id: &str) -> (Vec<&TreeItem>, Option<TreeEffect>) {
+        if self.selection.reported.ids.iter().any(|row| row == id) {
+            return (self.items_of(&self.selection.reported.ids), None);
+        }
+        let effect = if selectable_position(&self.rows(), id).is_some() {
+            self.select(Some(id.to_owned()))
+        } else {
+            None
+        };
+        (self.item(id).into_iter().collect(), effect)
+    }
+
     /// Deselect the rows that collapsed ancestors hide. `collapsed` is the
     /// folder that just collapsed: the keyboard moves there from a row it
     /// hides, and it is selected if no selected row is left.

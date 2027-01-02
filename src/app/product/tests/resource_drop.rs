@@ -54,7 +54,7 @@ fn row(id: &str, resource: Option<&str>) -> TreeItem {
 }
 
 /// A window whose test tool lists `notes.txt` and `other.txt` rows that carry
-/// their resource, and a `bare` row that carries none.
+/// their resource, a `bare` row that carries none, and a `folder` row.
 fn fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandle) {
     let documents = install_globals(cx);
     let (filesystems, provider) = memory_filesystems_with_provider();
@@ -95,6 +95,13 @@ fn fixture(cx: &mut TestAppContext) -> (Entity<KnotWindow>, gpui::AnyWindowHandl
                     row("notes", Some("mem://product/notes.txt")),
                     row("other", Some("mem://product/other.txt")),
                     row("bare", None),
+                    TreeItem {
+                        resource: Some(knot_protocol::TreeResource {
+                            uri: "mem://product/folder".into(),
+                            kind: knot_protocol::TreeResourceKind::Folder,
+                        }),
+                        ..row("folder", None)
+                    },
                 ]
                 .into()),
             };
@@ -206,18 +213,39 @@ fn a_resource_row_dropped_on_a_pane_edge_opens_in_a_new_split(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-fn a_row_without_a_resource_offers_no_editor_target(cx: &mut TestAppContext) {
+fn several_rows_dropped_on_a_pane_edge_open_their_files_in_one_split(cx: &mut TestAppContext) {
+    let (window, native_window) = fixture(cx);
+    let mut visual = VisualTestContext::from_window(native_window, cx);
+    for index in [0, 3] {
+        visual.update(|window, _| window.refresh());
+        settle(&mut visual);
+        let selector: &'static str =
+            Box::leak(format!("extension-tree-row-{index}").into_boxed_str());
+        let row = visual.debug_bounds(selector).unwrap().center();
+        let modifiers = Modifiers {
+            shift: index == 3,
+            ..Default::default()
+        };
+        visual.simulate_click(row, modifiers);
+        settle(&mut visual);
+    }
+    drop(visual);
+    let previewed = drag_row(&window, native_window, 1, pane_right_edge, cx);
+    assert!(previewed);
+    let files = open_files(&window, cx);
+    assert_eq!(files.len(), 2);
+    assert_eq!(files[1], ["notes.txt", "other.txt"]);
+}
+
+#[gpui::test]
+fn a_row_without_a_file_offers_no_editor_target(cx: &mut TestAppContext) {
     let (window, native_window) = fixture(cx);
     let before = open_files(&window, cx);
-    let previewed = drag_row(
-        &window,
-        native_window,
-        2,
-        |visual| visual.debug_bounds("pane-1").unwrap().center(),
-        cx,
-    );
-    assert!(!previewed);
-    assert_eq!(open_files(&window, cx), before);
+    for index in [2, 3] {
+        let previewed = drag_row(&window, native_window, index, pane_center, cx);
+        assert!(!previewed);
+        assert_eq!(open_files(&window, cx), before);
+    }
 }
 
 #[gpui::test]

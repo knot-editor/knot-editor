@@ -161,14 +161,15 @@ declare module "knot" {
     /** Row or group actions; frame actions belong to the contribution. */
     readonly actions?: readonly TreeAction[];
     /** Whether the row can be dragged onto a `dropTarget` row of its tree.
-     * Needs the contribution's `drop` command. */
+     * Needs the contribution's `drop` command. A selected row drags the whole
+     * selection, and only if every row of it is `draggable`. */
     readonly draggable?: boolean;
     /** Whether a dragged row, or files dragged from another application, can
      * be dropped onto this row. Needs the contribution's `drop` or `dropFiles`
      * command. The space below the rows stands for the only top-level row. */
     readonly dropTarget?: boolean;
     /** The resource the row stands for: commands invoked on the row get it
-     * as `CommandContext.resource`, and a `draggable` row with one can be
+     * as `CommandContext.resource`, and a `draggable` row with a file can be
      * dropped onto the editor area, which opens it as a tab. Where the
      * system supports it, a `draggable` row with a `file:` one can also be
      * dropped onto another application, which receives the file. */
@@ -215,8 +216,8 @@ declare module "knot" {
   }
   /** The argument value of a tree's `drop` command. */
   export interface TreeDrop {
-    /** The dragged row. */
-    readonly source: { readonly id: string; readonly arguments: JsonValue };
+    /** The dragged rows, in display order; never empty. */
+    readonly sources: readonly { readonly id: string; readonly arguments: JsonValue }[];
     /** The row it was dropped onto. */
     readonly target: { readonly id: string; readonly arguments: JsonValue };
     /** Whether Option was held at drop time, asking for a copy. */
@@ -359,7 +360,7 @@ declare module "knot" {
     /** A container's command that opens a tab in it: the `+` button runs it,
      * and so does showing the container while it has no tabs. */
     readonly newTab?: string;
-    /** A tree's command that runs when a `draggable` row is dropped onto a
+    /** A tree's command that runs when `draggable` rows are dropped onto a
      * `dropTarget` row; it receives a {@link TreeDrop} and rejects a drop it
      * cannot do. */
     readonly drop?: string;
