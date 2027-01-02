@@ -102,27 +102,23 @@ Left for later checkpoints:
 - With several rows, explorer and Changes commands are unavailable, and the log
   shows no details.
 
-### 3. 🚧 Gestures and painting
+### 3. ✅ Gestures and painting
 
-- Trees select several rows unless registered with `selection: "single"`.
-- Mouse gestures, selection on release, and the click on empty space.
-- Every selected row paints selected; the lead is marked when several are.
-- Cmd/Ctrl-A reaches a focused tree, past the editor's Select All binding.
-- Until checkpoint 4, the rows of a multiple selection have no context menu,
-  since a row's actions act on it alone. Until checkpoint 7, dragging one of
-  them drags only that row.
+Trees select several rows unless registered with `selection: "single"`.
+`TreeState::click` in `tree/keyboard.rs` decides what a click does. Settled
+along the way:
 
-**Implementation context:** the `on_click` and `on_mouse_down` handlers, `render`
-(`is_selected`), `selected_bounds`, and `handle_command` in
-`src/app/tree_view.rs`; row styles in `tree_view/style.rs`. `row_hooks` in
-`tree_view/drag.rs` must keep starting drags.
+- Rows are selected on release, so a press never changes the selection.
+- In a single-selection tree, a click with modifiers activates as a plain one.
+- The lead is outlined, while the tree has focus, when several rows are selected
+  or it is not selected itself.
+- Hover-only buttons show on a selected row only when it is selected alone.
 
-**Validation:** view tests in `tree_view/tests.rs` for each gesture, including
-press then drag and press then release.
+Left for later checkpoints:
 
-**Review gate:** try the gestures in the explorer, bookmarks, and the log.
-
-**Model:** Opus; press, release, and drag interact.
+- The rows of a multiple selection have no context menu until checkpoint 4.
+- The copy path commands use only the lead until checkpoint 5.
+- Dragging one of several selected rows drags only that row until checkpoint 7.
 
 ### 4. Actions on several rows
 
