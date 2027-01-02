@@ -288,7 +288,7 @@ fn config_global_copy_binding_routes_to_editor_and_extension_view(cx: &mut TestA
                     } },
                 });
                 await knot.commands.registerForView('example.outline', 'copy', async () => {
-                    const text = await knot.workbench.selectedTreeItem();
+                    const { ids: [text] } = await knot.workbench.treeSelection();
                     await knot.workbench.writeClipboardText(text);
                 });
             "#,

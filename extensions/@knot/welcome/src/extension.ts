@@ -69,6 +69,7 @@ export async function start() {
     content: {
       kind: "tree",
       density: "comfortable",
+      selection: "single",
       provider: { getChildren: async (parentId, { window }) =>
           treeItems(await sectionsOf(providers, window), parentId, projectItem(await rootsOf(window))),
       },

@@ -7,12 +7,15 @@
 
 use std::collections::HashSet;
 
-use knot_protocol::{TreeCollapsibleState, TreeItemKind};
+use knot_protocol::{
+    TreeCollapsibleState, TreeItemKind,
+    declarations::{HostArguments, HostSuccess},
+};
 
 use super::{Rows, TreeEffect, TreeState};
 
 /// How many rows of a tree can be selected at once.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, HostArguments)]
 pub enum SelectionMode {
     #[default]
     Multiple,
@@ -21,7 +24,7 @@ pub enum SelectionMode {
 }
 
 /// What is selected in a tree, as its provider is told.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize, HostSuccess)]
 pub struct TreeSelection {
     /// The row the keyboard is on, which may not be selected itself.
     pub lead: Option<String>,

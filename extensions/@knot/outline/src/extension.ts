@@ -64,6 +64,7 @@ export async function start() {
     title: "Outline",
     content: {
       kind: "tree",
+      selection: "single",
       provider: {
         async getChildren(parentId, context) {
           return childRows(await symbolsOf(context.window), parentId);

@@ -41,8 +41,8 @@ use super::view_layout::toolbar_button_face;
 use knot_model::icons::IconDefinition;
 pub(crate) use knot_model::tree::TreeGesture;
 use knot_model::tree::{
-    Rows, SelectionMode, TreeEffect, TreeProviderIdentity, TreeRegistrationError, TreeState,
-    VisibleRow,
+    Rows, SelectionMode, TreeEffect, TreeProviderIdentity, TreeRegistrationError, TreeSelection,
+    TreeState, VisibleRow,
 };
 
 /// `item`'s label in the style of its pieces, with typeahead `matches`
@@ -236,15 +236,14 @@ pub(crate) enum TreeViewEvent {
         /// Told the command's completion once it started.
         started: Option<crate::app::running::Started>,
     },
-    /// Another row is selected, or none, by the user or by `reveal`.
+    /// Other rows are selected, or none, by the user or by `reveal`.
     SelectionChanged {
         provider: TreeProviderIdentity,
         /// The window showing the tree.
         window: String,
         view: ViewId,
         key: Option<String>,
-        /// The ID of the selected row.
-        selected: Option<String>,
+        selection: TreeSelection,
     },
     /// The row context menu opened and took focus.
     ContextMenuOpened,
@@ -367,6 +366,11 @@ impl TreeView {
         self.state.lead().map(str::to_owned)
     }
 
+    /// What is selected among the rows the tree shows.
+    pub(crate) fn selection(&self) -> &TreeSelection {
+        self.state.selection()
+    }
+
     /// The `resource` of the selected row, if it has one.
     pub(crate) fn selected_resource(&self) -> Option<knot_protocol::TreeResource> {
         self.state.item(self.state.lead()?)?.resource.clone()
@@ -394,7 +398,7 @@ impl TreeView {
                         window: self.state.window().to_owned(),
                         view: self.state.view(),
                         key: self.state.member().map(str::to_owned),
-                        selected: selection.lead,
+                        selection,
                     });
                 }
                 // The revealed row may be new, so the list scrolls once it

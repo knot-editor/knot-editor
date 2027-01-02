@@ -491,6 +491,7 @@ type TreeLook = {
   density?: "standard" | "comfortable" | null | undefined;
   columns?: ReadonlyArray<TreeColumn> | null | undefined;
   resourceMenu?: boolean | null | undefined;
+  selection?: "multiple" | "single" | null | undefined;
 };
 
 type ViewContent = { kind: "tree"; } & TreeLook | {
@@ -1212,9 +1213,6 @@ interface HostOperations {
     query: string;
     limit?: number | null | undefined;
   };
-  selectedTreeItem: {
-    target?: number | null | undefined;
-  };
   serveContract: {
     owner: string;
     name: string;
@@ -1363,6 +1361,9 @@ interface HostOperations {
   toggleView: {
     registration: number;
     window?: string | null | undefined;
+  };
+  treeSelection: {
+    target?: number | null | undefined;
   };
   unobserveSetting: {
     subscription: number;

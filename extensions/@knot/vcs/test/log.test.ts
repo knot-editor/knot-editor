@@ -306,7 +306,7 @@ test("Show Log shows and focuses the tool window", async () => {
 });
 
 const select = async (window: WindowTarget, commit: string | null, rest = REST) => {
-  await host.selectTreeItem("vcs.log.tree", window, commit === null ? null : JSON.stringify(["commit", "one", ROOT, commit]), `commits:${shownTab}`);
+  await host.selectTreeItems("vcs.log.tree", window, commit === null ? [] : [JSON.stringify(["commit", "one", ROOT, commit])], `commits:${shownTab}`);
   mock.timers.tick(rest);
   await settle();
 };

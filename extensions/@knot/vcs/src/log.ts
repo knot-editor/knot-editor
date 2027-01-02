@@ -22,7 +22,7 @@ import type {
   TreeGraph,
   TreeItem,
   TreePage,
-  TreeSelection,
+  TreeSelectionChange,
   ViewRegistration,
   WindowTarget,
 } from "knot";
@@ -542,8 +542,9 @@ export async function createLog(deps: LogDeps): Promise<Log> {
     if (file !== undefined) await openDiff({ repository: list.repository, commit: listed, file, preview: true, keepFocus: true });
   }
 
-  /** Follows the selected row of a tab's list once it rests. */
-  function follow({ window, key, id }: TreeSelection) {
+  /** Follows the selected row of a tab's list once it rests; several show no details. */
+  function follow({ window, key, ids }: TreeSelectionChange) {
+    const id = ids.length === 1 ? ids[0]! : null;
     const log = logs.get(window);
     const tab = tabOf(window, commitsKey, key);
     if (log === undefined || tab === undefined) return;

@@ -394,6 +394,7 @@ fn answer_semantic_providers(
                 columns: [120., 80.5]
                     .map(|width| operations::TreeColumn { width })
                     .to_vec(),
+                selection: None,
             })),
             placement: None,
             actions: Vec::new(),

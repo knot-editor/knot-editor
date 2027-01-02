@@ -95,6 +95,20 @@ test("Delete asks first and moves the entry away only when confirmed", async () 
   assert.ok(host.view(VIEW_ID).invalidated.some((call) => call.parent === rootRow));
 });
 
+test("a command in the view takes the selected row, and is unavailable with several", async () => {
+  const [src, readme] = await rows(rootRow);
+  const api = await import("knot");
+  host.answer("showConfirmation", { kind: "confirmed" });
+  await host.selectTreeItems(VIEW_ID, window, [src!.id, readme!.id]);
+  for (const command of [DELETE, RENAME, CUT, COPY, PASTE, NEW_FILE]) {
+    assert.equal(await host.run(command, { view: VIEW_ID }), "unavailable", command);
+  }
+  await host.selectTreeItems(VIEW_ID, window, [readme!.id]);
+  assert.equal(await host.run(DELETE, { view: VIEW_ID }), "completed");
+  assert.equal(await api.files.stat(`${ROOT}/README.md`), null);
+  assert.equal((await api.files.stat(`${ROOT}/src`))?.kind, "directory");
+});
+
 test("a root is neither renamed nor deleted, and F2 and Delete are bound in the view", async () => {
   assert.equal(await host.run(RENAME, { arguments: { id: rootRow } }), "unavailable");
   assert.equal(await host.run(DELETE, { arguments: { id: rootRow } }), "unavailable");

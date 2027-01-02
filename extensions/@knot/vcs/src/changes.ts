@@ -210,8 +210,8 @@ export async function registerChanges(deps: ChangesDeps): Promise<Changes> {
 
   /** Runs the backend's stage or unstage action on the file row selected in the tree. */
   const stageSelected = (role: "stage" | "unstage") => async ({ target }: CommandContext) => {
-    const selected = await workbench.selectedTreeItem(target);
-    const id = selected === null ? null : parseId(selected);
+    const { ids } = await workbench.treeSelection(target);
+    const id = ids.length === 1 ? parseId(ids[0]!) : null;
     if (id === null || id[0] !== "file") commands.unavailable();
     const [, backend, root, group, uri] = id;
     const action = find({ backend, root, group })?.actions.find((candidate) => candidate.role === role && candidate.on.includes("file"));

@@ -50,13 +50,15 @@ export async function rootsOf(window: WindowTarget) {
 }
 
 /** The row a command acts on: the one it names, else the selected one, else
- * the row of the command's resource, else the row of the active file. */
+ * the row of the command's resource, else the row of the active file.
+ * Unavailable when several are selected. */
 export async function rowFor(state: ExplorerState, ctx: CommandContext, selected: boolean): Promise<string | null> {
   const named = idArgument(ctx.arguments);
   if (named !== null) return named;
   if (selected) {
-    const id = await workbench.selectedTreeItem(ctx.target);
-    if (id !== null) return id;
+    const { ids } = await workbench.treeSelection(ctx.target);
+    if (ids.length > 1) return commands.unavailable();
+    if (ids.length === 1) return ids[0]!;
   }
   const window = ctx.target.windowTarget;
   const uri = ctx.resource?.uri ?? (await activeFile(window));

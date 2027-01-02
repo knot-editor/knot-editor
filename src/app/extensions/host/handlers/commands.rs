@@ -257,14 +257,13 @@ pub(crate) async fn active_buffer(
     context.foreground(|host, cx| host.contextual_buffer(&request, arguments.target, cx))?
 }
 
-#[host_operation("selectedTreeItem")]
-pub(crate) async fn selected_tree_item(
+#[host_operation("treeSelection")]
+pub(crate) async fn tree_selection(
     context: HostContext,
     arguments: ContextArguments,
-) -> Result<Option<String>, ContextError> {
+) -> Result<knot_model::tree::TreeSelection, ContextError> {
     let request = context.request;
-    context
-        .foreground(|host, cx| host.contextual_selected_tree_item(&request, arguments.target, cx))?
+    context.foreground(|host, cx| host.contextual_tree_selection(&request, arguments.target, cx))?
 }
 
 #[derive(Debug, HostError)]

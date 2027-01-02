@@ -149,19 +149,20 @@ fn showing(windows: &[ViewShown]) -> HashSet<String> {
 #[derive(Default)]
 struct SelectionWatch {
     /// The latest change of each instance, oldest instance first.
-    changes: Vec<TreeSelection>,
+    changes: Vec<TreeSelectionChange>,
     /// A notification is queued, which will take the changes.
     pending: bool,
 }
 
-/// The selected row of one instance of a tree.
+/// What one instance of a tree has selected.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
-pub(crate) struct TreeSelection {
+pub(crate) struct TreeSelectionChange {
     pub(crate) window: String,
     #[serde(serialize_with = "serialize_view")]
     pub(crate) instance: ViewId,
     pub(crate) key: Option<String>,
-    pub(crate) id: Option<String>,
+    #[serde(flatten)]
+    pub(crate) selection: knot_model::tree::TreeSelection,
 }
 
 /// View IDs reach packages as opaque text.
@@ -478,7 +479,7 @@ impl ExtensionSemanticBridge {
     pub(crate) fn tree_selection_changed(
         &mut self,
         registration: TreeProviderRegistrationId,
-        change: TreeSelection,
+        change: TreeSelectionChange,
     ) -> bool {
         let Some(watch) = self
             .tree_registrations
@@ -504,7 +505,7 @@ impl ExtensionSemanticBridge {
         &mut self,
         request: &RequestContext,
         registration: TreeProviderRegistrationId,
-    ) -> Vec<TreeSelection> {
+    ) -> Vec<TreeSelectionChange> {
         if self.owned_kind(registration, request).is_err() {
             return Vec::new();
         }
@@ -922,6 +923,7 @@ mod tests {
                 density: crate::app::tree_view::TreeDensity::Standard,
                 columns: Vec::new(),
                 resource_menu: true,
+                selection: Default::default(),
             })),
             placement: Default::default(),
             actions: Vec::new(),

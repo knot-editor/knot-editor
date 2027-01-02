@@ -77,8 +77,8 @@ await log.update({ layout: { type: "column", children: [{ type: "editor", buffer
 await logBuffer.setText("guide: ready\n");
 
 const viewCommand = await commands.registerForView("guide.outline", "copy", async ({ target }) => {
-  const selected = await workbench.selectedTreeItem(target);
-  if (selected !== null) await workbench.writeClipboardText(selected);
+  const { ids } = await workbench.treeSelection(target);
+  if (ids.length > 0) await workbench.writeClipboardText(ids.join("\n"));
 });
 
 /** @type {import("knot").CompletionProvider} */

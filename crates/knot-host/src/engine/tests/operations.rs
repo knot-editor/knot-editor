@@ -265,6 +265,7 @@ pub(super) struct TreeLook {
     pub density: Option<String>,
     #[argument(default)]
     pub columns: Vec<TreeColumn>,
+    pub selection: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]
@@ -301,6 +302,31 @@ pub(super) async fn invalidate_tree_provider(
 pub(super) struct TreeRegistrationArguments {
     #[argument(mutates = Tree)]
     pub registration: TreeProviderRegistrationId,
+}
+
+#[host_operation("watchTreeSelection")]
+pub(super) async fn watch_tree_selection(
+    _: (),
+    _: TreeRegistrationArguments,
+) -> Result<(), TransportError> {
+    Ok(())
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
+pub(super) struct TreeSelectionChange {
+    pub window: String,
+    pub instance: String,
+    pub key: Option<String>,
+    pub lead: Option<String>,
+    pub ids: Vec<String>,
+}
+
+#[host_operation("acknowledgeTreeSelection")]
+pub(super) async fn acknowledge_tree_selection(
+    _: (),
+    _: TreeRegistrationArguments,
+) -> Result<Vec<TreeSelectionChange>, TransportError> {
+    Ok(Vec::new())
 }
 
 #[host_operation("unregisterView")]

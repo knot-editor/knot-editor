@@ -1,5 +1,5 @@
-//! `onDidChangeSelection` tells a package which row each instance of its tree
-//! has selected.
+//! `onDidChangeSelection` and `treeSelection` tell a package which rows an
+//! instance of its tree has selected.
 use super::*;
 use crate::app::tree_view::TreeView;
 use crate::test_support::settle;
@@ -27,10 +27,11 @@ const tree = (id, embedded) => workbench.registerView({
     ];
   } } },
 });
-const listener = async ({ window, instance, id }) => {
+const listener = async ({ window, instance, lead, ids }) => {
   if (instances.get(instance) !== window) throw new Error("another window's instance");
   if (!seen.includes(window)) seen.push(window);
-  log.push(`${seen.indexOf(window)}:${id}`);
+  const rows = ids.length > 1 ? `${ids.join("+")}@${lead}` : ids[0] ?? null;
+  log.push(`${seen.indexOf(window)}:${rows}`);
   await workbench.writeClipboardText(log.join(" "));
   if (gate !== null) await gate.promise;
 };
@@ -58,7 +59,7 @@ await command("twins", async () => {
     { type: "tree", key: "left", view: embedded },
     { type: "tree", key: "right", view: embedded },
   ] } });
-  await embedded.onDidChangeSelection(({ key, id }) => workbench.writeClipboardText(`${key}:${id}`));
+  await embedded.onDidChangeSelection(({ key, ids }) => workbench.writeClipboardText(`${key}:${ids}`));
 });
 await command("refresh-right", async () => {
   if (!asked.includes("left") || !asked.includes("right")) throw new Error(`asked: ${asked}`);
@@ -82,6 +83,12 @@ await command("without-b", async () => { rows = ["a", "c"]; await view.invalidat
 await command("with-b", async () => { rows = ["a", "b", "c"]; await view.invalidate(); });
 await command("reveal", () => view.reveal(["dir", "leaf"]));
 await command("stop-listening", () => listening[Symbol.asyncDispose]());
+await command("query", () => commands.unavailable());
+await commands.registerForView("selection.tree", "selection.query", async ({ target }) => {
+  const selection = await workbench.treeSelection(target);
+  if (!Object.isFrozen(selection) || !Object.isFrozen(selection.ids)) throw new Error("not frozen");
+  await workbench.writeClipboardText(JSON.stringify(selection));
+});
 await command("dispose", () => view[Symbol.asyncDispose]());
 "#;
 
@@ -213,6 +220,27 @@ fn keys_clicks_speed_search_and_reveal_report_the_selected_row(cx: &mut TestAppC
     fixture.press("home", cx);
     fixture.run("selection.reveal", cx);
     wait_for_log("0:a 0:b 0:c 0:a 0:leaf", cx);
+}
+
+#[gpui::test]
+fn several_rows_are_reported_and_queried_in_display_order_with_their_lead(cx: &mut TestAppContext) {
+    let fixture = Fixture::start(cx);
+    fixture.run("selection.query", cx);
+    wait_for_log(r#"{"lead":null,"ids":[]}"#, cx);
+    fixture
+        .tree
+        .update(cx, |tree, cx| tree.select_items(&["c", "a"], cx));
+    wait_for_log("0:a+c@a", cx);
+    fixture.run("selection.query", cx);
+    wait_for_log(r#"{"lead":"a","ids":["a","c"]}"#, cx);
+
+    // A row that a refresh leaves out is not among them.
+    fixture
+        .tree
+        .update(cx, |tree, cx| tree.select_items(&["a", "b"], cx));
+    fixture.run("selection.without-b", cx);
+    fixture.run("selection.query", cx);
+    wait_for_log(r#"{"lead":null,"ids":["a"]}"#, cx);
 }
 
 #[gpui::test]

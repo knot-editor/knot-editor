@@ -402,3 +402,69 @@ fn tree_items_carry_a_graph_and_the_cells_their_view_has_columns_for() {
     }
     pool.shutdown();
 }
+
+#[test]
+fn a_tree_selection_listener_gets_the_lead_and_the_rows_frozen() {
+    let pool = runtime_pool(PoolConfig::single_worker());
+    let runtime = key(199);
+    let setup = pool
+        .execute_fixture_module(
+            runtime,
+            "file:///fixtures/tree-selection.js",
+            r#"
+import { workbench } from "knot";
+globalThis.log = [];
+const content = { kind: "tree", selection: "single", provider: { getChildren: () => [] } };
+const view = await workbench.registerView({ id: "example.tree", title: "Tree", content });
+await view.onDidChangeSelection((change) => {
+  const { key, lead, ids } = change;
+  log.push(JSON.stringify({ key, lead, ids }), Object.isFrozen(change) && Object.isFrozen(ids));
+});
+"#,
+        )
+        .unwrap();
+    let respond = |request: &HostRequest, result| {
+        pool.respond(HostResponse {
+            key: runtime,
+            id: request.id,
+            result: Ok(result),
+        })
+        .unwrap();
+    };
+    let register = pool.receive_request().unwrap();
+    let arguments = register
+        .operation
+        .arguments::<operations::register_tree_provider>()
+        .unwrap();
+    let Some(operations::ViewContent::Tree(look)) = &arguments.content else {
+        panic!("a tree");
+    };
+    assert_eq!(look.selection.as_deref(), Some("single"));
+    respond(
+        &register,
+        success::<operations::register_tree_provider>(TreeProviderRegistrationId::new(912)),
+    );
+    let watch = pool.receive_request().unwrap();
+    assert_eq!(watch.operation.descriptor.name, "watchTreeSelection");
+    respond(&watch, success::<operations::watch_tree_selection>(()));
+    setup.wait().unwrap();
+
+    pool.dispatch_editor_event(runtime, 912, EditorEvent::TreeSelectionChanged)
+        .unwrap();
+    let acknowledge = pool.receive_request().unwrap();
+    respond(
+        &acknowledge,
+        success::<operations::acknowledge_tree_selection>(vec![operations::TreeSelectionChange {
+            window: "1".into(),
+            instance: "4".into(),
+            key: Some("left".into()),
+            lead: Some("b".into()),
+            ids: vec!["a".into(), "b".into()],
+        }]),
+    );
+    assert_eq!(
+        inspect(&pool, runtime, "log.join(' ')"),
+        r#"{"key":"left","lead":"b","ids":["a","b"]} true"#
+    );
+    pool.shutdown();
+}

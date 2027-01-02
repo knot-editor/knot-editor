@@ -84,8 +84,9 @@ export async function registerViewCommand(viewKind: Native, name: Native, handle
   return ownCommand(handler, () => request("registerViewCommand", { viewKind, name }));
 }
 
-export async function selectedTreeItem(target: unknown) {
-  return request("selectedTreeItem", { target: contextualAuthority(target) });
+export async function treeSelection(target: unknown) {
+  const { lead, ids } = await request("treeSelection", { target: contextualAuthority(target) }) as Native;
+  return Object.freeze({ lead, ids: Object.freeze(ids) });
 }
 
 export async function listCommands(view: unknown) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { diffs } from "@knot/diff";
-import { settings } from "knot";
+import { commands, settings } from "knot";
 import type { TreeItem } from "knot";
 import * as host from "knot/testing";
 import { vcs } from "../src/contract.js";
@@ -727,4 +727,20 @@ test("a layout change reorders the steps of the open diffs", async () => {
   await treeLayout();
   await settle();
   assert.deepEqual(around(shown[0]!), ["a.txt", undefined]);
+});
+
+test("Stage File in the tree runs on the selected file, and is unavailable with several", async () => {
+  const window = host.openWindow({ roots: [ROOT] });
+  const files = [`${ROOT}/a.txt`, `${ROOT}/b.txt`];
+  const staged: unknown[] = [];
+  await commands.register("git.stage", ({ arguments: args }) => void staged.push(args));
+  await backend("one", { groups: [group("unstaged", "Unstaged", files, [{ ...STAGE, role: "stage" }])] });
+  await running();
+  const ids = files.map((file) => idOf(["file", "one", ROOT, "unstaged", file]));
+  await host.selectTreeItems(VIEW, window, ids);
+  assert.equal(await host.run("vcs.stageFile", { window, view: VIEW }), "unavailable");
+  assert.deepEqual(staged, []);
+  await host.selectTreeItems(VIEW, window, [ids[1]!]);
+  assert.equal(await host.run("vcs.stageFile", { window, view: VIEW }), "completed");
+  assert.deepEqual(staged, [{ repository: ROOT, group: "unstaged", path: files[1] }]);
 });

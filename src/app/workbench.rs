@@ -71,14 +71,6 @@ impl ExtensionView {
         }
     }
 
-    /// The ID of the selected row of a tree.
-    pub(crate) fn selected_tree_item(&self, cx: &App) -> Option<String> {
-        match self {
-            Self::Tree(view) => view.read(cx).selected_item_id(),
-            Self::Layout(..) => None,
-        }
-    }
-
     /// The resource of the selected row of a tree.
     pub(crate) fn selected_tree_resource(&self, cx: &App) -> Option<knot_protocol::TreeResource> {
         match self {

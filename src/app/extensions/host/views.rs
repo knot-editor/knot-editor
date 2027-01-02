@@ -312,13 +312,13 @@ impl ProductExtensionHost {
                 window,
                 view,
                 key,
-                selected,
+                selection,
             } => {
-                let change = crate::app::extensions::semantics::TreeSelection {
+                let change = crate::app::extensions::semantics::TreeSelectionChange {
                     window: window.clone(),
                     instance: *view,
                     key: key.clone(),
-                    id: selected.clone(),
+                    selection: selection.clone(),
                 };
                 if self
                     .semantics

@@ -295,16 +295,15 @@ impl ProductExtensionHost {
         Ok(self.commands.captured_buffer(request.invocation.unwrap()))
     }
 
-    pub(super) fn contextual_selected_tree_item(
+    pub(super) fn contextual_tree_selection(
         &self,
         request: &knot_protocol::RequestContext,
         explicit: Option<CommandInvocationId>,
         cx: &App,
-    ) -> Result<Option<String>, handlers::ContextError> {
+    ) -> Result<knot_model::tree::TreeSelection, handlers::ContextError> {
         use crate::app::workbench::ExtensionView;
-        let view = self.contextual_extension_view(request, explicit, cx)?;
-        match view {
-            ExtensionView::Tree(_) => Ok(view.selected_tree_item(cx)),
+        match self.contextual_extension_view(request, explicit, cx)? {
+            ExtensionView::Tree(view) => Ok(view.read(cx).selection().clone()),
             ExtensionView::Layout(..) => Err(handlers::ContextError::UnsupportedOperation),
         }
     }

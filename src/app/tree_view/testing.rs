@@ -116,6 +116,18 @@ impl TreeView {
         true
     }
 
+    /// Select rows `ids`, the last one as the lead, whatever the tree's mode.
+    pub(crate) fn select_items(&mut self, ids: &[&str], cx: &mut Context<Self>) {
+        self.state.set_selection_mode(SelectionMode::Multiple);
+        let (first, rest) = ids.split_first().expect("a row to select");
+        self.select(Some((*first).to_owned()), cx);
+        for id in rest {
+            let effect = self.state.toggle_selected(id);
+            self.apply(effect, cx);
+        }
+        cx.notify();
+    }
+
     pub(crate) fn owns_provider(
         &self,
         registration: TreeProviderRegistrationId,

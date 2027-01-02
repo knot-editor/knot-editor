@@ -180,22 +180,22 @@ test("a layout view keeps what updates without a window set and rejects bad layo
   await assert.rejects(() => plain.update({ layout }), { code: "ContentKindMismatch" });
 });
 
-test("selectTreeItem runs a tree's selection listeners until they are disposed", async () => {
+test("selectTreeItems runs a tree's selection listeners until they are disposed", async () => {
   const content = { kind: "tree", provider: { getChildren: () => [] } } as const;
   const tree = await workbench.registerView({ id: "example.tree", title: "Tree", content });
   const tool = await workbench.registerView({ id: "example.tool", title: "Tool", content: { kind: "layout" } });
   const window = host.openWindow();
-  const seen: (string | null)[] = [];
+  const seen: (readonly string[])[] = [];
   const listening = await tree.onDidChangeSelection((selection) => {
     assert.equal(selection.window, window);
-    seen.push(selection.id);
+    seen.push(selection.ids);
   });
-  await host.selectTreeItem("example.tree", window, "a");
-  assert.equal(await workbench.selectedTreeItem(), "a");
-  await host.selectTreeItem("example.tree", window, null);
+  await host.selectTreeItems("example.tree", window, ["a", "c"]);
+  assert.deepEqual(await workbench.treeSelection(), { lead: "c", ids: ["a", "c"] });
+  await host.selectTreeItems("example.tree", window, []);
   await listening[Symbol.asyncDispose]();
-  await host.selectTreeItem("example.tree", window, "b");
-  assert.deepEqual(seen, ["a", null]);
+  await host.selectTreeItems("example.tree", window, ["b"]);
+  assert.deepEqual(seen, [["a", "c"], []]);
   await assert.rejects(() => tool.onDidChangeSelection(() => {}), { code: "ContentKindMismatch" });
 });
 

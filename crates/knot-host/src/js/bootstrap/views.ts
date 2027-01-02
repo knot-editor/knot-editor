@@ -140,8 +140,8 @@ export async function dispatchTreeSelection(registration: number) {
     // Acknowledge first, so changes during the listeners queue one more turn.
     const changes = await request("acknowledgeTreeSelection", { registration });
     const calls: Promise<unknown>[] = [];
-    for (const { window, instance, key, id } of changes as Native[]) {
-      const event = Object.freeze({ window: windowTarget({ window }), instance, key, id });
+    for (const { window, instance, key, lead, ids } of changes as Native[]) {
+      const event = Object.freeze({ window: windowTarget({ window }), instance, key, lead, ids: Object.freeze(ids) });
       for (const listener of [...entry.listeners]) calls.push(Promise.resolve().then(() => listener(event)));
     }
     const results = await Promise.allSettled(calls);

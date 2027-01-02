@@ -255,11 +255,18 @@ declare module "knot" {
      */
     readonly more: boolean;
   }
-  /** The selected row of one instance of a tree. */
-  export interface TreeSelection extends ViewContext {
-    /** The ID of the selected row, or null when none is. */
-    readonly id: string | null;
+  /** What is selected in a tree, among the rows it shows. */
+  export interface TreeSelection {
+    /**
+     * The ID of the row the keyboard is on, or null when it is on none. That
+     * row may not be selected, so act on `ids`.
+     */
+    readonly lead: string | null;
+    /** The IDs of the selected rows, in display order. */
+    readonly ids: readonly string[];
   }
+  /** What one instance of a tree has selected. */
+  export interface TreeSelectionChange extends ViewContext, TreeSelection {}
   /** Whether a window shows a tool window. */
   export interface ViewShown {
     readonly window: WindowTarget;
@@ -322,6 +329,9 @@ declare module "knot" {
        * decorations, and drag.
        */
       resourceMenu?: boolean;
+      /** How many rows can be selected at once. Defaults to `multiple`;
+       * `single` suits rows without actions. */
+      selection?: "multiple" | "single";
     }>
     | Readonly<{ kind: "layout" }>;
   /**
@@ -456,8 +466,8 @@ declare module "knot" {
      */
     reveal(idPath: readonly string[], window?: WindowTarget, key?: string): Promise<void>;
     /**
-     * Call `listener` when another row of a tree is selected in a window, by
-     * the user or by `reveal`, or none is: also when a refresh leaves out the
+     * Call `listener` when the selection of a tree or its lead changes in a
+     * window, by the user or by `reveal`: also when a refresh leaves out a
      * selected row, which is selected again if it comes back. The selection at
      * the time of the call is not reported. Calls are serial: while the
      * listener's promise is pending, only the latest selection of each
@@ -466,7 +476,7 @@ declare module "knot" {
      * ContentKindMismatch for a view that isn't a tree, or Cancelled on
      * teardown.
      */
-    onDidChangeSelection(listener: (selection: TreeSelection) => void | Promise<void>): Promise<Disposable>;
+    onDidChangeSelection(listener: (selection: TreeSelectionChange) => void | Promise<void>): Promise<Disposable>;
     /**
      * Call `listener` for each window that shows this tool window, then
      * whenever a window shows or hides it, however that came about. A window

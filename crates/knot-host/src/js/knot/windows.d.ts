@@ -486,14 +486,14 @@ declare module "knot" {
      */
     registerStatusItem(id: string, options: StatusItemOptions): Promise<StatusItem>;
     /**
-     * The ID of the selected row of the tree view an admitted view-scoped
-     * command handler runs in; no selection is null. Omission uses its current
+     * What is selected in the tree view an admitted view-scoped command
+     * handler runs in. Omission of the target uses the handler's current
      * capture; explicit target must be authorized for that invocation.
      * @throws HostError with ContextUnavailable outside a command, InvalidTarget
      * for invalid captures, UnsupportedOperation for a view that is not a tree,
      * or Cancelled after cancellation.
      */
-    selectedTreeItem(target?: CommandTarget): Promise<string | null>;
+    treeSelection(target?: CommandTarget): Promise<TreeSelection>;
     /**
      * Write application clipboard text without a window/selection requirement.
      * Valid during activation and callbacks. Resolution acknowledges the native

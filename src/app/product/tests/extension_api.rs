@@ -209,7 +209,7 @@ fn public_api_context_rejects_replaced_closed_and_transferred_presentations(
 import { commands, editor, workbench } from "knot";
 await commands.register("api.stale", async (context) => {
   await workbench.writeClipboardText("waiting");
-  for (const operation of [() => editor.activeBuffer(), () => editor.activeBuffer(context.target), () => workbench.selectedTreeItem(context.target)]) {
+  for (const operation of [() => editor.activeBuffer(), () => editor.activeBuffer(context.target), () => workbench.treeSelection(context.target)]) {
 let rejected = false;
 try { await operation(); } catch (error) { if (error.code !== "InvalidTarget") throw error; rejected = true; }
 if (!rejected) throw new Error("stale presentation accepted");
@@ -220,7 +220,7 @@ if (!rejected) throw new Error("stale presentation accepted");
 });
 await commands.register("api.nontext", async (context) => {
   if (context.buffer !== null || await editor.activeBuffer() !== null || await editor.activeBuffer(context.target) !== null) throw new Error("nontext buffer");
-  try { await workbench.selectedTreeItem(); } catch (error) { if (error.code === "UnsupportedOperation") return; throw error; }
+  try { await workbench.treeSelection(); } catch (error) { if (error.code === "UnsupportedOperation") return; throw error; }
   throw new Error("unsupported selection accepted");
 });
 "#;
@@ -672,7 +672,7 @@ getChildren(parentId) {
 });
 const viewCopy = await commands.registerForView("example.outline", "copy", async (context) => {
   if (context.buffer !== null || await knot.editor.activeBuffer(context.target) !== null) throw new Error("outline has a text buffer");
-  const text = await workbench.selectedTreeItem(context.target);
+  const { ids: [text] } = await workbench.treeSelection(context.target);
   if (text === "failure") throw new Error("copy failed");
   await workbench.writeClipboardText(text);
 });
@@ -684,7 +684,8 @@ await commands.registerForView("example.outline", "test.view-first", async () =>
 });
 await commands.register("test.view-null", () => { throw new Error("global null handler"); });
 await commands.registerForView("example.outline", "test.view-null", async (context) => {
-  if (context.target.view === null || await workbench.selectedTreeItem(context.target) !== null) throw new Error("missing selection is not null");
+  const { lead, ids } = await workbench.treeSelection(context.target);
+  if (context.target.view === null || lead !== null || ids.length > 0) throw new Error("missing selection is not empty");
 });
 await commands.register("test.nested-view-copy", async () => {
   const outcome = await commands.invoke("copy");
@@ -1235,7 +1236,7 @@ getChildren(parentId) {
   } },
 });
 await commands.registerForView("example.outline", "copy", async () => {
-  const text = await workbench.selectedTreeItem();
+  const { ids: [text] } = await workbench.treeSelection();
   await workbench.writeClipboardText(text);
 });
 "#;
@@ -1345,7 +1346,7 @@ const view = await workbench.registerView({
 await commands.register("test.row", () => { throw new Error("global handler ran"); });
 await commands.registerForView("example.reveal", "test.row", async (context) => {
   await workbench.writeClipboardText(
-    `${JSON.stringify(context.arguments)}|${await workbench.selectedTreeItem(context.target)}`,
+    `${JSON.stringify(context.arguments)}|${(await workbench.treeSelection(context.target)).ids}`,
   );
 });
 await commands.register("test.reveal", async () => { await view.reveal(["dir", "dir/inner", "dir/inner/leaf"]); });

@@ -58,7 +58,7 @@ export type FakeView = {
   invalidated: { parent: string | null; window: Knot.WindowTarget | undefined; key?: string }[];
   /** The ID paths passed to `reveal`, oldest first. */
   reveals: (readonly string[])[];
-  selectionListeners: Set<(selection: Knot.TreeSelection) => void | Promise<void>>;
+  selectionListeners: Set<(selection: Knot.TreeSelectionChange) => void | Promise<void>>;
   /** The `onDidChangeShown` listeners, each with the windows it was last told show the view. */
   shownListeners: Map<(change: Knot.ViewShown) => void | Promise<void>, Set<Knot.WindowTarget>>;
   /** The windows that differ from `visible`, by `showViewIn`. */
@@ -153,7 +153,7 @@ function emptyState() {
     /** The composite kinds registered, and the instances opened of them, oldest first. */
     compositeKinds: new Set<string>(),
     composites: [] as FakeComposite[],
-    selectedTreeItem: null as string | null,
+    treeSelection: { lead: null, ids: [] } as Knot.TreeSelection,
     /** The resource of the selected row, which a command run in a tool acts on. */
     selectedTreeResource: null as Knot.CommandResource | null,
     failures: new Map<string, HostErrorCode[]>(),

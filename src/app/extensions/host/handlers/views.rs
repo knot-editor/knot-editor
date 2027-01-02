@@ -45,6 +45,8 @@ pub(crate) struct TreeLook {
     /// Whether row menus end with the `resource` menu items.
     #[argument(default = true)]
     pub resource_menu: bool,
+    #[argument(default)]
+    pub selection: knot_model::tree::SelectionMode,
 }
 
 #[derive(Clone, Debug, PartialEq, HostArguments)]
@@ -374,7 +376,7 @@ pub(crate) async fn watch_tree_selection(
 /// The selection changes a notification carries.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, HostSuccess)]
 pub(crate) struct AcknowledgedTreeSelection(
-    pub Vec<crate::app::extensions::semantics::TreeSelection>,
+    pub Vec<crate::app::extensions::semantics::TreeSelectionChange>,
 );
 
 /// A selection notification's listener turn began: takes the latest change of

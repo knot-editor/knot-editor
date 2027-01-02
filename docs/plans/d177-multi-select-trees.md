@@ -91,13 +91,14 @@ with the keys in `tree/keyboard.rs`. Settled along the way:
 - Up or Down at the edge first reduces a multiple selection to one row.
 - `TreeView` keeps every tree in single mode until checkpoint 3.
 
-### 2. Selection API
+### 2. 🚧 Selection API
 
 - `treeSelection()`, the new `onDidChangeSelection` payload, and
   `selection: "single"`, set by Outline and Welcome; it takes effect in
   checkpoint 3.
 - Remove `selectedTreeItem()` and move its callers. Until their checkpoints,
-  explorer and Changes commands are unavailable with several rows.
+  explorer and Changes commands are unavailable with several rows, and the log
+  shows no details for several commits.
 
 **Implementation context:** `selected_tree_item` in
 `src/app/extensions/host/handlers/commands.rs`, `contextual_selected_tree_item`

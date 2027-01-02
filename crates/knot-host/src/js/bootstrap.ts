@@ -20,7 +20,7 @@ export {
 export {
   activeBuffer, invalidCommandArguments, unavailableCommand, keybinding, removeKeybinding, textBinding,
   removeTextBinding, registerKeymapPreset, getKeymapPreset, listKeymapPresets, invokeCommand, listCommands,
-  registerCommand, registerViewCommand, selectedTreeItem, setKeyContext,
+  registerCommand, registerViewCommand, treeSelection, setKeyContext,
 } from "./bootstrap/commands.js";
 export { registerComposite } from "./bootstrap/composites.js";
 export { completionContract, pasteContract, contractModule } from "./bootstrap/contracts.js";

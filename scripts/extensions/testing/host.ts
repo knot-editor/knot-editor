@@ -31,6 +31,6 @@ export {
   pickerTabs, prompts, query, selectTab, type,
 } from "./host/transient.js";
 export {
-  closeComposite, composites, pageOptions, pagePosts, postFromPage, selectTreeItem,
+  closeComposite, composites, pageOptions, pagePosts, postFromPage, selectTreeItems,
   setViewShown, treeItems, treePage, view,
 } from "./host/views.js";

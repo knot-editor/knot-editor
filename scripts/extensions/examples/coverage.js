@@ -354,7 +354,7 @@ export async function exerciseEditor(context) {
   const state = await editor.viewState();
   await editor.restoreViewState(state);
   // An editor is not a tree view.
-  await rejectsWith(() => workbench.selectedTreeItem(context.target), "UnsupportedOperation");
+  await rejectsWith(() => workbench.treeSelection(context.target), "UnsupportedOperation");
   check((await editor.selection()).caret >= 0, "selection after the edits");
   const view = (await windows.list())[0]?.focusedView ?? null;
   check(view !== null, "a focused view");
