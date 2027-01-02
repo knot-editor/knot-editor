@@ -91,28 +91,16 @@ with the keys in `tree/keyboard.rs`. Settled along the way:
 - Up or Down at the edge first reduces a multiple selection to one row.
 - `TreeView` keeps every tree in single mode until checkpoint 3.
 
-### 2. 🚧 Selection API
+### 2. ✅ Selection API
 
-- `treeSelection()`, the new `onDidChangeSelection` payload, and
-  `selection: "single"`, set by Outline and Welcome; it takes effect in
-  checkpoint 3.
-- Remove `selectedTreeItem()` and move its callers. Until their checkpoints,
-  explorer and Changes commands are unavailable with several rows, and the log
-  shows no details for several commits.
+`treeSelection()` and `onDidChangeSelection` report `{ lead, ids }`; see the
+[UI guide](../extension-api/ui.md#activation-selection-and-editing-in-trees).
+Left for later checkpoints:
 
-**Implementation context:** `selected_tree_item` in
-`src/app/extensions/host/handlers/commands.rs`, `contextual_selected_tree_item`
-in `host/commands.rs`, the `SelectionChanged` arm in `host/views.rs`; the
-facade in `crates/knot-host/src/js/knot/{windows,views}.d.ts`, `knot.ts`, and
-`bootstrap/{commands,views}.ts`; callers `explorer/src/actions.ts` (`rowFor`),
-`vcs/src/changes.ts` (`stageSelected`), and `vcs/src/log.ts` (`follow`).
-
-**Validation:** host tests in `engine/tests/trees.rs`, product tests in
-`extension_api.rs` and `tree_selection.rs`, package tests.
-
-**Review gate:** code review of the API declarations.
-
-**Model:** Sonnet; mechanical, along an existing path.
+- `selection: "single"`, set by Outline and Welcome, is decoded but not applied
+  until checkpoint 3.
+- With several rows, explorer and Changes commands are unavailable, and the log
+  shows no details.
 
 ### 3. Gestures and painting
 
