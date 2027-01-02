@@ -153,31 +153,14 @@ Settled along the way:
 - Copy and Cut still leave the system clipboard alone:
   [B011](../roadmap.md#bugs).
 
-### 7. 🚧 Dragging several rows
+### 7. ✅ Dragging several rows
 
-- Dragging a selected row drags the whole selection if every row is
-  `draggable`; dragging another row selects it first. The label shows the count.
-- `TreeDrop.source` becomes `sources`; a row being dragged is no target.
-- The editor area opens every file, the split being made once; other apps
-  receive every file.
-- The explorer moves or copies all of them.
-
-Settled along the way:
+Dragging a selected row drags the whole selection, and `TreeDrop` has `sources`;
+see the [UI guide](../extension-api/ui.md#dragging-rows). Settled along the way:
 
 - A selection with a row that is not `draggable`, such as a root, does not drag.
 - Only files land on the editor area; folders in the drag are skipped.
 - Other applications do not get files inside a dragged folder separately.
-
-**Implementation context:** `TreeDrag`, `external_payload`, `row_hooks`, and
-`drop_on` in `src/app/tree_view/drag.rs`; the `TreeDrag` targets of the editor
-area in `src/app/product/render.rs`; `TreeDrop` in `views.d.ts`; `drop` in
-`explorer/src/clipboard.ts`. `FileDragPaths` already takes several paths.
-
-**Validation:** `tree_drag.rs`, drag view tests, and explorer package tests.
-
-**Review gate:** drag several files to a folder, the editor area, and Finder.
-
-**Model:** Opus; native drags and split targets.
 
 ### 8. Changes: stage and discard
 
