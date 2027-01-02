@@ -250,7 +250,7 @@ fn the_result_keys_step_through_the_matches_until_the_tab_closes(cx: &mut TestAp
     wait_until_eq(cx, selected, vec![(second, second + 4)]);
     window.press("f4", cx);
     wait_until_eq(cx, selected, vec![(second, second + 4), (4, 8)]);
-    window.press("shift-f4", cx);
+    window.press_each("shift-f4", cx);
     wait_until_eq(cx, selected, vec![(second, second + 4), (4, 8)]);
 
     for _ in 0..3 {
