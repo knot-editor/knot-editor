@@ -618,3 +618,40 @@ fn unloading_a_buffer_listener_awaiting_host_work_rejects_its_late_response() {
     );
     pool.shutdown();
 }
+
+#[test]
+fn a_buffer_is_one_object_while_held_and_is_collected_once_dropped() {
+    let pool = runtime_pool(PoolConfig::single_worker());
+    let runtime = key(191);
+    let execution = execute_captured_fixture(
+        &pool,
+        runtime,
+        "file:///fixtures/buffer-identity.js",
+        r#"
+        globalThis.held = await editor.activeBuffer();
+        globalThis.same = await editor.activeBuffer() === held;
+        globalThis.dropped = new WeakRef(await editor.activeBuffer());
+    "#,
+    );
+    for buffer in [3, 3, 4] {
+        let request = pool.receive_request().unwrap();
+        pool.respond(HostResponse {
+            key: runtime,
+            id: request.id,
+            result: Ok(success::<operations::active_buffer>(Some(
+                BufferHandle::new(buffer),
+            ))),
+        })
+        .unwrap();
+    }
+    assert_eq!(execution.wait().unwrap(), CommandOutcome::Completed);
+    wait_for_state(&pool, runtime, ExtensionState::Idle);
+    pool.capsule(runtime).unwrap().collect_garbage();
+
+    assert_eq!(inspect(&pool, runtime, "same"), "true");
+    assert_eq!(
+        inspect(&pool, runtime, "dropped.deref() === undefined"),
+        "true"
+    );
+    pool.shutdown();
+}

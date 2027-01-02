@@ -60,11 +60,6 @@ native events.
   exposing `knot-host` internals under `test-support`, creates a two-pass
   `just operation-types` bootstrap cycle, and pulls `v8` into root `Cargo.toml`
   `[dependencies]` solely for one test at `engine_tests.rs:2155-2173`.
-- **Unbounded JS handle interning maps.** `buffers`
-  (`crates/knot-host/src/js/bootstrap/buffers.ts:7,85,163`) and
-  `windowTargets`/`panesByKey`/`presentationsByKey`/`viewNodesByKey`
-  (`crates/knot-host/src/js/bootstrap/targets.ts:9-13`) retain every handle ever
-  seen for the isolate's lifetime with no eviction on close/dispose.
 - **Unbounded channels and queues.** `EngineEvent` uses
   `mpsc::unbounded_channel` (`pool.rs:117`) and `Extension::tasks` is an
   unbounded `VecDeque` (`crates/knot-host/src/scheduler.rs:256`); tracked under

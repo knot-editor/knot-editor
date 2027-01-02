@@ -3,8 +3,9 @@ import { callable, inTurn, registerCallable, request } from "./requests.js";
 import {
   expectFunction, type Fn, type Opts, record, safeInteger,
 } from "./values.js";
+import { WeakHandles } from "./weak_handles.js";
 
-const buffers = new Map<Native, Native>();
+const buffers = new WeakHandles<Native, Native>();
 export const bufferHandles = new WeakMap<object, Native>();
 
 const bufferChangeListeners = new Map<number, { handle: Native; listener: Fn; turn?: Promise<unknown> }>();

@@ -211,6 +211,13 @@ impl RuntimeCapsule {
         })
     }
 
+    /// Collects garbage fully, between turns.
+    pub fn collect_garbage(&self) {
+        let data = self.data.lock();
+        let data = data.as_ref().unwrap();
+        data.isolate.lock().low_memory_notification();
+    }
+
     pub fn hold_external_utf16(
         &self,
         global_name: &str,

@@ -2,15 +2,16 @@ import type { PaneTarget, ViewNodeInfo, ViewNodeTarget, ViewTarget, WindowTarget
 import { bufferFor } from "./buffers.js";
 import { hostError } from "./errors.js";
 import { isObject, record } from "./values.js";
+import { WeakHandles } from "./weak_handles.js";
 
 const liveWindows = new WeakMap<object, Native>();
 const livePanes = new WeakMap<object, Native>();
 const livePresentations = new WeakMap<object, Native>();
-const windowTargets = new Map<Native, WindowTarget>();
-const panesByKey = new Map<string, PaneTarget>();
-const presentationsByKey = new Map<string, ViewTarget>();
+const windowTargets = new WeakHandles<Native, WindowTarget>();
+const panesByKey = new WeakHandles<string, PaneTarget>();
+const presentationsByKey = new WeakHandles<string, ViewTarget>();
 export const liveViewNodes = new WeakMap<object, Native>();
-const viewNodesByKey = new Map<string, ViewNodeTarget>();
+const viewNodesByKey = new WeakHandles<string, ViewNodeTarget>();
 
 export function windowTarget(value: Native): WindowTarget {
   let target = windowTargets.get(value.window);

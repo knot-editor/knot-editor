@@ -28,7 +28,6 @@ point.
 
 ## Next up
 
-- B010 — Unbounded JS handle maps in extension bootstrap leak memory.
 - D324 — Rebalance tests down the pyramid and expand platform coverage.
 - D318 — Eliminate redundant JSON encoding across the extension ↔ native bridge.
 - D319 — Fully type the TypeScript host bridge and generate shared native tables.
@@ -73,16 +72,6 @@ decisions, and remove its plan with it. Reports under [reports/](reports/)
 hold the analyses that support some items.
 
 ## Bugs
-
-- **B010 — Unbounded JS handle maps in extension bootstrap leak memory**
-  - Depends on: none
-  - Description: `buffers` (`crates/knot-host/src/js/bootstrap/buffers.ts`) and
-    `windowTargets`/`panesByKey`/`presentationsByKey`/`viewNodesByKey`
-    (`bootstrap/targets.ts`) strongly retain every buffer, window, pane, tab,
-    and view wrapper ever seen in an isolate, pinning closed handles and their
-    `WeakMap` metadata for the isolate's lifetime. Evict entries on
-    close/dispose or hold them weakly via `WeakRef` and `FinalizationRegistry`
-    ([report](reports/architecture-review.md#type-safety-coupling-and-resource-bounds)).
 
 - **B005 — A modal attaches to the main window, not its own**
   - Depends on: none
