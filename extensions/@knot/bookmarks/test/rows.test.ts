@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Bookmark } from "../src/model.js";
-import { childRows, pickerRows } from "../src/rows.js";
+import { bookmarkIds, childRows, pickerRows } from "../src/rows.js";
 
 const mark = (id: string, uri: string, line: number, text = `line ${line}`, name?: string): Bookmark => ({
   id, uri, line, column: 0, text, ...(name === undefined ? {} : { name }),
@@ -37,6 +37,10 @@ test("other categories group lines by file, and a name shows as the description"
   assert.deepEqual(files.map((row) => row.label), ["c.txt"]);
   const lines = childRows(list, "file:///work/a.txt", roots, files[0]!.id);
   assert.deepEqual(lines.map((row) => [row.label, row.description]), [["5", "A"]]);
+});
+
+test("the selected rows name their bookmarks, groups and files none", () => {
+  assert.deepEqual(bookmarkIds(["group:other", "file:other:file:///elsewhere/c.txt", "line:b3", "line:b1"]), ["b3", "b1"]);
 });
 
 test("a group's action removes all of its category", () => {

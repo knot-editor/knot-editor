@@ -12,6 +12,7 @@ const REMOVE_ALL = "bookmarks.remove-all";
 const EMPTY_ID = "empty";
 const GROUP = "group:";
 const FILE = "file:";
+const LINE = "line:";
 
 const TITLES: Record<Category, string> = {
   current: "Current file",
@@ -29,14 +30,19 @@ export type Badges = ReadonlyMap<string, { text: string; color: string }>;
 function lineRow(bookmark: Bookmark): TreeItem {
   const text = bookmark.text.trim();
   return {
-    id: `line:${bookmark.id}`,
+    id: `${LINE}${bookmark.id}`,
     label: text === "" ? `${bookmark.line + 1}` : `${bookmark.line + 1} · ${text}`,
     ...(bookmark.name === undefined ? {} : { description: bookmark.name }),
     collapsibleState: "none",
     command: OPEN,
     arguments: { id: bookmark.id },
-    actions: [{ label: "Remove", icon: REMOVE_ICON, command: REMOVE, arguments: { id: bookmark.id }, showOnHover: true }],
+    actions: [{ label: "Remove", icon: REMOVE_ICON, command: REMOVE, arguments: { id: bookmark.id }, showOnHover: true, multiple: true }],
   };
+}
+
+/** The IDs of the bookmarks among the rows `ids`. */
+export function bookmarkIds(ids: readonly string[]): string[] {
+  return ids.filter((id) => id.startsWith(LINE)).map((id) => id.slice(LINE.length));
 }
 
 function fileRow(category: Category, uri: string, badges: Badges): TreeItem {

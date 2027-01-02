@@ -2,11 +2,11 @@
 // popups are native; this package mirrors the application's notices through
 // the public observation and changes them through the workbench operations.
 // Opening the panel marks every notice read.
-import { commands, icons, workbench } from "knot";
+import { commands, icons, keymaps, platform, workbench } from "knot";
 import type { CommandContext, JsonValue, Notice, ViewRegistration } from "knot";
 import {
   ACTIVATE, TOOL_ICON, CLEAR, CLEAR_ICON, DISMISS, DISMISS_ICON, EMPTY_ICON,
-  MARK_ALL_READ, MARK_READ_ICON, RUN_ACTION, SHOW, TOGGLE, VIEW_ID, panelItems, severityIcon, stripeBadge, unread,
+  MARK_ALL_READ, MARK_READ_ICON, RUN_ACTION, SHOW, TOGGLE, VIEW_ID, noticeIds, panelItems, severityIcon, stripeBadge, unread,
 } from "./rows.js";
 
 const SEVERITIES = [
@@ -21,7 +21,7 @@ function object(value: JsonValue): Record<string, JsonValue> | null {
     : null;
 }
 
-/** The notice ID a row command or action names. A row command nests its
+/** The notice ID a row command or Run Action names. A row command nests its
  * arguments under the gesture that activated it. */
 function noticeId(args: JsonValue): number | null {
   const direct = object(args);
@@ -110,10 +110,23 @@ export async function start() {
     title: "Mark All Notifications Read",
     description: "Mark every notice in the history read.",
   });
-  await commands.register(DISMISS, async ({ arguments: args }) => {
-    const id = noticeId(args);
-    if (id !== null) await workbench.dismissNotification(id);
-  }, { icon: DISMISS_ICON, palette: false });
+  const dismiss = async ({ arguments: args }: CommandContext) => {
+    if (!Array.isArray(args)) return commands.unavailable();
+    for (const named of args) {
+      const id = noticeId(named);
+      if (id !== null) await workbench.dismissNotification(id);
+    }
+  };
+  await commands.register(DISMISS, dismiss, { icon: DISMISS_ICON, palette: false });
+  // In the panel a key passes no arguments and means the selected notices.
+  await commands.registerForView(VIEW_ID, DISMISS, async (context) => {
+    if (context.arguments !== null) return dismiss(context);
+    const ids = noticeIds((await workbench.treeSelection(context.target)).ids);
+    if (ids.length === 0) return commands.unavailable();
+    for (const id of ids) await workbench.dismissNotification(id);
+  });
+  keymaps.bind("delete", DISMISS, { view: VIEW_ID });
+  if (platform === "macos") keymaps.bind("cmd-backspace", DISMISS, { view: VIEW_ID });
   await commands.register(RUN_ACTION, async ({ arguments: args }) => {
     const id = noticeId(args);
     const index = object(args)?.index;

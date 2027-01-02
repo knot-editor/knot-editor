@@ -49,11 +49,18 @@ export function groupOf(time: number, now: number): Group {
 
 const flatten = (text: string) => text.replace(/\s+/g, " ").trim();
 
+const NOTICE = "notice:";
+
+/** The IDs of the notices among the rows `ids`. */
+export function noticeIds(ids: readonly string[]): number[] {
+  return ids.filter((id) => id.startsWith(NOTICE)).map((id) => Number(id.slice(NOTICE.length)));
+}
+
 export function noticeRow(notice: Notice, now: number): TreeItem {
   const message = flatten(notice.message);
   const titled = notice.title !== null && flatten(notice.title) !== "";
   return {
-    id: `notice:${notice.id}`,
+    id: `${NOTICE}${notice.id}`,
     // The source names a notice that has no title of its own.
     label: titled ? flatten(notice.title!) : notice.source,
     bold: !notice.read,
@@ -74,7 +81,7 @@ export function noticeRow(notice: Notice, now: number): TreeItem {
         // The first action is a button on the row; the rest wait in the menu.
         menuOnly: index > 0,
       })),
-      { label: "Dismiss", icon: DISMISS_ICON, command: DISMISS, arguments: { id: notice.id }, showOnHover: true },
+      { label: "Dismiss", icon: DISMISS_ICON, command: DISMISS, arguments: { id: notice.id }, showOnHover: true, multiple: true },
     ],
   };
 }

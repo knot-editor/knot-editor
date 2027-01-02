@@ -362,6 +362,20 @@ fn a_row_and_a_group_remove_their_bookmarks(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_delete_key_removes_the_selected_bookmarks(cx: &mut TestAppContext) {
+    let (_product, window, _root, _outside) = seeded(cx);
+    let tree = tool_tree(&window, cx);
+    wait_until(cx, |cx| tree.has_row("line:bookmark-3", cx));
+
+    tree.press_on(&["line:bookmark-1", "line:bookmark-3"], "delete", cx);
+    wait_until_eq(
+        cx,
+        |cx| tree.labels(cx),
+        ["Other files in workspace", "b.txt", "3 · z"],
+    );
+}
+
+#[gpui::test]
 fn the_tool_window_updates_after_a_toggle_in_an_editor(cx: &mut TestAppContext) {
     let (_product, window, _root, _outside) = show_empty(cx);
     let tree = tool_tree(&window, cx);

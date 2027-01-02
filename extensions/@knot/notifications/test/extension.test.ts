@@ -85,13 +85,26 @@ test("the toggle command shows the panel, reads it, and hides it", async () => {
 test("Mark All Read, Dismiss, and Clear change the history", async () => {
   const first = await workbench.showNotice({ message: "one" });
   await workbench.showNotice({ message: "two" });
-  await host.run("notifications.dismiss", { window, arguments: { id: first } });
+  await host.run("notifications.dismiss", { window, arguments: [{ id: first }] });
   assert.deepEqual(host.notices().map((notice) => notice.message), ["two"]);
   await host.run("notifications.mark-all-read", { window });
   assert.equal(host.notices()[0]?.read, true);
   await host.run("notifications.clear", { window });
   assert.deepEqual(host.notices(), []);
   assert.deepEqual((await rows()).map((row) => row.label), ["No notifications"]);
+});
+
+test("Dismiss takes several rows, and the Delete key the selected ones", async () => {
+  const ids = [];
+  for (const message of ["one", "two", "three", "four", "five"]) ids.push(await workbench.showNotice({ message }));
+  const left = () => host.notices().map((notice) => notice.message).sort();
+  await host.run("notifications.dismiss", { window, arguments: [{ id: ids[0]! }, { id: ids[1]! }] });
+  assert.deepEqual(left(), ["five", "four", "three"]);
+  await host.selectTreeItems(VIEW_ID, window, ["group:today", `notice:${ids[2]}`, `notice:${ids[3]}`]);
+  assert.equal(await host.run("notifications.dismiss", { window, view: VIEW_ID }), "completed");
+  assert.deepEqual(left(), ["five"]);
+  await host.selectTreeItems(VIEW_ID, window, ["group:today"]);
+  assert.equal(await host.run("notifications.dismiss", { window, view: VIEW_ID }), "unavailable");
 });
 
 test("activating a row runs the first action and reads the notice; one without actions is only read", async () => {

@@ -116,11 +116,10 @@ along the way:
 
 Left for later checkpoints:
 
-- The rows of a multiple selection have no context menu until checkpoint 4.
 - The copy path commands use only the lead until checkpoint 5.
 - Dragging one of several selected rows drags only that row until checkpoint 7.
 
-### 4. Actions on several rows
+### 4. 🚧 Actions on several rows
 
 - `TreeAction.multiple`, the array argument, the common-action menu, and
   `openSelection` on the view registration.

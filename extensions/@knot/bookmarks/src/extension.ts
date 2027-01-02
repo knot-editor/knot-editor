@@ -19,7 +19,7 @@ import type { Buffer, BufferChange, CommandContext, ContributionCommand, Documen
 import { defineColors, MARKER_COLOR } from "./colors.js";
 import { bookmarks as contract } from "./contract.js";
 import { applyRead, categorize, clampColumn, clampLine, follow, fromRecord, inFile, isGlobalName, moveFile, neighbor, offsetInText, place, RECORD_KEY, reread, restoreSaved, sameIdentity, toRecord, UNKNOWN_LINES, type Bookmark, type Category, type Lines, type Placement, type Read, type Span } from "./model.js";
-import { childRows, parentIds, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID, type Badges } from "./rows.js";
+import { bookmarkIds, childRows, parentIds, PICKER_REMOVE, PICKER_SECTIONS, pickerRows, REMOVE_ICON, VIEW_ID, type Badges } from "./rows.js";
 
 export const TOGGLE = "bookmarks.toggle";
 export const NEXT = "bookmarks.next";
@@ -226,8 +226,8 @@ async function documentOf({ target }: CommandContext): Promise<Live | null> {
   return id === null ? null : (live.get(id) ?? null);
 }
 
-/** The bookmark ID of a command's arguments: a row action passes it directly,
- * and a row's activation wraps it with the gesture. */
+/** The bookmark ID of a command's arguments: the gutter and the picker pass it
+ * directly, and a row's activation wraps it with the gesture. */
 function argumentId({ arguments: argument }: CommandContext): string | null {
   const given = argument as { id?: unknown; arguments?: { id?: unknown } } | null;
   const id = given?.id ?? given?.arguments?.id;
@@ -340,8 +340,19 @@ async function removeFrom(document: Live, id: string) {
   await sync(document);
 }
 
+/** Remove on a click in the gutter. */
 async function remove(context: CommandContext) {
   await removeId(argumentId(context));
+}
+
+/** Remove in the tool window: the action passes the `{ id }` of each row, and
+ * a key passes nothing and means the selected bookmarks. */
+async function removeInView({ arguments: args, target }: CommandContext) {
+  const ids = Array.isArray(args)
+    ? (args as { id: string }[]).map(({ id }) => id)
+    : bookmarkIds((await workbench.treeSelection(target)).ids);
+  if (ids.length === 0) return commands.unavailable();
+  for (const id of ids) await removeId(id);
 }
 
 async function removeId(id: string | null) {
@@ -499,7 +510,7 @@ async function show(context: CommandContext) {
     if (result.kind === "selected") {
       await open({ ...context, arguments: { id: result.id, gesture: "enter" } });
     } else if (result.kind === "action" && result.action === PICKER_REMOVE) {
-      await remove({ ...context, arguments: { id: result.id } });
+      await removeId(result.id);
       query = result.query;
       continue;
     } else if (origin !== null) {
@@ -593,6 +604,9 @@ export async function start() {
   }
 
   await registerView();
+  await commands.registerForView(VIEW_ID, REMOVE, removeInView);
+  keymaps.bind("delete", REMOVE, { view: VIEW_ID });
+  if (platform === "macos") keymaps.bind("cmd-backspace", REMOVE, { view: VIEW_ID });
   await documents.track(async (info, tracked) => {
     let document: Live | null = null;
     const attachOnce = async (now: DocumentInfo) => {
